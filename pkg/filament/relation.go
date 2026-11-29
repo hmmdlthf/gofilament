@@ -301,16 +301,40 @@ func (rm *BaseRelationManager[T]) RowMeta(ctx *Context, records any) map[string]
 	if tbl == nil {
 		return nil
 	}
+	// link actions (Action(...).URL(...)) open a per-row URL in the client;
+	// their Authorize callbacks read the request with FromContext
+	withSelf(ctx)
+	var linkActions []*tables.TableAction[T]
+	for _, a := range tbl.GetActions() {
+		if a.IsLink() {
+			linkActions = append(linkActions, a)
+		}
+	}
 	var out map[string]map[string]any
 	for _, rec := range list {
-		urls := tbl.ImageURLs(rec)
-		if urls == nil {
+		meta := map[string]any{}
+		if urls := tbl.ImageURLs(rec); urls != nil {
+			meta["images"] = urls
+		}
+		links := map[string]string{}
+		for _, a := range linkActions {
+			if !a.IsAvailable(ctx.GoContext(), rec) {
+				continue
+			}
+			if u := a.LinkFor(rec); u != "" {
+				links[a.GetName()] = u
+			}
+		}
+		if len(links) > 0 {
+			meta["links"] = links
+		}
+		if len(meta) == 0 {
 			continue
 		}
 		if out == nil {
 			out = map[string]map[string]any{}
 		}
-		out[rm.extractID(rec)] = map[string]any{"images": urls}
+		out[rm.extractID(rec)] = meta
 	}
 	return out
 }

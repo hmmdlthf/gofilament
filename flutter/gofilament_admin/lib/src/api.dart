@@ -821,13 +821,14 @@ class AdminApi {
         .whereType<Map>()
         .map((m) => Map<String, dynamic>.from(m))
         .toList();
-    _attachImageLinks(rows, _map(data['row_meta']));
+    final meta = _map(data['row_meta']);
+    _attachImageLinks(rows, meta);
     return ListPage(
       rows: rows,
       total: (data['total'] as num?)?.toInt() ?? rows.length,
       page: page,
       perPage: perPage,
-    );
+    )..rowMeta = meta.map((k, v) => MapEntry(k, _map(v)));
   }
 
   /// Uploads one file for the file field [field] of a relation form (see

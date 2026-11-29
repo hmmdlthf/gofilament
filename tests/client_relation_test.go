@@ -2,6 +2,7 @@ package tests
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -36,7 +37,13 @@ func newRelationApp(t *testing.T, canEditParent bool) (*golaravel.Engine, *[]*re
 		return tb.Columns(
 			tables.TextColumn[*relChild]("sku").Label("SKU").Sortable(),
 			tables.TextColumn[*relChild]("price").Money("LKR"),
-		).Actions(tables.EditAction[*relChild](), tables.DeleteAction[*relChild]())
+		).Actions(tables.EditAction[*relChild](), tables.DeleteAction[*relChild](),
+			// a link action: each row opens its own URL; hidden for cheap rows
+			tables.Action[*relChild]("print").Label("Print labels").Icon("printer").
+				Visible(func(c *relChild) bool { return c.Price >= 10 }).
+				// Authorize sees the request like resource list actions do
+				Authorize(func(ctx context.Context, _ *relChild) bool { return filament.FromContext(ctx) != nil }).
+				URL(func(c *relChild) string { return "/print/labels/" + c.SKU }))
 	})
 	rm.Form(func(f *forms.Form) *forms.Form {
 		return f.Schema(forms.Grid(2).Schema(
@@ -120,7 +127,7 @@ func relDo(t *testing.T, app http.Handler, method, path, token string, body any)
 }
 
 func TestRelationSchemaAndForm(t *testing.T) {
-	app, _ := newRelationApp(t, true)
+	app, children := newRelationApp(t, true)
 	const base = "/admin/api/resources/parents/7/relations"
 
 	code, meta := relDo(t, app, "GET", base, "good", nil)
@@ -143,6 +150,29 @@ func TestRelationSchemaAndForm(t *testing.T) {
 	if code != 200 || list["total"] != float64(1) {
 		t.Fatalf("relation list should hold only this parent's rows: %d %v", code, list)
 	}
+
+	// link actions: described once in the table meta, URLs per row
+	var linkAction map[string]any
+	for _, a := range rel["table"].(map[string]any)["actions"].([]any) {
+		if a.(map[string]any)["name"] == "print" {
+			linkAction = a.(map[string]any)
+		}
+	}
+	if linkAction == nil || linkAction["link"] != true {
+		t.Fatalf("relation table meta should describe the link action: %v", rel["table"])
+	}
+	rowMeta, _ := list["row_meta"].(map[string]any)
+	links, _ := rowMeta["1"].(map[string]any)["links"].(map[string]any)
+	if links["print"] != "/print/labels/A-1" {
+		t.Fatalf("relation row should carry its print link: %v", list["row_meta"])
+	}
+	(*children)[0].Price = 5 // hidden now
+	_, list = relDo(t, app, "GET", base+"/variants", "good", nil)
+	hiddenMeta, _ := list["row_meta"].(map[string]any)
+	if m, _ := hiddenMeta["1"].(map[string]any); m["links"] != nil {
+		t.Fatalf("a hidden link action must not send a link: %v", list["row_meta"])
+	}
+	(*children)[0].Price = 10
 
 	code, form := relDo(t, app, "GET", base+"/variants/form", "good", nil)
 	if code != 200 || form["mode"] != "create" {

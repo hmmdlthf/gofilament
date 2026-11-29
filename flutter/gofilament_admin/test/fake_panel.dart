@@ -460,6 +460,17 @@ class FakePanel {
               'columns': [
                 {'name': 'code', 'label': 'Barcode', 'type': 'text'},
               ],
+              'table': {
+                'actions': [
+                  {
+                    'name': 'print',
+                    'label': 'Print labels',
+                    'icon': 'printer',
+                    'link': true,
+                    'custom': true
+                  },
+                ],
+              },
             },
           ],
         });
@@ -469,7 +480,12 @@ class FakePanel {
           'data': [
             {'id': 1, 'code': 'BC-$parent'}
           ],
-          'total': 1
+          'total': 1,
+          'row_meta': {
+            '1': {
+              'links': {'print': 'https://shop.test/print/labels/$parent'}
+            }
+          },
         });
       }
       final schema = [

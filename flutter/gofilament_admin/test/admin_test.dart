@@ -508,6 +508,33 @@ void main() {
       expect(find.text('RING-S'), findsOneWidget);
     });
 
+    testWidgets('a relation row link action opens its URL, also when viewing',
+        (tester) async {
+      final panel = FakePanel();
+      final opened = <String>[];
+      final previous = openLink;
+      openLink = (url) async {
+        opened.add(url);
+        return true;
+      };
+      addTearDown(() => openLink = previous);
+      await pumpApp(tester, panel);
+      await signIn(tester);
+      await openItems(tester);
+
+      await tester.tap(find.byKey(const Key('row-view-1')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('rel-tab-barcodes')));
+      await tester.tap(find.byKey(const Key('rel-tab-barcodes')));
+      await tester.pumpAndSettle();
+      final print = find.byKey(const Key('rel-barcodes-action-print-1'));
+      expect(print, findsOneWidget);
+      expect(find.byTooltip('Print labels'), findsOneWidget);
+      await tester.tap(print);
+      await tester.pumpAndSettle();
+      expect(opened, ['https://shop.test/print/labels/1']);
+    });
+
     testWidgets('relations are read only in view mode and absent on create',
         (tester) async {
       final panel = FakePanel();

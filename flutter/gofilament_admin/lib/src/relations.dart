@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'i18n.dart';
 
 import 'api.dart';
@@ -6,6 +7,7 @@ import 'cells.dart';
 import 'controller.dart';
 import 'format.dart';
 import 'icons.dart';
+import 'links.dart';
 import 'resource_form.dart';
 
 /// The relation managers of a record (for example a product's variants and
@@ -163,6 +165,7 @@ class _RelationTableState extends State<_RelationTable> {
   static const _pageSize = 50;
 
   List<Map<String, dynamic>> _rows = const [];
+  Map<String, Map<String, dynamic>> _rowMeta = const {};
   int _total = 0;
   bool _loading = true;
   String? _error;
@@ -215,6 +218,7 @@ class _RelationTableState extends State<_RelationTable> {
       if (!mounted) return;
       setState(() {
         _rows = page.rows;
+        _rowMeta = page.rowMeta;
         _total = page.total;
         _loading = false;
       });
@@ -264,6 +268,33 @@ class _RelationTableState extends State<_RelationTable> {
           ? plural.substring(0, plural.length - 1)
           : plural);
 
+  /// Link actions of the relation's table (Action(...).URL(...)): each row
+  /// gets a button that opens its own URL (row_meta links), e.g. a print page.
+  List<Map<String, dynamic>> get _linkActions {
+    final t = widget.relation['table'];
+    final list = t is Map ? t['actions'] : null;
+    return list is List
+        ? list
+            .whereType<Map>()
+            .map((m) => Map<String, dynamic>.from(m))
+            .where((a) => a['link'] == true)
+            .toList()
+        : const [];
+  }
+
+  String? _linkFor(Map<String, dynamic> row, String action) {
+    final links = _rowMeta[recordId(row)]?['links'];
+    final url = links is Map ? links[action]?.toString() : null;
+    return url == null || url.isEmpty ? null : url;
+  }
+
+  Future<void> _openLink(String url) async {
+    if (!await openLink(url)) {
+      await Clipboard.setData(ClipboardData(text: url));
+      _notice(tr('Link copied'));
+    }
+  }
+
   Future<void> _delete(Map<String, dynamic> row) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -300,6 +331,9 @@ class _RelationTableState extends State<_RelationTable> {
     final columns = _columns;
     final canEdit = _can('update');
     final canDelete = _can('delete');
+    // links (e.g. print) work on read-only views too
+    final linkActions = _linkActions;
+    final hasActions = canEdit || canDelete || linkActions.isNotEmpty;
 
     Widget body;
     if (_error != null) {
@@ -321,6 +355,18 @@ class _RelationTableState extends State<_RelationTable> {
               currency: '${widget.admin.schema['currency'] ?? ''}');
       Widget actions(Map<String, dynamic> row) =>
           Row(mainAxisSize: MainAxisSize.min, children: [
+            for (final a in linkActions)
+              if (_linkFor(row, '${a['name']}') case final url?)
+                IconButton(
+                  key: Key('rel-$_name-action-${a['name']}-${recordId(row)}'),
+                  tooltip: '${a['label'] ?? humanize('${a['name']}')}',
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(
+                      adminIcon(a['icon'] as String?,
+                          fallback: Icons.open_in_new),
+                      size: 18),
+                  onPressed: () => _openLink(url),
+                ),
             if (canEdit)
               IconButton(
                 key: Key('rel-$_name-edit-${recordId(row)}'),
@@ -436,13 +482,13 @@ class _RelationTableState extends State<_RelationTable> {
                       numeric:
                           col['type'] == 'money' || col['align'] == 'right',
                     ),
-                  if (canEdit || canDelete) const DataColumn(label: Text('')),
+                  if (hasActions) const DataColumn(label: Text('')),
                 ],
                 rows: [
                   for (final row in _rows)
                     DataRow(cells: [
                       for (final col in columns) DataCell(cell(col, row)),
-                      if (canEdit || canDelete) DataCell(actions(row)),
+                      if (hasActions) DataCell(actions(row)),
                     ]),
                 ],
               ),
