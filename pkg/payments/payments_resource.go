@@ -84,7 +84,8 @@ func trimErr(err error) error {
 
 // PaymentsResource is the "Payments" resource: read-only records with
 // gateway actions.
-func PaymentsResource(m *payment.Manager) *filament.BaseResource[*PaymentRow] {
+func PaymentsResource(m *payment.Manager, opts ...Option) *filament.BaseResource[*PaymentRow] {
+	o := newOptions(opts)
 	res := filament.NewResource[*PaymentRow]("payments").
 		ModelName("Payment").
 		PluralModelName("Payments").
@@ -99,7 +100,11 @@ func PaymentsResource(m *payment.Manager) *filament.BaseResource[*PaymentRow] {
 
 	res.Table(func(t *tables.Table[*PaymentRow]) *tables.Table[*PaymentRow] {
 		gatewayOpts := map[string]string{}
-		if gs, err := m.GatewayConfigs(context.Background()); err == nil {
+		gctx := t.Context()
+		if gctx == nil {
+			gctx = context.Background()
+		}
+		if gs, err := m.GatewayConfigs(o.ctx(gctx)); err == nil {
 			for _, g := range gs {
 				gatewayOpts[g.ID] = g.Name
 			}
@@ -126,7 +131,7 @@ func PaymentsResource(m *payment.Manager) *filament.BaseResource[*PaymentRow] {
 		).Actions(
 			tables.ViewAction[*PaymentRow](),
 			tables.Action[*PaymentRow]("refund").Label("Refund").Icon("heroicon-arrow-uturn-left").Color("danger").
-				Visible(func(p *PaymentRow) bool { return p.features.Refunds && p.Refundable() > 0 }).
+				Visible(func(p *PaymentRow) bool { return o.money && p.features.Refunds && p.Refundable() > 0 }).
 				ModalHeading("Refund payment").
 				ModalDescription("Money goes back to the customer through the gateway. Leave the amount blank to refund everything left.").
 				Form(func(f *forms.Form) *forms.Form {
@@ -145,32 +150,32 @@ func PaymentsResource(m *payment.Manager) *filament.BaseResource[*PaymentRow] {
 						}
 						amount = n
 					}
-					_, err := m.Refund(ctx, p.ID, amount, strOf(data["reason"]))
+					_, err := m.Refund(o.ctx(ctx), p.ID, amount, strOf(data["reason"]))
 					return trimErr(err)
 				}).
 				SuccessMessage("Refunded"),
 			tables.Action[*PaymentRow]("capture").Label("Capture").Icon("heroicon-check-circle").Color("primary").
-				Visible(func(p *PaymentRow) bool { return p.Status == payment.StatusAuthorized && p.features.Capture }).
+				Visible(func(p *PaymentRow) bool { return o.money && p.Status == payment.StatusAuthorized && p.features.Capture }).
 				RequiresConfirmation().ModalDescription("Take the authorized amount from the customer now.").
 				Handle(func(ctx context.Context, p *PaymentRow, _ map[string]any) error {
-					_, err := m.Capture(ctx, p.ID, 0)
+					_, err := m.Capture(o.ctx(ctx), p.ID, 0)
 					return trimErr(err)
 				}).
 				SuccessMessage("Captured"),
 			tables.Action[*PaymentRow]("void").Label("Void").Icon("heroicon-x-circle").Color("warning").
 				Visible(func(p *PaymentRow) bool {
-					return p.Status == payment.StatusPending || p.Status == payment.StatusAuthorized && p.features.Cancel
+					return o.money && (p.Status == payment.StatusPending || p.Status == payment.StatusAuthorized && p.features.Cancel)
 				}).
 				RequiresConfirmation().ModalDescription("Release the authorization (or abandon the pending payment). The customer is not charged.").
 				Handle(func(ctx context.Context, p *PaymentRow, _ map[string]any) error {
-					_, err := m.Cancel(ctx, p.ID)
+					_, err := m.Cancel(o.ctx(ctx), p.ID)
 					return trimErr(err)
 				}).
 				SuccessMessage("Voided"),
 			tables.Action[*PaymentRow]("sync").Label("Sync with gateway").Icon("heroicon-arrow-path").
 				Visible(func(p *PaymentRow) bool { return p.features.StatusLookup && !p.Status.Final() }).
 				Handle(func(ctx context.Context, p *PaymentRow, _ map[string]any) error {
-					_, err := m.Sync(ctx, p.ID)
+					_, err := m.Sync(o.ctx(ctx), p.ID)
 					return trimErr(err)
 				}).
 				SuccessMessage("Synced"),
@@ -230,7 +235,7 @@ func PaymentsResource(m *payment.Manager) *filament.BaseResource[*PaymentRow] {
 		)
 	})
 
-	res.Relations(historyRelation(m))
+	res.Relations(historyRelation(m, o))
 
 	res.OnList(func(ctx *filament.Context, search, sortCol, sortDir string, page, perPage int, filters map[string]string) ([]*PaymentRow, int, error) {
 		q := payment.PaymentQuery{Search: search, Status: payment.Status(filters["status"]),
@@ -244,26 +249,26 @@ func PaymentsResource(m *payment.Manager) *filament.BaseResource[*PaymentRow] {
 			q.Sort = "created_at"
 		}
 		q.Desc = sortDir == "desc"
-		list, total, err := m.Payments(ctx.GoContext(), q)
+		list, total, err := m.Payments(o.ctx(ctx.GoContext()), q)
 		if err != nil {
 			return nil, 0, err
 		}
-		names := gatewayNames(ctx.GoContext(), m)
+		names := gatewayNames(o.ctx(ctx.GoContext()), m)
 		rows := make([]*PaymentRow, len(list))
 		for i, p := range list {
-			rows[i] = paymentRow(m, ctx.GoContext(), p, names)
+			rows[i] = paymentRow(m, o.ctx(ctx.GoContext()), p, names)
 		}
 		return rows, total, nil
 	})
 	res.OnFind(func(ctx *filament.Context, id string) (*PaymentRow, error) {
-		p, err := m.Payment(ctx.GoContext(), id)
+		p, err := m.Payment(o.ctx(ctx.GoContext()), id)
 		if err != nil {
 			return nil, fmt.Errorf("record not found")
 		}
-		return paymentRow(m, ctx.GoContext(), p, gatewayNames(ctx.GoContext(), m)), nil
+		return paymentRow(m, o.ctx(ctx.GoContext()), p, gatewayNames(o.ctx(ctx.GoContext()), m)), nil
 	})
 	res.NavigationBadge(func(ctx *filament.Context) string {
-		_, n, err := m.Payments(ctx.GoContext(), payment.PaymentQuery{Status: payment.StatusAuthorized, PerPage: 1})
+		_, n, err := m.Payments(o.ctx(ctx.GoContext()), payment.PaymentQuery{Status: payment.StatusAuthorized, PerPage: 1})
 		if err != nil || n == 0 {
 			return ""
 		}

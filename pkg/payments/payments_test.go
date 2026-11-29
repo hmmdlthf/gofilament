@@ -60,7 +60,8 @@ func TestGatewayForm(t *testing.T) {
 	}
 	raw, _ := json.Marshal(out)
 	s := string(raw)
-	for _, want := range []string{`"name":"stripe__secret_key"`, `"name":"tamara__notification_token"`,
+	for _, want := range []string{`"name":"stripe__test__secret_key"`, `"name":"stripe__live__secret_key"`,
+		`"name":"tamara__live__notification_token"`, `"heading":"Stripe sandbox keys"`, "4242 4242 4242 4242",
 		`"visible_when":{"field":"driver","values":["payhere"]}`, `"type":"password"`} {
 		if !strings.Contains(s, want) {
 			t.Errorf("form lacks %s", want)

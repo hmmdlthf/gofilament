@@ -77,7 +77,7 @@ func methodRow(pm *payment.PaymentMethod, names map[string]string) *MethodRow {
 		DisplayTxt: pm.Display(), StatusLabel: pm.Status.Label(), Created: pm.CreatedAt.Local().Format(timeLayout)}
 }
 
-func historyRelation(m *payment.Manager) filament.RelationManager {
+func historyRelation(m *payment.Manager, o *options) filament.RelationManager {
 	return filament.NewRelationManager[*LogRow]("history", "History").
 		Icon("heroicon-clock").
 		RecordID(func(l *LogRow) string { return l.ID }).
@@ -90,7 +90,7 @@ func historyRelation(m *payment.Manager) filament.RelationManager {
 			)
 		}).
 		OnList(func(ctx *filament.Context, parentID, _, _, _ string, page, perPage int) ([]*LogRow, int, error) {
-			logs, err := m.Logs(ctx.GoContext(), parentID)
+			logs, err := m.Logs(o.ctx(ctx.GoContext()), parentID)
 			if err != nil {
 				return nil, 0, err
 			}
@@ -116,7 +116,8 @@ func label(s string) string {
 }
 
 // SubscriptionsResource is the "Subscriptions" resource.
-func SubscriptionsResource(m *payment.Manager) *filament.BaseResource[*SubscriptionRow] {
+func SubscriptionsResource(m *payment.Manager, opts ...Option) *filament.BaseResource[*SubscriptionRow] {
+	o := newOptions(opts)
 	res := filament.NewResource[*SubscriptionRow]("subscriptions").
 		ModelName("Subscription").
 		PluralModelName("Subscriptions").
@@ -148,23 +149,25 @@ func SubscriptionsResource(m *payment.Manager) *filament.BaseResource[*Subscript
 		).Actions(
 			tables.ViewAction[*SubscriptionRow](),
 			tables.Action[*SubscriptionRow]("retry").Label("Retry payment").Icon("heroicon-arrow-path").Color("primary").
-				Visible(func(s *SubscriptionRow) bool { return s.Status == payment.SubPastDue || s.Status == payment.SubFailed }).
+				Visible(func(s *SubscriptionRow) bool {
+					return o.money && (s.Status == payment.SubPastDue || s.Status == payment.SubFailed)
+				}).
 				RequiresConfirmation().ModalDescription("Charge the failed renewal again now.").
 				Handle(func(ctx context.Context, s *SubscriptionRow, _ map[string]any) error {
-					_, err := m.RetrySubscription(ctx, s.ID)
+					_, err := m.RetrySubscription(o.ctx(ctx), s.ID)
 					return trimErr(err)
 				}).SuccessMessage("Retried"),
 			tables.Action[*SubscriptionRow]("sync").Label("Sync with gateway").Icon("heroicon-arrow-path").
 				Visible(func(s *SubscriptionRow) bool { return s.Billing == payment.BillingGateway && !s.Status.Final() }).
 				Handle(func(ctx context.Context, s *SubscriptionRow, _ map[string]any) error {
-					_, err := m.SyncSubscription(ctx, s.ID)
+					_, err := m.SyncSubscription(o.ctx(ctx), s.ID)
 					return trimErr(err)
 				}).SuccessMessage("Synced"),
 			tables.Action[*SubscriptionRow]("cancel").Label("Cancel").Icon("heroicon-x-circle").Color("danger").
-				Visible(func(s *SubscriptionRow) bool { return !s.Status.Final() }).
+				Visible(func(s *SubscriptionRow) bool { return o.money && !s.Status.Final() }).
 				RequiresConfirmation().ModalDescription("Stop billing this subscription. This cannot be undone.").
 				Handle(func(ctx context.Context, s *SubscriptionRow, _ map[string]any) error {
-					_, err := m.CancelSubscription(ctx, s.ID)
+					_, err := m.CancelSubscription(o.ctx(ctx), s.ID)
 					return trimErr(err)
 				}).SuccessMessage("Canceled"),
 		)
@@ -229,27 +232,27 @@ func SubscriptionsResource(m *payment.Manager) *filament.BaseResource[*Subscript
 			)
 		}).
 		OnList(func(ctx *filament.Context, parentID, _, _, _ string, page, perPage int) ([]*PaymentRow, int, error) {
-			list, n, err := m.SubscriptionPayments(ctx.GoContext(), parentID, page, perPage)
+			list, n, err := m.SubscriptionPayments(o.ctx(ctx.GoContext()), parentID, page, perPage)
 			if err != nil {
 				return nil, 0, err
 			}
-			names := gatewayNames(ctx.GoContext(), m)
+			names := gatewayNames(o.ctx(ctx.GoContext()), m)
 			rows := make([]*PaymentRow, len(list))
 			for i, p := range list {
-				rows[i] = paymentRow(m, ctx.GoContext(), p, names)
+				rows[i] = paymentRow(m, o.ctx(ctx.GoContext()), p, names)
 			}
 			return rows, n, nil
 		})
-	res.Relations(periods, historyRelation(m))
+	res.Relations(periods, historyRelation(m, o))
 
 	res.OnList(func(ctx *filament.Context, search, _, _ string, page, perPage int, filters map[string]string) ([]*SubscriptionRow, int, error) {
-		list, n, err := m.Subscriptions(ctx.GoContext(), payment.SubscriptionQuery{Search: search,
+		list, n, err := m.Subscriptions(o.ctx(ctx.GoContext()), payment.SubscriptionQuery{Search: search,
 			Status: payment.SubscriptionStatus(filters["status"]), Billing: payment.Billing(filters["billing"]),
 			Page: page, PerPage: perPage})
 		if err != nil {
 			return nil, 0, err
 		}
-		names := gatewayNames(ctx.GoContext(), m)
+		names := gatewayNames(o.ctx(ctx.GoContext()), m)
 		rows := make([]*SubscriptionRow, len(list))
 		for i, s := range list {
 			rows[i] = subscriptionRow(m, s, names)
@@ -257,14 +260,14 @@ func SubscriptionsResource(m *payment.Manager) *filament.BaseResource[*Subscript
 		return rows, n, nil
 	})
 	res.OnFind(func(ctx *filament.Context, id string) (*SubscriptionRow, error) {
-		s, err := m.Subscription(ctx.GoContext(), id)
+		s, err := m.Subscription(o.ctx(ctx.GoContext()), id)
 		if err != nil {
 			return nil, fmt.Errorf("record not found")
 		}
-		return subscriptionRow(m, s, gatewayNames(ctx.GoContext(), m)), nil
+		return subscriptionRow(m, s, gatewayNames(o.ctx(ctx.GoContext()), m)), nil
 	})
 	res.NavigationBadge(func(ctx *filament.Context) string {
-		_, n, err := m.Subscriptions(ctx.GoContext(), payment.SubscriptionQuery{Status: payment.SubPastDue, PerPage: 1})
+		_, n, err := m.Subscriptions(o.ctx(ctx.GoContext()), payment.SubscriptionQuery{Status: payment.SubPastDue, PerPage: 1})
 		if err != nil || n == 0 {
 			return ""
 		}
@@ -274,7 +277,8 @@ func SubscriptionsResource(m *payment.Manager) *filament.BaseResource[*Subscript
 }
 
 // MethodsResource is the "Saved Payment Methods" resource.
-func MethodsResource(m *payment.Manager) *filament.BaseResource[*MethodRow] {
+func MethodsResource(m *payment.Manager, opts ...Option) *filament.BaseResource[*MethodRow] {
+	o := newOptions(opts)
 	res := filament.NewResource[*MethodRow]("payment-methods").
 		ModelName("Saved Payment Method").
 		PluralModelName("Saved Payment Methods").
@@ -300,10 +304,10 @@ func MethodsResource(m *payment.Manager) *filament.BaseResource[*MethodRow] {
 		).Actions(
 			tables.ViewAction[*MethodRow](),
 			tables.Action[*MethodRow]("revoke").Label("Revoke").Icon("heroicon-no-symbol").Color("danger").
-				Visible(func(r *MethodRow) bool { return r.Status == payment.MethodActive }).
+				Visible(func(r *MethodRow) bool { return o.money && r.Status == payment.MethodActive }).
 				RequiresConfirmation().ModalDescription("The card can no longer be charged. Subscriptions billed to it will fail their next renewal.").
 				Handle(func(ctx context.Context, r *MethodRow, _ map[string]any) error {
-					_, err := m.RevokePaymentMethod(ctx, r.ID)
+					_, err := m.RevokePaymentMethod(o.ctx(ctx), r.ID)
 					return trimErr(err)
 				}).SuccessMessage("Revoked"),
 		)
@@ -332,14 +336,14 @@ func MethodsResource(m *payment.Manager) *filament.BaseResource[*MethodRow] {
 			infolists.TextEntry("created").Label("Saved"),
 		))
 	})
-	res.Relations(historyRelation(m))
+	res.Relations(historyRelation(m, o))
 	res.OnList(func(ctx *filament.Context, search, _, _ string, page, perPage int, filters map[string]string) ([]*MethodRow, int, error) {
-		list, n, err := m.PaymentMethods(ctx.GoContext(), payment.MethodQuery{Search: search,
+		list, n, err := m.PaymentMethods(o.ctx(ctx.GoContext()), payment.MethodQuery{Search: search,
 			Status: payment.MethodStatus(filters["status"]), Page: page, PerPage: perPage})
 		if err != nil {
 			return nil, 0, err
 		}
-		names := gatewayNames(ctx.GoContext(), m)
+		names := gatewayNames(o.ctx(ctx.GoContext()), m)
 		rows := make([]*MethodRow, len(list))
 		for i, pm := range list {
 			rows[i] = methodRow(pm, names)
@@ -347,11 +351,11 @@ func MethodsResource(m *payment.Manager) *filament.BaseResource[*MethodRow] {
 		return rows, n, nil
 	})
 	res.OnFind(func(ctx *filament.Context, id string) (*MethodRow, error) {
-		pm, err := m.PaymentMethod(ctx.GoContext(), id)
+		pm, err := m.PaymentMethod(o.ctx(ctx.GoContext()), id)
 		if err != nil {
 			return nil, fmt.Errorf("record not found")
 		}
-		return methodRow(pm, gatewayNames(ctx.GoContext(), m)), nil
+		return methodRow(pm, gatewayNames(o.ctx(ctx.GoContext()), m)), nil
 	})
 	return res
 }
