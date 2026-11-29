@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v1.50.0] - 2026-11-29
+
+### Added
+- **`Table.TotalsOnly()`**: shows only the "All results" row (from the resource's `SummariesUsing`), with no "This page" row or group subtotals. Use it when rows overlap, so adding up the rows on screen would count something twice (for example, several pack sizes of one product sharing one stock). Sent to API clients as `totals_only` in the table meta; the HTML table and the Flutter admin both respect it.
+
+### Fixed
+- **Flutter admin: wide tables can be scrolled sideways.** The sideways scrollbar used to sit after the last row, out of sight on a long list, and a mouse wheel couldn't reach it, so row actions in the last column (such as a custom *Post* action) could not be reached. The table now scrolls sideways within the visible area, and the scrollbar is always shown at the bottom of the screen.
+- **Flutter admin: relation tables** (the items of a record) show their sideways scrollbar all the time too.
+
 ## [v1.49.1] - 2026-11-29
 
 ### Fixed
