@@ -39,7 +39,8 @@ env:
   # Repository variables override these (Settings -> Secrets and variables).
   DEMO_DOMAIN: ${{ vars.DEMO_DOMAIN || 'demo.gofilament.elridhma.com' }}
   DEMO_APP: ${{ vars.DEMO_APP || 'gofilament-demo' }}
-  DEMO_PORT: ${{ vars.DEMO_PORT || '8095' }}
+  # 8095/8096 clash with another app on the server.
+  DEMO_PORT: ${{ vars.DEMO_PORT || '8098' }}
   GOPLESK_URL: ${{ secrets.GOPLESK_URL || vars.GOPLESK_URL || 'https://server1.goplesk.caaqit.com' }}
 
 jobs:
@@ -96,7 +97,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: demo-server
-      - name: Upload release to goplesk (creating the app the first time)
+      - name: Upload the release to goplesk and deploy it
         shell: bash
         env:
           GOPLESK_CLUSTER_KEY: ${{ secrets.GOPLESK_CLUSTER_KEY }}
@@ -112,17 +113,17 @@ jobs:
           post() { curl --silent --show-error --max-time 900 -o resp.txt -w '%{http_code}' -H "$auth" "$@"; }
           ok() { case "$1" in 200|201|202) return 0 ;; *) return 1 ;; esac; }
 
-          echo "Uploading demo-server to $GOPLESK_URL ($(du -h demo-server | cut -f1), sha256 $sum), app $DEMO_APP"
-          code=$(post -H "X-Goplesk-Sha256: $sum" --data-binary @demo-server "$api/apps/$DEMO_APP/release")
-          if [ "$code" = 404 ]; then
-            # First deploy: store the binary, then create the app with it.
-            echo "App $DEMO_APP does not exist yet; creating it for $DEMO_DOMAIN on port $DEMO_PORT"
-            code=$(post -H "X-Goplesk-Sha256: $sum" --data-binary @demo-server "$api/artifacts")
-            if ! ok "$code"; then echo "::error::artifact upload: HTTP $code: $(cat resp.txt)"; exit 1; fi
-            body=$(jq -nc --arg n "$DEMO_APP" --arg d "$DEMO_DOMAIN" --argjson p "$DEMO_PORT" --arg r "$sum" \
-              '{name: $n, domain: $d, port: $p, memory_mb: 200, gomemlimit: "170MiB", health_path: "/healthz", release: $r}')
-            code=$(post -H "Content-Type: application/json" -d "$body" "$api/apps/deploy")
-          fi
+          echo "Uploading demo-server to $GOPLESK_URL ($(du -h demo-server | cut -f1), sha256 $sum)"
+          code=$(post -H "X-Goplesk-Sha256: $sum" --data-binary @demo-server "$api/artifacts")
+          if ! ok "$code"; then echo "::error::artifact upload: HTTP $code: $(cat resp.txt)"; exit 1; fi
+
+          # The full settings go with every deploy, so the first run creates
+          # the app and a changed DEMO_PORT etc. takes effect on the next one.
+          # Blue/green uses DEMO_PORT and DEMO_PORT+1: keep both free.
+          echo "Deploying $DEMO_APP for $DEMO_DOMAIN on ports $DEMO_PORT/$((DEMO_PORT + 1))"
+          body=$(jq -nc --arg n "$DEMO_APP" --arg d "$DEMO_DOMAIN" --argjson p "$DEMO_PORT" --arg r "$sum" \
+            '{name: $n, domain: $d, port: $p, memory_mb: 200, gomemlimit: "170MiB", health_path: "/healthz", release: $r}')
+          code=$(post -H "Content-Type: application/json" -d "$body" "$api/apps/deploy")
           if [ "$code" = 502 ]; then echo "::error::the new version failed its health check; the previous one is still serving: $(cat resp.txt)"; exit 1; fi
           if ! ok "$code"; then echo "::error::goplesk answered HTTP $code: $(cat resp.txt)"; exit 1; fi
           echo "goplesk: HTTP $code $(cat resp.txt)"

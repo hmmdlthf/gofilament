@@ -53,10 +53,11 @@ needs no Flutter build.
 is published, or by hand (*Demo → Run workflow*). It does three things:
 
 1. Builds the Flutter web app, embeds it, and compiles a static Linux binary.
-2. Uploads the binary to goplesk with `POST /api/v1/apps/<app>/release`. goplesk
-   swaps it in blue/green after `/healthz` answers.
-3. On the first run, creates the app instead (`POST /api/v1/apps/deploy`), with
-   port 8095, 200 MB of memory and `GOMEMLIMIT=170MiB`.
+2. Uploads the binary to goplesk (`POST /api/v1/artifacts`).
+3. Deploys it with the app's full settings (`POST /api/v1/apps/deploy`): port
+   8098, 200 MB of memory and `GOMEMLIMIT=170MiB`. The first run creates the
+   app; later runs swap the new version in blue/green after `/healthz` answers,
+   so they need the port and the one after it (8098 and 8099) free.
 
 Before the first run:
 
@@ -64,5 +65,5 @@ Before the first run:
    `elridhma.com` DNS host (Namecheap).
 2. **Secrets**: `GOPLESK_CLUSTER_KEY` and `GOLARAVEL_READ_TOKEN`, the same ones
    the Website and CI workflows use. Optional variables: `DEMO_DOMAIN`,
-   `DEMO_APP` (default `gofilament-demo`), `DEMO_PORT` (default `8095`) and
+   `DEMO_APP` (default `gofilament-demo`), `DEMO_PORT` (default `8098`) and
    `GOPLESK_URL`.
