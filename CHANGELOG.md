@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v1.49.1] - 2026-11-29
+
 ### Fixed
 - **Workflow maps: tile icons and labels are centred.** Short labels such as "Orders" used to sit at the left of their tile, because the tile's content shrank to its text. The icon now sits at the same height in every tile, with the label centred below it, so tiles in a row line up whether their labels take one line or two.
 - **Workflow maps on tablets and narrow windows.** When the grid of blocks doesn't fit, the blocks now stack full width in reading order, with arrows still drawn. Before, the grid was cut off behind a horizontal scroll that was easy to miss, and narrow blocks stretched whole rows tall.
