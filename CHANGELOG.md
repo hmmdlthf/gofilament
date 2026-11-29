@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v1.52.0] - 2026-11-29
+
+### Added
+- **`AdminController.open(url)`** for app pages in the Flutter admin: opens a screen of the panel in place, as a global search result or a workflow-map task does (`<panel>/resources/<slug>[/<id>|/new]`, `?search=` and filters, `<panel>/pages/<id>`, `<panel>/maps/<id>`). Returns false when no admin shell is shown, so the page can fall back to `openLink`.
+
 ## [v1.51.0] - 2026-11-29
 
 ### Added
