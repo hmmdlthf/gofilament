@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Workflow maps: tile icons and labels are centred.** Short labels such as "Orders" used to sit at the left of their tile, because the tile's content shrank to its text. The icon now sits at the same height in every tile, with the label centred below it, so tiles in a row line up whether their labels take one line or two.
+- **Workflow maps on tablets and narrow windows.** When the grid of blocks doesn't fit, the blocks now stack full width in reading order, with arrows still drawn. Before, the grid was cut off behind a horizontal scroll that was easy to miss, and narrow blocks stretched whole rows tall.
+- **Workflow maps on phones:**
+  - each task's icon lines up with its name instead of the middle of its "Then" chips;
+  - wrapped chips line up under the first chip;
+  - tasks are listed in the order they appear on the map (row by row), not the order they were declared.
+- **Icons:** `document-minus`, `document-plus`, `document-check`, `document-arrow-down/up`, `receipt-refund`, `receipt-percent`, `arrow-uturn-left/right`, `arrow-down/up-tray`, `pencil-square`, `inbox-arrow-down`, `inbox-stack`, `building-library`, `building-office-2`, `check-badge` and `user-plus`. These used to fall back to a generic check icon.
+
 ## [v1.49.0] - 2026-11-28
 
 ### Added

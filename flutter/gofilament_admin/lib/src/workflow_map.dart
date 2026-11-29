@@ -247,7 +247,8 @@ class _MapList extends StatelessWidget {
                           style: theme.textTheme.titleMedium
                               ?.copyWith(fontWeight: FontWeight.w700)),
                     ),
-                    for (final t in map.tasks.where((t) => t.block == b.id))
+                    for (final t
+                        in _inMapOrder(map.tasks.where((t) => t.block == b.id)))
                       _listTask(context, t),
                   ],
                 ),
@@ -258,29 +259,67 @@ class _MapList extends StatelessWidget {
     );
   }
 
+  /// Tasks in the order they read on the map: row by row, then column;
+  /// tasks without a cell keep their declared order after those with one.
+  static List<WorkflowTask> _inMapOrder(Iterable<WorkflowTask> tasks) {
+    final list = tasks.toList();
+    final index = {for (final (i, t) in list.indexed) t.id: i};
+    return list
+      ..sort((a, b) {
+        final ap = a.row != null && a.col != null,
+            bp = b.row != null && b.col != null;
+        if (ap != bp) return ap ? -1 : 1;
+        if (ap && a.row != b.row) return a.row! - b.row!;
+        if (ap && a.col != b.col) return a.col! - b.col!;
+        return index[a.id]! - index[b.id]!;
+      });
+  }
+
   Widget _listTask(BuildContext context, WorkflowTask t) {
+    final theme = Theme.of(context);
     final next = map.next(t.id);
     return ListTile(
       key: Key('workflow-task-${t.id}'),
+      // the icon lines up with the task's name, not the middle of its chips
+      titleAlignment: ListTileTitleAlignment.titleHeight,
       leading: Icon(adminIcon(t.icon, fallback: Icons.task_alt_outlined)),
       title: Text(t.label),
       trailing: t.badge.isEmpty ? null : _Badge(t.badge),
       subtitle: next.isEmpty
           ? null
-          : Wrap(
-              spacing: 6,
-              runSpacing: 4,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(tr('Then')),
-                for (final n in next)
-                  ActionChip(
-                    key: Key('workflow-next-${t.id}-${n.id}'),
-                    visualDensity: VisualDensity.compact,
-                    label: Text(n.label),
-                    onPressed: () => onOpen(n.url),
+          : Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    // centred on the first line of chips
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(tr('Then'),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant)),
                   ),
-              ],
+                  const SizedBox(width: 8),
+                  // wrapped chips line up under the first chip
+                  Expanded(
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final n in next)
+                          ActionChip(
+                            key: Key('workflow-next-${t.id}-${n.id}'),
+                            visualDensity: VisualDensity.compact,
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
+                            label: Text(n.label),
+                            onPressed: () => onOpen(n.url),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
       onTap: () => onOpen(t.url),
     );
@@ -297,23 +336,55 @@ const _tileGap = 12.0;
 const _minColW = 220.0;
 const _maxStep = 260.0; // widest spacing between tile columns
 
+/// Where a block sits in the grid of blocks.
+class _Place {
+  const _Place(this.col, this.row, this.cols, this.rows);
+
+  final int col, row, cols, rows;
+}
+
 /// Where every block and task is drawn.
 class _Layout {
-  _Layout(this.size, this.blocks, this.tasks);
+  _Layout(this.size, this.blocks, this.tasks, {this.stacked = false});
 
   final Size size;
   final Map<String, Rect> blocks;
   final Map<String, Rect> tasks;
 
-  static _Layout of(WorkflowMapData map, double width, bool rtl) {
-    var cols = 1, rows = 1;
+  /// The blocks are stacked full width (the grid did not fit).
+  final bool stacked;
+
+  /// The width the blocks' grid needs.
+  static double gridWidth(WorkflowMapData map) {
+    var cols = 1;
     for (final b in map.blocks) {
       cols = math.max(cols, b.col + b.cols);
-      rows = math.max(rows, b.row + b.rows);
+    }
+    return cols * _minColW + (cols - 1) * _gap;
+  }
+
+  static _Layout of(WorkflowMapData map, double width, bool rtl) {
+    // When the grid of blocks does not fit (tablets, narrow windows), stack
+    // the blocks full width in reading order instead of cutting them off
+    // behind a sideways scroll.
+    final stacked = map.blocks.length > 1 && gridWidth(map) > width + 0.5;
+    final order = [...map.blocks]
+      ..sort((a, b) => a.row != b.row ? a.row - b.row : a.col - b.col);
+    final place = <String, _Place>{
+      for (final (i, b) in order.indexed)
+        b.id:
+            stacked ? _Place(0, i, 1, 1) : _Place(b.col, b.row, b.cols, b.rows),
+    };
+
+    var cols = 1, rows = 1;
+    for (final p in place.values) {
+      cols = math.max(cols, p.col + p.cols);
+      rows = math.max(rows, p.row + p.rows);
     }
     final total = math.max(width, cols * _minColW + (cols - 1) * _gap);
     final colW = (total - (cols - 1) * _gap) / cols;
-    double blockW(WorkflowBlock b) => b.cols * colW + (b.cols - 1) * _gap;
+    double blockW(WorkflowBlock b) =>
+        place[b.id]!.cols * colW + (place[b.id]!.cols - 1) * _gap;
 
     // tasks of each block in cells
     final cells = <String, Map<String, (int, int)>>{};
@@ -357,16 +428,18 @@ class _Layout {
 
     // grid row heights: one-row blocks first, then make taller blocks fit
     final rowH = List<double>.filled(rows, 0);
-    for (final b in map.blocks.where((b) => b.rows == 1)) {
-      rowH[b.row] = math.max(rowH[b.row], need[b.id]!);
+    for (final b in map.blocks.where((b) => place[b.id]!.rows == 1)) {
+      final r = place[b.id]!.row;
+      rowH[r] = math.max(rowH[r], need[b.id]!);
     }
-    for (final b in map.blocks.where((b) => b.rows > 1)) {
-      var have = (b.rows - 1) * _gap;
-      for (var r = b.row; r < b.row + b.rows; r++) {
+    for (final b in map.blocks.where((b) => place[b.id]!.rows > 1)) {
+      final p = place[b.id]!;
+      var have = (p.rows - 1) * _gap;
+      for (var r = p.row; r < p.row + p.rows; r++) {
         have += rowH[r];
       }
       if (have < need[b.id]!) {
-        rowH[b.row + b.rows - 1] += need[b.id]! - have;
+        rowH[p.row + p.rows - 1] += need[b.id]! - have;
       }
     }
     for (var r = 0; r < rows; r++) {
@@ -386,10 +459,11 @@ class _Layout {
     final blockRects = <String, Rect>{};
     final taskRects = <String, Rect>{};
     for (final b in map.blocks) {
-      final x = b.col * (colW + _gap);
-      final y = rowY(b.row);
-      var h = (b.rows - 1) * _gap;
-      for (var r = b.row; r < b.row + b.rows; r++) {
+      final p = place[b.id]!;
+      final x = p.col * (colW + _gap);
+      final y = rowY(p.row);
+      var h = (p.rows - 1) * _gap;
+      for (var r = p.row; r < p.row + p.rows; r++) {
         h += rowH[r];
       }
       final rect = Rect.fromLTWH(x, y, blockW(b), h);
@@ -418,7 +492,8 @@ class _Layout {
       });
     }
     final height = rowY(rows - 1) + rowH[rows - 1];
-    return _Layout(Size(total, height), blockRects, taskRects);
+    return _Layout(Size(total, height), blockRects, taskRects,
+        stacked: stacked);
   }
 }
 
@@ -498,10 +573,13 @@ class _MapCanvasState extends State<_MapCanvas> {
             ),
       ]),
     );
-    if (layout.size.width <= widget.width + 0.5) return canvas;
+    final shown = layout.stacked
+        ? KeyedSubtree(key: const Key('workflow-map-stacked'), child: canvas)
+        : canvas;
+    if (layout.size.width <= widget.width + 0.5) return shown;
     return Scrollbar(
-      child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal, child: canvas),
+      child:
+          SingleChildScrollView(scrollDirection: Axis.horizontal, child: shown),
     );
   }
 }
@@ -594,28 +672,38 @@ class _TaskTile extends StatelessWidget {
             onTap: onOpen,
             onFocusChange: onHover,
             child: Stack(children: [
-              Padding(
-                padding: const EdgeInsets.all(8),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    CircleAvatar(
-                      radius: 18,
-                      backgroundColor: scheme.primaryContainer,
-                      child: Icon(
-                          adminIcon(task.icon,
-                              fallback: Icons.task_alt_outlined),
-                          size: 20,
-                          color: scheme.onPrimaryContainer),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(task.label,
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelMedium
-                            ?.copyWith(fontWeight: FontWeight.w600)),
-                  ],
+              // fill the tile so the icon and label are centred in it; the
+              // icon sits at the same height in every tile so a row of tiles
+              // lines up whether its labels take one line or two
+              Positioned.fill(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      CircleAvatar(
+                        radius: 18,
+                        backgroundColor: scheme.primaryContainer,
+                        child: Icon(
+                            adminIcon(task.icon,
+                                fallback: Icons.task_alt_outlined),
+                            size: 20,
+                            color: scheme.onPrimaryContainer),
+                      ),
+                      const SizedBox(height: 6),
+                      Expanded(
+                        child: Center(
+                          child: Text(task.label,
+                              key: Key('workflow-task-label-${task.id}'),
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                  fontWeight: FontWeight.w600, height: 1.2)),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               if (task.badge.isNotEmpty)
