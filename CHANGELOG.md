@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v1.51.0] - 2026-11-29
+
+### Added
+- **Link actions in relation tables.** A relation manager's table can now have `Action(...).URL(...)` row actions, for example *Print labels* on a product's barcodes. The relation list sends each row's URL in `row_meta.links`, respecting `Visible` and `Authorize`, and the Flutter admin shows a button for each one, also when the record is opened read-only.
+
+### Fixed
+- **Relation row actions can check the request.** `Authorize` callbacks on relation table actions now find the request with `filament.FromContext`, as they already could on resource lists.
+
 ## [v1.50.0] - 2026-11-29
 
 ### Added
