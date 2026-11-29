@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v1.52.1] - 2026-11-29
+
+### Fixed
+- **A panel route whose handler returned an error answered 200 with an empty body.** Updated golaravel to v1.22.2. Such errors are now logged and answered with a 500 `{"error":"Internal Server Error"}`; the error text is not sent. `ErrAccessDenied`, returned after `AuthorizeAccess` has written its 401/403 or redirect, keeps that response and is logged at debug level only.
+
 ## [v1.52.0] - 2026-11-29
 
 ### Added
