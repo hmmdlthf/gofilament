@@ -252,6 +252,36 @@ void main() {
     expect(find.text('Subtotal'), findsNothing);
   });
 
+  testWidgets('totals-only tables show just the all-results row',
+      (tester) async {
+    final panel = FakePanel()
+      ..totalsOnly = true
+      ..extraColumns = [
+        {
+          'name': 'id',
+          'label': 'Ref',
+          'type': 'text',
+          'summaries': ['sum']
+        },
+      ]
+      ..itemsResourceExtras = {
+        'groups': ['status']
+      }
+      ..listSummaries = {
+        'id': {'sum': 99}
+      };
+    await _open(tester, panel);
+    expect(find.text('This page'), findsNothing);
+    expect(find.text('All results'), findsOneWidget);
+    expect(find.text('Sum 99', findRichText: true), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('list-group')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('group-status')));
+    await tester.pumpAndSettle();
+    expect(find.text('Subtotal'), findsNothing);
+  });
+
   test('computeSummaries matches the server', () {
     final s = computeSummaries([10, '20.5', null, '', 'x', 4.5],
         ['sum', 'avg', 'count', 'min', 'max']);

@@ -109,6 +109,7 @@ class FakePanel {
 
   /// Extra keys of the items resource schema (advanced search, ...).
   Map<String, dynamic> itemsResourceExtras = {};
+  bool totalsOnly = false;
 
   /// Extra JSON routes keyed by "METHOD /path" (path without /app/api).
   Map<String, Object Function(http.Request req)> extraRoutes = {};
@@ -847,6 +848,7 @@ class FakePanel {
             },
             'table': {
               if (reorderable) 'reorderable': true,
+              if (totalsOnly) 'totals_only': true,
               'actions': [
                 {'name': 'view'},
                 {'name': 'edit'},

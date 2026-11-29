@@ -166,6 +166,14 @@ class _RelationTableState extends State<_RelationTable> {
   int _total = 0;
   bool _loading = true;
   String? _error;
+  // a visible sideways scrollbar, so wide rows' actions can be reached
+  final _hScroll = ScrollController();
+
+  @override
+  void dispose() {
+    _hScroll.dispose();
+    super.dispose();
+  }
 
   AdminApi get api => widget.admin.api;
   String get _name => '${widget.relation['relationship']}';
@@ -406,32 +414,38 @@ class _RelationTableState extends State<_RelationTable> {
             ],
           );
         }
-        return SingleChildScrollView(
-          key: Key('rel-$_name-table'),
-          scrollDirection: Axis.horizontal,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minWidth: c.maxWidth),
-            child: DataTable(
-              columnSpacing: 24,
-              horizontalMargin: 16,
-              headingRowHeight: 38,
-              dataRowMinHeight: 42,
-              dataRowMaxHeight: 50,
-              columns: [
-                for (final col in columns)
-                  DataColumn(
-                    label: Text(label(col).toUpperCase()),
-                    numeric: col['type'] == 'money' || col['align'] == 'right',
-                  ),
-                if (canEdit || canDelete) const DataColumn(label: Text('')),
-              ],
-              rows: [
-                for (final row in _rows)
-                  DataRow(cells: [
-                    for (final col in columns) DataCell(cell(col, row)),
-                    if (canEdit || canDelete) DataCell(actions(row)),
-                  ]),
-              ],
+        return Scrollbar(
+          controller: _hScroll,
+          thumbVisibility: true,
+          child: SingleChildScrollView(
+            controller: _hScroll,
+            key: Key('rel-$_name-table'),
+            scrollDirection: Axis.horizontal,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minWidth: c.maxWidth),
+              child: DataTable(
+                columnSpacing: 24,
+                horizontalMargin: 16,
+                headingRowHeight: 38,
+                dataRowMinHeight: 42,
+                dataRowMaxHeight: 50,
+                columns: [
+                  for (final col in columns)
+                    DataColumn(
+                      label: Text(label(col).toUpperCase()),
+                      numeric:
+                          col['type'] == 'money' || col['align'] == 'right',
+                    ),
+                  if (canEdit || canDelete) const DataColumn(label: Text('')),
+                ],
+                rows: [
+                  for (final row in _rows)
+                    DataRow(cells: [
+                      for (final col in columns) DataCell(cell(col, row)),
+                      if (canEdit || canDelete) DataCell(actions(row)),
+                    ]),
+                ],
+              ),
             ),
           ),
         );

@@ -52,6 +52,10 @@ class ResourceListPage extends StatefulWidget {
 
 class _ResourceListPageState extends State<ResourceListPage> {
   final _search = TextEditingController();
+  // the table scrolls sideways when its columns are wider than the screen;
+  // the horizontal scrollbar stays pinned to the bottom of the view
+  final _hScroll = ScrollController();
+  final _vScroll = ScrollController();
   Timer? _debounce;
 
   List<Map<String, dynamic>> _rows = const [];
@@ -495,6 +499,8 @@ class _ResourceListPageState extends State<ResourceListPage> {
   void dispose() {
     _debounce?.cancel();
     _search.dispose();
+    _hScroll.dispose();
+    _vScroll.dispose();
     super.dispose();
   }
 
@@ -1289,6 +1295,13 @@ class _ResourceListPageState extends State<ResourceListPage> {
   bool _showBoard = false;
   bool get _hasBoard => _meta['board'] is Map;
 
+  /// Only the server's all-results totals: no page row or subtotals
+  /// (Table.TotalsOnly, for tables whose rows overlap).
+  bool get _totalsOnly {
+    final t = _meta['table'];
+    return t is Map && t['totals_only'] == true;
+  }
+
   bool get _reorderable {
     final t = _meta['table'];
     return t is Map && t['reorderable'] == true;
@@ -1535,74 +1548,93 @@ class _ResourceListPageState extends State<ResourceListPage> {
     final hasRowActions =
         _actions.intersection({'view', 'edit', 'delete'}).isNotEmpty;
 
+    // Horizontal outside, vertical inside: the sideways scrollbar sits at
+    // the bottom of the visible area (not after the last row), and mouse
+    // wheel/trackpad users can always reach the row actions.
     return LayoutBuilder(
-      builder: (context, constraints) => SingleChildScrollView(
+      builder: (context, constraints) => Scrollbar(
+        key: const Key('table-hscroll'),
+        controller: _hScroll,
+        thumbVisibility: true,
+        notificationPredicate: (n) =>
+            n.depth == 0 && n.metrics.axis == Axis.horizontal,
         child: SingleChildScrollView(
+          controller: _hScroll,
           scrollDirection: Axis.horizontal,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minWidth: constraints.maxWidth),
-            child: DataTable(
-              showCheckboxColumn: _selectable,
-              sortColumnIndex: sortIndex < 0 ? null : sortIndex,
-              sortAscending: !_descending,
-              columnSpacing: 28,
-              horizontalMargin: 18,
-              columns: [
-                for (final c in columns)
-                  DataColumn(
-                    label: ResizableHeader(
-                      name: '${c['name']}',
-                      width: _widths['${c['name']}'],
-                      label: Text(
-                          '${c['label'] ?? humanize('${c['name']}')}'
-                              .toUpperCase(),
-                          overflow: TextOverflow.ellipsis),
-                      onResize: (w) =>
-                          setState(() => _widths['${c['name']}'] = w),
-                      onResizeEnd: _saveWidths,
-                      onReset: () {
-                        setState(() => _widths.remove('${c['name']}'));
-                        _saveWidths();
-                      },
-                    ),
-                    numeric: c['type'] == 'money' || c['align'] == 'right',
-                    onSort: c['sortable'] == true
-                        ? (_, ascending) {
-                            setState(() {
-                              _sort = '${c['name']}';
-                              _descending = !ascending;
-                              _page = 1;
-                            });
-                            _load();
-                          }
-                        : null,
-                  ),
-                if (hasRowActions) const DataColumn(label: Text('')),
-              ],
-              rows: [
-                for (final entry in _tableRows(columns))
-                  if (entry.row == null)
-                    _extraRow(context, entry, columns, hasRowActions)
-                  else ...[
-                    for (final row in [entry.row!])
-                      DataRow(
-                        key: ValueKey(recordId(row)),
-                        selected: _selected.contains(recordId(row)),
-                        onSelectChanged: _selectable
-                            ? (v) => setState(() => v == true
-                                ? _selected.add(recordId(row))
-                                : _selected.remove(recordId(row)))
-                            : null,
-                        cells: [
-                          for (final c in columns)
-                            DataCell(sizedCell(_widths['${c['name']}'],
-                                _cell(context, c, row))),
-                          if (hasRowActions)
-                            DataCell(_rowActions(context, row)),
+          child: SizedBox(
+            height: constraints.maxHeight,
+            child: Scrollbar(
+              controller: _vScroll,
+              child: SingleChildScrollView(
+                controller: _vScroll,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minWidth: constraints.maxWidth),
+                  child: DataTable(
+                    showCheckboxColumn: _selectable,
+                    sortColumnIndex: sortIndex < 0 ? null : sortIndex,
+                    sortAscending: !_descending,
+                    columnSpacing: 28,
+                    horizontalMargin: 18,
+                    columns: [
+                      for (final c in columns)
+                        DataColumn(
+                          label: ResizableHeader(
+                            name: '${c['name']}',
+                            width: _widths['${c['name']}'],
+                            label: Text(
+                                '${c['label'] ?? humanize('${c['name']}')}'
+                                    .toUpperCase(),
+                                overflow: TextOverflow.ellipsis),
+                            onResize: (w) =>
+                                setState(() => _widths['${c['name']}'] = w),
+                            onResizeEnd: _saveWidths,
+                            onReset: () {
+                              setState(() => _widths.remove('${c['name']}'));
+                              _saveWidths();
+                            },
+                          ),
+                          numeric:
+                              c['type'] == 'money' || c['align'] == 'right',
+                          onSort: c['sortable'] == true
+                              ? (_, ascending) {
+                                  setState(() {
+                                    _sort = '${c['name']}';
+                                    _descending = !ascending;
+                                    _page = 1;
+                                  });
+                                  _load();
+                                }
+                              : null,
+                        ),
+                      if (hasRowActions) const DataColumn(label: Text('')),
+                    ],
+                    rows: [
+                      for (final entry in _tableRows(columns))
+                        if (entry.row == null)
+                          _extraRow(context, entry, columns, hasRowActions)
+                        else ...[
+                          for (final row in [entry.row!])
+                            DataRow(
+                              key: ValueKey(recordId(row)),
+                              selected: _selected.contains(recordId(row)),
+                              onSelectChanged: _selectable
+                                  ? (v) => setState(() => v == true
+                                      ? _selected.add(recordId(row))
+                                      : _selected.remove(recordId(row)))
+                                  : null,
+                              cells: [
+                                for (final c in columns)
+                                  DataCell(sizedCell(_widths['${c['name']}'],
+                                      _cell(context, c, row))),
+                                if (hasRowActions)
+                                  DataCell(_rowActions(context, row)),
+                              ],
+                            ),
                         ],
-                      ),
-                  ],
-              ],
+                    ],
+                  ),
+                ),
+              ),
             ),
           ),
         ),
@@ -1636,15 +1668,17 @@ class _ResourceListPageState extends State<ResourceListPage> {
                 '${_columnLabel(_group)}: ${k.isEmpty ? '(none)' : k} (${members.length})',
             kind: 'group'));
         out.addAll(members.map((r) => _TableRow(row: r)));
-        if (summarized.isNotEmpty) {
+        if (summarized.isNotEmpty && !_totalsOnly) {
           out.add(_TableRow(
               label: 'Subtotal', kind: 'subtotal', sums: sums(members)));
         }
       }
     }
     if (summarized.isNotEmpty && _rows.isNotEmpty) {
-      out.add(_TableRow(
-          label: tr('This page'), kind: 'summary', sums: sums(_rows)));
+      if (!_totalsOnly) {
+        out.add(_TableRow(
+            label: tr('This page'), kind: 'summary', sums: sums(_rows)));
+      }
       if (_totals.isNotEmpty) {
         out.add(_TableRow(
             label: tr('All results'), kind: 'summary', sums: _totals));

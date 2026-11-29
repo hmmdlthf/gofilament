@@ -59,6 +59,7 @@ type Table[T any] struct {
 	defaultGroup              string
 	activeGroup               string
 	totals                    Summaries
+	totalsOnly                bool
 	ctx                       context.Context
 	hasGates                  bool
 }
@@ -809,7 +810,7 @@ func (t *Table[T]) Render(basePath string) string {
 		var groupRecs []T
 		curGroup, inGroup := "", false
 		closeGroup := func() {
-			if inGroup && hasSummaries {
+			if inGroup && hasSummaries && !t.totalsOnly {
 				sb.WriteString(t.summaryRowHTML("Subtotal", t.summarize(groupRecs), lead, trail, "group-summary-row"))
 			}
 		}
@@ -907,7 +908,9 @@ func (t *Table[T]) Render(basePath string) string {
 		closeGroup()
 		if hasSummaries {
 			sb.WriteString(`</tbody><tfoot>`)
-			sb.WriteString(t.summaryRowHTML("This page", t.summarize(t.records), lead, trail, "summary-row"))
+			if !t.totalsOnly {
+				sb.WriteString(t.summaryRowHTML("This page", t.summarize(t.records), lead, trail, "summary-row"))
+			}
 			if t.totals != nil {
 				sb.WriteString(t.summaryRowHTML("All results", t.totals, lead, trail, "summary-row summary-row-total"))
 			}

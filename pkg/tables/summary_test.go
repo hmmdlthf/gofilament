@@ -51,6 +51,16 @@ func TestGroupedTableWithSummaries(t *testing.T) {
 	if tbl.ResolveGroup("Secret") != "" || tbl.ResolveGroup("none") != "" {
 		t.Error("unknown group accepted")
 	}
+	// totals only: no page row or subtotals, just the all-results row
+	tbl.TotalsOnly()
+	out = tbl.Render("/admin/orders")
+	if strings.Contains(out, "This page") || strings.Contains(out, "Subtotal") || !strings.Contains(out, "<strong>999</strong>") {
+		t.Error("totals-only table should show only the all-results row")
+	}
+	if !tbl.Meta().TotalsOnly {
+		t.Error("totals_only missing from the table meta")
+	}
+
 	dto := ColumnToDTO[order](TextColumn[order]("Amount").Summarize(Avg))
 	if len(dto.Summaries) != 1 || dto.Summaries[0] != Avg {
 		t.Error("dto summaries")

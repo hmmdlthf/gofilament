@@ -147,6 +147,15 @@ func (t *Table[T]) ResolveGroup(requested string) string {
 // SetGroup sets the active group column (see ResolveGroup).
 func (t *Table[T]) SetGroup(col string) *Table[T] { t.activeGroup = col; return t }
 
+// TotalsOnly shows only the "All results" row (from the resource's
+// SummariesUsing) and no "This page" row or group subtotals. Use it when
+// rows overlap, so adding up the rows on screen would count something twice
+// (for example several pack sizes of one product sharing one stock).
+func (t *Table[T]) TotalsOnly() *Table[T] { t.totalsOnly = true; return t }
+
+// IsTotalsOnly reports whether only the all-results totals are shown.
+func (t *Table[T]) IsTotalsOnly() bool { return t.totalsOnly }
+
 // SetTotals sets aggregates over all matching records (not just the page).
 func (t *Table[T]) SetTotals(s Summaries) *Table[T] { t.totals = s; return t }
 

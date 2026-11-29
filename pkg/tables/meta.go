@@ -44,12 +44,14 @@ type TableMeta struct {
 	BulkActions   []ActionDTO `json:"bulk_actions"`
 	HeaderActions []ActionDTO `json:"header_actions"`
 	Reorderable   bool        `json:"reorderable,omitempty"`
+	// TotalsOnly: show only the all-results summary row (Table.TotalsOnly).
+	TotalsOnly bool `json:"totals_only,omitempty"`
 }
 
 // Meta describes the table's actions.
 func (t *Table[T]) Meta() TableMeta {
 	t.applyGates()
-	m := TableMeta{Actions: []ActionDTO{}, BulkActions: []ActionDTO{}, HeaderActions: []ActionDTO{}, Reorderable: t.IsReorderable()}
+	m := TableMeta{Actions: []ActionDTO{}, BulkActions: []ActionDTO{}, HeaderActions: []ActionDTO{}, Reorderable: t.IsReorderable(), TotalsOnly: t.totalsOnly}
 	for _, a := range t.GetActions() {
 		m.Actions = append(m.Actions, a.ToDTO())
 	}
