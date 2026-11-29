@@ -82,6 +82,25 @@ class AdminController extends ChangeNotifier {
   /// link survives the login screen.
   String initialLocation = Uri.base.fragment;
 
+  /// Set by the admin shell while it is shown: opens a panel URL in place.
+  void Function(String url)? _opener;
+
+  /// Opens a screen of the panel from an app page, as a search result or a
+  /// workflow-map task does: `<panel>/resources/<slug>[/<id>|/new]`,
+  /// `<panel>/<slug>/<id>`, `<panel>/pages/<id>` or `<panel>/maps/<id>`
+  /// (query parameters filter a list). Returns false when no shell is
+  /// shown (e.g. a page opened full screen on its own).
+  bool open(String url) {
+    final opener = _opener;
+    if (opener == null) return false;
+    opener(url);
+    return true;
+  }
+
+  /// Used by the shell: `open` goes to [opener] while it is shown.
+  // ignore: use_setters_to_change_properties
+  void attachOpener(void Function(String url)? opener) => _opener = opener;
+
   AdminStage stage = AdminStage.loading;
   String? error;
 

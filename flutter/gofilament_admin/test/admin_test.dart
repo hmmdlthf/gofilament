@@ -127,6 +127,29 @@ void main() {
       expect(find.byKey(const Key('account-menu')).hitTestable(), findsNothing);
     });
 
+    testWidgets('a custom page opens a record of the panel in place',
+        (tester) async {
+      final panel = FakePanel();
+      await pumpApp(tester, panel, pages: [
+        AdminPage(
+            id: 'agenda',
+            label: 'Agenda',
+            builder: (_, admin) => Center(
+                child: TextButton(
+                    key: const Key('agenda-open'),
+                    onPressed: () => admin.open('/app/resources/items/1'),
+                    child: const Text('Open Rings')))),
+      ]);
+      await signIn(tester);
+      await tester.tap(find.byKey(const Key('nav-page:agenda')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('agenda-open')));
+      await tester.pumpAndSettle();
+      // the Items list, with record 1 open
+      expect(find.byKey(const Key('agenda-open')), findsNothing);
+      expect(find.text('Variants (1)'), findsOneWidget);
+    });
+
     testWidgets('narrow screens use a drawer', (tester) async {
       final panel = FakePanel();
       await pumpApp(tester, panel, size: const Size(420, 800));

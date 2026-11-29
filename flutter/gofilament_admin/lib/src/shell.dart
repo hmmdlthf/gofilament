@@ -51,6 +51,13 @@ class _AdminShellState extends State<AdminShell> {
   void initState() {
     super.initState();
     _restoreFromLocation();
+    admin.attachOpener(openUrl);
+  }
+
+  @override
+  void dispose() {
+    admin.attachOpener(null);
+    super.dispose();
   }
 
   void _cycleSidebar() {
