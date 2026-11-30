@@ -458,9 +458,12 @@ func (p *Panel) featureFieldHTML(ctx *Context, pg featurePage, r features.Resolv
 	}
 
 	badges := ""
-	if r.Overridden {
+	switch {
+	case r.Overridden:
 		badges += ` <span class="badge badge-warning" data-overridden>Overridden</span>`
-	} else {
+	case r.Source == features.FromPlan:
+		badges += fmt.Sprintf(` <span class="badge badge-info" data-plan>Plan: %s</span>`, esc(r.Plan))
+	default:
 		badges += ` <span class="badge badge-gray">Default</span>`
 	}
 	if pg.superAdmin && r.ManagedBy == features.SuperAdmin {
@@ -470,15 +473,22 @@ func (p *Panel) featureFieldHTML(ctx *Context, pg featurePage, r features.Resolv
 	if r.Description != "" {
 		helper = fmt.Sprintf(`<p class="form-helper">%s</p>`, esc(r.Description))
 	}
-	if !r.Overridden || r.Type == features.TypeJSON {
-		// Nothing to add.
-	} else {
-		helper += fmt.Sprintf(`<p class="form-helper">Default: %s</p>`, esc(featureText(r.Type, r.Default)))
+	inheritedFromPlan := r.InheritedFrom == features.FromPlan
+	if r.Overridden && r.Type != features.TypeJSON {
+		if inheritedFromPlan {
+			helper += fmt.Sprintf(`<p class="form-helper">Plan %s: %s</p>`, esc(r.Plan), esc(featureText(r.Type, r.Inherited)))
+		} else {
+			helper += fmt.Sprintf(`<p class="form-helper">Default: %s</p>`, esc(featureText(r.Type, r.Default)))
+		}
 	}
 	reset := ""
 	if r.Overridden {
-		reset = fmt.Sprintf(`<button type="submit" class="btn btn-secondary btn-sm" formaction="%s" formnovalidate name="_reset" value="%s">Reset to default</button>`,
-			esc(pg.resetURL), esc(r.Key))
+		label := "Reset to default"
+		if inheritedFromPlan {
+			label = "Reset to plan"
+		}
+		reset = fmt.Sprintf(`<button type="submit" class="btn btn-secondary btn-sm" formaction="%s" formnovalidate name="_reset" value="%s">%s</button>`,
+			esc(pg.resetURL), esc(r.Key), label)
 	}
 	errHTML := ""
 	cls := ""
@@ -585,7 +595,7 @@ func (p *Panel) featureFailure(ctx *Context, api bool, err error) error {
 
 var featureNotices = map[string]string{
 	"saved": "Settings saved.",
-	"reset": "The setting is back to its default.",
+	"reset": "The setting is back to its plan or default value.",
 }
 
 func (p *Panel) mountTenantSettings(r *router.Router) {
@@ -595,7 +605,7 @@ func (p *Panel) mountTenantSettings(r *router.Router) {
 		u := p.TenantURL(ctx, slug) // <panel>/<tenant>/<slug> with TenantPathScoping
 		return featurePage{
 			title:       orDefault(p.tenantSettings.Label, "Tenant settings"),
-			description: "Settings for " + tenantName(ctx) + ". Fields marked Default follow the application default.",
+			description: "Settings for " + tenantName(ctx) + ". Fields marked Default follow the application default, and fields marked Plan follow the tenant's plan.",
 			action:      u, resetURL: u + "/reset",
 		}
 	}

@@ -213,6 +213,9 @@ class _TenantSettingsScreenState extends State<TenantSettingsScreen> {
     final theme = Theme.of(context);
     final key = '${f['key']}';
     final overridden = f['overridden'] == true;
+    final fromPlan = f['source'] == 'plan';
+    final resetToPlan = f['inherited_from'] == 'plan';
+    final plan = '${f['plan'] ?? ''}';
     final description = '${f['description'] ?? ''}';
     return Padding(
       key: Key('tenant-setting-row-$key'),
@@ -228,10 +231,16 @@ class _TenantSettingsScreenState extends State<TenantSettingsScreen> {
             children: [
               Chip(
                 visualDensity: VisualDensity.compact,
-                label: Text(overridden ? tr('Overridden') : tr('Default')),
+                label: Text(overridden
+                    ? tr('Overridden')
+                    : fromPlan
+                        ? '${tr('Plan')}: $plan'
+                        : tr('Default')),
                 backgroundColor: overridden
                     ? theme.colorScheme.tertiaryContainer
-                    : theme.colorScheme.surfaceContainerHighest,
+                    : fromPlan
+                        ? theme.colorScheme.secondaryContainer
+                        : theme.colorScheme.surfaceContainerHighest,
               ),
               if (f['managed_by'] == 'super_admin')
                 Chip(
@@ -242,7 +251,8 @@ class _TenantSettingsScreenState extends State<TenantSettingsScreen> {
                 TextButton.icon(
                   key: Key('tenant-setting-reset-$key'),
                   icon: const Icon(Icons.restart_alt, size: 18),
-                  label: Text(tr('Reset to default')),
+                  label: Text(
+                      resetToPlan ? tr('Reset to plan') : tr('Reset to default')),
                   onPressed: () => _reset(key),
                 ),
             ],

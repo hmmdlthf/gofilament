@@ -206,4 +206,51 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('account-menu-tenant-settings')), findsNothing);
   });
+
+  testWidgets('plan values show their plan, and overrides reset to the plan',
+      (tester) async {
+    tester.view.physicalSize = const Size(1400, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final features = [
+      {
+        ..._feature('branches.max', 'int', 10, label: 'Branches'),
+        'source': 'plan',
+        'plan': 'pro',
+        'inherited_from': 'plan',
+      },
+      {
+        ..._feature('tax.mode', 'enum', 'none',
+            overridden: true,
+            options: ['inclusive', 'exclusive', 'none'],
+            label: 'Tax mode'),
+        'source': 'tenant',
+        'plan': 'pro',
+        'inherited_from': 'plan',
+      },
+    ];
+    final panel = FakePanel()
+      ..tenantSettings = {
+        'enabled': true,
+        'label': 'Workspace settings',
+        'path': '/tenant-settings'
+      };
+    panel.extraRoutes['GET /tenant-settings'] = (_) => {
+          'tenant': 'acme',
+          'groups': [
+            {'name': 'Billing', 'features': features}
+          ]
+        };
+    await tester.pumpWidget(GoFilamentAdmin(api: panel.api()));
+    await tester.pumpAndSettle();
+    await signIn(tester);
+    await tester.tap(find.byKey(const Key('account-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('account-menu-tenant-settings')));
+    await tester.pumpAndSettle();
+    expect(find.text('Plan: pro'), findsOneWidget);
+    expect(find.text('Overridden'), findsOneWidget);
+    expect(find.text('Reset to plan'), findsOneWidget);
+    expect(find.text('Reset to default'), findsNothing);
+  });
 }

@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Plans in tenant settings** (golaravel v1.24.0). With a features manager that has plans (`features.Options{Plans}`):
+  - a value set by the tenant's plan shows a **Plan: <key>** badge;
+  - an override of a plan value shows the plan's value and **Reset to plan**;
+  - the settings API returns `source`, `plan`, `inherited` and `inherited_from`;
+  - the Flutter settings screen shows the same badges, with translations.
+
+### Changed
+- Updated golaravel to v1.24.0, which also brings `pkg/ledger` (double-entry ledger) and `pkg/invoice` (invoices and credit notes) for the SaaS billing work.
+
 ## [v1.53.0] - 2026-11-30
 
 ### Added

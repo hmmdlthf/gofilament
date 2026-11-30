@@ -1,6 +1,6 @@
 # Plan: SaaS Billing, Resellers & Agents (`gofilament-saas`)
 
-Status: **Phase 0 done 2026-11-30**: golaravel v1.23.0 (payments per tenant, sandbox/live key sets, go-live checklist, conformance suite, test data) and gofilament `pkg/payments` (key sections, go-live actions, `Platform()` / `AllTenants()`). Phases 0a and 0b are next.
+Status: **Phase 0 done 2026-11-30**: golaravel v1.23.0 (payments per tenant, sandbox/live key sets, go-live checklist, conformance suite, test data) and gofilament `pkg/payments` (key sections, go-live actions, `Platform()` / `AllTenants()`). **Phase 0a done 2026-11-30**: golaravel v1.24.0 (`pkg/features` plans, `pkg/ledger`, `pkg/invoice`), with plan badges in gofilament's tenant settings. Phase 0b (payouts) is next.
 
 Decisions so far:
 - Ships as a **separate module** (`gofilament-saas`) on top of gofilament, opt-in.

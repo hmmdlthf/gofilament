@@ -1739,7 +1739,7 @@ Tables get the request context from the panel (`Table.WithContext`). A table bui
 | `string` | text input |
 | `json` | JSON textarea |
 
-Each field shows **Overridden** (with the default and **Reset to default**) or **Default**. Saving writes only the values that changed, through `mgr.Set` (strings are parsed and validated). `features.ErrInvalidValue` messages show on their field with status 422. Valid values in the same submission are saved.
+Each field shows **Overridden** (with the inherited value and **Reset to default**), **Default**, or, when the features manager has plans (`features.Options{Plans}`, golaravel v1.24.0), **Plan: pro** for a value the tenant's plan sets. An override of a plan value offers **Reset to plan**. The JSON API returns each feature's `source`, `plan`, `inherited` and `inherited_from`, and the Flutter screen shows the same badges. Saving writes only the values that changed, through `mgr.Set` (strings are parsed and validated). `features.ErrInvalidValue` messages show on their field with status 422. Valid values in the same submission are saved.
 
 Who may use it: `TenantSettingsConfig.CanManage`, else the `tenant-settings.manage` permission when the panel has `Roles`, else every user of the panel. The page needs a tenant the panel resolved and checked (403 without one). With `TenantPathScoping` it is also served at `<panel>/<tenant>/tenant-settings`, and a path tenant the user may not use is refused.
 
