@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v1.53.0] - 2026-11-30
+
 ### Added
 - **Sandbox and live keys on Payment Gateways** (golaravel v1.23.0):
   - each driver has a *sandbox keys* and a *live keys* section, and the sandbox one shows where to get keys, test cards and how to receive webhooks locally;
