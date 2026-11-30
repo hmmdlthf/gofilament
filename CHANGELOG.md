@@ -9,6 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Sandbox and live keys on Payment Gateways** (golaravel v1.23.0):
+  - each driver has a *sandbox keys* and a *live keys* section, and the sandbox one shows where to get keys, test cards and how to receive webhooks locally;
+  - a key in the wrong set is refused;
+  - new gateways start in test mode.
+- **Go-live actions:** *Go-live checklist*, *Switch to live* (refused until the checklist passes), *Skip a check* (records who and why), *Back to sandbox* and *Clear test data*. A **Test** navigation badge shows while any enabled gateway is in test mode.
+- **Payments per tenant.** With a tenant-scoped payment manager:
+  - the payment resources work in the panel's tenant, so each store or reseller sets up its own gateways, with generated keys;
+  - `payments.Platform()` manages the platform's own gateways on a central panel;
+  - `payments.AllTenants()` gives a read-only support view of every tenant, without money actions unless `payments.AllowMoneyActions()`.
+
+### Changed
+- Switching a gateway to live mode now needs golaravel's go-live checklist to pass, and live mode is refused outside production (`APP_ENV`) unless allowed. Gateways already live keep working.
+- The gateway form uses `<driver>__test__<setting>` and `<driver>__live__<setting>` fields. `<driver>__<setting>` is still accepted from API clients.
+
 ## [v1.52.1] - 2026-11-29
 
 ### Fixed

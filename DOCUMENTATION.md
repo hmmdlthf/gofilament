@@ -1639,9 +1639,20 @@ res.Gateways.AuthorizeWithGate()            // narrow access like any resource
 
 - **Payment Gateways**:
   - Pick a driver; the form shows only that driver's settings (`VisibleWhen`).
-  - Choose test or live mode, enable it, and turn on automatic capture if you want it.
+  - **Two key sets:** each driver has a *sandbox keys* section and a *live keys* section.
+    - The sandbox section shows where to get sandbox keys, the provider's test cards and how to receive webhooks while testing (`Driver.Sandbox`).
+    - Fill in the live keys while you test. A key saved in the wrong set (Stripe's `sk_test_` in the live set) is refused.
+  - New gateways start in test mode. Enable it, and turn on automatic capture if you want it.
   - Secret settings are write-only: they're encrypted at rest and never sent back. A blank field keeps the saved value.
   - Each gateway shows its webhook URL and has a **Test connection** action.
+  - **Go-live actions** (on test-mode gateways):
+    - **Go-live checklist** says what's left;
+    - **Switch to live** only works once the checklist passes (see golaravel's *Going live*);
+    - **Skip a check** records who skipped it and why;
+    - **Back to sandbox** returns a live gateway to its sandbox keys;
+    - **Clear test data** deletes the account's test-mode payments, saved cards and subscriptions.
+  - The navigation badge says **Test** while any enabled gateway is in test mode.
+  - API clients may keep sending `<driver>__<setting>` for the set of the mode being saved. Forms use `<driver>__test__<setting>` and `<driver>__live__<setting>`.
 - **Payments**:
   - Lists every payment, with filters for status, gateway and mode, and search by order, email or gateway reference.
   - The record view has a **History** tab with every status change, webhook and refund.
@@ -1657,6 +1668,19 @@ res.Gateways.AuthorizeWithGate()            // narrow access like any resource
 - **Saved Payment Methods**:
   - Cards customers saved through preapproval, shown as "Visa •••• 4242 (12/30)". The gateway token is never shown.
   - Each has a History tab and a **Revoke** action.
+
+### Payments per tenant
+
+With a manager that keeps payments per tenant (`payment.Options{Tenancy: true}`, see golaravel's *Payments per tenant*), the resources work in the scope of the panel they're on:
+
+```go
+payments.Register(shopPanel, mgr)                       // a tenant panel: each store sets up its own gateways
+payments.Register(central, mgr, payments.Platform())    // the platform's own gateways, for its billing
+payments.Register(support, mgr, payments.AllTenants())  // every tenant's, read-only, with a Tenant column
+```
+
+- On a **tenant panel**, gateway keys are generated, and each tenant sees only its own gateways, payments, subscriptions and saved cards.
+- **`AllTenants()`** shows no secrets, can't add or edit gateways, and leaves out refund, capture, void, cancel, retry and revoke. Add `payments.AllowMoneyActions()` to keep those.
 
 ## 17. Per-Tenant Features & Settings (`pkg/features`)
 

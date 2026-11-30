@@ -40,9 +40,15 @@ type Resources struct {
 
 // Register adds the gateway, payment, subscription and saved payment
 // method resources to a panel.
-func Register(p *filament.Panel, m *payment.Manager) Resources {
-	r := Resources{Gateways: GatewaysResource(m), Payments: PaymentsResource(m),
-		Subscriptions: SubscriptionsResource(m), Methods: MethodsResource(m)}
+//
+// With a payment manager that keeps payments per tenant (Options.Tenancy),
+// the resources work in the panel's tenant: on a tenant panel each tenant
+// sets up its own gateways. On a central panel pass Platform() for the
+// platform's own gateways, or AllTenants() for a support view of every
+// tenant's.
+func Register(p *filament.Panel, m *payment.Manager, opts ...Option) Resources {
+	r := Resources{Gateways: GatewaysResource(m, opts...), Payments: PaymentsResource(m, opts...),
+		Subscriptions: SubscriptionsResource(m, opts...), Methods: MethodsResource(m, opts...)}
 	p.Resource(r.Gateways).Resource(r.Payments).Resource(r.Subscriptions).Resource(r.Methods)
 	return r
 }
