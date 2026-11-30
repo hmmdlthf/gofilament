@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v1.55.0] - 2026-11-30
+
 ### Added
 - **Payout screens** (golaravel v1.25). `payments.Register` adds three resources for paying money out through Stripe Connect, PayPal Payouts or manual transfers:
   - **Payout Accounts:** statuses and what the gateway still needs, a per-driver form (bank details are encrypted and masked), a copyable onboarding link, Sync, Disable and Enable.
