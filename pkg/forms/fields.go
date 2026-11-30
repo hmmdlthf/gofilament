@@ -15,6 +15,7 @@ type BaseField struct {
 	placeholder      string
 	helperText       string
 	defaultValue     any
+	defaultFunc      func(ctx context.Context) any
 	required         bool
 	requiredOnCreate bool
 	disabled         bool
@@ -50,6 +51,23 @@ func (f *BaseField) HelperText(h string) *BaseField {
 func (f *BaseField) Default(val any) *BaseField {
 	f.defaultValue = val
 	return f
+}
+
+// DefaultUsing computes the default of a new record's field per request,
+// e.g. the next free code. ctx carries the panel request (filament.FromContext)
+// and, in a relation form, the parent id (filament.RelationParentID). It wins
+// over Default.
+func (f *BaseField) DefaultUsing(fn func(ctx context.Context) any) *BaseField {
+	f.defaultFunc = fn
+	return f
+}
+
+// resolvedDefault returns the field's default for a request.
+func (f *BaseField) resolvedDefault(ctx context.Context) any {
+	if f.defaultFunc != nil {
+		return f.defaultFunc(ctx)
+	}
+	return f.defaultValue
 }
 
 func (f *BaseField) Required(req ...bool) *BaseField {
@@ -212,6 +230,12 @@ func (f *TextInputField) Default(val any) *TextInputField {
 
 func (f *TextInputField) Required(req ...bool) *TextInputField {
 	f.BaseField.Required(req...)
+	return f
+}
+
+// DefaultUsing computes the field's default per request (see BaseField.DefaultUsing).
+func (f *TextInputField) DefaultUsing(fn func(ctx context.Context) any) *TextInputField {
+	f.BaseField.DefaultUsing(fn)
 	return f
 }
 

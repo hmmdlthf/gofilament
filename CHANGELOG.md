@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **Relation header actions.** `rm.HeaderActions(filament.NewRelationAction("generate")...Handle(fn))` adds buttons beside *Add* in a relation tab that run on the parent record (e.g. *Generate barcodes* on a product). Optional confirmation (`RequiresConfirmation`, `ModalHeading`, `ModalDescription`), `Authorize` per parent, and the handler's message is shown. Listed only for users who may edit the parent; runs at `POST …/{id}/relations/{relation}/actions/{action}`.
 - **Edit after create.** `res.EditAfterCreate()`: after *Create* the form stays open as the new record's edit form, with its relation tabs, so related rows (variants, lines) can be added straight away. The resource meta carries `after_create: "edit"`; the create response's `id` is used. Closing still reloads the list.
+- **`DefaultUsing(func(ctx) any)`** on fields (and `TextInput`): a default computed per request, e.g. the next free code, or one that depends on the parent record in a relation form (`filament.RelationParentID(ctx)`).
 - `entdriver.Bind` reports the new record's id on create (`SetCreatedID`), so the create response, the audit log and `EditAfterCreate` have it.
 
 ### Fixed

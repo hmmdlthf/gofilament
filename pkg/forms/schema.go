@@ -130,6 +130,9 @@ func Describe(ctx context.Context, components []Component) []Node {
 		}
 		if n, ok := describe(ctx, c); ok {
 			n.VisibleWhen = conditionOf(c)
+			if bf, ok := c.(basicField); ok && bf.basic().defaultFunc != nil {
+				n.Default = bf.basic().resolvedDefault(ctx)
+			}
 			nodes = append(nodes, n)
 		}
 	}
