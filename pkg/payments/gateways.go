@@ -396,25 +396,20 @@ func GatewaysResource(m *payment.Manager, opts ...Option) *filament.BaseResource
 						forms.Select("check").Label("Check").Required().Options(map[string]string{
 							payment.CheckLiveConnection: "Live keys accepted", payment.CheckWebhook: "Webhook received",
 							payment.CheckSandboxPayment: "Sandbox payment", payment.CheckSandboxRefund: "Sandbox refund",
-							payment.CheckSandboxRecurring: "Sandbox recurring charge", payment.CheckHTTPS: "HTTPS"}),
+							payment.CheckSandboxRecurring: "Sandbox recurring charge", payment.CheckSandboxPayout: "Sandbox payout",
+							payment.CheckHTTPS: "HTTPS"}),
 						forms.Textarea("reason").Label("Why").Required(),
 					)
 				}).
 				Handle(func(ctx context.Context, g *GatewayRow, data map[string]any) error {
-					by := "unknown"
-					if fc := filament.FromContext(ctx); fc != nil && fc.User() != nil {
-						by = fc.User().GetAuthIdentifier()
-						if u, ok := fc.User().(interface{ GetEmail() string }); ok && u.GetEmail() != "" {
-							by = u.GetEmail()
-						}
-					}
+					by := actor(ctx)
 					return trimErr(m.OverrideCheck(o.ctx(ctx), g.ID, strOf(data["check"]), by, strOf(data["reason"])))
 				}).
 				SuccessMessage("Check skipped"),
 			tables.Action[*GatewayRow]("clear_test_data").Label("Clear test data").Icon("heroicon-trash").Color("danger").
 				Visible(inTest).
 				RequiresConfirmation().
-				ModalDescription("Deletes every test-mode payment, saved card and subscription of this account, through any gateway. Live records are kept.").
+				ModalDescription("Deletes every test-mode payment, saved card, subscription and payout of this account, through any gateway. Live records are kept.").
 				Handle(func(ctx context.Context, _ *GatewayRow, _ map[string]any) error {
 					_, err := m.ClearTestData(o.ctx(ctx))
 					return trimErr(err)

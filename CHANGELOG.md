@@ -9,6 +9,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Payout screens** (golaravel v1.25). `payments.Register` adds three resources for paying money out through Stripe Connect, PayPal Payouts or manual transfers:
+  - **Payout Accounts:** statuses and what the gateway still needs, a per-driver form (bank details are encrypted and masked), a copyable onboarding link, Sync, Disable and Enable.
+  - **Payouts:**
+    - send a payout (with an idempotency key, recording the approver);
+    - Mark paid, failed or returned for manual transfers;
+    - Retry, Sync and Cancel;
+    - a history tab, and a badge for failed payouts.
+  - **Payout Batches:** review your app's draft batches, then Approve and send or Cancel.
+  - Every screen works per tenant like the payment screens, and is read-only on an `AllTenants()` support view.
+- The go-live checklist's *Skip a check* offers the new *Sandbox payout* item.
+
+### Fixed
+- **Badge columns in web tables showed the raw value** (`pending_onboarding`) instead of their `Labels` (*Onboarding*). Only the Flutter app used the labels before.
+
+### Changed
+- Updated golaravel to v1.25.2:
+  - payouts;
+  - unsent payouts of a draft batch can't be settled by hand;
+  - finishing payout onboarding from a copied link shows a page instead of a 404.
+
 ## [v1.54.0] - 2026-11-30
 
 ### Added

@@ -1650,7 +1650,7 @@ res.Gateways.AuthorizeWithGate()            // narrow access like any resource
     - **Switch to live** only works once the checklist passes (see golaravel's *Going live*);
     - **Skip a check** records who skipped it and why;
     - **Back to sandbox** returns a live gateway to its sandbox keys;
-    - **Clear test data** deletes the account's test-mode payments, saved cards and subscriptions.
+    - **Clear test data** deletes the account's test-mode payments, saved cards, subscriptions and payouts.
   - The navigation badge says **Test** while any enabled gateway is in test mode.
   - API clients may keep sending `<driver>__<setting>` for the set of the mode being saved. Forms use `<driver>__test__<setting>` and `<driver>__live__<setting>`.
 - **Payments**:
@@ -1668,6 +1668,34 @@ res.Gateways.AuthorizeWithGate()            // narrow access like any resource
 - **Saved Payment Methods**:
   - Cards customers saved through preapproval, shown as "Visa •••• 4242 (12/30)". The gateway token is never shown.
   - Each has a History tab and a **Revoke** action.
+
+### Payouts
+
+Money **out**, through golaravel's payouts (golaravel v1.25, see its `docs/payouts.md`): Stripe Connect, PayPal Payouts, or **Manual transfer** (staff transfer the money and mark it paid). A Stripe or PayPal gateway pays out with the keys it already has; for manual transfers add a gateway with the *Manual transfer* driver.
+
+- **Payout Accounts**:
+  - **Recipients:** each recipient's account at a gateway, with its status (*Onboarding*, *Verifying*, *Active*, *Restricted*, *Disabled*) and what the gateway still needs.
+  - **Bank details:** a manual account's bank details are encrypted, and the account number and IBAN are shown masked.
+  - **New Payout Account:** *Pay out by* shows that driver's own fields. Stripe and PayPal accounts are usually opened by your app when a partner signs up.
+  - **Onboarding link:** opens the gateway's hosted onboarding (Stripe). Copy it and send it to the recipient. Each visit makes a fresh link, and when they finish they see a short "you're all set" page.
+  - **Row actions:** **Sync with gateway**, and **Disable** (with a reason, recorded with your name) or **Enable**.
+  - **Navigation badge:** counts restricted accounts.
+- **Payouts**:
+  - **New Payout:** sends money to an active account. An optional idempotency key refuses a second payout for the same thing.
+  - **Approver:** your name is recorded as the approver.
+  - **Row actions:**
+    - **Mark paid** (with the bank reference), **Mark failed** and **Mark returned**, for manual transfers;
+    - **Retry** for failed payouts and payouts whose send didn't get through;
+    - **Sync with gateway** and **Cancel**.
+  - **Draft batches:** payouts waiting in an unapproved batch can't be settled by hand.
+  - **History tab:** every change, with who made it.
+  - **Navigation badge:** counts failed payouts.
+- **Payout Batches**:
+  - **Review:** batches your app prepares (`mgr.CreatePayoutBatch`, e.g. a monthly commission run), with counts and totals per currency.
+  - **Approve and send:** records you as the approver and sends every payout (one call on PayPal). **Cancel** drops a draft.
+  - **Navigation badge:** counts drafts waiting for approval.
+
+On an `AllTenants()` support view the payout screens are read-only: no new accounts or payouts, and no money actions unless `AllowMoneyActions()`.
 
 ### Payments per tenant
 
