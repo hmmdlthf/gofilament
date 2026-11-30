@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v1.57.0] - 2026-11-30
+
 ### Changed
 - **Updated golaravel to v1.26.1, which applies migrations without the `atlas` binary.**
   - `artisan migrate` and `artisan migrate:status` run natively on PostgreSQL and SQLite, and `artisan migrate:baseline <version>` is new.
