@@ -54,6 +54,8 @@ type BaseRelationManager[T any] struct {
 
 	acceptUnvalidated bool
 
+	headerActions []*RelationAction
+
 	// uploadScope names the relation form's temporary upload area; the
 	// resource sets it in Relations.
 	uploadScope string

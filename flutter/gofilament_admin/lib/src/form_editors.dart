@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'i18n.dart';
 
@@ -15,7 +16,12 @@ class RepeaterEditor extends StatefulWidget {
     required this.enabled,
     required this.onChanged,
     this.fileEditor,
+    this.errors = const {},
   });
+
+  /// Server errors of this repeater: `''` for the repeater itself and
+  /// `row.field` for a field of a row (row counted from 0, e.g. `0.sku`).
+  final Map<String, String> errors;
 
   final Map<String, dynamic> node;
   final List<Map<String, dynamic>> items;
@@ -38,6 +44,19 @@ class _RepeaterEditorState extends State<RepeaterEditor> {
   // Stable keys so text fields keep their state when items move.
   late final List<int> _ids = List.generate(_items.length, (i) => i);
   late int _nextId = _items.length;
+
+  // the server's errors, dropped one by one as the fields are edited
+  late Map<String, String> _errors = Map.of(widget.errors);
+
+  @override
+  void didUpdateWidget(RepeaterEditor old) {
+    super.didUpdateWidget(old);
+    if (!mapEquals(old.errors, widget.errors)) {
+      _errors = Map.of(widget.errors);
+    }
+  }
+
+  bool _rowHasError(int i) => _errors.keys.any((k) => k.startsWith('$i.'));
 
   String get _name => '${widget.node['name']}';
 
@@ -80,6 +99,7 @@ class _RepeaterEditorState extends State<RepeaterEditor> {
 
   void _remove(int i) {
     setState(() {
+      _errors = {}; // row numbers change
       _items = [..._items]..removeAt(i);
       _ids.removeAt(i);
     });
@@ -90,6 +110,7 @@ class _RepeaterEditorState extends State<RepeaterEditor> {
     final j = i + delta;
     if (j < 0 || j >= _items.length) return;
     setState(() {
+      _errors = {}; // row numbers change
       final items = [..._items];
       final it = items.removeAt(i);
       items.insert(j, it);
@@ -102,6 +123,9 @@ class _RepeaterEditorState extends State<RepeaterEditor> {
 
   void _set(int i, String field, dynamic value) {
     _items[i][field] = value;
+    if (_errors.remove('$i.$field') != null || _errors.remove('') != null) {
+      setState(() {});
+    }
     _emit();
   }
 
@@ -110,6 +134,8 @@ class _RepeaterEditorState extends State<RepeaterEditor> {
     final theme = Theme.of(context);
     final label = '${widget.node['label'] ?? humanize(_name)}';
     final required = widget.node['required'] == true;
+    // MinItems(1+) makes the list required too: mark it
+    final marked = required || _min > 0;
     return FormField<List<Map<String, dynamic>>>(
       key: Key('field-$_name'),
       validator: (_) {
@@ -121,8 +147,9 @@ class _RepeaterEditorState extends State<RepeaterEditor> {
       },
       builder: (state) => InputDecorator(
         decoration: InputDecoration(
-            labelText: required ? '$label *' : label,
-            errorText: state.errorText,
+            labelText: marked ? '$label *' : label,
+            errorText: state.errorText ?? _errors[''],
+            errorMaxLines: 3,
             enabled: widget.enabled),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -133,7 +160,10 @@ class _RepeaterEditorState extends State<RepeaterEditor> {
                 margin: const EdgeInsets.only(bottom: 10),
                 padding: const EdgeInsets.fromLTRB(12, 4, 4, 12),
                 decoration: BoxDecoration(
-                  border: Border.all(color: theme.dividerColor),
+                  border: Border.all(
+                      color: _rowHasError(i)
+                          ? theme.colorScheme.error
+                          : theme.dividerColor),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Column(children: [
@@ -176,6 +206,7 @@ class _RepeaterEditorState extends State<RepeaterEditor> {
                               key: Key('$_name.$i.${f['name']}'),
                               field: f,
                               value: _items[i]['${f['name']}'],
+                              errorText: _errors['$i.${f['name']}'],
                               enabled: widget.enabled && f['disabled'] != true,
                               onChanged: (v) => _set(i, '${f['name']}', v),
                             ),
@@ -210,7 +241,11 @@ class _ItemField extends StatelessWidget {
     required this.value,
     required this.enabled,
     required this.onChanged,
+    this.errorText,
   });
+
+  /// The server's error for this field of the row.
+  final String? errorText;
 
   final Map<String, dynamic> field;
   final dynamic value;
@@ -224,14 +259,21 @@ class _ItemField extends StatelessWidget {
     final label = '${field['label'] ?? humanize(name)}';
     final required = field['required'] == true;
     final decoration = InputDecoration(
-        labelText: required ? '$label *' : label, enabled: enabled);
+        labelText: required ? '$label *' : label,
+        enabled: enabled,
+        errorText: errorText,
+        errorMaxLines: 3);
 
     switch (type) {
       case 'toggle':
         return SwitchListTile(
           value: value == true,
           onChanged: enabled ? onChanged : null,
-          title: Text(label),
+          title: Text(required ? '$label *' : label),
+          subtitle: errorText == null
+              ? null
+              : Text(errorText!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error)),
           contentPadding: EdgeInsets.zero,
           dense: true,
         );

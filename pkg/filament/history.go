@@ -44,14 +44,14 @@ const ctxCreatedID = "filament_created_id"
 // SetCreatedID lets an OnCreate handler report the new record's id, so the
 // audit log can attach the "created" entry to the record.
 func SetCreatedID(ctx *Context, id string) {
-	if ctx != nil {
+	if ctx != nil && ctx.Context != nil {
 		ctx.Set(ctxCreatedID, id)
 	}
 }
 
 // CreatedID returns the id reported with SetCreatedID ("" when none).
 func CreatedID(ctx *Context) string {
-	if ctx == nil {
+	if ctx == nil || ctx.Context == nil {
 		return ""
 	}
 	if v, ok := ctx.Get(ctxCreatedID); ok {

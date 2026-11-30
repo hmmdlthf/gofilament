@@ -1871,9 +1871,16 @@ func (p *Panel) registerResourceAPI(res ResourceInterface, apiPrefix string, r *
 			return p.apiErrorStatus(c, err, http.StatusNotFound)
 		}
 
+		// header actions change the parent: only for users who may edit it
+		canEditParent := p.authorizeRelation(ctx, res, c.Param("id"), true) == nil
 		var relationsMeta []map[string]any
 		for _, rel := range res.GetRelations() {
-			relationsMeta = append(relationsMeta, rel.GetAPISchema())
+			meta := rel.GetAPISchema()
+			// header actions depend on the user and the parent record
+			if ha, ok := rel.(relationHeaderActions); ok && canEditParent {
+				meta["header_actions"] = ha.HeaderActionsFor(ctx, c.Param("id"))
+			}
+			relationsMeta = append(relationsMeta, meta)
 		}
 		return c.JSON(http.StatusOK, map[string]any{
 			"resource":  slug,
@@ -2007,6 +2014,27 @@ func (p *Panel) registerResourceAPI(res ResourceInterface, apiPrefix string, r *
 		}
 		r.DELETE(relPath+"/:child_id", deleteRelHandler)
 		r.POST(relPath+"/:child_id/delete", deleteRelHandler)
+
+		// POST /admin/api/resources/:slug/:id/relations/:rel/actions/:action
+		// runs a header action on the parent record.
+		if ha, ok := relManager.(relationHeaderActions); ok {
+			r.POST(relPath+"/actions/:action", func(c *gcontext.Context) error {
+				p.setCorsHeaders(c)
+				ctx, err := p.AuthorizeAccess(c)
+				if err != nil {
+					return err
+				}
+				parentID := c.Param("id")
+				if err := p.authorizeRelation(ctx, res, parentID, true); err != nil {
+					return p.apiErrorStatus(c, err, http.StatusNotFound)
+				}
+				message, err := ha.InvokeHeaderAction(ctx, parentID, c.Param("action"))
+				if err != nil {
+					return p.apiErrorStatus(c, err, p.actionStatus(err))
+				}
+				return c.JSON(http.StatusOK, map[string]any{"success": true, "message": message})
+			})
+		}
 	}
 }
 

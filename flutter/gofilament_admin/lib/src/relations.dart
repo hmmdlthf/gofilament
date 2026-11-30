@@ -295,6 +295,59 @@ class _RelationTableState extends State<_RelationTable> {
     }
   }
 
+  /// Header actions of the relation (RelationAction on the server): run on
+  /// the parent record, e.g. "Generate barcodes".
+  List<Map<String, dynamic>> get _headerActions {
+    if (widget.readOnly) return const [];
+    final list = widget.relation['header_actions'];
+    return list is List
+        ? list
+            .whereType<Map>()
+            .map((m) => Map<String, dynamic>.from(m))
+            .toList()
+        : const [];
+  }
+
+  String? _running;
+
+  Future<void> _runHeaderAction(Map<String, dynamic> a) async {
+    final name = '${a['name']}';
+    final label = '${a['label'] ?? humanize(name)}';
+    if (a['requires_confirmation'] == true) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('${a['modal_heading'] ?? '$label?'}'),
+          content: a['modal_description'] == null
+              ? null
+              : Text('${a['modal_description']}'),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(tr('Cancel'))),
+            FilledButton(
+              key: Key('rel-$_name-confirm-$name'),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(label),
+            ),
+          ],
+        ),
+      );
+      if (ok != true) return;
+    }
+    setState(() => _running = name);
+    try {
+      final message =
+          await api.relationAction(widget.slug, widget.parentId, _name, name);
+      _notice(message);
+      await _load();
+    } on ApiException catch (e) {
+      _notice(e.message, error: true);
+    } finally {
+      if (mounted) setState(() => _running = null);
+    }
+  }
+
   Future<void> _delete(Map<String, dynamic> row) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -519,6 +572,25 @@ class _RelationTableState extends State<_RelationTable> {
                   style: theme.textTheme.titleSmall
                       ?.copyWith(fontWeight: FontWeight.w700)),
             ),
+            for (final a in _headerActions)
+              TextButton.icon(
+                key: Key('rel-$_name-header-${a['name']}'),
+                onPressed: _running == null ? () => _runHeaderAction(a) : null,
+                style: a['color'] == 'danger'
+                    ? TextButton.styleFrom(
+                        foregroundColor: theme.colorScheme.error)
+                    : null,
+                icon: _running == a['name']
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2))
+                    : Icon(
+                        adminIcon(a['icon'] as String?,
+                            fallback: Icons.bolt_outlined),
+                        size: 18),
+                label: Text('${a['label'] ?? humanize('${a['name']}')}'),
+              ),
             if (_can('create'))
               TextButton.icon(
                 key: Key('rel-$_name-add'),
