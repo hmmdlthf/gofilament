@@ -482,8 +482,12 @@ class AdminApi {
     return FieldOption.listFrom(data['options']);
   }
 
-  Future<void> create(String slug, Map<String, dynamic> data) =>
-      _send('POST', '/resources/$slug', data);
+  /// Creates a record; returns its id when the server reports it.
+  Future<String?> create(String slug, Map<String, dynamic> data) async {
+    final out = await _send('POST', '/resources/$slug', data);
+    final id = out is Map ? out['id'] : null;
+    return id == null || '$id'.isEmpty ? null : '$id';
+  }
 
   Future<void> update(String slug, String id, Map<String, dynamic> data) =>
       _send('PUT', '/resources/$slug/$id', data);
@@ -874,6 +878,15 @@ class AdminApi {
   Future<void> relationUpdate(String slug, String id, String relation,
           String childId, Map<String, dynamic> data) =>
       _send('PUT', '/resources/$slug/$id/relations/$relation/$childId', data);
+
+  /// Runs header action [action] of [relation] on record [id]; returns the
+  /// message to show.
+  Future<String> relationAction(
+      String slug, String id, String relation, String action) async {
+    final out = _map(await _send('POST',
+        '/resources/$slug/$id/relations/$relation/actions/$action', {}));
+    return '${out['message'] ?? 'Done'}';
+  }
 
   Future<void> relationDelete(
           String slug, String id, String relation, String childId) =>

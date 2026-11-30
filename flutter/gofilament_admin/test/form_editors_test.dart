@@ -81,6 +81,62 @@ Future<void> tapVisible(WidgetTester tester, Finder f) async {
 }
 
 void main() {
+  testWidgets('server field errors are shown on the fields and repeater rows',
+      (tester) async {
+    final panel = await openCreate(tester);
+    await tester.enterText(find.byKey(const Key('field-code')), 'BOX');
+    await tester.enterText(find.byKey(const Key('field-name')), 'Box');
+    await tester.enterText(find.byKey(const Key('field-ship_to')), 'Kandy');
+    expect(find.text('Lines *'), findsOneWidget); // min_items marks it
+    await tapVisible(tester, find.byKey(const Key('step-1')));
+    await tapVisible(tester, find.byKey(const Key('lines-add')));
+    final sku = find.descendant(
+        of: find.byKey(const Key('lines.0.sku')),
+        matching: find.byType(EditableText));
+    await tester.enterText(sku, 'NOPE');
+
+    panel.rejectNextSaveWith = {
+      'code': 'The code is already used.',
+      'lines.0.sku': 'Unknown SKU.',
+    };
+    await tapVisible(tester, find.byKey(const Key('form-save')));
+    expect(panel.items.length, 3);
+    expect(find.text('Please correct the 2 fields marked in red.'),
+        findsOneWidget);
+    expect(find.text('• Code: The code is already used.'), findsOneWidget);
+    expect(find.text('• Lines, row 1: SKU: Unknown SKU.'), findsOneWidget);
+    // on the fields themselves
+    expect(
+        find.descendant(
+            of: find.byKey(const Key('field-code')),
+            matching: find.text('The code is already used.')),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(const Key('lines.0.sku')),
+            matching: find.text('Unknown SKU.')),
+        findsOneWidget);
+
+    // editing a field clears its error
+    await tester.enterText(find.byKey(const Key('field-code')), 'BOX-2');
+    await tester.pump();
+    expect(
+        find.descendant(
+            of: find.byKey(const Key('field-code')),
+            matching: find.text('The code is already used.')),
+        findsNothing);
+    await tester.enterText(sku, 'A-1');
+    await tester.pump();
+    expect(
+        find.descendant(
+            of: find.byKey(const Key('lines.0.sku')),
+            matching: find.text('Unknown SKU.')),
+        findsNothing);
+
+    await tapVisible(tester, find.byKey(const Key('form-save')));
+    expect(panel.items.length, 4);
+  });
+
   testWidgets('tabs, repeater and key-value fields are edited and saved',
       (tester) async {
     final panel = await openCreate(tester);

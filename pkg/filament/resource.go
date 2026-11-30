@@ -94,6 +94,7 @@ type CellUpdateHandlerFunc func(ctx *Context, id, column string, value any) erro
 
 // BaseResource implements ResourceInterface with generic Ent/model type T.
 type BaseResource[T any] struct {
+	afterCreate               string
 	summariesUsing            func(ctx *Context, search string, filters map[string]string) (tables.Summaries, error)
 	facetCounts               FacetCountsFunc
 	versionOf                 func(record T) string
@@ -311,6 +312,18 @@ func (r *BaseResource[T]) GetMobilePaginationPosition() PaginationPosition {
 		return PaginationPositionTop
 	}
 	return r.mobilePaginationPosition
+}
+
+// EditAfterCreate keeps the form open after a record is created: it turns
+// into the new record's edit form, with its relation managers, so related
+// rows (variants, lines, contacts) can be added straight away. The create
+// handler must report the new id (SetCreatedID; entdriver.Bind does).
+func (r *BaseResource[T]) EditAfterCreate(enabled ...bool) *BaseResource[T] {
+	r.afterCreate = ""
+	if len(enabled) == 0 || enabled[0] {
+		r.afterCreate = "edit"
+	}
+	return r
 }
 
 func (r *BaseResource[T]) GloballySearchable(enabled ...bool) *BaseResource[T] {

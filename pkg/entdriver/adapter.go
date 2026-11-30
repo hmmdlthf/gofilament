@@ -130,8 +130,15 @@ func Bind[T any](res *filament.BaseResource[T], cfg Config[T]) *filament.BaseRes
 			return err
 		}
 
-		_, err := ExecuteSave(ctx.GoContext(), builder)
-		return err
+		saved, err := ExecuteSave(ctx.GoContext(), builder)
+		if err != nil {
+			return err
+		}
+		// report the new id (create response, audit log, EditAfterCreate)
+		if id := entityID(saved); id != "" {
+			filament.SetCreatedID(ctx, id)
+		}
+		return nil
 	})
 
 	// 5. OnUpdate Handler
@@ -172,4 +179,23 @@ func Bind[T any](res *filament.BaseResource[T], cfg Config[T]) *filament.BaseRes
 	})
 
 	return res
+}
+
+// entityID returns the ID field of a saved ent entity ("" when it has none).
+func entityID(entity any) string {
+	v := reflect.ValueOf(entity)
+	for v.IsValid() && (v.Kind() == reflect.Pointer || v.Kind() == reflect.Interface) {
+		if v.IsNil() {
+			return ""
+		}
+		v = v.Elem()
+	}
+	if !v.IsValid() || v.Kind() != reflect.Struct {
+		return ""
+	}
+	f := v.FieldByName("ID")
+	if !f.IsValid() || f.IsZero() {
+		return ""
+	}
+	return fmt.Sprint(f.Interface())
 }
