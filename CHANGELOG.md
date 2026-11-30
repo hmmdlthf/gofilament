@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Updated golaravel to v1.26.1, which applies migrations without the `atlas` binary.**
+  - `artisan migrate` and `artisan migrate:status` run natively on PostgreSQL and SQLite, and `artisan migrate:baseline <version>` is new.
+  - Apps can call `database.Migrate`, `database.MigrationStatus` and `database.Baseline` from their own binaries with embedded migrations.
+  - The runner is built on Atlas's own `migrate.Executor` and keeps history in Atlas's revision table, so it agrees with `atlas migrate apply`.
+  - See *Migrations* in golaravel's `docs/migrations-and-seeding.md`.
+
 ## [v1.56.1] - 2026-11-30
 
 ### Fixed
