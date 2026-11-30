@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Full-width dashboard widgets were squeezed into one column in the web panel.** `filament.css` had no `md:col-span-3` rule. A new test checks that every responsive grid class the Go code emits has a CSS rule.
+
 ## [v1.56.0] - 2026-11-30
 
 ### Added
