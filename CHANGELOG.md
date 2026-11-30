@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v1.54.0] - 2026-11-30
+
 ### Added
 - **Plans in tenant settings** (golaravel v1.24.0). With a features manager that has plans (`features.Options{Plans}`):
   - a value set by the tenant's plan shows a **Plan: <key>** badge;
