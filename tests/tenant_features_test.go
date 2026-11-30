@@ -353,7 +353,7 @@ func TestTenantSettingsReset(t *testing.T) {
 	if over, _ := f.taxMode.Overridden(acme); over {
 		t.Fatal("still overridden")
 	}
-	if !strings.Contains(w.do("GET", rec.Header().Get("Location"), nil).Body.String(), "back to its default") {
+	if !strings.Contains(w.do("GET", rec.Header().Get("Location"), nil).Body.String(), "back to its plan or default") {
 		t.Error("no reset notice")
 	}
 
@@ -932,4 +932,56 @@ func schemaOfCentral(t *testing.T, app http.Handler) map[string]any {
 		t.Fatalf("schema: %d %v", rec.Code, err)
 	}
 	return out
+}
+
+func TestTenantSettingsShowPlanValues(t *testing.T) {
+	var f *appFeatures
+	plans := features.PlansFunc(func(_ context.Context, tenant string) (string, map[string]any, error) {
+		if tenant == "acme" {
+			return "pro", map[string]any{"branches.max": 10, "tax.mode": "exclusive"}, nil
+		}
+		return "", nil, nil
+	})
+	f = newAppFeatures(t, features.NewInMemory(features.Options{Plans: plans}))
+	app, _ := newFeaturePanel(t, f)
+	acme := features.ForTenant(context.Background(), "acme")
+	if err := f.taxMode.Set(acme, "none"); err != nil {
+		t.Fatal(err)
+	}
+	w := tenantClient(t, app, "acme")
+	body := w.do("GET", "/admin/tenant-settings", nil).Body.String()
+	branches := fieldHTML(t, body, "branches.max")
+	if !strings.Contains(branches, "Plan: pro") || !strings.Contains(branches, `value="10"`) || strings.Contains(branches, "Reset") {
+		t.Errorf("plan value: %s", branches)
+	}
+	tax := fieldHTML(t, body, "tax.mode")
+	if !strings.Contains(tax, "Overridden") || !strings.Contains(tax, "Reset to plan") || !strings.Contains(tax, "Plan pro: exclusive") {
+		t.Errorf("override of a plan value: %s", tax)
+	}
+	if footer := fieldHTML(t, body, "invoice.footer"); !strings.Contains(footer, "Default") {
+		t.Errorf("default: %s", footer)
+	}
+
+	// saving the page unchanged keeps plan values un-overridden
+	token := w.csrfFrom(body)
+	rec := w.do("POST", "/admin/tenant-settings", url.Values{"_token": {token}, "branches.max": {"10"}, "tax.mode": {"none"},
+		"invoice.footer": {""}, "ui.theme": {`{"color":"blue"}`}})
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("save: %d %s", rec.Code, rec.Body.String())
+	}
+	if src, _ := f.maxBranches.Source(acme); src != features.FromPlan {
+		t.Fatalf("saving unchanged overrode the plan: %s", src)
+	}
+
+	// reset goes back to the plan
+	rec = w.do("POST", "/admin/tenant-settings/reset", url.Values{"_token": {token}, "_reset": {"tax.mode"}})
+	if rec.Code != http.StatusSeeOther || f.taxMode.Value(acme) != "exclusive" {
+		t.Fatalf("reset to plan: %d %s", rec.Code, f.taxMode.Value(acme))
+	}
+
+	// the API reports where each value comes from
+	rec = apiCall(t, app, "GET", "/admin/api/tenant-settings", "acme", nil)
+	if !strings.Contains(rec.Body.String(), `"source":"plan"`) || !strings.Contains(rec.Body.String(), `"plan":"pro"`) {
+		t.Errorf("api: %s", rec.Body.String())
+	}
 }
