@@ -515,7 +515,11 @@ func (c *BadgeColumnDef[T]) RenderCell(record T, rawValue any) string {
 	if col, ok := c.colors[val]; ok {
 		colorName = col
 	}
-	return fmt.Sprintf(`<span class="badge badge-%s">%s</span>`, colorName, html.EscapeString(val))
+	text := val
+	if l, ok := c.labels[val]; ok && l != "" {
+		text = l
+	}
+	return fmt.Sprintf(`<span class="badge badge-%s">%s</span>`, colorName, html.EscapeString(text))
 }
 
 // ----------------------------------------------------

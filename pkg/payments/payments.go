@@ -16,6 +16,10 @@
 //   - "Saved Payment Methods": cards customers saved for later charges,
 //     with Revoke.
 //
+//   - "Payout Accounts", "Payouts" and "Payout Batches": money out through
+//     Stripe Connect, PayPal Payouts or manual transfers, with onboarding
+//     links, Mark paid / Retry / Cancel / Sync, and batch approval.
+//
 //     payments.Register(panel, mgr)
 //
 // The resources are returned too, so access can be narrowed like any other
@@ -30,16 +34,20 @@ import (
 // Group is the navigation group both resources go in.
 var Group = "Payments"
 
-// Resources are the two payment resources.
+// Resources are the payment and payout resources.
 type Resources struct {
 	Gateways      *filament.BaseResource[*GatewayRow]
 	Payments      *filament.BaseResource[*PaymentRow]
 	Subscriptions *filament.BaseResource[*SubscriptionRow]
 	Methods       *filament.BaseResource[*MethodRow]
+	// Payouts
+	PayoutAccounts *filament.BaseResource[*PayoutAccountRow]
+	Payouts        *filament.BaseResource[*PayoutRow]
+	PayoutBatches  *filament.BaseResource[*PayoutBatchRow]
 }
 
-// Register adds the gateway, payment, subscription and saved payment
-// method resources to a panel.
+// Register adds the gateway, payment, subscription, saved payment method
+// and payout resources to a panel.
 //
 // With a payment manager that keeps payments per tenant (Options.Tenancy),
 // the resources work in the panel's tenant: on a tenant panel each tenant
@@ -48,7 +56,10 @@ type Resources struct {
 // tenant's.
 func Register(p *filament.Panel, m *payment.Manager, opts ...Option) Resources {
 	r := Resources{Gateways: GatewaysResource(m, opts...), Payments: PaymentsResource(m, opts...),
-		Subscriptions: SubscriptionsResource(m, opts...), Methods: MethodsResource(m, opts...)}
-	p.Resource(r.Gateways).Resource(r.Payments).Resource(r.Subscriptions).Resource(r.Methods)
+		Subscriptions: SubscriptionsResource(m, opts...), Methods: MethodsResource(m, opts...),
+		PayoutAccounts: PayoutAccountsResource(m, opts...), Payouts: PayoutsResource(m, opts...),
+		PayoutBatches: PayoutBatchesResource(m, opts...)}
+	p.Resource(r.Gateways).Resource(r.Payments).Resource(r.Subscriptions).Resource(r.Methods).
+		Resource(r.PayoutAccounts).Resource(r.Payouts).Resource(r.PayoutBatches)
 	return r
 }
