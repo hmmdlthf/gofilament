@@ -75,9 +75,24 @@ func newRelationApp(t *testing.T, canEditParent bool) (*golaravel.Engine, *[]*re
 	})
 	rm.OnUpdate(func(ctx *filament.Context, parentID, childID string, data map[string]any) error { return nil })
 	rm.OnDelete(func(ctx *filament.Context, parentID, childID string) error { return nil })
+	rm.HeaderActions(
+		// adds a row to the parent; refused for parent 8
+		filament.NewRelationAction("generate-skus").Icon("sparkles").RequiresConfirmation().
+			ModalDescription("Adds the missing SKUs.").
+			Authorize(func(ctx *filament.Context, parentID string) bool { return parentID != "8" }).
+			Handle(func(ctx *filament.Context, parentID string) (string, error) {
+				if filament.RelationParentID(ctx.GoContext()) != parentID {
+					return "", fmt.Errorf("parent id not in the context")
+				}
+				children = append(children, &relChild{ID: len(children) + 1, ParentID: 7, SKU: "GEN"})
+				return "1 SKU added", nil
+			}),
+		filament.NewRelationAction("noop").SuccessMessage("Nothing to do").
+			Handle(func(ctx *filament.Context, parentID string) (string, error) { return "", nil }),
+	)
 
 	res := filament.NewResource[*relParent]("parents")
-	res.ModelName("Parent").PluralModelName("Parents")
+	res.ModelName("Parent").PluralModelName("Parents").EditAfterCreate()
 	res.Form(func(f *forms.Form) *forms.Form { return f.Schema(forms.TextInput("name")) })
 	res.Table(func(tb *tables.Table[*relParent]) *tables.Table[*relParent] {
 		return tb.Columns(tables.TextColumn[*relParent]("name"))
@@ -280,5 +295,82 @@ func TestReadOnlyRelationRefusesWrites(t *testing.T) {
 		if code != http.StatusMethodNotAllowed || out["success"] == true {
 			t.Errorf("%s %s on a read-only relation: %d %v", c.method, c.path, code, out)
 		}
+	}
+}
+
+// Header actions are described per parent and user, run on the parent with
+// edit rights, and report their message.
+func TestRelationHeaderActions(t *testing.T) {
+	app, children := newRelationApp(t, true)
+	const base = "/admin/api/resources/parents/7/relations"
+
+	code, meta := relDo(t, app, "GET", base, "good", nil)
+	if code != 200 {
+		t.Fatalf("relations meta: %d %v", code, meta)
+	}
+	actions := meta["relations"].([]any)[0].(map[string]any)["header_actions"].([]any)
+	if len(actions) != 2 {
+		t.Fatalf("want 2 header actions, got %v", actions)
+	}
+	gen := actions[0].(map[string]any)
+	if gen["name"] != "generate-skus" || gen["label"] != "Generate skus" || gen["icon"] != "sparkles" ||
+		gen["requires_confirmation"] != true || gen["modal_description"] != "Adds the missing SKUs." {
+		t.Fatalf("unexpected action: %v", gen)
+	}
+
+	before := len(*children)
+	code, out := relDo(t, app, "POST", base+"/variants/actions/generate-skus", "good", nil)
+	if code != 200 || out["message"] != "1 SKU added" {
+		t.Fatalf("run: %d %v", code, out)
+	}
+	if len(*children) != before+1 {
+		t.Fatal("the action did not run")
+	}
+	if _, out := relDo(t, app, "POST", base+"/variants/actions/noop", "good", nil); out["message"] != "Nothing to do" {
+		t.Fatalf("success message fallback: %v", out)
+	}
+	// unknown action
+	if code, _ := relDo(t, app, "POST", base+"/variants/actions/nope", "good", nil); code != 422 {
+		t.Fatalf("unknown action should be 422, got %d", code)
+	}
+	// not authorized for parent 8: not listed, not runnable
+	_, meta8 := relDo(t, app, "GET", "/admin/api/resources/parents/8/relations", "good", nil)
+	if a := meta8["relations"].([]any)[0].(map[string]any)["header_actions"].([]any); len(a) != 1 {
+		t.Fatalf("parent 8 should only see noop, got %v", a)
+	}
+	if code, _ := relDo(t, app, "POST", "/admin/api/resources/parents/8/relations/variants/actions/generate-skus", "good", nil); code != 422 {
+		t.Fatalf("unauthorized action should be 422, got %d", code)
+	}
+	// row updates under the same path still work
+	if code, _ := relDo(t, app, "POST", base+"/variants/1", "good", map[string]any{"sku": "A-2"}); code != 200 {
+		t.Fatalf("row update via POST: %d", code)
+	}
+}
+
+func TestRelationHeaderActionNeedsParentEditRights(t *testing.T) {
+	app, children := newRelationApp(t, false)
+	_, meta := relDo(t, app, "GET", "/admin/api/resources/parents/7/relations", "good", nil)
+	if a, ok := meta["relations"].([]any)[0].(map[string]any)["header_actions"]; ok {
+		t.Fatalf("header actions shown without edit rights: %v", a)
+	}
+	before := len(*children)
+	if code, _ := relDo(t, app, "POST", "/admin/api/resources/parents/7/relations/variants/actions/generate-skus", "good", nil); code != 403 {
+		t.Fatalf("without edit rights should be 403, got %d", code)
+	}
+	if len(*children) != before {
+		t.Fatal("ran without permission")
+	}
+}
+
+// EditAfterCreate is announced in the resource meta of the client schema.
+func TestEditAfterCreateMeta(t *testing.T) {
+	app, _ := newRelationApp(t, true)
+	code, schema := relDo(t, app, "GET", "/admin/api/schema", "good", nil)
+	if code != 200 {
+		t.Fatalf("schema: %d", code)
+	}
+	meta := schema["resource_meta"].(map[string]any)["parents"].(map[string]any)
+	if meta["after_create"] != "edit" {
+		t.Fatalf("after_create missing: %v", meta)
 	}
 }

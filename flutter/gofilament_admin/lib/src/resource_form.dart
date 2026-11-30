@@ -142,13 +142,25 @@ class _ResourceFormState extends State<ResourceForm> {
   String? _loadError;
   String? _saveError;
 
+  /// Errors the server reported per field (422 `errors`), keyed by field
+  /// name, or `<repeater>.<row>.<field>` inside repeater rows. Shown on the
+  /// fields themselves and cleared as a field is edited.
+  Map<String, String> _fieldErrors = const {};
+
   /// The version the form was loaded with (see FormPayload.version), and
   /// whether the last save hit a newer change.
   String? _version;
   bool _conflict = false;
   bool _saving = false;
 
-  bool get _isEdit => widget.id != null;
+  /// Set when this form created a record and turned into its edit form
+  /// (the resource's after_create is "edit").
+  String? _createdId;
+
+  /// The record (or related row) being edited.
+  String? get _id => widget.id ?? _createdId;
+
+  bool get _isEdit => _id != null;
   bool get _isRelation => widget.relation != null && widget.parentId != null;
   bool get _isAction => widget.action != null;
   bool get _isCreateOption => widget.createOptionField != null;
@@ -203,8 +215,8 @@ class _ResourceFormState extends State<ResourceForm> {
               : _isRelation
                   ? await api.relationForm(
                       widget.slug, widget.parentId!, widget.relation!,
-                      childId: widget.id)
-                  : await api.form(widget.slug, id: widget.id);
+                      childId: _id)
+                  : await api.form(widget.slug, id: _id);
       _collectFields(payload.schema);
       for (final f in _fields) {
         final name = '${f['name']}';
@@ -318,6 +330,7 @@ class _ResourceFormState extends State<ResourceForm> {
     setState(() {
       _saving = true;
       _saveError = null;
+      _fieldErrors = const {};
     });
     try {
       final data = _collect();
@@ -339,10 +352,10 @@ class _ResourceFormState extends State<ResourceForm> {
               widget.slug,
               widget.parentId!,
               widget.relation!,
-              widget.id!,
+              _id!,
               {...data, if (_version != null) '_version': _version});
         } else {
-          await widget.admin.api.update(widget.slug, widget.id!,
+          await widget.admin.api.update(widget.slug, _id!,
               {...data, if (_version != null) '_version': _version});
         }
       } else {
@@ -350,20 +363,39 @@ class _ResourceFormState extends State<ResourceForm> {
           await widget.admin.api.relationCreate(
               widget.slug, widget.parentId!, widget.relation!, data);
         } else {
-          await widget.admin.api.create(widget.slug, data);
+          final id = await widget.admin.api.create(widget.slug, data);
+          if (id != null &&
+              widget.admin.resourceMeta(widget.slug)['after_create'] ==
+                  'edit') {
+            if (mounted) _reopenAsEdit(id);
+            return;
+          }
         }
       }
       if (mounted) Navigator.of(context).pop(true);
     } on ApiException catch (e) {
       if (mounted) {
+        final errs = e.body?['errors'];
         setState(() {
-          _saveError = e.message;
+          _fieldErrors = errs is Map
+              ? {
+                  for (final en in errs.entries)
+                    if (en.value != null) '${en.key}': '${en.value}'
+                }
+              : const {};
+          _saveError = _fieldErrors.isEmpty
+              ? e.message
+              : (_fieldErrors.length == 1
+                  ? tr('Please correct the field marked in red.')
+                  : tr('Please correct the {n} fields marked in red.',
+                      {'n': _fieldErrors.length}));
           _conflict = e.isConflict;
           // Saving again overwrites the other change on purpose.
           if (e.isConflict && e.body?['version'] != null) {
             _version = '${e.body!['version']}';
           }
         });
+        if (_fieldErrors.isNotEmpty) _revealFirstError();
       }
     } catch (_) {
       if (mounted) {
@@ -373,6 +405,99 @@ class _ResourceFormState extends State<ResourceForm> {
       if (mounted) setState(() => _saving = false);
     }
   }
+
+  /// The label of an error key: the field's label, or "Items, row 2: SKU"
+  /// inside a repeater.
+  String _errorLabel(String key) {
+    String labelOf(Map<String, dynamic>? f, String name) =>
+        '${f?['label'] ?? humanize(name)}';
+    Map<String, dynamic>? fieldNamed(List<dynamic>? nodes, String name) {
+      for (final raw in (nodes ?? const []).whereType<Map>()) {
+        final n = Map<String, dynamic>.from(raw);
+        if (n['name'] == name &&
+            (n['kind'] == 'field' || n['kind'] == 'repeater')) {
+          return n;
+        }
+        if (n['kind'] != 'repeater') {
+          final found = fieldNamed(n['children'] as List?, name);
+          if (found != null) return found;
+        }
+      }
+      return null;
+    }
+
+    final parts = key.split('.');
+    final top = fieldNamed(_payload?.schema, parts.first);
+    if (parts.length >= 3 && int.tryParse(parts[1]) != null) {
+      final child =
+          fieldNamed(top?['children'] as List?, parts.sublist(2).join('.'));
+      return tr('{list}, row {row}: {field}', {
+        'list': labelOf(top, parts.first),
+        'row': int.parse(parts[1]) + 1,
+        'field': labelOf(child, parts.sublist(2).join('.')),
+      });
+    }
+    return labelOf(top, key);
+  }
+
+  /// Scrolls the first field with a server error into view.
+  void _revealFirstError() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _fieldErrors.isEmpty) return;
+      final first = _fieldErrors.keys.first;
+      final wanted = {
+        Key('field-$first'),
+        Key('field-${first.split('.').first}'),
+      };
+      Element? hit;
+      void visit(Element e) {
+        if (hit != null) return;
+        if (wanted.contains(e.widget.key)) {
+          hit = e;
+          return;
+        }
+        e.visitChildElements(visit);
+      }
+
+      context.visitChildElements(visit);
+      final target = hit;
+      if (target != null) {
+        Scrollable.ensureVisible(target,
+            alignment: 0.2, duration: const Duration(milliseconds: 250));
+      }
+    });
+  }
+
+  /// Drops the server error of [name] once the user changes the field.
+  void _clearError(String name) {
+    if (!_fieldErrors.containsKey(name)) return;
+    setState(() => _fieldErrors = {..._fieldErrors}..remove(name));
+  }
+
+  /// Turns the create form into the edit form of the record it created, so
+  /// its relations can be filled in at once.
+  void _reopenAsEdit(String id) {
+    for (final c in _text.values) {
+      c.dispose();
+    }
+    setState(() {
+      _text.clear();
+      _values.clear();
+      _labels.clear();
+      _fields.clear();
+      _createdId = id;
+      _payload = null;
+      _version = null;
+    });
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(tr('Created'))));
+    _load();
+  }
+
+  /// Closing after this form created a record still reports a save, so the
+  /// list behind it reloads.
+  void _close() => Navigator.of(context).pop(_createdId != null);
 
   // ------------------------------------------------------------------ build
 
@@ -422,6 +547,13 @@ class _ResourceFormState extends State<ResourceForm> {
                     children: [
                       Text(_saveError!,
                           style: TextStyle(color: theme.colorScheme.error)),
+                      for (final en in _fieldErrors.entries)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text('• ${_errorLabel(en.key)}: ${en.value}',
+                              key: Key('form-error-${en.key}'),
+                              style: TextStyle(color: theme.colorScheme.error)),
+                        ),
                       if (_conflict)
                         Padding(
                           padding: const EdgeInsets.only(top: 8),
@@ -454,7 +586,8 @@ class _ResourceFormState extends State<ResourceForm> {
               RelationPanels(
                   admin: widget.admin,
                   slug: widget.slug,
-                  parentId: widget.id!,
+                  key: ValueKey('relations-$_id'),
+                  parentId: _id!,
                   readOnly: _locked),
           ],
         ),
@@ -462,7 +595,7 @@ class _ResourceFormState extends State<ResourceForm> {
     }
 
     final cancel = OutlinedButton(
-      onPressed: () => Navigator.of(context).pop(false),
+      onPressed: _close,
       child: Text(_locked ? 'Close' : 'Cancel'),
     );
     final save = !_locked && _payload != null
@@ -480,76 +613,83 @@ class _ResourceFormState extends State<ResourceForm> {
           )
         : null;
 
-    return Material(
-      color: theme.colorScheme.surface,
-      child: SafeArea(
-        // full-screen on a phone: keep clear of the status bar and home bar
-        top: phone,
-        bottom: phone,
-        left: phone,
-        right: phone,
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Padding(
-            padding: phone
-                ? const EdgeInsets.fromLTRB(16, 6, 4, 6)
-                : const EdgeInsets.fromLTRB(20, 12, 8, 12),
-            child: Row(children: [
-              Expanded(
-                child: Text(title.trim(),
-                    maxLines: phone ? 1 : 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: (phone
-                            ? theme.textTheme.titleMedium
-                                ?.copyWith(fontSize: 17)
-                            : theme.textTheme.titleLarge)
-                        ?.copyWith(fontWeight: FontWeight.w700)),
-              ),
-              if (_isEdit &&
-                  !_isRelation &&
-                  !_isAction &&
-                  widget.admin.can(widget.slug, 'history'))
-                IconButton(
-                  key: const Key('form-history'),
-                  tooltip: tr('History'),
-                  icon: const Icon(Icons.history),
-                  onPressed: () => showRecordHistory(context,
-                      api: widget.admin.api, slug: widget.slug, id: widget.id!),
-                ),
-              IconButton(
-                key: const Key('form-close'),
-                tooltip: tr('Close'),
-                icon: const Icon(Icons.close),
-                onPressed: () => Navigator.of(context).pop(false),
-              ),
-            ]),
-          ),
-          if (_isAction &&
-              '${widget.action!['modal_description'] ?? ''}'.isNotEmpty)
+    // a back gesture after this form created a record still reports it
+    return PopScope(
+      canPop: _createdId == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _close();
+      },
+      child: Material(
+        color: theme.colorScheme.surface,
+        child: SafeArea(
+          // full-screen on a phone: keep clear of the status bar and home bar
+          top: phone,
+          bottom: phone,
+          left: phone,
+          right: phone,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-              child: Text('${widget.action!['modal_description']}',
-                  style: theme.textTheme.bodyMedium
-                      ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+              padding: phone
+                  ? const EdgeInsets.fromLTRB(16, 6, 4, 6)
+                  : const EdgeInsets.fromLTRB(20, 12, 8, 12),
+              child: Row(children: [
+                Expanded(
+                  child: Text(title.trim(),
+                      maxLines: phone ? 1 : 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: (phone
+                              ? theme.textTheme.titleMedium
+                                  ?.copyWith(fontSize: 17)
+                              : theme.textTheme.titleLarge)
+                          ?.copyWith(fontWeight: FontWeight.w700)),
+                ),
+                if (_isEdit &&
+                    !_isRelation &&
+                    !_isAction &&
+                    widget.admin.can(widget.slug, 'history'))
+                  IconButton(
+                    key: const Key('form-history'),
+                    tooltip: tr('History'),
+                    icon: const Icon(Icons.history),
+                    onPressed: () => showRecordHistory(context,
+                        api: widget.admin.api, slug: widget.slug, id: _id!),
+                  ),
+                IconButton(
+                  key: const Key('form-close'),
+                  tooltip: tr('Close'),
+                  icon: const Icon(Icons.close),
+                  onPressed: _close,
+                ),
+              ]),
             ),
-          const Divider(),
-          Flexible(child: body),
-          const Divider(),
-          Padding(
-            padding: EdgeInsets.all(phone ? 12 : 14),
-            child: phone
-                ? Row(children: [
-                    Expanded(child: cancel),
-                    if (save != null) ...[
-                      const SizedBox(width: 10),
-                      Expanded(flex: 2, child: save),
-                    ],
-                  ])
-                : Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                    cancel,
-                    if (save != null) ...[const SizedBox(width: 10), save],
-                  ]),
-          ),
-        ]),
+            if (_isAction &&
+                '${widget.action!['modal_description'] ?? ''}'.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                child: Text('${widget.action!['modal_description']}',
+                    style: theme.textTheme.bodyMedium
+                        ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+              ),
+            const Divider(),
+            Flexible(child: body),
+            const Divider(),
+            Padding(
+              padding: EdgeInsets.all(phone ? 12 : 14),
+              child: phone
+                  ? Row(children: [
+                      Expanded(child: cancel),
+                      if (save != null) ...[
+                        const SizedBox(width: 10),
+                        Expanded(flex: 2, child: save),
+                      ],
+                    ])
+                  : Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                      cancel,
+                      if (save != null) ...[const SizedBox(width: 10), save],
+                    ]),
+            ),
+          ]),
+        ),
       ),
     );
   }
@@ -715,6 +855,11 @@ class _ResourceFormState extends State<ResourceForm> {
           items: (_values[name] as List?)?.cast<Map<String, dynamic>>() ??
               const [],
           enabled: !_locked && node['disabled'] != true,
+          errors: {
+            for (final en in _fieldErrors.entries)
+              if (en.key == name || en.key.startsWith('$name.'))
+                en.key.substring(name.length).replaceFirst('.', ''): en.value
+          },
           onChanged: (items) => _values[name] = items,
         );
     }
@@ -785,6 +930,8 @@ class _ResourceFormState extends State<ResourceForm> {
               : null,
           suffixIcon: suffixIcon,
           enabled: enabled,
+          errorText: _fieldErrors[name],
+          errorMaxLines: 3,
         );
 
     String? requiredCheck(String? v) =>
@@ -818,9 +965,10 @@ class _ResourceFormState extends State<ResourceForm> {
             value: _values[name],
             enabled: enabled,
             required: required,
-            errorText: state.errorText,
+            errorText: state.errorText ?? _fieldErrors[name],
             onChanged: (v) {
               setState(() => _values[name] = v);
+              _clearError(name);
               state.didChange(v);
             },
           ),
@@ -855,6 +1003,7 @@ class _ResourceFormState extends State<ResourceForm> {
         ],
         style: type == 'code' ? const TextStyle(fontFamily: 'monospace') : null,
         decoration: decoration(),
+        onChanged: (_) => _clearError(name),
         validator: (v) {
           final missing =
               type == 'password' && _isEdit ? null : requiredCheck(v);
@@ -881,9 +1030,17 @@ class _ResourceFormState extends State<ResourceForm> {
         return SwitchListTile(
           key: Key('field-$name'),
           value: _values[name] == true,
-          onChanged: enabled ? (v) => setState(() => _values[name] = v) : null,
-          title: Text(label),
-          subtitle: (helper == null || helper.isEmpty) ? null : Text(helper),
+          onChanged: enabled
+              ? (v) {
+                  setState(() => _values[name] = v);
+                  _clearError(name);
+                }
+              : null,
+          title: Text(required ? '$label *' : label),
+          subtitle: _fieldErrors[name] != null
+              ? Text(_fieldErrors[name]!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error))
+              : ((helper == null || helper.isEmpty) ? null : Text(helper)),
           contentPadding: EdgeInsets.zero,
           dense: true,
         );
@@ -925,10 +1082,13 @@ class _ResourceFormState extends State<ResourceForm> {
           enabled: enabled,
           decoration: decoration(),
           validator: requiredCheck,
-          onChanged: (value, label) => setState(() {
-            _values[name] = value;
-            if (label != null) _labels[name] = label;
-          }),
+          onChanged: (value, label) {
+            setState(() {
+              _values[name] = value;
+              if (label != null) _labels[name] = label;
+            });
+            _clearError(name);
+          },
         );
 
       case 'checkbox_list':
@@ -941,11 +1101,14 @@ class _ResourceFormState extends State<ResourceForm> {
                 label: Text(o.label),
                 selected: selected.contains(o.value),
                 onSelected: enabled
-                    ? (on) => setState(() {
+                    ? (on) {
+                        setState(() {
                           final next = [...selected];
                           on ? next.add(o.value) : next.remove(o.value);
                           _values[name] = next;
-                        })
+                        });
+                        _clearError(name);
+                      }
                     : null,
               ),
           ]),

@@ -258,6 +258,60 @@ void main() {
   });
 
   group('resource form', () {
+    testWidgets('after_create edit: the new record opens with its relations',
+        (tester) async {
+      final panel = FakePanel()..editAfterCreate = true;
+      await pumpApp(tester, panel);
+      await signIn(tester);
+      await openItems(tester);
+
+      await tester.tap(find.byKey(const Key('list-create')));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit Item'), findsNothing);
+      expect(find.byKey(const Key('relation-tabs')), findsNothing);
+      await tester.enterText(find.byKey(const Key('field-code')), 'BANGLE');
+      await tester.enterText(find.byKey(const Key('field-name')), 'Bangle');
+      await tester.tap(find.byKey(const Key('form-save')));
+      await tester.pumpAndSettle();
+
+      expect(panel.items.length, 4);
+      expect(find.text('Edit Item'), findsOneWidget); // still open, now editing
+      expect(find.text('Created'), findsOneWidget);
+      expect(find.byKey(const Key('relation-tabs')), findsOneWidget);
+      expect(find.byKey(const Key('rel-variants-add')), findsOneWidget);
+
+      // saving again updates the same record instead of creating another
+      await tester.enterText(
+          find.byKey(const Key('field-name')), 'Gold bangle');
+      await tester.tap(find.byKey(const Key('form-save')));
+      await tester.pumpAndSettle();
+      expect(panel.items.length, 4);
+      expect(panel.items.last['name'], 'Gold bangle');
+    });
+
+    testWidgets('closing the form after it created a record reloads the list',
+        (tester) async {
+      final panel = FakePanel()..editAfterCreate = true;
+      await pumpApp(tester, panel);
+      await signIn(tester);
+      await openItems(tester);
+      await tester.tap(find.byKey(const Key('list-create')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('field-code')), 'BANGLE');
+      await tester.enterText(find.byKey(const Key('field-name')), 'Bangle');
+      await tester.tap(find.byKey(const Key('form-save')));
+      await tester.pumpAndSettle();
+      int listLoads() => panel.requests
+          .where((r) =>
+              r.method == 'GET' && r.url.path.endsWith('/resources/items'))
+          .length;
+      final before = listLoads();
+      await tester.tap(find.byKey(const Key('form-close')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('form-close')), findsNothing);
+      expect(listLoads(), greaterThan(before));
+    });
+
     testWidgets('create: renders the schema, validates and posts typed values',
         (tester) async {
       final panel = FakePanel();
@@ -529,6 +583,54 @@ void main() {
       await tester.tap(find.byKey(const Key('rel-tab-variants')));
       await tester.pumpAndSettle();
       expect(find.text('RING-S'), findsOneWidget);
+    });
+
+    testWidgets('a relation header action runs on the parent after confirming',
+        (tester) async {
+      final panel = FakePanel();
+      await pumpApp(tester, panel);
+      await signIn(tester);
+      await openItems(tester);
+
+      await tester.tap(find.byKey(const Key('row-edit-1')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('rel-tab-barcodes')));
+      await tester.tap(find.byKey(const Key('rel-tab-barcodes')));
+      await tester.pumpAndSettle();
+      final button = find.byKey(const Key('rel-barcodes-header-generate'));
+      expect(button, findsOneWidget);
+      expect(find.text('Generate barcodes'), findsOneWidget);
+
+      // cancelling the confirmation runs nothing
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.text('Adds a barcode to every variant.'), findsOneWidget);
+      await tester.tap(find.text('Cancel').last);
+      await tester.pumpAndSettle();
+      expect(panel.generatedBarcodes, 0);
+
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('rel-barcodes-confirm-generate')));
+      await tester.pumpAndSettle();
+      expect(panel.generatedBarcodes, 1);
+      expect(find.text('1 barcode generated'), findsOneWidget);
+      expect(find.text('GEN-0'), findsOneWidget); // the tab reloaded
+    });
+
+    testWidgets('relation header actions are hidden when viewing',
+        (tester) async {
+      final panel = FakePanel();
+      await pumpApp(tester, panel);
+      await signIn(tester);
+      await openItems(tester);
+      await tester.tap(find.byKey(const Key('row-view-1')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('rel-tab-barcodes')));
+      await tester.tap(find.byKey(const Key('rel-tab-barcodes')));
+      await tester.pumpAndSettle();
+      expect(
+          find.byKey(const Key('rel-barcodes-header-generate')), findsNothing);
     });
 
     testWidgets('a relation row link action opens its URL, also when viewing',

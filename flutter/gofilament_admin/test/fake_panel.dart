@@ -86,6 +86,15 @@ class FakePanel {
   List<Map<String, dynamic>> extraVariantColumns = [];
   Map<String, Map<String, dynamic>> variantRowMeta = {};
 
+  /// Barcodes added by the barcodes relation's "generate" header action.
+  int generatedBarcodes = 0;
+
+  /// Items set after_create "edit": a new item opens in its edit form.
+  bool editAfterCreate = false;
+
+  /// When set, the next item create answers 422 with these field errors.
+  Map<String, String>? rejectNextSaveWith;
+
   /// `files` of the edit form payload: stored file links per field.
   Map<String, List<Map<String, dynamic>>> formFiles = {};
   List<Map<String, dynamic>> extraColumns = [];
@@ -391,6 +400,11 @@ class FakePanel {
       });
     }
     if (path == '/resources/items' && req.method == 'POST') {
+      if (rejectNextSaveWith != null) {
+        final errors = rejectNextSaveWith!;
+        rejectNextSaveWith = null;
+        return _json({'error': errors.values.first, 'errors': errors}, 422);
+      }
       if (failNextSaveWith != null) {
         final message = failNextSaveWith!;
         failNextSaveWith = null;
@@ -399,7 +413,7 @@ class FakePanel {
       final data = Map<String, dynamic>.from(json.decode(req.body) as Map);
       data['id'] = items.length + 1;
       items.add(data);
-      return _json({'success': true}, 201);
+      return _json({'success': true, 'id': data['id']}, 201);
     }
     final act = RegExp(r'^/resources/items/(\d+)/actions/(\w+)(/form)?$')
         .firstMatch(path);
@@ -432,6 +446,13 @@ class FakePanel {
       items.removeWhere((i) => ids.contains('${i['id']}'));
       return _json({'success': true});
     }
+    final relAct =
+        RegExp(r'^/resources/items/(\d+)/relations/barcodes/actions/(\w+)$')
+            .firstMatch(path);
+    if (relAct != null && req.method == 'POST') {
+      generatedBarcodes++;
+      return _json({'success': true, 'message': '1 barcode generated'});
+    }
     final rel = RegExp(
             r'^/resources/items/(\d+)/relations(/variants|/barcodes)?(/form)?(/(\d+))?$')
         .firstMatch(path);
@@ -460,6 +481,15 @@ class FakePanel {
               'columns': [
                 {'name': 'code', 'label': 'Barcode', 'type': 'text'},
               ],
+              'header_actions': [
+                {
+                  'name': 'generate',
+                  'label': 'Generate barcodes',
+                  'icon': 'qrcode',
+                  'requires_confirmation': true,
+                  'modal_description': 'Adds a barcode to every variant.',
+                },
+              ],
               'table': {
                 'actions': [
                   {
@@ -478,9 +508,11 @@ class FakePanel {
       if (rel.group(2) == '/barcodes') {
         return _json({
           'data': [
-            {'id': 1, 'code': 'BC-$parent'}
+            {'id': 1, 'code': 'BC-$parent'},
+            for (var i = 0; i < generatedBarcodes; i++)
+              {'id': 2 + i, 'code': 'GEN-$i'},
           ],
-          'total': 1,
+          'total': 1 + generatedBarcodes,
           'row_meta': {
             '1': {
               'links': {'print': 'https://shop.test/print/labels/$parent'}
@@ -854,6 +886,7 @@ class FakePanel {
         'resource_meta': {
           'items': {
             'has_form': true,
+            if (editAfterCreate) 'after_create': 'edit',
             if (bulkEdit.isNotEmpty) 'bulk_edit': bulkEdit,
             if (board) 'board': {'field': 'status'},
             'abilities': {
