@@ -132,6 +132,14 @@ func (r *BaseResource[T]) findForAction(ctx *Context, id, name string) (T, *tabl
 	if tbl == nil {
 		return zero, nil, ErrActionUnavailable
 	}
+	if id == "" {
+		// a header action: runs on the list, not on a record
+		action := findHeaderAction(tbl, name)
+		if action == nil || !action.IsAvailable(ctx.GoContext(), zero) {
+			return zero, nil, ErrActionUnavailable
+		}
+		return zero, action, nil
+	}
 	action := tbl.FindAction(name)
 	if action == nil || !action.IsRunnable() {
 		return zero, nil, ErrActionUnavailable
@@ -189,6 +197,30 @@ func (r *BaseResource[T]) InvokeAction(ctx *Context, id, name string, data map[s
 	return msg, nil
 }
 
+// findHeaderAction returns a runnable header action of the table.
+func findHeaderAction[T any](tbl *tables.Table[T], name string) *tables.TableAction[T] {
+	for _, a := range tbl.GetHeaderActions() {
+		if a.GetName() == name && a.IsRunnable() {
+			return a
+		}
+	}
+	return nil
+}
+
+// headerActionsFor keeps the header actions the user may use: runnable ones
+// pass their Visible / Authorize checks (with no record).
+func headerActionsFor[T any](ctx *Context, all []*tables.TableAction[T]) []*tables.TableAction[T] {
+	var zero T
+	out := make([]*tables.TableAction[T], 0, len(all))
+	for _, a := range all {
+		if a.IsRunnable() && !a.IsAvailable(ctx.GoContext(), zero) {
+			continue
+		}
+		out = append(out, a)
+	}
+	return out
+}
+
 type actionInvoker interface {
 	DescribeActionForm(ctx *Context, id, name string) (map[string]any, error)
 	InvokeAction(ctx *Context, id, name string, data map[string]any) (string, error)
@@ -222,6 +254,35 @@ func (p *Panel) registerActionRoutes(r *router.Router, res ResourceInterface, re
 			return p.apiErrorStatus(c, err, p.actionStatus(err))
 		}
 		return c.JSON(http.StatusOK, payload)
+	})
+
+	// Header actions run on the list: .../actions/{action}[/form]
+	hpath := resPath + "/actions/:action"
+	r.OPTIONS(hpath+"/form", preflight)
+	r.GET(hpath+"/form", func(c *gcontext.Context) error {
+		p.setCorsHeaders(c)
+		ctx, err := p.AuthorizeAccess(c)
+		if err != nil {
+			return err
+		}
+		payload, err := invoker.DescribeActionForm(ctx, "", c.Param("action"))
+		if err != nil {
+			return p.apiErrorStatus(c, err, p.actionStatus(err))
+		}
+		return c.JSON(http.StatusOK, payload)
+	})
+	r.OPTIONS(hpath, preflight)
+	r.POST(hpath, func(c *gcontext.Context) error {
+		p.setCorsHeaders(c)
+		ctx, err := p.AuthorizeAccess(c)
+		if err != nil {
+			return err
+		}
+		message, err := invoker.InvokeAction(ctx, "", c.Param("action"), parseRequestData(c))
+		if err != nil {
+			return p.apiErrorStatus(c, err, p.actionStatus(err))
+		}
+		return c.JSON(http.StatusOK, map[string]any{"success": true, "message": message})
 	})
 
 	// POST .../{id}/actions/{action}

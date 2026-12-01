@@ -236,9 +236,9 @@ func TestGlobalSearchWebAndRESTEndpoints(t *testing.T) {
 		t.Fatalf("expected 200 OK from REST API search, got %d", recAPI.Code)
 	}
 	var apiResp struct {
-		Query   string                       `json:"query"`
-		Total   int                          `json:"total"`
-		Groups  []filament.GlobalSearchGroup `json:"groups"`
+		Query   string                        `json:"query"`
+		Total   int                           `json:"total"`
+		Groups  []filament.GlobalSearchGroup  `json:"groups"`
 		Results []filament.GlobalSearchResult `json:"results"`
 	}
 	if err := json.NewDecoder(recAPI.Body).Decode(&apiResp); err != nil {

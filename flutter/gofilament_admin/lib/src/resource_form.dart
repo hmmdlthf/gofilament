@@ -211,7 +211,7 @@ class _ResourceFormState extends State<ResourceForm> {
           ? await api.createOptionForm(widget.slug, widget.createOptionField!)
           : _isAction
               ? await api.actionForm(
-                  widget.slug, widget.id!, '${widget.action!['name']}')
+                  widget.slug, widget.id ?? '', '${widget.action!['name']}')
               : _isRelation
                   ? await api.relationForm(
                       widget.slug, widget.parentId!, widget.relation!,
@@ -342,7 +342,7 @@ class _ResourceFormState extends State<ResourceForm> {
       }
       if (_isAction) {
         await widget.admin.api.runAction(
-            widget.slug, widget.id!, '${widget.action!['name']}', data);
+            widget.slug, widget.id ?? '', '${widget.action!['name']}', data);
         if (mounted) Navigator.of(context).pop(true);
         return;
       }

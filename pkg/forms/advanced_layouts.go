@@ -479,18 +479,18 @@ func (w *WizardComponent) Render(ctx context.Context, state map[string]any, erro
 
 type RepeaterComponent struct {
 	BaseField
-	schema          []Component
-	minItems        int
-	maxItems        int
-	collapsible     bool
-	collapsed       bool
-	reorderable     bool
-	addable         bool
-	deletable       bool
-	gridColumns     int
-	addActionLabel  string
-	itemLabel       string
-	itemLabelFunc   func(item map[string]any, index int) string
+	schema         []Component
+	minItems       int
+	maxItems       int
+	collapsible    bool
+	collapsed      bool
+	reorderable    bool
+	addable        bool
+	deletable      bool
+	gridColumns    int
+	addActionLabel string
+	itemLabel      string
+	itemLabelFunc  func(item map[string]any, index int) string
 }
 
 func Repeater(name string) *RepeaterComponent {

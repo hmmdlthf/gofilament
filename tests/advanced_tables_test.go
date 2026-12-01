@@ -217,4 +217,3 @@ func TestResourceCellUpdateAndReorderEndpoints(t *testing.T) {
 			updatedRecordID, updatedCellCol, updatedCellVal)
 	}
 }
-

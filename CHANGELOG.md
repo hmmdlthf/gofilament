@@ -9,6 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Header actions on list pages:**
+  - Table header actions with `Handle` run on the list, e.g. "Generate all barcodes".
+  - They support confirmation, a form, `Authorize`, a success message and gates.
+  - API: `POST /api/resources/{slug}/actions/{name}` runs one, and `.../form` returns its form. The resource meta lists only the ones the user may run.
+  - Web: a confirmation or form page, run by a CSRF-protected POST.
+  - Flutter: list toolbar buttons that reload the list.
+- **`DefaultUsing` on every field type:**
+  - Typed `DefaultUsing` (and `Default` where it was missing) on Select, Toggle, DatePicker / DateTimePicker, TimePicker, Textarea, Radio, CheckboxList, TagsInput, ColorPicker, Hidden and Custom. Number fields are `TextInput(...).Numeric()` and already had it.
+  - The web form now uses `DefaultUsing` too; before, only the API did.
+- **Export limits** (`Panel.ExportThrottle`): by default each user may start 10 server-side exports a minute, with 2 running at a time. Over the limit, an export gets `429` with `Retry-After`.
+
+### Changed
+- Ran gofmt over the files that were still unformatted (formatting only).
+
 ## [v1.60.0] - 2026-12-01
 
 ### Added

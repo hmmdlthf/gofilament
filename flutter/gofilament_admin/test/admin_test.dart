@@ -488,6 +488,44 @@ void main() {
           isEmpty);
     });
 
+    testWidgets('list header actions confirm or ask, then run on the list',
+        (tester) async {
+      final panel = FakePanel()..headerActions = true;
+      await pumpApp(tester, panel);
+      await signIn(tester);
+      await openItems(tester);
+
+      Finder button(String id) => find.byKey(Key('list-$id')).evaluate().isEmpty
+          ? find.byKey(Key('list-more-$id'))
+          : find.byKey(Key('list-$id'));
+      Future<void> tapTool(String id) async {
+        if (find.byKey(Key('list-$id')).evaluate().isEmpty) {
+          await tester.tap(find.byKey(const Key('list-more')));
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(button(id));
+        await tester.pumpAndSettle();
+      }
+
+      await tapTool('header-archive_all');
+      expect(find.text('Archive every item?'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('confirm-header-action')));
+      await tester.pumpAndSettle();
+      expect(panel.items.every((i) => i['archived'] == true), isTrue);
+      expect(find.text('All archived'), findsOneWidget);
+
+      final price = panel.items[0]['price'] as num;
+      await tapTool('header-discount_all');
+      await tester.enterText(find.byKey(const Key('field-percent')), '10');
+      await tester.tap(find.byKey(const Key('form-save')));
+      await tester.pumpAndSettle();
+      expect(panel.items[0]['price'], closeTo(price * 0.9, 0.001));
+      expect(
+          panel.requests.any((r) =>
+              r.url.path.endsWith('/resources/items/actions/discount_all')),
+          isTrue);
+    });
+
     testWidgets('a refresh-on-return link reloads the list once back',
         (tester) async {
       final panel = FakePanel()..receiptRefreshOnReturn = true;

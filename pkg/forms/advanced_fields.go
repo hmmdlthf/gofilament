@@ -54,8 +54,8 @@ func (f *RadioField) Render(ctx context.Context, state map[string]any, errors ma
 	currentVal := ""
 	if v, ok := state[f.name]; ok && v != nil {
 		currentVal = fmt.Sprintf("%v", v)
-	} else if f.defaultValue != nil {
-		currentVal = fmt.Sprintf("%v", f.defaultValue)
+	} else if d := f.resolvedDefault(ctx); d != nil {
+		currentVal = fmt.Sprintf("%v", d)
 	}
 
 	var sb strings.Builder
@@ -119,7 +119,11 @@ func (f *CheckboxListField) Label(l string) *CheckboxListField {
 
 func (f *CheckboxListField) Render(ctx context.Context, state map[string]any, errors map[string]string) string {
 	selectedMap := make(map[string]bool)
-	if val, ok := state[f.name]; ok {
+	val, ok := state[f.name]
+	if !ok || val == nil {
+		val, ok = f.resolvedDefault(ctx), true
+	}
+	if ok {
 		if slice, ok := val.([]string); ok {
 			for _, item := range slice {
 				selectedMap[item] = true
@@ -168,6 +172,8 @@ func (f *TimePickerField) Render(ctx context.Context, state map[string]any, erro
 	val := ""
 	if v, ok := state[f.name]; ok && v != nil {
 		val = fmt.Sprintf("%v", v)
+	} else if d := f.resolvedDefault(ctx); d != nil {
+		val = fmt.Sprintf("%v", d)
 	}
 	return fmt.Sprintf(`
 <div class="form-group">

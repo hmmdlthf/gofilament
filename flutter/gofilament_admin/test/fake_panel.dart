@@ -152,6 +152,10 @@ class FakePanel {
   /// The receipt link action reloads the list when the app resumes.
   bool receiptRefreshOnReturn = false;
 
+  /// The items list has header actions: archive all (confirmed) and a
+  /// discount on all (with a form).
+  bool headerActions = false;
+
   /// Fields sent as resource_meta.bulk_edit.
   List<String> bulkEdit = [];
   bool history = false;
@@ -417,6 +421,35 @@ class FakePanel {
       data['id'] = items.length + 1;
       items.add(data);
       return _json({'success': true, 'id': data['id']}, 201);
+    }
+    final head =
+        RegExp(r'^/resources/items/actions/(\w+)(/form)?$').firstMatch(path);
+    if (head != null) {
+      if (head.group(2) != null) {
+        return _json({
+          'mode': 'action',
+          'schema': [
+            {
+              'kind': 'field',
+              'type': 'number',
+              'name': 'percent',
+              'label': 'Percent',
+              'required': true
+            },
+          ],
+        });
+      }
+      if (head.group(1) == 'archive_all') {
+        for (final i in items) {
+          i['archived'] = true;
+        }
+        return _json({'success': true, 'message': 'All archived'});
+      }
+      final pct = num.parse('${(json.decode(req.body) as Map)['percent']}');
+      for (final i in items) {
+        i['price'] = (i['price'] as num) * (100 - pct) / 100;
+      }
+      return _json({'success': true, 'message': 'Discounted'});
     }
     final act = RegExp(r'^/resources/items/(\d+)/actions/(\w+)(/form)?$')
         .firstMatch(path);
@@ -930,7 +963,23 @@ class FakePanel {
               'bulk_actions': [
                 {'name': 'delete_bulk'}
               ],
-              'header_actions': [],
+              'header_actions': [
+                if (headerActions) ...[
+                  {
+                    'name': 'archive_all',
+                    'label': 'Archive all',
+                    'custom': true,
+                    'requires_confirmation': true,
+                    'modal_description': 'Archive every item?'
+                  },
+                  {
+                    'name': 'discount_all',
+                    'label': 'Discount all',
+                    'custom': true,
+                    'has_form': true
+                  },
+                ],
+              ],
             },
           },
         },

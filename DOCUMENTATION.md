@@ -714,6 +714,17 @@ Other available layout containers include:
 | `forms.CodeEditor(name)` | `.Language("json")` | Monospace code editor with syntax highlighting |
 | `forms.Hidden(name)` | `.Default(val)` | Hidden input field |
 
+**Defaults per request.** Every field has `.Default(val)` and `.DefaultUsing(fn)`. `DefaultUsing` computes a new record's value for each request, e.g. the next free code, today's date, or the user's branch. It wins over `Default`, and the web form and the Flutter app both use it:
+
+```go
+forms.Select("branch_id").Options(branches).DefaultUsing(func(ctx context.Context) any {
+    return currentUserBranch(filament.FromContext(ctx))
+}),
+forms.DatePicker("due_on").DefaultUsing(func(context.Context) any { return time.Now().AddDate(0, 0, 30).Format("2006-01-02") }),
+forms.Toggle("notify").DefaultUsing(func(ctx context.Context) any { return wantsEmails(ctx) }),
+forms.TextInput("qty").Numeric().DefaultUsing(func(context.Context) any { return 1 }),
+```
+
 ### File uploads
 
 `FileUpload` and `ImageUpload` work like Filament's. Files are stored on a [golaravel storage disk](https://github.com/hmmdlthf/golaravel/blob/master/docs/cloud-storage-and-s3.md), `public` by default.
@@ -989,11 +1000,34 @@ table.
     )
 ```
 
+### Header actions on the list
+
+Table header actions with a `Handle` runner are buttons above the list (beside *New* and *Import*) that run on the list rather than on a row, e.g. "Generate all barcodes". They take the same options as row actions: `RequiresConfirmation`, `ModalHeading` / `ModalDescription`, a `Form` for input, `Authorize` (called with a zero record), `SuccessMessage`, and gates. The record argument is the zero value.
+
+```go
+table.HeaderActions(
+    tables.Action[*Product]("barcodes").Label("Generate all barcodes").Icon("heroicon-qr-code").
+        RequiresConfirmation().ModalDescription("Adds a barcode to every product without one.").
+        Authorize(func(ctx context.Context, _ *Product) bool { return isManager(ctx) }).
+        Handle(func(ctx context.Context, _ *Product, _ map[string]any) error {
+            return generateMissingBarcodes(ctx)
+        }).SuccessMessage("Barcodes generated"),
+)
+```
+
+- **API:**
+  - `POST /admin/api/resources/{slug}/actions/{name}` runs an action;
+  - `GET .../actions/{name}/form` returns its form;
+  - the resource meta lists only the actions the user may run.
+- **Web:** the button opens a confirmation or form page at `/admin/{slug}/actions/{name}`. Running it is a POST that is CSRF-protected.
+- **Flutter:** the buttons appear in the list toolbar, or its ⋮ menu on narrow screens. Each one confirms or asks for its form, runs, then reloads the list.
+
 ### Streaming CSV Data Export & Import
 
 Resources support high-performance streaming export:
 
 - **Export**: Triggered via `tables.ExportAction()` or `GET /admin/api/resources/{slug}/export?format=csv`. Streams directly to client with memory efficiency.
+- **Export limits**: each user may start 10 server-side exports a minute, with 2 running at a time (background export jobs count until they finish). Over either limit, the export is answered `429` with `Retry-After`. Set the limits with `panel.ExportThrottle(maxPerWindow, window, concurrent)`; `0` turns a limit off. The rate counters use golaravel's rate limit store, so call `ratelimit.SetStore` with Redis when several processes share the limits. `panel.ExportMaxRows(n)` caps the rows of an export collected in the client.
 - **Import**: `res.InvokeImportCSV(ctx, reader, fieldMapping)` with automatic schema validation and batch ingestion.
 
 ---

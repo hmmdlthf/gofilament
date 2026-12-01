@@ -765,9 +765,15 @@ class AdminApi {
 
   // ---------------------------------------------------------------- actions
 
-  /// The input form of a row action.
+  /// The path of a row action, or of a list header action when [id] is
+  /// empty (Table.HeaderActions).
+  static String _actionPath(String slug, String id, String action) => id.isEmpty
+      ? '/resources/$slug/actions/$action'
+      : '/resources/$slug/$id/actions/$action';
+
+  /// The input form of a row action (or a header action: [id] empty).
   Future<FormPayload> actionForm(String slug, String id, String action) async {
-    final data = _map(await _get('/resources/$slug/$id/actions/$action/form'));
+    final data = _map(await _get('${_actionPath(slug, id, action)}/form'));
     return FormPayload(
       mode: 'action',
       schema: (data['schema'] is List ? data['schema'] as List : const [])
@@ -780,11 +786,11 @@ class AdminApi {
     );
   }
 
-  /// Runs a row action; returns the server's success message.
+  /// Runs a row action (or a header action: [id] empty); returns the
+  /// server's success message.
   Future<String> runAction(String slug, String id, String action,
       [Map<String, dynamic> data = const {}]) async {
-    final out =
-        _map(await _send('POST', '/resources/$slug/$id/actions/$action', data));
+    final out = _map(await _send('POST', _actionPath(slug, id, action), data));
     return '${out['message'] ?? 'Done'}';
   }
 

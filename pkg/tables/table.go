@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"html"
+	neturl "net/url"
 	"reflect"
 	"strings"
 )
@@ -713,7 +714,12 @@ func (t *Table[T]) Render(basePath string) string {
 				sb.WriteString(t.exportLinks(basePath, ha.name, ha.label))
 				continue
 			}
-			sb.WriteString(fmt.Sprintf(`<a href="%s/%s" class="btn %s">%s</a>`, basePath, ha.name, btnClass, html.EscapeString(ha.label)))
+			href := basePath + "/" + ha.name
+			if ha.runner != nil {
+				// confirm / form page that runs it (Handle)
+				href = basePath + "/actions/" + neturl.PathEscape(ha.name)
+			}
+			sb.WriteString(fmt.Sprintf(`<a href="%s" class="btn %s">%s</a>`, html.EscapeString(href), btnClass, html.EscapeString(ha.label)))
 		}
 	}
 	sb.WriteString(`</div>`)

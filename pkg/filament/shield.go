@@ -55,12 +55,12 @@ type Policy[T any] interface {
 // Embed this in your custom resource policies and override only required rules.
 type BasePolicy[T any] struct{}
 
-func (BasePolicy[T]) ViewAny(ctx *Context) bool         { return true }
-func (BasePolicy[T]) View(ctx *Context, record T) bool  { return true }
-func (BasePolicy[T]) Create(ctx *Context) bool          { return true }
+func (BasePolicy[T]) ViewAny(ctx *Context) bool          { return true }
+func (BasePolicy[T]) View(ctx *Context, record T) bool   { return true }
+func (BasePolicy[T]) Create(ctx *Context) bool           { return true }
 func (BasePolicy[T]) Update(ctx *Context, record T) bool { return true }
 func (BasePolicy[T]) Delete(ctx *Context, record T) bool { return true }
-func (BasePolicy[T]) DeleteAny(ctx *Context) bool       { return true }
+func (BasePolicy[T]) DeleteAny(ctx *Context) bool        { return true }
 
 // Role returns an authorization predicate requiring the user to have at least one of the specified roles.
 func Role(roles ...string) func(ctx *Context) bool {

@@ -6,8 +6,8 @@ import (
 
 // BaseWidget provides common sorting and grid layout properties.
 type BaseWidget struct {
-	visible func(ctx *filament.Context) bool
-	gate    filament.Condition
+	visible    func(ctx *filament.Context) bool
+	gate       filament.Condition
 	id         string
 	sort       int
 	columnSpan int
