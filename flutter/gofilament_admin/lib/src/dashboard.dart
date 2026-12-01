@@ -86,6 +86,8 @@ class _DashboardPageState extends State<DashboardPage> {
         return DashboardQuickActions(dto: w, onOpen: open);
       case 'banner':
         return DashboardBanner(dto: w, onOpen: open);
+      case 'share':
+        return DashboardShare(dto: w);
       case 'custom':
         return _CustomWidget(admin: widget.admin, dto: w);
     }

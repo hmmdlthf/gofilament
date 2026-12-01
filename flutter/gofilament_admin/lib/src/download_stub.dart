@@ -24,3 +24,7 @@ Future<bool> saveFile(String filename, Uint8List bytes, String mimeType) async {
 
 /// Non-web platforms: opening links is left to the host app (see [openLink]).
 Future<bool> openUrl(String url) async => false;
+
+/// Non-web platforms: sharing is left to the host app (see [shareLink]).
+Future<bool> shareUrl(String url, {String? text, String? subject}) async =>
+    false;

@@ -1062,7 +1062,7 @@ Available entries: `TextEntry`, `BadgeEntry`, `IconEntry`, `ImageEntry`, `Repeat
 
 ## 10. Dashboard Studio & Widgets (`pkg/widgets`)
 
-GoFilament includes a rich dashboard studio featuring 8 responsive widget types:
+GoFilament includes a rich dashboard studio featuring 9 responsive widget types (the share widget is below):
 
 ```go
 adminPanel.Widgets(
@@ -1170,6 +1170,37 @@ adminPanel.Widgets(
 - **Tables**: column `Format` and `Align`, `Description`, `EmptyText`. A row with `widgets.RowURL` opens it.
 - **Links** (stat `URL`, table rows, quick actions, banner actions) are panel URLs such as `/app/resources/orders?filter_status=paid&search=rice` or `orders/42`. The Flutter admin opens the resource with those filters (`filter_<name>=` or `filters[<name>]=`) and the search.
 - **Every widget** has `Span`, `Order` and `Visible(fn)`, and most have `Key(id)`. In the Flutter admin, tables, breakdowns, progress meters, quick actions and banners are drawn as well as stats and charts. A dismissible banner can be closed for the visit.
+
+### Share widget
+
+`widgets.NewShareWidget` shows links for the user to pass on (referral links, invites, a public page), each with **Copy link**, **Share** and a **QR code** to scan:
+
+```go
+widgets.NewShareWidget("Your referral links").
+    Description("Share them anywhere; sign-ups are credited to you.").
+    EmptyText("Create a referral link first.").
+    Items(func(ctx *filament.Context) []widgets.ShareItem {
+        return []widgets.ShareItem{
+            {Label: "Newsletter", URL: "https://app.example.com/r/news", Message: "Try Acme free for 14 days", Subtitle: "12 sign-ups"},
+        }
+    }).
+    Span(2) // .WithoutQR() hides the codes
+```
+
+- **Share** opens the system share sheet with the `Message` and link: the browser's (Web Share API) on the web, and on other platforms whatever the app sets as `shareLink` (e.g. `share_plus`, see `links.dart`). Without one, it copies the message and link.
+- The QR code is drawn by the server (golaravel `pkg/qrcode`): inline SVG on the web; the Flutter admin gets the modules and paints them (tap for a large one), always dark on white so phones scan it.
+
+### Link actions that finish elsewhere
+
+A link action (`Action(...).URL(fn)`) whose flow ends on another site, such as a gateway's onboarding or checkout, can reload the list when the user comes back:
+
+```go
+tables.Action[*AccountRow]("onboard").Label("Finish at the gateway").
+    URL(func(r *AccountRow) string { return r.OnboardLink }).
+    RefreshOnReturn()
+```
+
+On the web it opens in a new tab and reloads the page when its tab gets focus again; the Flutter admin opens it through `openLink` and reloads the list (or relation) once the app is back in the foreground (`whenAppResumes` in `links.dart`).
 
 ---
 

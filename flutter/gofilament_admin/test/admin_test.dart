@@ -488,6 +488,42 @@ void main() {
           isEmpty);
     });
 
+    testWidgets('a refresh-on-return link reloads the list once back',
+        (tester) async {
+      final panel = FakePanel()..receiptRefreshOnReturn = true;
+      final previous = openLink;
+      openLink = (url) async => true;
+      addTearDown(() => openLink = previous);
+      await pumpApp(tester, panel);
+      await signIn(tester);
+      await openItems(tester);
+      int lists() => panel.requests
+          .where((r) =>
+              r.method == 'GET' && r.url.path.endsWith('/resources/items'))
+          .length;
+
+      final before = lists();
+      await tester.tap(find.byKey(const Key('row-action-receipt-1')));
+      await tester.pumpAndSettle();
+      expect(lists(), before);
+      // the user goes to the browser and comes back
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump();
+      expect(lists(), before);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(lists(), before + 1);
+      // only once
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(lists(), before + 1);
+    });
+
     testWidgets('action with a form collects input before running',
         (tester) async {
       final panel = FakePanel();

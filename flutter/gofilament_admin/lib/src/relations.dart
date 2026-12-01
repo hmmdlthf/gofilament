@@ -172,8 +172,12 @@ class _RelationTableState extends State<_RelationTable> {
   // a visible sideways scrollbar, so wide rows' actions can be reached
   final _hScroll = ScrollController();
 
+  /// Cancels the reload a refresh-on-return link action waits for.
+  VoidCallback? _cancelResume;
+
   @override
   void dispose() {
+    _cancelResume?.call();
     _hScroll.dispose();
     super.dispose();
   }
@@ -288,10 +292,16 @@ class _RelationTableState extends State<_RelationTable> {
     return url == null || url.isEmpty ? null : url;
   }
 
-  Future<void> _openLink(String url) async {
+  Future<void> _openLink(String url, {bool refreshOnReturn = false}) async {
     if (!await openLink(url)) {
       await Clipboard.setData(ClipboardData(text: url));
       _notice(tr('Link copied'));
+    } else if (refreshOnReturn) {
+      _cancelResume?.call();
+      _cancelResume = whenAppResumes(() {
+        _cancelResume = null;
+        if (mounted) _load();
+      });
     }
   }
 
@@ -418,7 +428,8 @@ class _RelationTableState extends State<_RelationTable> {
                       adminIcon(a['icon'] as String?,
                           fallback: Icons.open_in_new),
                       size: 18),
-                  onPressed: () => _openLink(url),
+                  onPressed: () => _openLink(url,
+                      refreshOnReturn: a['refresh_on_return'] == true),
                 ),
             if (canEdit)
               IconButton(

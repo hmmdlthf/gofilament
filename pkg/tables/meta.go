@@ -16,6 +16,9 @@ type ActionDTO struct {
 	// Link marks actions that open a per-row URL (row meta "links") instead
 	// of running on the server.
 	Link bool `json:"link,omitempty"`
+	// RefreshOnReturn: reload the list when the user comes back from the
+	// link (TableAction.RefreshOnReturn).
+	RefreshOnReturn bool `json:"refresh_on_return,omitempty"`
 }
 
 // ToDTO describes the action.
@@ -27,6 +30,8 @@ func (a *TableAction[T]) ToDTO() ActionDTO {
 		Custom:  a.runner != nil || a.IsLink(),
 		HasForm: a.formBuilder != nil,
 		Link:    a.IsLink(),
+
+		RefreshOnReturn: a.IsLink() && a.refreshOnReturn,
 	}
 }
 

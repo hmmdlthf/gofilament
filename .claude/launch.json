@@ -1,0 +1,34 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "site",
+      "runtimeExecutable": "/tmp/claude-1000/-home-ahmad-Apps-projects-invent-gofilament/d2f56ae8-63af-44d2-ae19-0efccd31c46b/scratchpad/bin/hugo",
+      "runtimeArgs": [
+        "server",
+        "--source",
+        "site",
+        "--port",
+        "1313",
+        "--bind",
+        "127.0.0.1",
+        "--baseURL",
+        "http://localhost:1313/",
+        "--disableFastRender"
+      ],
+      "port": 1313
+    },
+    {
+      "name": "demo",
+      "runtimeExecutable": "/tmp/claude-1000/-home-ahmad--claude-spares-spare-qp7gzu/c511cdd2-4113-4c7b-b30c-57a61e7d3dfc/scratchpad/demo",
+      "runtimeArgs": [],
+      "port": 8080
+    },
+    {
+      "name": "saas",
+      "runtimeExecutable": "/tmp/claude-1000/-home-ahmad--claude-spares-spare-46CtDs/8dd2e1fd-5e7c-4cc2-aa26-27ad8830f7b9/scratchpad/saaspreview",
+      "runtimeArgs": [],
+      "port": 8098
+    }
+  ]
+}
