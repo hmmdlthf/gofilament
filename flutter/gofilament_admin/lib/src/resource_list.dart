@@ -460,6 +460,62 @@ class _ResourceListPageState extends State<ResourceListPage> {
     }
   }
 
+  /// The list's own header actions (Table.HeaderActions with Handle), e.g.
+  /// "Generate all barcodes": run on the list, not on a row.
+  List<Map<String, dynamic>> get _headerActions {
+    final table = _meta['table'];
+    final list = table is Map ? table['header_actions'] : null;
+    return list is List
+        ? list
+            .whereType<Map>()
+            .map((a) => Map<String, dynamic>.from(a))
+            .where((a) => a['custom'] == true && a['link'] != true)
+            .toList()
+        : const [];
+  }
+
+  Future<void> _runHeaderAction(Map<String, dynamic> action) async {
+    final name = '${action['name']}';
+    if (action['has_form'] == true) {
+      final done = await showResourceForm(context,
+          admin: admin, slug: widget.slug, action: action);
+      if (done == true) {
+        _toast('${action['label'] ?? 'Done'}');
+        _load();
+      }
+      return;
+    }
+    if (action['requires_confirmation'] == true) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(
+              '${action['modal_heading'] ?? '${action['label'] ?? name}?'}'),
+          content: Text(
+              '${action['modal_description'] ?? tr('Do you want to continue?')}'),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(tr('Cancel'))),
+            FilledButton(
+              key: const Key('confirm-header-action'),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text('${action['label'] ?? tr('Continue')}'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true) return;
+    }
+    try {
+      final message = await api.runAction(widget.slug, '', name);
+      _toast(message);
+      _load();
+    } on ApiException catch (e) {
+      _toast(e.message, error: true);
+    }
+  }
+
   Set<String> get _bulkActions {
     final table = _meta['table'];
     final list = table is Map ? table['bulk_actions'] : null;
@@ -864,6 +920,14 @@ class _ResourceListPageState extends State<ResourceListPage> {
   List<_ToolAction> _toolActions(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
     return [
+      for (final a in _headerActions)
+        _ToolAction(
+          id: 'header-${a['name']}',
+          label: '${a['label'] ?? humanize('${a['name']}')}',
+          icon: Icon(adminIcon(a['icon'] as String?,
+              fallback: Icons.play_circle_outline)),
+          onPressed: () => _runHeaderAction(a),
+        ),
       if (_advancedEnabled)
         _ToolAction(
           id: 'advanced-search',

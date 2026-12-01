@@ -5,8 +5,7 @@ import 'admin_test.dart' show pumpApp, signIn, openItems;
 import 'fake_panel.dart';
 
 void main() {
-  testWidgets('relation managers show a table on wide screens',
-      (tester) async {
+  testWidgets('relation managers show a table on wide screens', (tester) async {
     await pumpApp(tester, FakePanel());
     await signIn(tester);
     await openItems(tester);

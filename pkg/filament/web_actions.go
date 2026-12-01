@@ -13,6 +13,9 @@ import (
 // webActionURL is the web-engine URL of a row action: GET shows the
 // confirmation (and the action's form), POST runs its Handle runner.
 func webActionURL(basePath, id, name string) string {
+	if id == "" { // header action
+		return fmt.Sprintf("%s/actions/%s", basePath, url.PathEscape(name))
+	}
 	return fmt.Sprintf("%s/%s/actions/%s", basePath, url.PathEscape(id), url.PathEscape(name))
 }
 
@@ -29,6 +32,9 @@ func (r *BaseResource[T]) handleActionPage(ctx *Context, basePath, id, name stri
 	desc := action.GetModalDescription()
 	if desc == "" {
 		desc = fmt.Sprintf("Run “%s” on this %s?", action.GetLabel(), r.modelName)
+		if id == "" {
+			desc = fmt.Sprintf("Run “%s”?", action.GetLabel())
+		}
 	}
 	errHTML := ""
 	if errMsg != "" {

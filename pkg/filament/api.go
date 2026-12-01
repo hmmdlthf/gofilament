@@ -1415,15 +1415,22 @@ func (p *Panel) registerResourceAPI(res ResourceInterface, apiPrefix string, r *
 				filters["_advanced_search"] = adv
 			}
 
+			done, err := p.startExport(ctx)
+			if err != nil {
+				return exportThrottled(ctx, err.(*ErrExportThrottled), true)
+			}
 			if p.jobs != nil && isDryRun(c, c.Query("background")) {
 				j, err := p.startJob(ctx, "export", "Export of "+res.GetPluralModelName(), func(jctx *Context) (any, error) {
+					defer done() // a running job counts until it finishes
 					return nil, exporter.InvokeExport(jctx, format, filterIDs, search, sortCol, sortDir, filters)
 				})
 				if err != nil {
+					done()
 					return p.apiError(c, err)
 				}
 				return c.JSON(http.StatusAccepted, j)
 			}
+			defer done()
 			return exporter.InvokeExport(ctx, format, filterIDs, search, sortCol, sortDir, filters)
 		}
 

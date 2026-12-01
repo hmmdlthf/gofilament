@@ -278,8 +278,8 @@ func (f *TextInputField) Render(ctx context.Context, state map[string]any, error
 	val := ""
 	if v, ok := state[f.name]; ok && v != nil {
 		val = fmt.Sprintf("%v", v)
-	} else if f.defaultValue != nil {
-		val = fmt.Sprintf("%v", f.defaultValue)
+	} else if d := f.resolvedDefault(ctx); d != nil {
+		val = fmt.Sprintf("%v", d)
 	}
 
 	reqAttr := ""
@@ -383,6 +383,8 @@ func (f *TextareaField) Render(ctx context.Context, state map[string]any, errors
 	val := ""
 	if v, ok := state[f.name]; ok && v != nil {
 		val = fmt.Sprintf("%v", v)
+	} else if d := f.resolvedDefault(ctx); d != nil {
+		val = fmt.Sprintf("%v", d)
 	}
 	errHTML := ""
 	if err, exists := errors[f.name]; exists {
@@ -487,8 +489,8 @@ func (f *SelectField) Render(ctx context.Context, state map[string]any, errors m
 	currentVal := ""
 	if v, ok := state[f.name]; ok && v != nil {
 		currentVal = fmt.Sprintf("%v", v)
-	} else if f.defaultValue != nil {
-		currentVal = fmt.Sprintf("%v", f.defaultValue)
+	} else if d := f.resolvedDefault(ctx); d != nil {
+		currentVal = fmt.Sprintf("%v", d)
 	}
 
 	var optHTML strings.Builder
@@ -574,7 +576,11 @@ func (f *ToggleField) Disabled(d ...bool) *ToggleField {
 
 func (f *ToggleField) Render(ctx context.Context, state map[string]any, errors map[string]string) string {
 	checked := ""
-	if v, ok := state[f.name]; ok {
+	v, ok := state[f.name]
+	if !ok || v == nil {
+		v, ok = f.resolvedDefault(ctx), true
+	}
+	if ok {
 		if b, ok := v.(bool); ok && b {
 			checked = "checked"
 		} else if s, ok := v.(string); ok && (s == "1" || s == "true" || s == "on") {
@@ -637,6 +643,8 @@ func (f *DatePickerField) Render(ctx context.Context, state map[string]any, erro
 	val := ""
 	if v, ok := state[f.name]; ok && v != nil {
 		val = fmt.Sprintf("%v", v)
+	} else if d := f.resolvedDefault(ctx); d != nil {
+		val = fmt.Sprintf("%v", d)
 	}
 	return fmt.Sprintf(`
 <div class="form-group">
@@ -1045,7 +1053,11 @@ func (f *TagsInputField) ColumnSpan(span int) *TagsInputField {
 
 func (f *TagsInputField) Render(ctx context.Context, state map[string]any, errors map[string]string) string {
 	initialTags := make([]string, 0)
-	if val, ok := state[f.name]; ok && val != nil {
+	val, ok := state[f.name]
+	if !ok || val == nil {
+		val, ok = f.resolvedDefault(ctx), true
+	}
+	if ok && val != nil {
 		if slice, ok := val.([]string); ok {
 			initialTags = slice
 		} else if str, ok := val.(string); ok && str != "" {
@@ -1192,6 +1204,8 @@ func (f *ColorPickerField) Render(ctx context.Context, state map[string]any, err
 	val := "#6366f1"
 	if v, ok := state[f.name]; ok && v != nil && fmt.Sprintf("%v", v) != "" {
 		val = fmt.Sprintf("%v", v)
+	} else if d := f.resolvedDefault(ctx); d != nil && fmt.Sprintf("%v", d) != "" {
+		val = fmt.Sprintf("%v", d)
 	}
 
 	requiredBadge := ""
@@ -1254,8 +1268,8 @@ func (f *HiddenField) Render(ctx context.Context, state map[string]any, errors m
 	val := ""
 	if v, ok := state[f.name]; ok && v != nil {
 		val = fmt.Sprintf("%v", v)
-	} else if f.defaultValue != nil {
-		val = fmt.Sprintf("%v", f.defaultValue)
+	} else if d := f.resolvedDefault(ctx); d != nil {
+		val = fmt.Sprintf("%v", d)
 	}
 	return fmt.Sprintf(`<input type="hidden" id="%s" name="%s" value="%s" />`, f.name, f.name, html.EscapeString(val))
 }

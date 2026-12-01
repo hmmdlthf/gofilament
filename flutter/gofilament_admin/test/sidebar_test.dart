@@ -66,8 +66,7 @@ void main() {
     expect(find.byKey(const Key('sidebar-icons')), findsOneWidget);
   });
 
-  testWidgets('the panel picks the modes and the starting one',
-      (tester) async {
+  testWidgets('the panel picks the modes and the starting one', (tester) async {
     final panel = FakePanel()
       ..sidebar = {
         'modes': ['expanded', 'icons'],

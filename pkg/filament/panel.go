@@ -147,6 +147,8 @@ type Panel struct {
 	workflowMaps                    []*WorkflowMap
 	endpoints                       []*ClientEndpoint
 	loginLimit                      *loginThrottle
+	exportLimit                     *exportThrottle
+	exportRun                       exportRunning
 	uploadHandler                   UploadHandler
 	sessionStore                    WebSessionStore
 	sessionUsers                    UserLoader

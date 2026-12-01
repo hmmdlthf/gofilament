@@ -7,7 +7,8 @@ import 'fake_panel.dart';
 import 'form_editors_test.dart' show tapVisible;
 
 void main() {
-  testWidgets('visible_when shows a section only for its value and drops hidden values',
+  testWidgets(
+      'visible_when shows a section only for its value and drops hidden values',
       (tester) async {
     final panel = FakePanel()
       ..extraFormFields = [
@@ -46,7 +47,8 @@ void main() {
 
     await tapVisible(tester, find.byKey(const Key('field-gift')));
     expect(find.text('Gift wrapping'), findsOneWidget);
-    await tester.enterText(find.byKey(const Key('field-gift_note')), 'Happy day');
+    await tester.enterText(
+        find.byKey(const Key('field-gift_note')), 'Happy day');
 
     // switched off again: the hidden required field neither blocks nor is sent
     await tapVisible(tester, find.byKey(const Key('field-gift')));

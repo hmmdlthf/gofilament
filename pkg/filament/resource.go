@@ -1270,6 +1270,23 @@ func (r *BaseResource[T]) RegisterRoutes(p *Panel, router *router.Router) {
 		return r.handleUpdate(ctx, basePath, c.Param("id"))
 	})
 
+	// Header actions with a Handle runner (Table.HeaderActions): the same
+	// confirm / form page, run on the list instead of a record.
+	router.GET(basePath+"/actions/:action", func(c *gcontext.Context) error {
+		ctx, err := p.AuthorizeAccess(c)
+		if err != nil {
+			return err
+		}
+		return r.handleActionPage(ctx, basePath, "", c.Param("action"), http.StatusOK, "", nil)
+	})
+	router.POST(basePath+"/actions/:action", func(c *gcontext.Context) error {
+		ctx, err := p.AuthorizeAccess(c)
+		if err != nil {
+			return err
+		}
+		return r.handleActionRun(ctx, basePath, "", c.Param("action"))
+	})
+
 	// Custom row actions with a Handle runner (tables.Action(name).Handle):
 	// GET shows a confirm / form page, POST (CSRF-protected) runs it.
 	router.GET(basePath+"/:id/actions/:action", func(c *gcontext.Context) error {
@@ -1457,6 +1474,8 @@ func (r *BaseResource[T]) handleList(ctx *Context, basePath string) error {
 	if totals := r.totals(ctx, search, filters); totals != nil {
 		tbl.SetTotals(totals)
 	}
+	// only the header actions this user may run
+	tbl.HeaderActions(headerActionsFor(ctx, tbl.GetHeaderActions())...)
 	if r.canCreate == nil || r.canCreate(ctx) {
 		// "New" first, keeping the table's own header actions (import, export, ...)
 		tbl.HeaderActions(append([]*tables.TableAction[T]{tables.Action[T]("create").Label(fmt.Sprintf("New %s", r.modelName))}, tbl.GetHeaderActions()...)...)
@@ -1941,20 +1960,33 @@ func (r *BaseResource[T]) handleExport(ctx *Context, selectedIDs ...string) erro
 		filters["_advanced_search"] = adv
 	}
 
+	done := func() {}
+	if p := ctx.Panel(); p != nil {
+		d, err := p.startExport(ctx)
+		if err != nil {
+			return exportThrottled(ctx, err.(*ErrExportThrottled), false)
+		}
+		done = d
+	}
+
 	// With background jobs, exports run as a job unless ?sync=1.
 	if p := ctx.Panel(); p != nil && p.jobs != nil && ctx.Query("sync") == "" {
 		if r.canViewAny != nil && !r.canViewAny(ctx) {
+			done()
 			return ctx.String(http.StatusForbidden, "403 Forbidden: Access denied")
 		}
 		j, err := p.startJob(ctx, "export", "Export of "+r.pluralModelName, func(jctx *Context) (any, error) {
+			defer done() // a running job counts until it finishes
 			return nil, r.InvokeExport(jctx, format, filterIDs, search, sortCol, sortDir, filters)
 		})
 		if err != nil {
+			done()
 			return ctx.String(http.StatusServiceUnavailable, "Export failed: %v", err)
 		}
 		return ctx.Redirect(http.StatusSeeOther, p.path+"/jobs/"+j.ID)
 	}
 
+	defer done()
 	if err := r.InvokeExport(ctx, format, filterIDs, search, sortCol, sortDir, filters); err != nil {
 		return ctx.String(http.StatusInternalServerError, "Export failed: %v", err)
 	}
