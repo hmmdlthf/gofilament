@@ -22,6 +22,12 @@ Future<bool> saveFile(String filename, Uint8List bytes, String mimeType) async {
   }
 }
 
+/// Non-web platforms: there is no address bar.
+void replaceUrl(String url) {}
+
+/// Non-web platforms: leaving the app for a URL is left to the host app.
+Future<bool> goToUrl(String url) async => false;
+
 /// Non-web platforms: opening links is left to the host app (see [openLink]).
 Future<bool> openUrl(String url) async => false;
 

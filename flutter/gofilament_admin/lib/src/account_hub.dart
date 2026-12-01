@@ -264,7 +264,7 @@ class _AccountHubState extends State<AccountHub> {
             key: const Key('account-menu-logout'),
             icon: Icon(Icons.logout_rounded,
                 size: 20, color: theme.colorScheme.error),
-            label: Text(tr('Sign out'),
+            label: Text(tr(admin.api.isDelegated ? 'End session' : 'Sign out'),
                 style: TextStyle(
                     color: theme.colorScheme.error,
                     fontWeight: FontWeight.w600)),
@@ -272,7 +272,7 @@ class _AccountHubState extends State<AccountHub> {
               minimumSize: Size.fromHeight(sizes.controlHeight + 4),
               side: BorderSide(color: theme.colorScheme.error),
             ),
-            onPressed: _signOut,
+            onPressed: admin.api.isDelegated ? admin.endDelegation : _signOut,
           ),
           const SizedBox(height: 8),
         ];

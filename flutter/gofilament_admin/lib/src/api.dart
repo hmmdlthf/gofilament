@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'i18n.dart';
 
@@ -147,10 +148,33 @@ class AdminApi {
   String? token;
   Map<String, dynamic>? user;
 
+  /// The token of a delegated session (someone from a partner working in
+  /// this account with the access it gave), sent as X-Delegation-Token
+  /// instead of a sign-in token. See [startDelegation].
+  String? delegationToken;
+
+  /// Who is acting, for whom, with which role and until when, while a
+  /// delegated session is on (from /api/me); null otherwise.
+  Map<String, dynamic>? delegation;
+
+  bool get isDelegated =>
+      delegationToken != null && delegationToken!.isNotEmpty;
+
   /// Called when the server rejects the session (expired or revoked token).
   VoidCallback? onUnauthorized;
 
-  bool get isAuthenticated => token != null && token!.isNotEmpty;
+  bool get isAuthenticated =>
+      (token != null && token!.isNotEmpty) || isDelegated;
+
+  /// The credentials of every request: the delegation token in a delegated
+  /// session, otherwise the sign-in token.
+  Map<String, String> get authHeaders => {
+        if (isDelegated)
+          'X-Delegation-Token': delegationToken!
+        else if (token != null && token!.isNotEmpty)
+          'Authorization': 'Bearer $token',
+        if (tenant != null && tenant!.isNotEmpty) 'X-Tenant-ID': tenant!,
+      };
 
   static String _trim(String s) =>
       s.endsWith('/') ? s.substring(0, s.length - 1) : s;
@@ -181,8 +205,7 @@ class AdminApi {
         'Accept': 'application/json',
         'Content-Type': 'application/json',
         if (locale != null && locale!.isNotEmpty) 'Accept-Language': locale!,
-        if (tenant != null && tenant!.isNotEmpty) 'X-Tenant-ID': tenant!,
-        if (isAuthenticated) 'Authorization': 'Bearer $token',
+        ...authHeaders,
       };
 
   Uri _uri(String path, [Map<String, String>? query]) {
@@ -211,6 +234,12 @@ class AdminApi {
     if (res.statusCode == 401 && isAuthenticated) {
       token = null;
       user = null;
+      if (isDelegated) {
+        // ended, revoked or expired: back to signing in
+        delegationToken = null;
+        delegation = null;
+        unawaited(_store.remove('$_key:delegation'));
+      }
       onUnauthorized?.call();
     }
     throw ApiException(res.statusCode, message,
@@ -360,13 +389,79 @@ class AdminApi {
     }
   }
 
+  /// The signed-in user (and, in a delegated session, its `delegation`).
+  Future<Map<String, dynamic>> me() async => _map(await _get('/me'));
+
+  /// Starts a delegated session with the token from the access link: checks
+  /// it with the server and keeps it (a reload stays in the session).
+  /// Throws [ApiException] when the access has ended.
+  Future<void> startDelegation(String delegation, {bool keep = true}) async {
+    delegationToken = delegation;
+    token = null;
+    try {
+      final data = await me();
+      user = data;
+      this.delegation = data['delegation'] is Map
+          ? Map<String, dynamic>.from(data['delegation'] as Map)
+          : null;
+      if (this.delegation == null) {
+        throw ApiException(401, 'This access link is no longer valid.');
+      }
+      if (keep) await _store.write('$_key:delegation', delegation);
+    } catch (_) {
+      delegationToken = null;
+      this.delegation = null;
+      user = null;
+      rethrow;
+    }
+  }
+
+  /// Keeps the current delegated session across reloads (after the
+  /// delegate confirmed it).
+  Future<void> keepDelegation() async {
+    if (isDelegated) await _store.write('$_key:delegation', delegationToken!);
+  }
+
+  /// Picks a delegated session back up after a reload. Returns false when
+  /// there is none or it has ended.
+  Future<bool> restoreDelegation() async {
+    final saved = await _store.read('$_key:delegation');
+    if (saved == null || saved.isEmpty) return false;
+    try {
+      await startDelegation(saved);
+      return true;
+    } catch (_) {
+      await _store.remove('$_key:delegation');
+      return false;
+    }
+  }
+
+  /// Ends the delegated session. Returns where to go next (the partner's
+  /// own panel, say).
+  Future<String?> endDelegation() async {
+    String? next;
+    try {
+      final data = _map(await _send('POST', '/delegation/end'));
+      next = data['return_url'] as String?;
+    } catch (_) {}
+    next ??= delegation?['return_url'] as String?;
+    delegationToken = null;
+    delegation = null;
+    user = null;
+    await _store.remove('$_key:delegation');
+    return next;
+  }
+
   Future<void> logout() async {
     try {
       if (isAuthenticated) await _send('POST', '/logout');
     } catch (_) {}
     token = null;
     user = null;
+    delegationToken = null;
+    delegation = null;
     await _store.remove('$_key:session');
+    await _store.remove('$_key:delegation');
   }
 
   Future<String?> readPreference(String name) =>
@@ -507,7 +602,7 @@ class AdminApi {
         onProgress: onProgress, abortTrigger: cancel)
       ..headers.addAll({
         'Accept': 'application/json',
-        if (isAuthenticated) 'Authorization': 'Bearer $token',
+        ...authHeaders,
       })
       ..files
           .add(http.MultipartFile.fromBytes('file', bytes, filename: filename));
@@ -552,7 +647,7 @@ class AdminApi {
     final req = http.MultipartRequest('POST', _uri('/resources/$slug/import'))
       ..headers.addAll({
         'Accept': 'application/json',
-        if (isAuthenticated) 'Authorization': 'Bearer $token',
+        ...authHeaders,
       })
       ..fields.addAll({
         if (dryRun) 'dry_run': '1',
@@ -854,7 +949,7 @@ class AdminApi {
         abortTrigger: cancel)
       ..headers.addAll({
         'Accept': 'application/json',
-        if (isAuthenticated) 'Authorization': 'Bearer $token',
+        ...authHeaders,
       })
       ..files
           .add(http.MultipartFile.fromBytes('file', bytes, filename: filename));

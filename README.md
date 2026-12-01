@@ -1307,6 +1307,28 @@ How a delegated session works:
   - A banner on every page shows who is acting, for whom, with which role and until when, with *End session*.
   - The audit log (`activitylog`) records the delegate as the causer (type `Delegate`), with the grant, the organisation and the role.
 
+**Apps with their own users and permissions.** If your panel authorises through its own user type (a `ShieldUser`) rather than `panel.Roles`, give the delegate one of your users with `User`. `Roles` is then not needed:
+
+```go
+panel.DelegatedAccess(filament.DelegatedAccess{
+    Verify: verify,
+    // your user for the delegate: only the granted role's permissions, no user or role management
+    User: func(ctx *filament.Context, d *filament.Delegation) (auth.Authenticatable, error) {
+        return myUsers.ForDelegate(ctx, d)
+    },
+    RefusePaths: []string{"/api/resources/users"}, // more pages a delegate never opens
+})
+```
+
+- **The tenant.** It is checked even when your app resolves the tenant itself (by host, say): a delegate is refused anywhere `ctx.Tenant()` is not the delegation's tenant.
+- **Still the delegate.** `DelegationOf(ctx)`, the banner and the audit log work as before.
+
+**Flutter panels:**
+
+- **The link.** `<panel>/delegate?token=…` redirects to `<panel>/?delegation=…`. The Flutter admin takes the token off the address bar, shows whose account it is and the access it gives, and asks the delegate to confirm.
+- **During the session.** It then sends `X-Delegation-Token` on every request, and keeps the token across reloads.
+- **The banner.** It shows the details from `/api/me`'s `delegation`, with *End session*, which calls `POST /api/delegation/end` and returns to `ReturnURL`. Full-screen pages can show it too with `DelegationBanner(admin: admin)`.
+
 ### 🗂️ Kanban board
 
 ```go

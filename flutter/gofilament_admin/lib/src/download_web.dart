@@ -18,6 +18,16 @@ Future<bool> saveFile(String filename, Uint8List bytes, String mimeType) async {
   return true;
 }
 
+/// Replaces the address bar's URL without loading it (drops a one-time
+/// parameter such as the delegation token).
+void replaceUrl(String url) => web.window.history.replaceState(null, '', url);
+
+/// Leaves the app for [url] in this tab.
+Future<bool> goToUrl(String url) async {
+  web.window.location.assign(url);
+  return true;
+}
+
 /// Opens [url] in a new browser tab.
 Future<bool> openUrl(String url) async {
   // With "noopener" the browser returns null even when the tab opened.

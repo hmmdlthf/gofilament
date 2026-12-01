@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'download_stub.dart' if (dart.library.js_interop) 'download_web.dart'
+    as platform;
 import 'i18n.dart';
 import 'components.dart';
 import 'theme.dart';
@@ -14,6 +16,10 @@ enum AdminStage {
 
   /// Signed in, but the email address must be verified first.
   verifyEmail,
+
+  /// An access link was opened: the delegate confirms before acting in the
+  /// account (see [AdminController.delegation]).
+  confirmDelegation,
 }
 
 /// A custom page an application adds to the panel (for example a POS screen).
@@ -186,12 +192,52 @@ class AdminController extends ChangeNotifier {
 
   // ------------------------------------------------------------ lifecycle
 
+  /// The delegated session in use, or waiting to be confirmed: who acts,
+  /// for whom, with which role and until when. Null otherwise.
+  Map<String, dynamic>? get delegation => api.delegation;
+
+  /// Where an ended delegated session goes; tests replace it.
+  Future<bool> Function(String url) leaveTo = platform.goToUrl;
+
+  /// The token of an access link this page was opened with
+  /// (`?delegation=…`), taken off the address bar once read.
+  static String? _linkToken() {
+    final u = Uri.base;
+    final t = u.queryParameters['delegation'];
+    if (t == null || t.isEmpty) return null;
+    final q = Map.of(u.queryParameters)..remove('delegation');
+    platform.replaceUrl('${u.path}'
+        '${q.isEmpty ? '' : '?${Uri(queryParameters: q).query}'}'
+        '${u.hasFragment ? '#${u.fragment}' : ''}');
+    return t;
+  }
+
+  /// The access link token to use instead of the address bar (tests).
+  String? delegationLink;
+
   /// Loads the brand, restores a stored session and, when signed in, the schema.
   Future<void> start() async {
     stage = AdminStage.loading;
     error = null;
     notifyListeners();
+    final link = delegationLink ?? _linkToken();
+    delegationLink = null;
     try {
+      if (link != null) {
+        boot = await api.boot();
+        _applyTheme(boot);
+        _applyStrings(boot);
+        try {
+          await api.startDelegation(link, keep: false);
+          stage = AdminStage.confirmDelegation;
+        } on ApiException {
+          error =
+              tr('This access link is no longer valid. Ask for access again.');
+          stage = AdminStage.signedOut;
+        }
+        notifyListeners();
+        return;
+      }
       final saved = await api.readPreference('theme');
       if (saved == 'dark') themeMode = ThemeMode.dark;
       if (saved == 'light') themeMode = ThemeMode.light;
@@ -223,6 +269,10 @@ class AdminController extends ChangeNotifier {
       _applyTheme(boot);
       _applyStrings(boot);
 
+      if (await api.restoreDelegation()) {
+        await _loadSchema();
+        return;
+      }
       if (restored || await api.restore()) {
         await _loadSchema();
         return;
@@ -353,7 +403,24 @@ class AdminController extends ChangeNotifier {
       accountFeatures['password'] == true ||
       accountFeatures['two_factor'] == true;
 
+  /// The delegate confirmed the access link: work in the account.
+  Future<void> confirmDelegation() async {
+    await api.keepDelegation();
+    await _loadSchema();
+  }
+
+  /// Ends a delegated session (or turns down an access link) and goes back
+  /// where the delegate came from.
+  Future<void> endDelegation() async {
+    final next = await api.endDelegation();
+    schema = const {};
+    stage = AdminStage.signedOut;
+    notifyListeners();
+    if (next != null && next.isNotEmpty) await leaveTo(next);
+  }
+
   Future<void> logout() async {
+    if (api.isDelegated) return endDelegation();
     await api.logout();
     schema = const {};
     stage = AdminStage.signedOut;
@@ -375,11 +442,13 @@ class AdminController extends ChangeNotifier {
   /// Light, dark or the device's setting (remembered on this device).
   void setThemeMode(ThemeMode mode) {
     themeMode = mode;
-    api.writePreference('theme', switch (mode) {
-      ThemeMode.dark => 'dark',
-      ThemeMode.light => 'light',
-      ThemeMode.system => 'system',
-    });
+    api.writePreference(
+        'theme',
+        switch (mode) {
+          ThemeMode.dark => 'dark',
+          ThemeMode.light => 'light',
+          ThemeMode.system => 'system',
+        });
     notifyListeners();
   }
 
