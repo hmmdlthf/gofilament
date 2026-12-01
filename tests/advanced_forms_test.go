@@ -231,15 +231,15 @@ func TestFormMultipartDetectionAndParseFormData(t *testing.T) {
 
 	// 2. Verify ParseFormData converts bracket notation into nested repeaters
 	postValues := url.Values{
-		"customer_name":            []string{"Acme Corp"},
-		"status":                   []string{"active"},
-		"tags[]":                   []string{"enterprise", "b2b"},
-		"line_items[0][title]":     []string{"Product A"},
-		"line_items[0][qty]":       []string{"10"},
-		"line_items[0][price]":     []string{"25.50"},
-		"line_items[1][title]":     []string{"Product B"},
-		"line_items[1][qty]":       []string{"2"},
-		"line_items[1][price]":     []string{"99.00"},
+		"customer_name":        []string{"Acme Corp"},
+		"status":               []string{"active"},
+		"tags[]":               []string{"enterprise", "b2b"},
+		"line_items[0][title]": []string{"Product A"},
+		"line_items[0][qty]":   []string{"10"},
+		"line_items[0][price]": []string{"25.50"},
+		"line_items[1][title]": []string{"Product B"},
+		"line_items[1][qty]":   []string{"2"},
+		"line_items[1][price]": []string{"99.00"},
 	}
 
 	parsed := forms.ParseFormData(postValues)

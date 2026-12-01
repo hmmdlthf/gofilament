@@ -25,7 +25,9 @@ func newSupportApp(t *testing.T) http.Handler {
 			}
 			return nil, fmt.Errorf("bad token")
 		}).
-		SupportStaff(func(ctx *filament.Context) bool { return ctx.User() != nil && ctx.User().GetAuthIdentifier() == "staff" })
+		SupportStaff(func(ctx *filament.Context) bool {
+			return ctx.User() != nil && ctx.User().GetAuthIdentifier() == "staff"
+		})
 	app := golaravel.New()
 	if err := p.Register(app); err != nil {
 		t.Fatal(err)

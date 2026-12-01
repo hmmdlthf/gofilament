@@ -84,7 +84,7 @@ func TestFormLiveReactivityAttributes(t *testing.T) {
 	form := forms.New().
 		Schema(
 			forms.TextInput("title").
-				Live(forms.Debounce(500 * time.Millisecond)),
+				Live(forms.Debounce(500*time.Millisecond)),
 			forms.Select("country").
 				Options(map[string]string{"us": "United States"}).
 				Live(),

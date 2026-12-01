@@ -200,7 +200,7 @@ func TestResourceFullCRUDLifecycle(t *testing.T) {
 
 	// 8. Bulk delete
 	bulkResp := client.PostForm("/admin/users/bulk", map[string]string{
-		"bulk_action":     "delete_bulk",
+		"bulk_action":    "delete_bulk",
 		"selected_ids[]": "1",
 	})
 	bulkResp.AssertStatus(http.StatusSeeOther)

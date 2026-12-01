@@ -143,7 +143,11 @@ type formBuilder struct {
 	categoryIDSet bool
 }
 
-func (b *formBuilder) SetCategoryID(v int64) *formBuilder { b.categoryID = &v; b.categoryIDSet = true; return b }
+func (b *formBuilder) SetCategoryID(v int64) *formBuilder {
+	b.categoryID = &v
+	b.categoryIDSet = true
+	return b
+}
 func (b *formBuilder) ClearCategoryID() *formBuilder {
 	b.cleared = append(b.cleared, "category_id")
 	return b
@@ -154,7 +158,7 @@ func (b *formBuilder) ClearImageURL() *formBuilder {
 	return b
 }
 func (b *formBuilder) SetRetailPrice(v float64) *formBuilder { b.price = v; return b }
-func (b *formBuilder) SetName(v string) *formBuilder          { b.name = v; b.nameSet = true; return b }
+func (b *formBuilder) SetName(v string) *formBuilder         { b.name = v; b.nameSet = true; return b }
 
 func TestEntDriverApplyFormDataInitialismsAndEmptyValues(t *testing.T) {
 	b := &formBuilder{}

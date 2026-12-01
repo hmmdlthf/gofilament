@@ -1,13 +1,13 @@
 package filament
 
 import (
-	"net/url"
-	"io/fs"
-	"errors"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html"
+	"io/fs"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -62,120 +62,120 @@ type NavigationGroup struct {
 
 // Panel represents an isolated administrative portal.
 type Panel struct {
-	id                  string
-	path                string
-	engine              PanelEngine
-	flutterDistDir      string
-	flutterFS           fs.FS
-	accountNavPlacement AccountNavPlacement
-	brandName           string
-	publicURL           string // Panel.URL: origin for links in emails
-	brandLogo           string
-	favicon             string
-	homeURL             string
-	colors              map[string]colors.Palette
-	fontFamily          string
-	fontURL             string
-	customStylesheets   []string
-	customScripts       []string
-	renderHooks         map[string][]func(ctx *Context) string
-	darkMode            bool
-	sidebarCollapsible  bool
-	sidebarModes        []SidebarMode
-	sidebarDefault      SidebarMode
-	topNavigation       bool
-	maxContentWidth     ContentWidth
-	navigationGroups    []string
-	userMenu            *UserMenu
-	hasNotifications         bool
-	hasGlobalSearch          bool
-	globalSearchKeyBinding   string
-	globalSearchResultsLimit int
-	globalSearchFuzzy        bool
-	hasSupport               bool
-	supportScope             string
-	supportSuperAdminPanelID string
-	hasTenantScoping         bool
-	tenantConfig        *TenantConfig
-	hasLogin            bool
-	hasRegistration     bool
-	hasPasswordReset    bool
-	hasProfile          bool
-	requiresAuth        bool
-	sessionDuration     time.Duration
-	rememberMeDuration  time.Duration
-	tabsEnabled         bool
-	defaultListMode                   ListMode
-	defaultPerPage                    int
-	defaultPerPageOptions             []int
-	defaultMobilePaginationPosition   PaginationPosition
-	mobileBottomNavShowLabels         *bool
-	mobileBottomNavItems              []string
-	flutterLoadingConfig              flutter.LoadingConfig
-	version                           string
-	buildID                           string
-	forceReloadOnUpdate               bool
-	appUpdateManager                  *appupdate.Manager
-	authGuard           any
-	authValidator       AuthValidatorFunc
-	tokenValidator      TokenValidatorFunc
-	apiErrorMapper      APIErrorMapper
-	brandResolver       BrandResolver
-	maxPerPage          int
-	currencyResolver    func(ctx *Context) string
-	exportMaxRows       func(ctx *Context) int
-	canAccess           func(ctx *Context) bool
-	middlewares         []gcontext.HandlerFunc
-	supportStaff        func(ctx *Context) bool
-	corsAllowedOrigins  []string
-	webSessions         webSessionStore
-	crossOrigin         *http.CrossOriginProtection
-	crossOriginOnce     sync.Once
-	uiTranslations      map[string]map[string]string
-	roles               *rolesState
-	impersonation       *Impersonation
-	delegation          *DelegatedAccess
-	jobs                *jobRunner
-	viewStore           SavedViewStore
-	canShareViews       func(ctx *Context) bool
-	canManageViews      func(ctx *Context) bool
-	verifyOnce          sync.Once
-	verifyBroker        *auth.EmailVerificationBroker
-	corsAllowOriginFunc func(origin string) bool
-	resources           []ResourceInterface
-	pages               []PageInterface
-	workflowMaps        []*WorkflowMap
-	endpoints           []*ClientEndpoint
-	loginLimit          *loginThrottle
-	uploadHandler       UploadHandler
-	sessionStore        WebSessionStore
-	sessionUsers        UserLoader
-	sessionManager      *session.Manager
-	accounts            *Accounts
-	resetBroker         *auth.PasswordResetBroker
-	totp                *auth.TOTPManager
-	bearerGuard         auth.GuardFunc
-	widgets             []WidgetInterface
-	dashboardRenderFunc func(ctx *Context) error
-	locales             []string
-	defaultLocale       string
-	localeLabels        map[string]string
-	localeFlags         map[string]string
-	translations        map[string]map[string]string
-	featureMgr          *features.Manager
-	tenantSettings      *TenantSettingsConfig
-	featuresAdmin       *TenantFeaturesAdminConfig
+	id                              string
+	path                            string
+	engine                          PanelEngine
+	flutterDistDir                  string
+	flutterFS                       fs.FS
+	accountNavPlacement             AccountNavPlacement
+	brandName                       string
+	publicURL                       string // Panel.URL: origin for links in emails
+	brandLogo                       string
+	favicon                         string
+	homeURL                         string
+	colors                          map[string]colors.Palette
+	fontFamily                      string
+	fontURL                         string
+	customStylesheets               []string
+	customScripts                   []string
+	renderHooks                     map[string][]func(ctx *Context) string
+	darkMode                        bool
+	sidebarCollapsible              bool
+	sidebarModes                    []SidebarMode
+	sidebarDefault                  SidebarMode
+	topNavigation                   bool
+	maxContentWidth                 ContentWidth
+	navigationGroups                []string
+	userMenu                        *UserMenu
+	hasNotifications                bool
+	hasGlobalSearch                 bool
+	globalSearchKeyBinding          string
+	globalSearchResultsLimit        int
+	globalSearchFuzzy               bool
+	hasSupport                      bool
+	supportScope                    string
+	supportSuperAdminPanelID        string
+	hasTenantScoping                bool
+	tenantConfig                    *TenantConfig
+	hasLogin                        bool
+	hasRegistration                 bool
+	hasPasswordReset                bool
+	hasProfile                      bool
+	requiresAuth                    bool
+	sessionDuration                 time.Duration
+	rememberMeDuration              time.Duration
+	tabsEnabled                     bool
+	defaultListMode                 ListMode
+	defaultPerPage                  int
+	defaultPerPageOptions           []int
+	defaultMobilePaginationPosition PaginationPosition
+	mobileBottomNavShowLabels       *bool
+	mobileBottomNavItems            []string
+	flutterLoadingConfig            flutter.LoadingConfig
+	version                         string
+	buildID                         string
+	forceReloadOnUpdate             bool
+	appUpdateManager                *appupdate.Manager
+	authGuard                       any
+	authValidator                   AuthValidatorFunc
+	tokenValidator                  TokenValidatorFunc
+	apiErrorMapper                  APIErrorMapper
+	brandResolver                   BrandResolver
+	maxPerPage                      int
+	currencyResolver                func(ctx *Context) string
+	exportMaxRows                   func(ctx *Context) int
+	canAccess                       func(ctx *Context) bool
+	middlewares                     []gcontext.HandlerFunc
+	supportStaff                    func(ctx *Context) bool
+	corsAllowedOrigins              []string
+	webSessions                     webSessionStore
+	crossOrigin                     *http.CrossOriginProtection
+	crossOriginOnce                 sync.Once
+	uiTranslations                  map[string]map[string]string
+	roles                           *rolesState
+	impersonation                   *Impersonation
+	delegation                      *DelegatedAccess
+	jobs                            *jobRunner
+	viewStore                       SavedViewStore
+	canShareViews                   func(ctx *Context) bool
+	canManageViews                  func(ctx *Context) bool
+	verifyOnce                      sync.Once
+	verifyBroker                    *auth.EmailVerificationBroker
+	corsAllowOriginFunc             func(origin string) bool
+	resources                       []ResourceInterface
+	pages                           []PageInterface
+	workflowMaps                    []*WorkflowMap
+	endpoints                       []*ClientEndpoint
+	loginLimit                      *loginThrottle
+	uploadHandler                   UploadHandler
+	sessionStore                    WebSessionStore
+	sessionUsers                    UserLoader
+	sessionManager                  *session.Manager
+	accounts                        *Accounts
+	resetBroker                     *auth.PasswordResetBroker
+	totp                            *auth.TOTPManager
+	bearerGuard                     auth.GuardFunc
+	widgets                         []WidgetInterface
+	dashboardRenderFunc             func(ctx *Context) error
+	locales                         []string
+	defaultLocale                   string
+	localeLabels                    map[string]string
+	localeFlags                     map[string]string
+	translations                    map[string]map[string]string
+	featureMgr                      *features.Manager
+	tenantSettings                  *TenantSettingsConfig
+	featuresAdmin                   *TenantFeaturesAdminConfig
 }
 
 // NewPanel creates a new Panel with sensible defaults.
 func NewPanel(id string) *Panel {
 	p := &Panel{
-		id:                  id,
-		path:                "/" + strings.Trim(id, "/"),
-		engine:              EngineWeb,
-		flutterDistDir:      "client/build/web",
-		brandName:           "GoFilament",
-		homeURL:             "/" + strings.Trim(id, "/"),
+		id:             id,
+		path:           "/" + strings.Trim(id, "/"),
+		engine:         EngineWeb,
+		flutterDistDir: "client/build/web",
+		brandName:      "GoFilament",
+		homeURL:        "/" + strings.Trim(id, "/"),
 		colors: map[string]colors.Palette{
 			colors.RolePrimary: colors.Emerald,
 			colors.RoleGray:    colors.Slate,
@@ -184,34 +184,34 @@ func NewPanel(id string) *Panel {
 			colors.RoleDanger:  colors.Red,
 			colors.RoleInfo:    colors.Sky,
 		},
-		customStylesheets:   make([]string, 0),
-		customScripts:       make([]string, 0),
-		renderHooks:         make(map[string][]func(ctx *Context) string),
-		darkMode:            true,
-		sidebarCollapsible:  true,
-		maxContentWidth:     Width7xl,
-		navigationGroups:    make([]string, 0),
-		userMenu:            NewUserMenu(),
-		resources:           make([]ResourceInterface, 0),
-		pages:               make([]PageInterface, 0),
-		widgets:             make([]WidgetInterface, 0),
-		locales:             make([]string, 0),
-		defaultLocale:            "en",
-		localeLabels:             make(map[string]string),
-		localeFlags:              make(map[string]string),
-		translations:             make(map[string]map[string]string),
-		globalSearchKeyBinding:   "k",
-		globalSearchResultsLimit: 10,
-		globalSearchFuzzy:        true,
-		sessionDuration:          24 * time.Hour,
-		rememberMeDuration:       30 * 24 * time.Hour,
-		tabsEnabled:              false,
-		supportScope:             "standard",
-		defaultListMode:                  ListModePagination,
-		defaultPerPage:                   15,
-		defaultPerPageOptions:            []int{10, 15, 25, 50, 100},
-		defaultMobilePaginationPosition:  PaginationPositionTop,
-		flutterLoadingConfig:             flutter.DefaultLoadingConfig(),
+		customStylesheets:               make([]string, 0),
+		customScripts:                   make([]string, 0),
+		renderHooks:                     make(map[string][]func(ctx *Context) string),
+		darkMode:                        true,
+		sidebarCollapsible:              true,
+		maxContentWidth:                 Width7xl,
+		navigationGroups:                make([]string, 0),
+		userMenu:                        NewUserMenu(),
+		resources:                       make([]ResourceInterface, 0),
+		pages:                           make([]PageInterface, 0),
+		widgets:                         make([]WidgetInterface, 0),
+		locales:                         make([]string, 0),
+		defaultLocale:                   "en",
+		localeLabels:                    make(map[string]string),
+		localeFlags:                     make(map[string]string),
+		translations:                    make(map[string]map[string]string),
+		globalSearchKeyBinding:          "k",
+		globalSearchResultsLimit:        10,
+		globalSearchFuzzy:               true,
+		sessionDuration:                 24 * time.Hour,
+		rememberMeDuration:              30 * 24 * time.Hour,
+		tabsEnabled:                     false,
+		supportScope:                    "standard",
+		defaultListMode:                 ListModePagination,
+		defaultPerPage:                  15,
+		defaultPerPageOptions:           []int{10, 15, 25, 50, 100},
+		defaultMobilePaginationPosition: PaginationPositionTop,
+		flutterLoadingConfig:            flutter.DefaultLoadingConfig(),
 	}
 
 	// Default user menu (paths are relative to the panel path; Profile is

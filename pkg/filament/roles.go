@@ -349,4 +349,3 @@ func (p *Panel) enforceRoles() {
 		}
 	}
 }
-

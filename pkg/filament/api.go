@@ -2,9 +2,9 @@ package filament
 
 import (
 	"bytes"
-	"errors"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/golaravel/gofilament/pkg/notifications"
 	"github.com/golaravel/gofilament/pkg/forms"
+	"github.com/golaravel/gofilament/pkg/notifications"
 	"github.com/golaravel/gofilament/pkg/tables"
 	"github.com/golaravel/golaravel/pkg/appupdate"
 	gcontext "github.com/golaravel/golaravel/pkg/context"
@@ -312,26 +312,26 @@ func (p *Panel) RegisterAPIRoutes(r *router.Router) {
 		}
 
 		type resourceDTO struct {
-			Slug                     string              `json:"slug"`
-			ModelName                string              `json:"model_name"`
-			PluralModelName          string              `json:"plural_model_name"`
-			NavIcon                  string              `json:"icon"`
-			NavGroup                 string              `json:"group"`
-			Relations                []relationMetaDTO   `json:"relations,omitempty"`
-			Filters                  []tables.FilterDTO  `json:"filters,omitempty"`
-			Columns                  []tables.ColumnDTO  `json:"columns,omitempty"`
-			DefaultColumns           []string            `json:"default_columns,omitempty"`
-			SelectableColumns        []string            `json:"selectable_columns,omitempty"`
-			AdvancedSearchEnabled    bool                `json:"advanced_search_enabled"`
-			AdvancedSearchColumns    []string            `json:"advanced_search_columns,omitempty"`
-			Groups                   []string            `json:"groups,omitempty"`
-			DefaultGroup             string              `json:"default_group,omitempty"`
-			Tabs                     []*ResourceTab      `json:"tabs,omitempty"`
-			TabsEnabled              bool                `json:"tabs_enabled"`
-			ListMode                 string              `json:"list_mode"`
-			PerPage                  int                 `json:"per_page"`
-			PerPageOptions           []int               `json:"per_page_options,omitempty"`
-			MobilePaginationPosition string              `json:"mobile_pagination_position"`
+			Slug                     string             `json:"slug"`
+			ModelName                string             `json:"model_name"`
+			PluralModelName          string             `json:"plural_model_name"`
+			NavIcon                  string             `json:"icon"`
+			NavGroup                 string             `json:"group"`
+			Relations                []relationMetaDTO  `json:"relations,omitempty"`
+			Filters                  []tables.FilterDTO `json:"filters,omitempty"`
+			Columns                  []tables.ColumnDTO `json:"columns,omitempty"`
+			DefaultColumns           []string           `json:"default_columns,omitempty"`
+			SelectableColumns        []string           `json:"selectable_columns,omitempty"`
+			AdvancedSearchEnabled    bool               `json:"advanced_search_enabled"`
+			AdvancedSearchColumns    []string           `json:"advanced_search_columns,omitempty"`
+			Groups                   []string           `json:"groups,omitempty"`
+			DefaultGroup             string             `json:"default_group,omitempty"`
+			Tabs                     []*ResourceTab     `json:"tabs,omitempty"`
+			TabsEnabled              bool               `json:"tabs_enabled"`
+			ListMode                 string             `json:"list_mode"`
+			PerPage                  int                `json:"per_page"`
+			PerPageOptions           []int              `json:"per_page_options,omitempty"`
+			MobilePaginationPosition string             `json:"mobile_pagination_position"`
 		}
 
 		var resourceDTOs []resourceDTO
@@ -485,39 +485,39 @@ func (p *Panel) RegisterAPIRoutes(r *router.Router) {
 		}
 
 		schema := map[string]any{
-			"id":                p.id,
-			"brand_name":        p.brandName,
-			"path":              p.path,
-			"engine":            string(p.GetEngine()),
-			"dark_mode":         p.darkMode,
-			"theme":             themeDTO,
+			"id":         p.id,
+			"brand_name": p.brandName,
+			"path":       p.path,
+			"engine":     string(p.GetEngine()),
+			"dark_mode":  p.darkMode,
+			"theme":      themeDTO,
 			"global_search": map[string]any{
 				"enabled":     p.hasGlobalSearch,
 				"key_binding": p.GetGlobalSearchKeyBinding(),
 				"limit":       p.GetGlobalSearchResultsLimit(),
 				"fuzzy":       p.GetGlobalSearchFuzzy(),
 			},
-			"locale":                ctx.Locale(),
-			"direction":             ctx.Direction(),
-			"is_rtl":                ctx.IsRTL(),
-			"supported_locales":     p.locales,
-			"default_locale":        p.GetDefaultLocale(),
-			"locale_labels":         p.GetLocaleLabels(),
-			"locale_flags":          p.GetLocaleFlags(),
-			"translations":          p.GetTranslations(ctx.Locale()),
-			"active_tenant":         activeTenantKey,
-			"tenants":               tenantsDTO,
-			"navigation":            navDTOs,
-			"workflow_maps":         p.workflowMapsFor(ctx),
-			"resources":             resourceDTOs,
-			"widgets_count":         len(p.widgets),
-			"widgets":               p.EvaluateWidgetDTOs(ctx),
-			"account_nav_placement": string(p.GetAccountNavPlacement()),
-			"requires_auth":         p.requiresAuth,
-			"session_duration":      int(p.GetSessionDuration().Seconds()),
-			"remember_me_duration":  int(p.GetRememberMeDuration().Seconds()),
-			"tabs_enabled":          p.IsTabsEnabled(),
-			"sidebar":               p.sidebarDTO(),
+			"locale":                             ctx.Locale(),
+			"direction":                          ctx.Direction(),
+			"is_rtl":                             ctx.IsRTL(),
+			"supported_locales":                  p.locales,
+			"default_locale":                     p.GetDefaultLocale(),
+			"locale_labels":                      p.GetLocaleLabels(),
+			"locale_flags":                       p.GetLocaleFlags(),
+			"translations":                       p.GetTranslations(ctx.Locale()),
+			"active_tenant":                      activeTenantKey,
+			"tenants":                            tenantsDTO,
+			"navigation":                         navDTOs,
+			"workflow_maps":                      p.workflowMapsFor(ctx),
+			"resources":                          resourceDTOs,
+			"widgets_count":                      len(p.widgets),
+			"widgets":                            p.EvaluateWidgetDTOs(ctx),
+			"account_nav_placement":              string(p.GetAccountNavPlacement()),
+			"requires_auth":                      p.requiresAuth,
+			"session_duration":                   int(p.GetSessionDuration().Seconds()),
+			"remember_me_duration":               int(p.GetRememberMeDuration().Seconds()),
+			"tabs_enabled":                       p.IsTabsEnabled(),
+			"sidebar":                            p.sidebarDTO(),
 			"default_list_mode":                  string(p.GetDefaultListMode()),
 			"default_per_page":                   p.GetDefaultPerPage(),
 			"default_per_page_options":           p.GetDefaultPerPageOptions(),
@@ -1249,7 +1249,9 @@ func (p *Panel) EvaluateWidgetDTOs(ctx *Context) []map[string]any {
 			"sort":        w.Sort(),
 			"column_span": w.ColumnSpan(),
 		}
-		if wp, ok := w.(interface{ ToWidgetDTO(ctx *Context) map[string]any }); ok {
+		if wp, ok := w.(interface {
+			ToWidgetDTO(ctx *Context) map[string]any
+		}); ok {
 			customDTO := wp.ToWidgetDTO(ctx)
 			for k, v := range customDTO {
 				dto[k] = v

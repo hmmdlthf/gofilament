@@ -23,11 +23,11 @@ type SupportResourceOption func(cfg *SupportResourceConfig)
 
 // SupportResourceConfig holds options for the support admin resource.
 type SupportResourceConfig struct {
-	Store                      Store
-	Scope                      string // ScopeSuperAdmin | ScopeTenantAdmin | ScopeStandard
-	TenantScoping              bool
-	SuperAdminPanelID          string
-	AllowEscalateToSuperAdmin  bool
+	Store                     Store
+	Scope                     string // ScopeSuperAdmin | ScopeTenantAdmin | ScopeStandard
+	TenantScoping             bool
+	SuperAdminPanelID         string
+	AllowEscalateToSuperAdmin bool
 }
 
 // WithStore sets the ticket repository store.
