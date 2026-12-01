@@ -1272,6 +1272,34 @@ settings cannot be changed, and you cannot impersonate someone else. Only the
 web engine supports it (no API tokens are issued for other users).
 `filament.ImpersonatorID(ctx)` tells your code who is really signed in.
 
+### 🤝 Delegated access (partner sessions)
+
+Someone from outside the panel, such as a partner's or MSP's technician, can work in **one tenant**, with **one role**, until their access ends (like Microsoft's GDAP). They act as themselves, never as one of the tenant's users. Your app grants the access and signs a token for it (gofilament-saas `partners` does). The panel verifies the token on **every request**, so revoking or expiring the access ends the session at once.
+
+```go
+panel.Roles(roleStore). // required: the delegate gets exactly the role's permissions
+    DelegatedAccess(filament.DelegatedAccess{
+        Verify: func(ctx *filament.Context, token string) (*filament.Delegation, error) {
+            return grants.Check(ctx, token) // who, for whom, which tenant and role, until when
+        },
+        OnStart: func(ctx *filament.Context, d *filament.Delegation) { /* audit */ },
+        ReturnURL: "/partner",
+    })
+// the partner's panel links to it:
+link := customerPanel.DelegateURL(token) // /app/delegate?token=…
+```
+
+How a delegated session works:
+
+- **Starting it.** Web sessions start at `<panel>/delegate?token=…` and need `panel.Sessions`. API and Flutter requests send the token in the `X-Delegation-Token` header.
+- **Who it is.** The delegate is a `filament.DelegatedUser`, with the identifier `delegate:<user id>` and the name "Pat (Acme Partners)". `filament.DelegationOf(ctx)` returns the grant.
+- **What it can do.**
+  - The tenant is fixed: any other tenant is refused.
+  - Permissions are the role's in that tenant. Role management, impersonation and the account pages are never included, even for a `"*"` role.
+- **What others see.**
+  - A banner on every page shows who is acting, for whom, with which role and until when, with *End session*.
+  - The audit log (`activitylog`) records the delegate as the causer (type `Delegate`), with the grant, the organisation and the role.
+
 ### 🗂️ Kanban board
 
 ```go
