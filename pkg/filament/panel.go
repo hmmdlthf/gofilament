@@ -1620,13 +1620,13 @@ func (p *Panel) renderDefaultDashboard(ctx *Context) error {
 </body>
 </html>`,
 		ctx.Locale(), ctx.Direction(),
-		title, p.brandName,
+		title, p.brandHTML(ctx),
 		p.path, p.path,
 		p.RenderHeadHTML(ctx),
 		p.renderSidebarHTML(ctx),
 		p.renderTopbarHTML(ctx),
 		p.maxContentWidth,
-		title, p.brandName,
+		title, p.brandHTML(ctx),
 		dashboardContent,
 		p.RenderBodyEndHTML(ctx),
 	)
@@ -1649,10 +1649,15 @@ func (p *Panel) RenderTopbar(ctx *Context) string {
 func (p *Panel) renderSidebarHTML(ctx *Context) string {
 	var sb strings.Builder
 	sb.WriteString(`<aside class="filament-sidebar" id="filament-sidebar">`)
+	brandMark := p.brandHTML(ctx)
+	if b := p.BrandFor(ctx); b.LogoURL != "" {
+		brandMark = fmt.Sprintf(`<img class="filament-brand-logo" src="%s" alt="%s" style="max-height: 2rem; max-width: 10rem;">`,
+			html.EscapeString(b.LogoURL), html.EscapeString(b.Name))
+	}
 	sb.WriteString(fmt.Sprintf(`<div style="padding: 1.25rem 1.5rem; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--gray-200);">
-		<span style="font-weight: 700; font-size: 1.125rem; color: var(--primary-600);">%s</span>
+		<span class="filament-brand" style="font-weight: 700; font-size: 1.125rem; color: var(--primary-600);">%s</span>
 		<button type="button" class="filament-sidebar-close-btn" onclick="Filament.sidebar.close()" aria-label="Close Sidebar">&times;</button>
-	</div>`, p.brandName))
+	</div>`, brandMark))
 	sb.WriteString(`<nav style="padding: 1rem 0; flex: 1; overflow-y: auto;">`)
 
 	if hook := p.renderHook(PanelsRenderHookSidebarNavStart, ctx); hook != "" {
@@ -1705,7 +1710,7 @@ func (p *Panel) renderTopbarHTML(ctx *Context) string {
 
 	// Global Search Command Bar Trigger
 	if p.hasGlobalSearch {
-		sb.WriteString(globalsearch.RenderTriggerHTML(p.brandName, p.path, p.GetGlobalSearchKeyBinding()))
+		sb.WriteString(globalsearch.RenderTriggerHTML(p.brandHTML(ctx), p.path, p.GetGlobalSearchKeyBinding()))
 	}
 	sb.WriteString(`</div>`)
 
@@ -1991,7 +1996,7 @@ func (p *Panel) renderLoginScreen(ctx *Context, status int, errMsg, identifier s
   </div>
   %s
 </body>
-</html>`, ctx.Locale(), ctx.Direction(), p.brandName, p.path, p.path, p.RenderHeadHTML(ctx), p.brandName, errHTML, p.path, p.csrfHiddenInput(ctx.Context, ""), html.EscapeString(identifier), forgot, register, p.RenderBodyEndHTML(ctx))
+</html>`, ctx.Locale(), ctx.Direction(), p.brandHTML(ctx), p.path, p.path, p.RenderHeadHTML(ctx), p.brandHTML(ctx), errHTML, p.path, p.csrfHiddenInput(ctx.Context, ""), html.EscapeString(identifier), forgot, register, p.RenderBodyEndHTML(ctx))
 
 	return ctx.HTML(status, page)
 }
@@ -2052,7 +2057,7 @@ func (p *Panel) mountFlutter(r *router.Router) {
   </div>
   %s
 </body>
-</html>`, ctx.Locale(), ctx.Direction(), p.brandName, p.path, p.RenderHeadHTML(ctx), p.brandName, clientDir, clientDir, p.path, p.RenderBodyEndHTML(ctx))
+</html>`, ctx.Locale(), ctx.Direction(), p.brandHTML(ctx), p.path, p.RenderHeadHTML(ctx), p.brandHTML(ctx), clientDir, clientDir, p.path, p.RenderBodyEndHTML(ctx))
 		return c.HTML(http.StatusOK, html)
 	})
 
