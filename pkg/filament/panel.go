@@ -134,6 +134,7 @@ type Panel struct {
 	uiTranslations      map[string]map[string]string
 	roles               *rolesState
 	impersonation       *Impersonation
+	delegation          *DelegatedAccess
 	jobs                *jobRunner
 	viewStore           SavedViewStore
 	canShareViews       func(ctx *Context) bool
@@ -887,6 +888,9 @@ func (p *Panel) resolveUser(c *gcontext.Context) *Context {
 		c.Set(auth.ContextUserKey, u)
 		return ctx
 	}
+	if p.resolveDelegation(c, ctx) {
+		return ctx
+	}
 	authHeader := c.Header("Authorization")
 	if strings.HasPrefix(authHeader, "Bearer ") && p.bearerGuard != nil {
 		if u, err := p.bearerGuard(c); err == nil && u != nil {
@@ -947,7 +951,16 @@ func (p *Panel) AuthorizeAccess(c *gcontext.Context) (*Context, error) {
 		return ctx, denied(c.String(http.StatusUnauthorized, "401 Unauthorized: Authentication required"))
 	}
 
-	if u := ctx.User(); u != nil && !p.verificationExempt(reqPath) && p.emailUnverified(ctx, u) {
+	if p.delegationRefused(ctx) {
+		if p.isAPIRequest(c) {
+			p.setCorsHeaders(c)
+			return ctx, denied(c.JSON(http.StatusForbidden, map[string]string{"error": "Your delegated access doesn't cover this."}))
+		}
+		return ctx, denied(c.String(http.StatusForbidden, "403 Forbidden: your delegated access doesn't cover this."))
+	}
+	delegate := DelegationOf(ctx) != nil
+
+	if u := ctx.User(); u != nil && !delegate && !p.verificationExempt(reqPath) && p.emailUnverified(ctx, u) {
 		if p.isAPIRequest(c) {
 			p.setCorsHeaders(c)
 			return ctx, denied(c.JSON(http.StatusForbidden, map[string]any{"error": "Verify your email address to continue.", "email_unverified": true}))
@@ -955,7 +968,7 @@ func (p *Panel) AuthorizeAccess(c *gcontext.Context) (*Context, error) {
 		return ctx, denied(c.Redirect(http.StatusSeeOther, p.path+"/email/verify"))
 	}
 
-	if p.roles != nil && ctx.User() != nil && p.panelAccessRequired(reqPath) && !p.hasPanelAccess(ctx) {
+	if p.roles != nil && ctx.User() != nil && !delegate && p.panelAccessRequired(reqPath) && !p.hasPanelAccess(ctx) {
 		if p.isAPIRequest(c) {
 			p.setCorsHeaders(c)
 			return ctx, denied(c.JSON(http.StatusForbidden, map[string]string{"error": "You have no access to this panel."}))
@@ -1352,6 +1365,7 @@ func (p *Panel) Mount(r *router.Router) {
 		r.POST(p.path+"/login", p.handleWebLogin)
 		p.mountAccountRoutes(r)
 		p.mountImpersonationRoutes(r)
+		p.mountDelegationRoutes(r)
 		p.mountRegistrationRoutes(r)
 		logout := func(c *gcontext.Context) error {
 			if !p.checkCrossOrigin(c) {
@@ -1722,6 +1736,7 @@ func (p *Panel) renderTopbarHTML(ctx *Context) string {
 
 	// User menu (and the "signed in as" banner while impersonating)
 	sb.WriteString(p.impersonationBannerHTML(ctx))
+	sb.WriteString(p.delegationBannerHTML(ctx))
 	sb.WriteString(p.renderUserMenuHTML(ctx))
 	sb.WriteString(`</div>`)
 

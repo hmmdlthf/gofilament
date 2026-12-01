@@ -219,7 +219,9 @@ func (p *Panel) userPermissions(ctx *Context) map[string]bool {
 		}
 	}
 	perms := map[string]bool{}
-	if u := ctx.User(); u != nil && p.roles != nil {
+	if d := DelegationOf(ctx); d != nil && p.roles != nil {
+		perms = p.delegatePermissions(ctx, d)
+	} else if u := ctx.User(); u != nil && p.roles != nil {
 		perms = p.permissionsAt(ctx, u.GetAuthIdentifier(), p.id, ctx.Tenant())
 	}
 	ctx.Set(ctxPermissions, perms)

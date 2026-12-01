@@ -291,7 +291,11 @@ func populateCauserFromContext(b *Builder, ctx *filament.Context) {
 		return
 	}
 
-	if u := ctx.User(); u != nil {
+	if d := filament.DelegationOf(ctx); d != nil {
+		// a delegated session: who acted, and on whose behalf
+		b.Causer("Delegate", d.UserID, d.UserName+" ("+d.OnBehalfOf+")").
+			Property("delegation", d.ID).Property("on_behalf_of", d.OnBehalfOf).Property("delegated_role", d.Role)
+	} else if u := ctx.User(); u != nil {
 		id := u.GetAuthIdentifier()
 		name := extractUserName(u, id)
 		b.Causer("User", id, name)
