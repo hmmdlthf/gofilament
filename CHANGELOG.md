@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v1.58.0] - 2026-12-01
+
 ### Added
 - **Delegated access** (`Panel.DelegatedAccess`): someone from outside the panel, such as a partner's user, works in one tenant with one role until the access ends (GDAP-style).
   - **How the app grants it:** it signs tokens, and the panel verifies one on every request, so revoking or expiring the access ends the session at once.
