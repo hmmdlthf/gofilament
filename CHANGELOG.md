@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v1.61.0] - 2026-12-01
+
 ### Added
 - **Header actions on list pages:**
   - Table header actions with `Handle` run on the list, e.g. "Generate all barcodes".
