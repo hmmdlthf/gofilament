@@ -5,6 +5,7 @@ import 'api.dart';
 import 'components.dart';
 import 'account.dart';
 import 'controller.dart';
+import 'delegation.dart';
 import 'login.dart';
 import 'responsive.dart';
 import 'shell.dart';
@@ -116,6 +117,8 @@ class _GoFilamentAdminState extends State<GoFilamentAdmin> {
               demoLogins: widget.demoLogins),
           AdminStage.signedIn => AdminShell(admin: _admin),
           AdminStage.verifyEmail => VerifyEmailScreen(admin: _admin),
+          AdminStage.confirmDelegation =>
+            DelegationConfirmScreen(admin: _admin),
         },
       ),
     );

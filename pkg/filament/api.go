@@ -103,7 +103,7 @@ func (p *Panel) setCorsHeaders(c *gcontext.Context) {
 	}
 	c.SetHeader("Access-Control-Allow-Origin", allow)
 	c.SetHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS, PATCH")
-	c.SetHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Tenant-ID, Accept, Origin, X-Requested-With")
+	c.SetHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Tenant-ID, X-Delegation-Token, Accept, Origin, X-Requested-With")
 	if credentials {
 		c.SetHeader("Access-Control-Allow-Credentials", "true")
 	}
@@ -251,6 +251,9 @@ func (p *Panel) RegisterAPIRoutes(r *router.Router) {
 		}
 		if p.verificationAvailable() {
 			out["email_verified"] = !p.emailUnverified(ctx, u)
+		}
+		if d := DelegationOf(ctx); d != nil {
+			out["delegation"] = p.delegationInfo(d)
 		}
 		return c.JSON(http.StatusOK, out)
 	})

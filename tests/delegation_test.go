@@ -15,6 +15,7 @@ import (
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/golaravel/pkg/auth"
 	"github.com/golaravel/golaravel/pkg/golaravel"
+	"github.com/golaravel/golaravel/pkg/privacy"
 	"github.com/golaravel/golaravel/pkg/session"
 )
 
@@ -158,6 +159,148 @@ func TestDelegatedSessions(t *testing.T) {
 		t.Fatalf("after leaving: %d", r.Code)
 	}
 	if strings.Join(started, ",") != "g1,g1" || strings.Join(ended, ",") != "g1" {
+		t.Fatalf("events %v %v", started, ended)
+	}
+}
+
+// appUser is an app's own user with its own permissions (ShieldUser), as
+// apps that don't use Panel.Roles have.
+type appUser struct {
+	id    string
+	perms map[string]bool
+}
+
+func (u *appUser) GetAuthIdentifier() string      { return u.id }
+func (u *appUser) HasRole(string) bool            { return false }
+func (u *appUser) HasPermission(perm string) bool { return u.perms[perm] }
+func (u *appUser) ToMap() map[string]any          { return map[string]any{"id": u.id, "name": "Pat (partner)"} }
+
+// An app with its own users (no Panel.Roles), tenants resolved by host, and
+// the Flutter admin: DelegatedAccess.User gives the delegate the app's user
+// for the role; the link hands the token to the Flutter app.
+func TestDelegatedSessionsWithAppUsers(t *testing.T) {
+	grants := map[string]*filament.Delegation{
+		"tok": {ID: "g7", UserID: "u9", UserName: "Pat", OnBehalfOf: "Acme Partners", TenantID: "acme", TenantName: "Acme Ltd",
+			Role: "support", ExpiresAt: time.Now().Add(time.Hour)},
+		"tok-nouser": {ID: "g8", UserID: "u10", UserName: "Lee", OnBehalfOf: "Acme Partners", TenantID: "acme", Role: "gone",
+			ExpiresAt: time.Now().Add(time.Hour)},
+	}
+	var started, ended []string
+	res := filament.NewResource[*delegItem]("items").ModelName("Item").PluralModelName("Items").
+		RecordID(func(i *delegItem) string { return i.ID })
+	res.OnList(func(ctx *filament.Context, _, _, _ string, _, _ int, _ map[string]string) ([]*delegItem, int, error) {
+		who := ctx.User().(*appUser).id
+		return []*delegItem{{ID: "1", Name: who + " in " + ctx.Tenant()}}, 1, nil
+	})
+	res.OnCreate(func(ctx *filament.Context, data map[string]any) error { return nil })
+	res.CanViewAny(filament.Permission("items.viewAny"))
+	res.CanCreate(filament.Permission("items.create"))
+	users := filament.NewResource[*delegItem]("users").ModelName("User").PluralModelName("Users").
+		RecordID(func(i *delegItem) string { return i.ID })
+	users.OnList(func(ctx *filament.Context, _, _, _ string, _, _ int, _ map[string]string) ([]*delegItem, int, error) {
+		return nil, 0, nil
+	})
+	users.CanViewAny(func(*filament.Context) bool { return true })
+
+	p := filament.NewPanel("app").Path("/app").Engine(filament.EngineFlutter).
+		TokenValidator(func(ctx *filament.Context, token string) (auth.Authenticatable, error) {
+			return &appUser{id: token, perms: map[string]bool{"items.viewAny": true, "items.create": true}}, nil
+		}).
+		DelegatedAccess(filament.DelegatedAccess{
+			Verify: func(_ *filament.Context, token string) (*filament.Delegation, error) {
+				if d, ok := grants[token]; ok {
+					return d, nil
+				}
+				return nil, errors.New("revoked")
+			},
+			// the app's own user for the delegate, scoped to the role
+			User: func(_ *filament.Context, d *filament.Delegation) (auth.Authenticatable, error) {
+				if d.Role != "support" {
+					return nil, errors.New("no such role")
+				}
+				return &appUser{id: "shadow-" + d.UserID, perms: map[string]bool{"items.viewAny": true}}, nil
+			},
+			RefusePaths: []string{"/api/resources/users"},
+			OnStart:     func(_ *filament.Context, d *filament.Delegation) { started = append(started, d.ID) },
+			OnEnd:       func(_ *filament.Context, d *filament.Delegation) { ended = append(ended, d.ID) },
+			ReturnURL:   "/partner",
+		})
+	p.Resources(res, users)
+	app := golaravel.New()
+	if err := p.Register(app); err != nil {
+		t.Fatal(err)
+	}
+	// the app resolves the tenant from the host
+	hosts := map[string]string{"acme.example.com": "acme", "globex.example.com": "globex"}
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if tid := hosts[r.Host]; tid != "" {
+			r = r.WithContext(privacy.WithTenantID(r.Context(), tid))
+		}
+		app.ServeHTTP(w, r)
+	})
+	call := func(method, host, path, token string, body any) *httptest.ResponseRecorder {
+		rdr := strings.NewReader("")
+		if body != nil {
+			b, _ := json.Marshal(body)
+			rdr = strings.NewReader(string(b))
+		}
+		req := httptest.NewRequest(method, "http://"+host+path, rdr)
+		req.Header.Set("Content-Type", "application/json")
+		if token != "" {
+			req.Header.Set(filament.DelegationHeader, token)
+		}
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		return rec
+	}
+
+	// the app's user, with the role's permissions only
+	if rec := call("GET", "acme.example.com", "/app/api/resources/items", "tok", nil); rec.Code != 200 ||
+		!strings.Contains(rec.Body.String(), "shadow-u9 in acme") {
+		t.Fatalf("list: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := call("POST", "acme.example.com", "/app/api/resources/items", "tok", map[string]any{"name": "z"}); rec.Code != http.StatusForbidden {
+		t.Fatalf("create without the permission: %d", rec.Code)
+	}
+	// another tenant's host, a refused path, and a role the app doesn't know
+	if rec := call("GET", "globex.example.com", "/app/api/resources/items", "tok", nil); rec.Code != http.StatusForbidden {
+		t.Fatalf("another tenant's host: %d", rec.Code)
+	}
+	if rec := call("GET", "acme.example.com", "/app/api/resources/users", "tok", nil); rec.Code != http.StatusForbidden {
+		t.Fatalf("refused path: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := call("GET", "acme.example.com", "/app/api/resources/items", "tok-nouser", nil); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("no app user: %d", rec.Code)
+	}
+	// /api/me carries the banner details
+	me := call("GET", "acme.example.com", "/app/api/me", "tok", nil)
+	var got map[string]any
+	_ = json.Unmarshal(me.Body.Bytes(), &got)
+	d, _ := got["delegation"].(map[string]any)
+	if me.Code != 200 || got["id"] != "shadow-u9" || d == nil || d["on_behalf_of"] != "Acme Partners" || d["role"] != "support" ||
+		d["user_name"] != "Pat" || d["return_url"] != "/partner" || d["tenant_name"] != "Acme Ltd" {
+		t.Fatalf("me: %d %s", me.Code, me.Body.String())
+	}
+	if ow := call("GET", "acme.example.com", "/app/api/me", "", nil); strings.Contains(ow.Body.String(), "delegation") {
+		t.Fatalf("no delegation without the token: %s", ow.Body.String())
+	}
+	// the link hands the token to the Flutter app, even from another site
+	start := call("GET", "acme.example.com", "/app/delegate?token=tok", "", nil)
+	if start.Code != http.StatusSeeOther || start.Header().Get("Location") != "/app/?delegation=tok" {
+		t.Fatalf("flutter start: %d %s", start.Code, start.Header().Get("Location"))
+	}
+	if bad := call("GET", "acme.example.com", "/app/delegate?token=nope", "", nil); bad.Code != http.StatusForbidden {
+		t.Fatalf("bad link: %d", bad.Code)
+	}
+	// ending the session: OnEnd, and where to go
+	end := call("POST", "acme.example.com", "/app/api/delegation/end", "tok", nil)
+	if end.Code != 200 || !strings.Contains(end.Body.String(), `"return_url":"/partner"`) {
+		t.Fatalf("end: %d %s", end.Code, end.Body.String())
+	}
+	if rec := call("POST", "acme.example.com", "/app/api/delegation/end", "", nil); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("end without a delegation: %d", rec.Code)
+	}
+	if strings.Join(started, ",") != "g7" || strings.Join(ended, ",") != "g7" {
 		t.Fatalf("events %v %v", started, ended)
 	}
 }

@@ -9,6 +9,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Delegated access for apps with their own users:**
+  - `DelegatedAccess.User` gives the delegate the app's own user (a `ShieldUser` scoped to the role). `Panel.Roles` is then not needed.
+  - `DelegatedAccess.RefusePaths` lists more pages a delegate may never open.
+  - The delegation's tenant is enforced when the app resolves tenants itself: a delegate is refused wherever `ctx.Tenant()` is another tenant.
+- **Delegated sessions in the Flutter admin:**
+  - On Flutter panels, `<panel>/delegate?token=…` hands the token to the app (`<panel>/?delegation=…`). The app asks the delegate to confirm whose account it opens and the access it gives.
+  - The app then sends `X-Delegation-Token` on every request and keeps the session across reloads.
+  - A banner shows who acts, for whom, the role and until when, with *End session*. `DelegationBanner` is exported for full-screen pages, and the account menu's *Sign out* becomes *End session*.
+  - Server side: `/api/me` includes `delegation`, and `POST /api/delegation/end` calls `OnEnd` and returns `return_url`.
+  - Translations of the new strings (ar, de, es, fr).
+
+### Fixed
+- Delegation routes are mounted on Flutter-engine panels and on panels without a login page. Before, `/delegate` answered 404 there.
+- CORS allows the `X-Delegation-Token` header.
+- Uploads and imports from the Flutter admin send `X-Tenant-ID` too.
+
 ## [v1.61.0] - 2026-12-01
 
 ### Added

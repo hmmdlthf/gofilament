@@ -1205,6 +1205,7 @@ func (p *Panel) Mount(r *router.Router) {
 
 	// 2. If Flutter engine is selected, mount the Flutter Web application (handles assets & SPA)
 	if p.IsFlutter() {
+		p.mountDelegationRoutes(r) // the link and the API end
 		p.mountFlutter(r)
 		return
 	}
@@ -1353,6 +1354,10 @@ func (p *Panel) Mount(r *router.Router) {
 	r.GET(p.path+"/locale/switch", localeSwitchHandler)
 	r.POST(p.path+"/locale/switch", localeSwitchHandler)
 
+	// Delegated sessions work on panels whose users sign in elsewhere too
+	// (token-only Flutter panels).
+	p.mountDelegationRoutes(r)
+
 	// 3. Auth Routes (Login, Logout, Profile)
 	if p.hasLogin {
 		r.GET(p.path+"/login", func(c *gcontext.Context) error {
@@ -1367,7 +1372,6 @@ func (p *Panel) Mount(r *router.Router) {
 		r.POST(p.path+"/login", p.handleWebLogin)
 		p.mountAccountRoutes(r)
 		p.mountImpersonationRoutes(r)
-		p.mountDelegationRoutes(r)
 		p.mountRegistrationRoutes(r)
 		logout := func(c *gcontext.Context) error {
 			if !p.checkCrossOrigin(c) {

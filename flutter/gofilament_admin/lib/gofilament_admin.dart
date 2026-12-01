@@ -11,6 +11,7 @@ library;
 export 'src/account.dart';
 export 'src/settings.dart';
 export 'src/api.dart';
+export 'src/delegation.dart' show DelegationBanner;
 export 'src/board.dart';
 export 'src/cells.dart';
 export 'src/components.dart';

@@ -6,6 +6,7 @@ import 'account_hub.dart';
 import 'controller.dart';
 import 'global_search.dart';
 import 'dashboard.dart';
+import 'delegation.dart';
 import 'icons.dart';
 import 'login.dart';
 import 'notifications.dart';
@@ -321,6 +322,7 @@ class _AdminShellState extends State<AdminShell> {
               ),
             Expanded(
               child: Column(children: [
+                DelegationBanner(admin: admin),
                 _TopBar(
                     admin: admin,
                     title: _title(),

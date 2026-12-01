@@ -134,6 +134,14 @@ class _LoginScreenState extends State<LoginScreen> {
   String? _challenge;
 
   @override
+  void initState() {
+    super.initState();
+    // e.g. an access link that is no longer valid
+    _error = widget.admin.error;
+    widget.admin.error = null;
+  }
+
+  @override
   void dispose() {
     _username.dispose();
     _password.dispose();

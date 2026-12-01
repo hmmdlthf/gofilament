@@ -121,6 +121,10 @@ class FakePanel {
   bool totalsOnly = false;
 
   /// Extra JSON routes keyed by "METHOD /path" (path without /app/api).
+  /// The access link token the panel accepts (X-Delegation-Token).
+  String? delegationToken;
+  bool delegationEnded = false;
+
   Map<String, Object Function(http.Request req)> extraRoutes = {};
 
   /// Status codes for extra routes (default 200), keyed like extraRoutes.
@@ -203,7 +207,30 @@ class FakePanel {
   Future<http.Response> _handle(http.Request req) async {
     requests.add(req);
     final path = req.url.path.replaceFirst('/app/api', '');
-    final authed = req.headers['Authorization'] == 'Bearer token-1';
+    final delegated = delegationToken != null &&
+        req.headers['X-Delegation-Token'] == delegationToken;
+    final authed =
+        req.headers['Authorization'] == 'Bearer token-1' || delegated;
+    if (delegated && path == '/me') {
+      return _json({
+        'id': 'shadow-9',
+        'name': 'Pat (Acme Partners)',
+        'delegation': {
+          'id': 'g1',
+          'user_name': 'Pat',
+          'on_behalf_of': 'Acme Partners',
+          'tenant_id': 'acme',
+          'tenant_name': 'Acme Ltd',
+          'role': 'support',
+          'expires_at': '2030-01-02T12:00:00Z',
+          'return_url': '/partner',
+        }
+      });
+    }
+    if (delegated && path == '/delegation/end') {
+      delegationEnded = true;
+      return _json({'return_url': '/partner'});
+    }
     final extra = extraRoutes['${req.method} $path'];
     if (extra != null && authed) {
       var body = extra(req);

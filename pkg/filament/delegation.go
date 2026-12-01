@@ -5,6 +5,7 @@ import (
 	"html"
 	"log"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -27,7 +28,14 @@ import (
 // expiring the access ends the session at once.
 //
 // The delegate's permissions are the role's permissions in the panel's
-// role store (Panel.Roles is required), never role management.
+// role store (Panel.Roles), never role management. Apps with their own
+// users and permissions set DelegatedAccess.User instead: it returns the
+// app's user for the delegate, scoped to the role, and Panel.Roles is not
+// needed.
+//
+// Flutter panels: the link redirects to <panel>/?delegation=<token>; the
+// Flutter admin keeps the token, sends it on every API request, shows the
+// banner from /api/me and ends the session with POST /api/delegation/end.
 
 // Delegation is one delegated access: who acts, for whom, where and how.
 type Delegation struct {
@@ -60,6 +68,17 @@ type DelegatedAccess struct {
 	// ReturnURL is where the delegate goes after ending the session
 	// (their own panel, say); default the panel's login page.
 	ReturnURL string
+	// User returns the app's own user for the delegate, for apps whose
+	// permissions live in their own users (ShieldUser) rather than in
+	// Panel.Roles. It must carry only the delegation's role's permissions
+	// and none that manage users or roles. An error refuses the request
+	// (as an invalid token does). Optional: by default the delegate is a
+	// DelegatedUser with the role's permissions from Panel.Roles.
+	User func(ctx *Context, d *Delegation) (auth.Authenticatable, error)
+	// RefusePaths are more path prefixes under the panel a delegate may
+	// never open (e.g. "/api/resources/users"), besides the account,
+	// role and impersonation pages that are always refused.
+	RefusePaths []string
 }
 
 // DelegatedUser is the signed-in user of a delegated session.
@@ -113,9 +132,9 @@ func DelegationOf(ctx *Context) *Delegation {
 }
 
 // verifyDelegation checks a token: Verify, the expiry, and that the panel
-// has roles to restrict the delegate.
+// can restrict the delegate (its roles, or the app's User).
 func (p *Panel) verifyDelegation(ctx *Context, token string) (*Delegation, error) {
-	if p.delegation == nil || p.delegation.Verify == nil || p.roles == nil {
+	if p.delegation == nil || p.delegation.Verify == nil || (p.roles == nil && p.delegation.User == nil) {
 		return nil, fmt.Errorf("delegated access is not enabled")
 	}
 	d, err := p.delegation.Verify(ctx, token)
@@ -151,11 +170,20 @@ func (p *Panel) resolveDelegation(c *gcontext.Context, ctx *Context) bool {
 		}
 		return false
 	}
-	c.Set(auth.ContextUserKey, &DelegatedUser{Delegation: d})
 	ctx.Set(ctxDelegation, d)
 	if p.tenancyEnabled() {
 		ctx.setTenantInstance(&TenantItem{Key: d.TenantID, Name: firstNonEmpty(d.TenantName, d.TenantID)})
 	}
+	var user auth.Authenticatable = &DelegatedUser{Delegation: d}
+	if p.delegation.User != nil {
+		u, err := p.delegation.User(ctx, d)
+		if err != nil || u == nil {
+			ctx.Set(ctxDelegation, nil)
+			return false
+		}
+		user = u
+	}
+	c.Set(auth.ContextUserKey, user)
 	return true
 }
 
@@ -179,12 +207,16 @@ func (p *Panel) delegationRefused(ctx *Context) bool {
 		if k := p.requestedTenantKey(ctx); k != "" && k != d.TenantID {
 			return true
 		}
+	} else if t := ctx.Tenant(); t != "" && t != d.TenantID {
+		// the app resolves the tenant itself (by host, say): it must be theirs
+		return true
 	}
 	if ctx.Request == nil {
 		return false
 	}
 	path := strings.TrimPrefix(ctx.Request.URL.Path, strings.TrimRight(p.path, "/"))
-	for _, pre := range []string{"/profile", "/api/account", "/roles", "/api/roles", "/impersonate"} {
+	refused := append([]string{"/profile", "/api/account", "/roles", "/api/roles", "/impersonate"}, p.delegation.RefusePaths...)
+	for _, pre := range refused {
 		if strings.HasPrefix(path, pre) {
 			return true
 		}
@@ -242,6 +274,29 @@ func (p *Panel) mountDelegationRoutes(r *router.Router) {
 		return c.Redirect(http.StatusSeeOther, p.path)
 	}
 	start = p.guardUnsafeGET("Open the customer's panel", "You will act in this account with the access it gave you. Every action is recorded.", start)
+	if p.GetEngine() == EngineFlutter {
+		// The Flutter admin signs in with tokens, not the session: hand it
+		// the token, which it sends as X-Delegation-Token from then on. The
+		// app asks the delegate to confirm before it uses the token, so the
+		// redirect itself changes nothing (no cross-site guard needed).
+		start = func(c *gcontext.Context) error {
+			ctx := NewContext(c, p)
+			token := c.Request.URL.Query().Get("token")
+			if token == "" {
+				token = c.Request.FormValue("token")
+			}
+			d, err := p.verifyDelegation(ctx, token)
+			if err != nil {
+				return c.String(http.StatusForbidden, "This access link is no longer valid. Ask for access again.")
+			}
+			log.Printf("filament: %s (%s) opened tenant %s of panel %s as %s", d.UserID, d.OnBehalfOf, d.TenantID, p.id, d.Role)
+			if p.delegation.OnStart != nil {
+				ctx.Set(ctxDelegation, d)
+				p.delegation.OnStart(ctx, d)
+			}
+			return c.Redirect(http.StatusSeeOther, strings.TrimRight(p.path, "/")+"/?delegation="+url.QueryEscape(token))
+		}
+	}
 	r.GET(p.path+"/delegate", start)
 	r.POST(p.path+"/delegate", start)
 
@@ -259,6 +314,37 @@ func (p *Panel) mountDelegationRoutes(r *router.Router) {
 	leave = p.guardUnsafeGET("End the session", "Stop acting in this account?", leave)
 	r.GET(p.path+"/delegate-leave", leave)
 	r.POST(p.path+"/delegate-leave", leave)
+
+	// API (Flutter): end the session; the client forgets its token and
+	// goes to return_url.
+	api := strings.TrimRight(p.path, "/") + "/api/delegation/end"
+	r.OPTIONS(api, func(c *gcontext.Context) error {
+		p.setCorsHeaders(c)
+		return c.NoContent(http.StatusNoContent)
+	})
+	r.POST(api, func(c *gcontext.Context) error {
+		p.setCorsHeaders(c)
+		ctx := p.resolveUser(c)
+		d := DelegationOf(ctx)
+		if d == nil {
+			return c.JSON(http.StatusUnauthorized, map[string]string{"error": "Unauthenticated"})
+		}
+		if p.delegation.OnEnd != nil {
+			p.delegation.OnEnd(ctx, d)
+		}
+		return c.JSON(http.StatusOK, map[string]string{"return_url": firstNonEmpty(p.delegation.ReturnURL, p.path+"/login")})
+	})
+}
+
+// delegationInfo is what /api/me tells the Flutter admin about a delegated
+// session (for its banner).
+func (p *Panel) delegationInfo(d *Delegation) map[string]any {
+	return map[string]any{
+		"id": d.ID, "user_name": d.UserName, "user_email": d.UserEmail, "on_behalf_of": d.OnBehalfOf,
+		"tenant_id": d.TenantID, "tenant_name": d.TenantName, "role": d.Role,
+		"expires_at": d.ExpiresAt.UTC().Format(time.RFC3339),
+		"return_url": firstNonEmpty(p.delegation.ReturnURL, p.path+"/login"),
+	}
 }
 
 // delegationBannerHTML is shown on every page of a delegated session.
