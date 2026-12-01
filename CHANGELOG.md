@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v1.62.0] - 2026-12-01
+
 ### Added
 - **Delegated access for apps with their own users:**
   - `DelegatedAccess.User` gives the delegate the app's own user (a `ShieldUser` scoped to the role). `Panel.Roles` is then not needed.
