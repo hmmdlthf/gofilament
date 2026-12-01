@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v1.60.0] - 2026-12-01
+
+### Added
+- **Share widget** (`widgets.NewShareWidget`): links to pass on, each with *Copy link*, *Share* and a QR code to scan.
+  - Share opens the system share sheet: the Web Share API on the web, and the swappable `shareLink` hook in the Flutter admin (for example share_plus). Without a share sheet, it copies the message and link.
+  - The server draws the QR code with golaravel `pkg/qrcode`: inline SVG on the web, while the Flutter admin paints it (`QrCodeView`). Tap the code for a large one.
+- **`TableAction.RefreshOnReturn()`** for link actions whose flow finishes elsewhere, such as gateway onboarding:
+  - web: the link opens in a new tab, and the page reloads when it gets focus again;
+  - Flutter: the list or relation reloads once the app is back in the foreground (`whenAppResumes`).
+- Translations of the new UI strings (ar, de, es, fr).
+
+### Changed
+- Requires golaravel v1.27.0.
+
 ## [v1.59.0] - 2026-12-01
 
 ### Changed
