@@ -1,10 +1,12 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'format.dart';
 import 'i18n.dart';
 import 'icons.dart';
+import 'links.dart';
 import 'theme.dart';
 
 /// Opens a panel URL (a resource list, optionally filtered, a record or a page).
@@ -671,6 +673,195 @@ class _DashboardBannerState extends State<DashboardBanner> {
       ),
     );
   }
+}
+
+// ------------------------------------------------------------------ share
+
+/// Links to pass on (widgets.ShareWidget): each with copy, share (the
+/// platform's share sheet through [shareLink], else copy) and a QR code to
+/// scan, drawn from the modules the server sends.
+class DashboardShare extends StatelessWidget {
+  const DashboardShare({super.key, required this.dto});
+
+  final Map<String, dynamic> dto;
+
+  static void _notice(BuildContext context, String text) =>
+      ScaffoldMessenger.maybeOf(context)
+          ?.showSnackBar(SnackBar(content: Text(text)));
+
+  static Future<void> _copy(BuildContext context, String text) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (context.mounted) _notice(context, tr('Link copied'));
+  }
+
+  static Future<void> _share(
+      BuildContext context, String url, String message, String label) async {
+    final shared = await shareLink(url,
+        text: message.isEmpty ? null : message,
+        subject: label.isEmpty ? null : label);
+    if (!shared && context.mounted) {
+      await _copy(context, message.isEmpty ? url : '$message $url');
+    }
+  }
+
+  static void _showQr(BuildContext context, String label, List<String> qr) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(label.isEmpty ? tr('Scan to open') : label),
+        content: SizedBox(
+            width: 260,
+            height: 260,
+            child: QrCodeView(key: const Key('share-qr-large'), modules: qr)),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: Text(tr('Close'))),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final items = (dto['items'] is List ? dto['items'] as List : const [])
+        .whereType<Map>()
+        .toList();
+    return DashboardCard(
+      key: Key('widget-${dto['id']}'),
+      heading: '${dto['heading'] ?? ''}',
+      description: '${dto['description'] ?? ''}',
+      child: items.isEmpty
+          ? Text('${dto['empty'] ?? tr('Nothing to share yet.')}',
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant))
+          : Column(mainAxisSize: MainAxisSize.min, children: [
+              for (final (i, it) in items.indexed) _item(context, theme, i, it),
+            ]),
+    );
+  }
+
+  Widget _item(BuildContext context, ThemeData theme, int i, Map it) {
+    final url = '${it['url'] ?? ''}';
+    final label = '${it['label'] ?? ''}';
+    final message = '${it['message'] ?? ''}';
+    final subtitle = '${it['subtitle'] ?? ''}';
+    final qr = it['qr'] is List
+        ? (it['qr'] as List).map((r) => '$r').toList()
+        : const <String>[];
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (qr.isNotEmpty) ...[
+          Tooltip(
+            message: tr('Show QR code'),
+            child: InkWell(
+              key: Key('share-qr-$i'),
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => _showQr(context, label, qr),
+              child: SizedBox(
+                  width: 88, height: 88, child: QrCodeView(modules: qr)),
+            ),
+          ),
+          const SizedBox(width: 14),
+        ],
+        Expanded(
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (label.isNotEmpty)
+              Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+            if (subtitle.isNotEmpty)
+              Text(subtitle,
+                  style: theme.textTheme.bodySmall
+                      ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+            const SizedBox(height: 6),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                  color: theme.colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(8)),
+              child: SelectableText(url,
+                  key: Key('share-url-$i'),
+                  maxLines: 2,
+                  style: theme.textTheme.bodySmall
+                      ?.copyWith(fontFamily: 'monospace')),
+            ),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              OutlinedButton.icon(
+                key: Key('share-copy-$i'),
+                icon: const Icon(Icons.copy, size: 16),
+                label: Text(tr('Copy link')),
+                onPressed: () => _copy(context, url),
+              ),
+              FilledButton.icon(
+                key: Key('share-send-$i'),
+                icon: const Icon(Icons.share, size: 16),
+                label: Text(tr('Share')),
+                onPressed: () => _share(context, url, message, label),
+              ),
+            ]),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+/// Draws a QR code from its modules: rows of '1' (dark) and '0', quiet
+/// zone included (as the server's widgets send them). Always dark on
+/// white, whatever the theme, so phones can scan it.
+class QrCodeView extends StatelessWidget {
+  const QrCodeView({super.key, required this.modules});
+
+  final List<String> modules;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: tr('QR code'),
+        image: true,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(6),
+          child: CustomPaint(
+              painter: _QrPainter(modules), child: const SizedBox.expand()),
+        ),
+      );
+}
+
+class _QrPainter extends CustomPainter {
+  _QrPainter(this.modules);
+
+  final List<String> modules;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = Colors.white);
+    final n = modules.length;
+    if (n == 0) return;
+    final side = math.min(size.width, size.height);
+    final cell = side / n;
+    final origin = Offset((size.width - side) / 2, (size.height - side) / 2);
+    final path = Path();
+    for (var y = 0; y < n; y++) {
+      final row = modules[y];
+      for (var x = 0; x < row.length; x++) {
+        if (row.codeUnitAt(x) != 0x31) continue; // '1'
+        var end = x;
+        while (end + 1 < row.length && row.codeUnitAt(end + 1) == 0x31) {
+          end++;
+        }
+        // Overlap by a hair so no seams show between modules.
+        path.addRect(Rect.fromLTWH(origin.dx + x * cell, origin.dy + y * cell,
+            (end - x + 1) * cell + 0.3, cell + 0.3));
+        x = end;
+      }
+    }
+    canvas.drawPath(path, Paint()..color = Colors.black);
+  }
+
+  @override
+  bool shouldRepaint(_QrPainter old) => old.modules != modules;
 }
 
 // ------------------------------------------------------------------ grid

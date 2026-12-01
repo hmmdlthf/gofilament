@@ -410,6 +410,13 @@ class _ResourceListPageState extends State<ResourceListPage> {
       if (!await openLink(url)) {
         await Clipboard.setData(ClipboardData(text: url));
         _toast(tr('Link copied'));
+      } else if (action['refresh_on_return'] == true) {
+        // e.g. a gateway's onboarding: show its outcome on return
+        _cancelResume?.call();
+        _cancelResume = whenAppResumes(() {
+          _cancelResume = null;
+          if (mounted) _load();
+        });
       }
       return;
     }
@@ -495,8 +502,12 @@ class _ResourceListPageState extends State<ResourceListPage> {
     }
   }
 
+  /// Cancels the reload a refresh-on-return link action waits for.
+  VoidCallback? _cancelResume;
+
   @override
   void dispose() {
+    _cancelResume?.call();
     _debounce?.cancel();
     _search.dispose();
     _hScroll.dispose();

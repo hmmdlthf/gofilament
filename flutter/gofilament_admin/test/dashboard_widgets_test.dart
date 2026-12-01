@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gofilament_admin/gofilament_admin.dart';
 
@@ -332,5 +333,79 @@ void main() {
           'page': '2'
         }),
         {'status': 'paid', 'brand': 'acme'});
+  });
+
+  testWidgets('share widget copies, shares and shows its QR code',
+      (tester) async {
+    final shared = <String>[];
+    final previous = shareLink;
+    var canShare = true;
+    shareLink = (url, {text, subject}) async {
+      if (!canShare) return false;
+      shared.add('$subject|$text|$url');
+      return true;
+    };
+    addTearDown(() => shareLink = previous);
+    String? copied;
+    tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied = (call.arguments as Map)['text'] as String?;
+      }
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, null));
+    final qr = [
+      for (var y = 0; y < 21; y++)
+        [for (var x = 0; x < 21; x++) (x + y).isEven ? '1' : '0'].join()
+    ];
+    await _open(tester, [
+      {
+        'id': 'links',
+        'type': 'share',
+        'heading': 'Your referral links',
+        'items': [
+          {
+            'label': 'Main',
+            'url': 'https://app.test/r/abc',
+            'message': 'Try Acme',
+            'qr': qr
+          },
+          {'label': 'No code', 'url': 'https://app.test/r/xyz'},
+        ],
+      },
+      {
+        'id': 'none',
+        'type': 'share',
+        'heading': 'Empty',
+        'empty': 'No links yet',
+        'items': []
+      },
+    ]);
+    expect(find.text('Your referral links'), findsOneWidget);
+    expect(find.text('https://app.test/r/abc'), findsOneWidget);
+    expect(find.text('No links yet'), findsOneWidget);
+    expect(find.byKey(const Key('share-qr-0')), findsOneWidget);
+    expect(find.byKey(const Key('share-qr-1')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('share-copy-0')));
+    await tester.pumpAndSettle();
+    expect(copied, 'https://app.test/r/abc');
+    expect(find.text('Link copied'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('share-send-0')));
+    await tester.pumpAndSettle();
+    expect(shared, ['Main|Try Acme|https://app.test/r/abc']);
+
+    // no share sheet: the message and link are copied instead
+    canShare = false;
+    await tester.tap(find.byKey(const Key('share-send-0')));
+    await tester.pumpAndSettle();
+    expect(copied, 'Try Acme https://app.test/r/abc');
+
+    await tester.tap(find.byKey(const Key('share-qr-0')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('share-qr-large')), findsOneWidget);
   });
 }

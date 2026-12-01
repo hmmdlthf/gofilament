@@ -27,6 +27,10 @@ type TableAction[T any] struct {
 	authorize      func(ctx context.Context, record T) bool
 	successMessage string
 	gate           func(ctx context.Context) bool
+	// refreshOnReturn: a link action opens its URL in a new tab (web) or
+	// the system browser (apps), and the list reloads when the user comes
+	// back, e.g. from a gateway's onboarding or checkout.
+	refreshOnReturn bool
 }
 
 func Action[T any](name string) *TableAction[T] {
@@ -152,6 +156,18 @@ func (a *TableAction[T]) URL(fn func(record T) string) *TableAction[T] {
 	return a
 }
 
+// RefreshOnReturn makes a link action (URL) open in a new tab, or the
+// system browser in the apps, and reload the list when the user returns to
+// it: for flows that finish elsewhere, like a gateway's onboarding.
+func (a *TableAction[T]) RefreshOnReturn(on ...bool) *TableAction[T] {
+	a.refreshOnReturn = len(on) == 0 || on[0]
+	return a
+}
+
+// RefreshesOnReturn reports whether the list reloads when the user returns
+// from the action's link.
+func (a *TableAction[T]) RefreshesOnReturn() bool { return a.refreshOnReturn }
+
 func (a *TableAction[T]) Action(fn func(record T) error) *TableAction[T] {
 	a.handler = fn
 	return a
@@ -198,6 +214,15 @@ func (a *TableAction[T]) Render(record T, recordID string, basePath string) stri
 	confirmAttr := ""
 	if a.requiresConfirmation && !runnable {
 		confirmAttr = fmt.Sprintf(`onclick="return confirm('%s');"`, html.EscapeString(a.modalDescription))
+	}
+	if a.refreshOnReturn && a.urlFunc != nil {
+		// New tab; reload this page once the user comes back to it.
+		reload := `window.addEventListener('focus',function(){location.reload()},{once:true});`
+		if a.requiresConfirmation {
+			confirmAttr = fmt.Sprintf(`target="_blank" rel="noopener" onclick="if(!confirm('%s'))return false;%s"`, html.EscapeString(a.modalDescription), reload)
+		} else {
+			confirmAttr = `target="_blank" rel="noopener" onclick="` + reload + `"`
+		}
 	}
 
 	return fmt.Sprintf(`<a href="%s" class="btn %s btn-sm" %s>%s</a>`,

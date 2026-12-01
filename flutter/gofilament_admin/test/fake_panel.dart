@@ -149,6 +149,9 @@ class FakePanel {
   bool reorderable = false;
   bool notificationsOn = false;
 
+  /// The receipt link action reloads the list when the app resumes.
+  bool receiptRefreshOnReturn = false;
+
   /// Fields sent as resource_meta.bulk_edit.
   List<String> bulkEdit = [];
   bool history = false;
@@ -920,7 +923,8 @@ class FakePanel {
                   'name': 'receipt',
                   'label': 'Receipt',
                   'custom': true,
-                  'link': true
+                  'link': true,
+                  if (receiptRefreshOnReturn) 'refresh_on_return': true,
                 },
               ],
               'bulk_actions': [
