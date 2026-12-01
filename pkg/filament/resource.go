@@ -2320,7 +2320,7 @@ func (r *BaseResource[T]) renderPageStatus(ctx *Context, status int, pageTitle, 
 </body>
 </html>`,
 		ctx.Locale(), ctx.Direction(),
-		pageTitle, p.GetBrandName(),
+		pageTitle, p.brandHTML(ctx),
 		p.GetPath(), p.GetPath(),
 		p.RenderHeadHTML(ctx),
 		p.RenderSidebar(ctx),

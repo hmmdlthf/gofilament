@@ -656,6 +656,13 @@ panel := filament.NewPanel("admin").
 - **Typography & Google Fonts**: Set `Font("Poppins")` or provide custom font CDN URLs. GoFilament automatically adds preconnect links and updates `--font-sans`.
 - **Filament Render Hooks**: Inject arbitrary HTML, analytics scripts, or custom UI elements into standard lifecycle hooks (`PanelsRenderHookHeadStart`, `PanelsRenderHookHeadEnd`, `PanelsRenderHookBodyStart`, `PanelsRenderHookBodyEnd`, `PanelsRenderHookTopbarStart`, `PanelsRenderHookTopbarEnd`, `PanelsRenderHookSidebarNavStart`, `PanelsRenderHookSidebarNavEnd`).
 - **REST API Schema Alignment**: `GET /admin/api/schema` exports `"theme"` (font family, font URL, and full color palettes) so Flutter and mobile admin apps render with exact brand consistency.
+- **White-label brands per request**: `BrandUsing(func(ctx) *filament.Brand)` picks the brand by host, tenant or partner. The web pages (titles, sidebar logo, favicon, login, theme colours and font) and the Flutter client both use it. Brand values are escaped, so they can come from your users.
+
+```go
+panel.BrandUsing(func(ctx *filament.Context) *filament.Brand {
+    return brands.ForHost(ctx.Request.Host) // nil keeps the panel's own brand
+})
+```
 
 ---
 

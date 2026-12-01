@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **The web engine uses the per-request brand** (`Panel.BrandUsing`), as the Flutter client already did. This covers page titles, the sidebar (the logo when there is one), the login, account and roles pages, global search, a favicon link, and the theme CSS (brand primary and accent colours, and font).
+- **Brand values are escaped** in HTML and CSS, so they can come from tenants or partners (white-label).
+
+### Added
+- `Panel.BrandFor(ctx)`: the brand resolved once per request.
+
 ## [v1.58.0] - 2026-12-01
 
 ### Added

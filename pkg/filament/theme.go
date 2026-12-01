@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"html"
 	"net/url"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -237,18 +238,23 @@ func (p *Panel) renderFontLinkHTML() string {
 // RenderThemeCSS generates the <style> block containing dynamic CSS variables and typography overrides.
 func (p *Panel) RenderThemeCSS(ctx *Context) string {
 	var vars strings.Builder
+	brand := p.BrandFor(ctx)
 
-	if p.fontFamily != "" {
-		vars.WriteString(fmt.Sprintf("    --font-sans: '%s', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;\n", html.EscapeString(p.fontFamily)))
+	if brand.FontFamily != "" {
+		vars.WriteString(fmt.Sprintf("    --font-sans: '%s', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;\n", cssSafe(brand.FontFamily)))
 	}
 
-	for role, palette := range p.colors {
-		if palette == nil {
-			continue
-		}
+	// the panel's palettes, with the request's brand colours applied
+	themed := p.themeColors(brand)
+	roles := make([]string, 0, len(themed))
+	for role := range themed {
+		roles = append(roles, role)
+	}
+	sort.Strings(roles)
+	for _, role := range roles {
 		for _, shade := range colors.Shades {
-			if val, ok := palette[shade]; ok && val != "" {
-				vars.WriteString(fmt.Sprintf("    --%s-%d: %s;\n", role, shade, val))
+			if val := themed[role][strconv.Itoa(shade)]; val != "" {
+				vars.WriteString(fmt.Sprintf("    --%s-%d: %s;\n", role, shade, cssSafe(val)))
 			}
 		}
 	}
@@ -274,7 +280,12 @@ func (p *Panel) RenderHeadHTML(ctx *Context) string {
 		sb.WriteString("\n")
 	}
 
-	// 2. Google Fonts
+	// 2. Favicon of the request's brand
+	if fav := p.BrandFor(ctx).FaviconURL; fav != "" {
+		sb.WriteString(fmt.Sprintf("  <link rel=\"icon\" href=\"%s\">\n", html.EscapeString(fav)))
+	}
+
+	// 3. Google Fonts
 	if fontLink := p.renderFontLinkHTML(); fontLink != "" {
 		sb.WriteString(fontLink)
 		sb.WriteString("\n")
@@ -313,9 +324,15 @@ func (p *Panel) RenderBodyEndHTML(ctx *Context) string {
 	sb.WriteString(`<div id="filament-sidebar-backdrop" class="filament-sidebar-backdrop" onclick="Filament.sidebar.close()"></div>`)
 	sb.WriteString("\n")
 	if p.hasGlobalSearch {
-		sb.WriteString(globalsearch.RenderModalHTML(p.brandName, p.path, p.GetGlobalSearchKeyBinding()))
+		sb.WriteString(globalsearch.RenderModalHTML(p.brandHTML(ctx), p.path, p.GetGlobalSearchKeyBinding()))
 		sb.WriteString("\n")
 	}
 	sb.WriteString(p.renderHook(PanelsRenderHookBodyEnd, ctx))
 	return sb.String()
+}
+
+// cssSafe keeps a value from closing the style block or the declaration
+// (brand colours and fonts can come from partners).
+func cssSafe(v string) string {
+	return strings.NewReplacer("<", "", ">", "", ";", "", "{", "", "}", "", "\\", "").Replace(v)
 }

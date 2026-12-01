@@ -635,7 +635,7 @@ func (p *Panel) renderCardPage(ctx *Context, status int, title, subtitle, body s
   </div>
   %s
 </body>
-</html>`, ctx.Locale(), ctx.Direction(), html.EscapeString(title), html.EscapeString(p.brandName), p.path, p.path,
+</html>`, ctx.Locale(), ctx.Direction(), html.EscapeString(title), p.brandHTML(ctx), p.path, p.path,
 		p.RenderHeadHTML(ctx), width, html.EscapeString(title), html.EscapeString(subtitle), body, p.RenderBodyEndHTML(ctx))
 	return ctx.HTML(status, page)
 }

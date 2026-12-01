@@ -2,6 +2,7 @@ package filament
 
 import (
 	"context"
+	"html"
 	"net/http"
 	"strconv"
 
@@ -71,6 +72,26 @@ func (p *Panel) ResolveBrand(ctx *Context) Brand {
 	}
 	return b
 }
+
+const ctxBrand = "filament_brand"
+
+// BrandFor is ResolveBrand, once per request.
+func (p *Panel) BrandFor(ctx *Context) Brand {
+	if ctx == nil {
+		return Brand{Name: p.brandName, LogoURL: p.brandLogo, FaviconURL: p.favicon, FontFamily: p.fontFamily}
+	}
+	if v, ok := ctx.Get(ctxBrand); ok {
+		if b, ok := v.(Brand); ok {
+			return b
+		}
+	}
+	b := p.ResolveBrand(ctx)
+	ctx.Set(ctxBrand, b)
+	return b
+}
+
+// brandHTML is the request's brand name, escaped for HTML.
+func (p *Panel) brandHTML(ctx *Context) string { return html.EscapeString(p.BrandFor(ctx).Name) }
 
 // themeColors returns the panel palettes with the brand's colours applied.
 func (p *Panel) themeColors(b Brand) map[string]map[string]string {

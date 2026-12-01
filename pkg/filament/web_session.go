@@ -379,7 +379,7 @@ func (p *Panel) renderConfirmPage(ctx *Context, title, message, actionURL string
     </form>
   </div>
 </body>
-</html>`, ctx.Locale(), ctx.Direction(), html.EscapeString(title), html.EscapeString(p.brandName), p.path,
+</html>`, ctx.Locale(), ctx.Direction(), html.EscapeString(title), p.brandHTML(ctx), p.path,
 		html.EscapeString(title), html.EscapeString(message), html.EscapeString(actionURL),
 		p.csrfHiddenInput(ctx.Context, ""), html.EscapeString(back))
 	return ctx.HTML(http.StatusOK, page)
