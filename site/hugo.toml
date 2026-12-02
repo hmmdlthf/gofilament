@@ -22,6 +22,10 @@ disableKinds = ["taxonomy", "term", "rss"]
     pageRef = "/docs/latest"
     weight = 10
   [[menus.main]]
+    name = "Plugins"
+    pageRef = "/plugins"
+    weight = 15
+  [[menus.main]]
     name = "Changelog"
     pageRef = "/changelog"
     weight = 20

@@ -1,0 +1,84 @@
+{{ define "main" }}
+{{- $pl := hugo.Data.plugins }}
+<main id="main">
+  <section class="section plugins-hero">
+    <div class="wrap">
+      <p class="eyebrow">Ecosystem · Official Go modules</p>
+      <h1 class="section-title">{{ .Title }}</h1>
+      <p class="section-lead">{{ .Description }}</p>
+      {{- with $pl.categories }}
+      <div class="plugin-filters" role="tablist" aria-label="Filter plugins by category">
+        {{- range $i, $c := . }}
+        <button type="button" class="filter-pill{{ if eq $i 0 }} is-active{{ end }}" data-plugin-filter="{{ $c }}">{{ $c }}</button>
+        {{- end }}
+      </div>
+      {{- end }}
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <div class="plugins-list">
+        {{- range $pl.items }}
+        <article id="{{ .slug }}" class="plugin-card plugin-card-full" data-plugin-cat="{{ .category }}">
+          <div class="plugin-main">
+            <div class="plugin-top">
+              <div>
+                <span class="plugin-cat">{{ .category }} · {{ .badge }}</span>
+                <h2>{{ .name }}</h2>
+              </div>
+              <span class="plugin-badge">{{ .version }}</span>
+            </div>
+            <p class="plugin-tagline">{{ .tagline }}</p>
+            <p class="plugin-desc">{{ .description }}</p>
+            {{- with .highlights }}
+            <ul class="plugin-highlights">
+              {{- range . }}<li>{{ . }}</li>{{ end }}
+            </ul>
+            {{- end }}
+            <div class="install plugin-install" data-copy-box>
+              <span class="prompt" aria-hidden="true">$</span>
+              <code>{{ .install }}</code>
+              <button class="copy" type="button" data-copy="{{ .install }}" aria-label="Copy install command">Copy</button>
+            </div>
+            <div class="plugin-links">
+              <a class="btn btn-primary" href="{{ .repo }}">View on GitHub</a>
+            </div>
+          </div>
+          {{- with .snippet }}
+          <div class="plugin-code">
+            {{ transform.Highlight (strings.TrimRight "\n" .) "go" }}
+          </div>
+          {{- end }}
+        </article>
+        {{- end }}
+      </div>
+    </div>
+  </section>
+
+  <section class="section section-alt cta-band">
+    <div class="wrap">
+      <h2 class="section-title">Build your own GoFilament plugin</h2>
+      <p class="section-lead">Plugins are standard Go packages that attach resources, widgets, and routes to any <code>*filament.Panel</code>.</p>
+      <div class="cta">
+        <a class="btn btn-primary" href="{{ "/docs/latest/" | relURL }}">Read the docs</a>
+        <a class="btn btn-ghost" href="{{ site.Params.repo }}">GoFilament on GitHub</a>
+      </div>
+    </div>
+  </section>
+</main>
+<script>
+document.querySelectorAll('[data-plugin-filter]').forEach(function(btn) {
+  btn.addEventListener('click', function() {
+    var cat = btn.getAttribute('data-plugin-filter');
+    document.querySelectorAll('[data-plugin-filter]').forEach(function(b) {
+      b.classList.toggle('is-active', b === btn);
+    });
+    document.querySelectorAll('[data-plugin-cat]').forEach(function(card) {
+      var show = cat === 'All' || card.getAttribute('data-plugin-cat') === cat;
+      card.style.display = show ? '' : 'none';
+    });
+  });
+});
+</script>
+{{ end }}

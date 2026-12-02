@@ -90,4 +90,9 @@ engines:
     - title: "Flutter"
       text: "Switch the panel to EngineFlutter and it serves a JSON schema to a generated Flutter client: the same resources, forms and permissions, native on every platform."
 
+plugins:
+  title: "Official plugins"
+  lead: "Drop-in Go modules that add complete SaaS billing, partner programs, and workspace affiliates to any GoFilament app."
+  cta: "Browse all plugins"
+
 closing: "Ship your admin this week."

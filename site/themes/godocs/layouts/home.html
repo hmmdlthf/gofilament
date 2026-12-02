@@ -90,6 +90,45 @@
   </section>
   {{- end }}
 
+  {{- with $l.plugins }}
+  {{- $pl := hugo.Data.plugins }}
+  <section class="section section-alt" aria-labelledby="plugins-h">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <h2 id="plugins-h" class="section-title">{{ .title }}</h2>
+          {{- with .lead }}<p class="section-lead">{{ . }}</p>{{ end }}
+        </div>
+        <a class="btn btn-ghost" href="{{ "/plugins/" | relURL }}">{{ .cta | default "Browse all plugins" }} <span aria-hidden="true">→</span></a>
+      </div>
+      <div class="plugins-grid">
+        {{- range $pl.items }}
+        <article class="plugin-card">
+          <div class="plugin-top">
+            <div>
+              <span class="plugin-cat">{{ .category }}</span>
+              <h3><a href="{{ "/plugins/" | relURL }}#{{ .slug }}">{{ .name }}</a></h3>
+            </div>
+            <span class="plugin-badge">{{ .version }}</span>
+          </div>
+          <p class="plugin-tagline">{{ .tagline }}</p>
+          <p class="plugin-desc">{{ .description }}</p>
+          <div class="install plugin-install" data-copy-box>
+            <span class="prompt" aria-hidden="true">$</span>
+            <code>{{ .install }}</code>
+            <button class="copy" type="button" data-copy="{{ .install }}" aria-label="Copy install command">Copy</button>
+          </div>
+          <div class="plugin-links">
+            <a class="btn btn-ghost" href="{{ "/plugins/" | relURL }}#{{ .slug }}">Details &amp; example</a>
+            <a class="btn btn-ghost" href="{{ .repo }}">GitHub</a>
+          </div>
+        </article>
+        {{- end }}
+      </div>
+    </div>
+  </section>
+  {{- end }}
+
   {{- with $rel }}
   <section class="section section-alt" aria-labelledby="new-h">
     <div class="wrap release">
