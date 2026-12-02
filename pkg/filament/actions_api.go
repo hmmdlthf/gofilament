@@ -2,6 +2,7 @@ package filament
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 
@@ -45,6 +46,37 @@ func (r *BaseResource[T]) table(ctx *Context) *tables.Table[T] {
 		tbl.WithContext(ctx.GoContext())
 	}
 	return tbl
+}
+
+// SerializeList enriches serialized JSON rows with any context-aware column
+// values (ValueUsing) when the table defines them.
+func (r *BaseResource[T]) SerializeList(ctx *Context, records any) any {
+	withSelf(ctx)
+	tbl := r.table(ctx)
+	if tbl == nil || !tbl.HasContextColumns() {
+		return records
+	}
+	list, ok := records.([]T)
+	if !ok {
+		return records
+	}
+	out := make([]map[string]any, 0, len(list))
+	goCtx := ctx.GoContext()
+	for _, rec := range list {
+		raw, err := json.Marshal(rec)
+		if err != nil {
+			continue
+		}
+		var m map[string]any
+		if err := json.Unmarshal(raw, &m); err != nil || m == nil {
+			m = map[string]any{}
+		}
+		for k, v := range tbl.ContextColumnValues(goCtx, rec) {
+			m[k] = v
+		}
+		out = append(out, m)
+	}
+	return out
 }
 
 // RowMeta reports, for each record of a list page, which edit / delete and

@@ -29,6 +29,7 @@ type BaseColumn[T any] struct {
 	refinedFilter          bool
 	filterOptions          map[string]string
 	valueFunc              func(record T) any
+	valueCtxFunc           func(ctx context.Context, record T) any
 	summaries              []Summary
 	gate                   func(ctx context.Context) bool
 }
@@ -205,6 +206,23 @@ func (c *BaseColumn[T]) Value(fn func(record T) any) *BaseColumn[T] {
 	return c
 }
 
+// ValueUsing computes the column's value using the request context and record.
+func (c *BaseColumn[T]) ValueUsing(fn func(ctx context.Context, record T) any) *BaseColumn[T] {
+	c.valueCtxFunc = fn
+	return c
+}
+
+// HasContextValue reports whether the column uses a context-aware value hook.
+func (c *BaseColumn[T]) HasContextValue() bool { return c.valueCtxFunc != nil }
+
+// EvalContextValue evaluates the context-aware value hook when present.
+func (c *BaseColumn[T]) EvalContextValue(ctx context.Context, record T) (any, bool) {
+	if c.valueCtxFunc == nil {
+		return nil, false
+	}
+	return c.valueCtxFunc(ctx, record), true
+}
+
 func (c *BaseColumn[T]) GetLabel() string {
 	return c.FormatLabel()
 }
@@ -347,6 +365,11 @@ func (c *TextColumnDef[T]) Default(d ...bool) *TextColumnDef[T] {
 
 func (c *TextColumnDef[T]) HiddenByDefault(h ...bool) *TextColumnDef[T] {
 	c.BaseColumn.HiddenByDefault(h...)
+	return c
+}
+
+func (c *TextColumnDef[T]) ValueUsing(fn func(ctx context.Context, record T) any) *TextColumnDef[T] {
+	c.BaseColumn.ValueUsing(fn)
 	return c
 }
 

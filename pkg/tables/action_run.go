@@ -65,6 +65,9 @@ func (a *TableAction[T]) IsAvailable(ctx context.Context, record T) bool {
 	if a.visibleFunc != nil && !a.visibleFunc(record) {
 		return false
 	}
+	if a.visibleCtxFunc != nil && !a.visibleCtxFunc(ctx, record) {
+		return false
+	}
 	return a.authorize == nil || a.authorize(ctx, record)
 }
 

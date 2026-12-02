@@ -1352,8 +1352,14 @@ func (p *Panel) registerResourceAPI(res ResourceInterface, apiPrefix string, r *
 			if err != nil {
 				return p.apiError(c, err)
 			}
+			dataVal := any(records)
+			if sl, ok := res.(interface {
+				SerializeList(ctx *Context, records any) any
+			}); ok {
+				dataVal = sl.SerializeList(ctx, records)
+			}
 			out := map[string]any{
-				"data":     records,
+				"data":     dataVal,
 				"total":    total,
 				"page":     page,
 				"per_page": perPage,

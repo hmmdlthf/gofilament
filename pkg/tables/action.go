@@ -19,6 +19,7 @@ type TableAction[T any] struct {
 	modalHeading         string
 	modalDescription     string
 	visibleFunc          func(record T) bool
+	visibleCtxFunc       func(ctx context.Context, record T) bool
 	urlFunc              func(record T) string
 	handler              func(record T) error
 
@@ -175,6 +176,12 @@ func (a *TableAction[T]) Action(fn func(record T) error) *TableAction[T] {
 
 func (a *TableAction[T]) Visible(fn func(record T) bool) *TableAction[T] {
 	a.visibleFunc = fn
+	return a
+}
+
+// VisibleUsing restricts visibility using the request context and record.
+func (a *TableAction[T]) VisibleUsing(fn func(ctx context.Context, record T) bool) *TableAction[T] {
+	a.visibleCtxFunc = fn
 	return a
 }
 

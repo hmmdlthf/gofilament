@@ -546,6 +546,41 @@ func (t *Table[T]) ExtractRecordID(record T) string {
 	return t.extractRecordID(record)
 }
 
+func (t *Table[T]) ctxOrBg() context.Context {
+	if t.ctx != nil {
+		return t.ctx
+	}
+	return context.Background()
+}
+
+// HasContextColumns reports whether any column uses ValueUsing.
+func (t *Table[T]) HasContextColumns() bool {
+	for _, col := range t.columns {
+		if hc, ok := col.(interface{ HasContextValue() bool }); ok && hc.HasContextValue() {
+			return true
+		}
+	}
+	return false
+}
+
+// ContextColumnValues evaluates all ValueUsing columns for record.
+func (t *Table[T]) ContextColumnValues(ctx context.Context, record T) map[string]any {
+	var out map[string]any
+	for _, col := range t.columns {
+		if ec, ok := col.(interface {
+			EvalContextValue(ctx context.Context, record T) (any, bool)
+		}); ok {
+			if v, ok := ec.EvalContextValue(ctx, record); ok {
+				if out == nil {
+					out = map[string]any{}
+				}
+				out[col.GetName()] = v
+			}
+		}
+	}
+	return out
+}
+
 // extractFieldValue extracts a field by name using struct field matching.
 func (t *Table[T]) extractFieldValue(record T, name string) any {
 	val := reflect.ValueOf(record)
@@ -877,6 +912,13 @@ func (t *Table[T]) Render(basePath string) string {
 			// Render columns
 			for _, col := range t.columns {
 				raw := t.extractFieldValue(rec, col.GetName())
+				if ec, ok := col.(interface {
+					EvalContextValue(ctx context.Context, record T) (any, bool)
+				}); ok {
+					if v, ok := ec.EvalContextValue(t.ctxOrBg(), rec); ok {
+						raw = v
+					}
+				}
 				colStyle := ""
 				if t.toggleable {
 					colStyle = fmt.Sprintf(`:style="!visibleCols['%s'] ? 'display: none;' : ''"`, col.GetName())
@@ -902,7 +944,7 @@ func (t *Table[T]) Render(basePath string) string {
 					sb.WriteString(forceDelAct.Render(rec, recID, basePath))
 				} else {
 					for _, act := range t.actions {
-						if act.IsVisible(rec) {
+						if act.IsAvailable(t.ctxOrBg(), rec) {
 							sb.WriteString(act.Render(rec, recID, basePath))
 						}
 					}
