@@ -18,38 +18,32 @@
 
   <section class="section">
     <div class="wrap">
-      <div class="plugins-list">
+      <div class="plugins-grid">
         {{- range $pl.items }}
-        <article id="{{ .slug }}" class="plugin-card plugin-card-full" data-plugin-cat="{{ .category }}">
-          <div class="plugin-main">
-            <div class="plugin-top">
-              <div>
-                <span class="plugin-cat">{{ .category }} · {{ .badge }}</span>
-                <h2>{{ .name }}</h2>
-              </div>
-              <span class="plugin-badge">{{ .version }}</span>
+        <article id="{{ .slug }}" class="plugin-card" data-plugin-cat="{{ .category }}">
+          <div class="plugin-top">
+            <div>
+              <span class="plugin-cat">{{ .category }} · {{ .badge }}</span>
+              <h2><a href="{{ printf "/plugins/%s/" .slug | relURL }}">{{ .name }}</a></h2>
             </div>
-            <p class="plugin-tagline">{{ .tagline }}</p>
-            <p class="plugin-desc">{{ .description }}</p>
-            {{- with .highlights }}
-            <ul class="plugin-highlights">
-              {{- range . }}<li>{{ . }}</li>{{ end }}
-            </ul>
-            {{- end }}
-            <div class="install plugin-install" data-copy-box>
-              <span class="prompt" aria-hidden="true">$</span>
-              <code>{{ .install }}</code>
-              <button class="copy" type="button" data-copy="{{ .install }}" aria-label="Copy install command">Copy</button>
-            </div>
-            <div class="plugin-links">
-              <a class="btn btn-primary" href="{{ .repo }}">View on GitHub</a>
-            </div>
+            <span class="plugin-badge">{{ .version }}</span>
           </div>
-          {{- with .snippet }}
-          <div class="plugin-code">
-            {{ transform.Highlight (strings.TrimRight "\n" .) "go" }}
-          </div>
+          <p class="plugin-tagline">{{ .tagline }}</p>
+          <p class="plugin-desc">{{ .description }}</p>
+          {{- with .highlights }}
+          <ul class="plugin-highlights">
+            {{- range . }}<li>{{ . }}</li>{{ end }}
+          </ul>
           {{- end }}
+          <div class="install plugin-install" data-copy-box>
+            <span class="prompt" aria-hidden="true">$</span>
+            <code>{{ .install }}</code>
+            <button class="copy" type="button" data-copy="{{ .install }}" aria-label="Copy install command">Copy</button>
+          </div>
+          <div class="plugin-links">
+            <a class="btn btn-primary" href="{{ printf "/plugins/%s/" .slug | relURL }}">Documentation <span aria-hidden="true">→</span></a>
+            <a class="btn btn-ghost" href="{{ .repo }}">GitHub</a>
+          </div>
         </article>
         {{- end }}
       </div>

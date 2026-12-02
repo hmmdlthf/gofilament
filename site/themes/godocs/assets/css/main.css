@@ -236,8 +236,25 @@ img { max-width: 100%; }
 .filter-pill { appearance: none; font: inherit; font-size: 14px; font-weight: 600; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); color: var(--text-soft); cursor: pointer; transition: border-color .15s, background .15s, color .15s; }
 .filter-pill:hover { border-color: var(--accent); color: var(--text); }
 .filter-pill.is-active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.plugin-back { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--muted); text-decoration: none; margin-bottom: 18px; }
+.plugin-back:hover { color: var(--accent-strong); }
+.plugin-detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+.plugin-badge-lg { font-size: 13.5px; padding: 5px 12px; }
+.plugin-detail-bar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 20px; }
+.plugin-detail-bar .plugin-install { margin: 0; }
+.plugin-detail-layout { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 40px; align-items: start; }
+.plugin-readme { min-width: 0; }
+.plugin-toc { position: sticky; top: calc(var(--topbar-h) + 28px); font-size: 13.5px; }
+.plugin-toc-inner { border-left: 1px solid var(--border); padding-left: 16px; }
+.plugin-toc .toc-title { font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-bottom: 10px; }
+.plugin-toc ul { list-style: none; margin: 0; padding: 0; }
+.plugin-toc ul ul { padding-left: 12px; }
+.plugin-toc a { display: block; padding: 3px 0; color: var(--muted); text-decoration: none; line-height: 1.45; }
+.plugin-toc a:hover { color: var(--accent-strong); }
 @media (max-width: 900px) {
   .plugin-card-full { grid-template-columns: 1fr; }
+  .plugin-detail-layout { grid-template-columns: 1fr; }
+  .plugin-toc { display: none; }
 }
 
 /* -------------------------------------------------------------- 404 page */

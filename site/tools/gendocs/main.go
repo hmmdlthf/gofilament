@@ -23,7 +23,9 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"log"
+	"net/http"
 	"os"
 	"os/exec"
 	"path"
@@ -32,6 +34,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 )
 
@@ -215,8 +218,93 @@ func (g *gen) run() error {
 	if err := writeJSON(filepath.Join(g.out, "data", "versions.json"), versions); err != nil {
 		return err
 	}
+	if err := g.syncPlugins(); err != nil {
+		return err
+	}
 	log.Printf("gendocs: %d versions, latest %s", len(rels), rels[0].Tag)
 	return nil
+}
+
+type pluginCatalog struct {
+	Items []struct {
+		Slug        string `json:"slug"`
+		Name        string `json:"name"`
+		Description string `json:"description"`
+		Readme      string `json:"readme"`
+	} `json:"items"`
+}
+
+func (g *gen) syncPlugins() error {
+	raw, err := os.ReadFile(filepath.Join(g.out, "data", "plugins.json"))
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	var cat pluginCatalog
+	if err := json.Unmarshal(raw, &cat); err != nil {
+		return fmt.Errorf("plugins.json: %w", err)
+	}
+	pluginsDir := filepath.Join(g.out, "content", "plugins")
+	if err := os.MkdirAll(pluginsDir, 0o755); err != nil {
+		return err
+	}
+	client := &http.Client{Timeout: 15 * time.Second}
+	for _, p := range cat.Items {
+		if p.Slug == "" {
+			continue
+		}
+		md, err := g.fetchPluginReadme(client, p.Slug, p.Readme)
+		if err != nil {
+			log.Printf("gendocs: plugin %s readme skipped: %v", p.Slug, err)
+			continue
+		}
+		md = stripLeadingH1(md)
+		outPath := filepath.Join(pluginsDir, p.Slug+".md")
+		if err := writeFile(outPath, frontMatter(map[string]any{
+			"title":       p.Name,
+			"description": p.Description,
+			"slug":        p.Slug,
+			"url":         "/plugins/" + p.Slug + "/",
+		}), md); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (g *gen) fetchPluginReadme(client *http.Client, slug, rawURL string) (string, error) {
+	local := filepath.Join(g.repo, "..", slug, "README.md")
+	if b, err := os.ReadFile(local); err == nil {
+		return string(b), nil
+	}
+	if rawURL == "" {
+		return "", errors.New("no readme URL")
+	}
+	resp, err := client.Get(rawURL)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("HTTP %d", resp.StatusCode)
+	}
+	b, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return "", err
+	}
+	return string(b), nil
+}
+
+func stripLeadingH1(s string) string {
+	s = strings.TrimLeft(s, "\r\n\t ")
+	if strings.HasPrefix(s, "# ") {
+		if idx := strings.IndexByte(s, '\n'); idx >= 0 {
+			s = strings.TrimLeft(s[idx+1:], "\r\n")
+		}
+	}
+	return s
 }
 
 // page is one generated Markdown page.

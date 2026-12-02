@@ -107,7 +107,7 @@
           <div class="plugin-top">
             <div>
               <span class="plugin-cat">{{ .category }}</span>
-              <h3><a href="{{ "/plugins/" | relURL }}#{{ .slug }}">{{ .name }}</a></h3>
+              <h3><a href="{{ printf "/plugins/%s/" .slug | relURL }}">{{ .name }}</a></h3>
             </div>
             <span class="plugin-badge">{{ .version }}</span>
           </div>
@@ -119,7 +119,7 @@
             <button class="copy" type="button" data-copy="{{ .install }}" aria-label="Copy install command">Copy</button>
           </div>
           <div class="plugin-links">
-            <a class="btn btn-ghost" href="{{ "/plugins/" | relURL }}#{{ .slug }}">Details &amp; example</a>
+            <a class="btn btn-ghost" href="{{ printf "/plugins/%s/" .slug | relURL }}">Documentation <span aria-hidden="true">→</span></a>
             <a class="btn btn-ghost" href="{{ .repo }}">GitHub</a>
           </div>
         </article>
