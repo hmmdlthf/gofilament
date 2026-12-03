@@ -47,6 +47,7 @@ type Node struct {
 	Default          any    `json:"default,omitempty"`
 	Required         bool   `json:"required,omitempty"`
 	RequiredOnCreate bool   `json:"required_on_create,omitempty"`
+	HiddenOnEdit     bool   `json:"hidden_on_edit,omitempty"`
 	Disabled         bool   `json:"disabled,omitempty"`
 	ColumnSpan       int    `json:"column_span,omitempty"`
 	Live             bool   `json:"live,omitempty"`
@@ -150,6 +151,7 @@ func baseNode(f *BaseField, typ string) Node {
 		Default:          f.defaultValue,
 		Required:         f.required,
 		RequiredOnCreate: f.requiredOnCreate,
+		HiddenOnEdit:     f.hiddenOnEdit,
 		Disabled:         f.disabled,
 		ColumnSpan:       f.columnSpan,
 		Live:             f.live,
@@ -264,9 +266,9 @@ func describe(ctx context.Context, c Component) (Node, bool) {
 
 	case *SectionComponent:
 		return Node{Kind: "section", Heading: f.heading, Description: f.description,
-			Columns: f.columns, Collapsible: f.collapsible, Children: Describe(ctx, f.schema)}, true
+			Columns: f.columns, Collapsible: f.collapsible, HiddenOnEdit: f.hiddenOnEdit, Children: Describe(ctx, f.schema)}, true
 	case *GridComponent:
-		return Node{Kind: "grid", Columns: f.columns, Children: Describe(ctx, f.schema)}, true
+		return Node{Kind: "grid", Columns: f.columns, HiddenOnEdit: f.hiddenOnEdit, Children: Describe(ctx, f.schema)}, true
 	case *FieldsetComponent:
 		return Node{Kind: "fieldset", Heading: f.legend, Children: Describe(ctx, f.schema)}, true
 	case *SplitComponent:

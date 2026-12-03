@@ -2053,6 +2053,43 @@ func (p *Panel) registerResourceAPI(res ResourceInterface, apiPrefix string, r *
 				return c.JSON(http.StatusOK, map[string]any{"success": true, "message": message})
 			})
 		}
+
+		// GET  /admin/api/resources/:slug/:id/relations/:rel/:child_id/actions/:action/form
+		// POST /admin/api/resources/:slug/:id/relations/:rel/:child_id/actions/:action
+		if ra, ok := relManager.(relationRowActions); ok {
+			r.GET(relPath+"/:child_id/actions/:action/form", func(c *gcontext.Context) error {
+				p.setCorsHeaders(c)
+				ctx, err := p.AuthorizeAccess(c)
+				if err != nil {
+					return err
+				}
+				parentID := c.Param("id")
+				if err := p.authorizeRelation(ctx, res, parentID, true); err != nil {
+					return p.apiErrorStatus(c, err, http.StatusNotFound)
+				}
+				payload, err := ra.DescribeRowActionForm(ctx, parentID, c.Param("child_id"), c.Param("action"))
+				if err != nil {
+					return p.apiErrorStatus(c, err, p.actionStatus(err))
+				}
+				return c.JSON(http.StatusOK, payload)
+			})
+			r.POST(relPath+"/:child_id/actions/:action", func(c *gcontext.Context) error {
+				p.setCorsHeaders(c)
+				ctx, err := p.AuthorizeAccess(c)
+				if err != nil {
+					return err
+				}
+				parentID := c.Param("id")
+				if err := p.authorizeRelation(ctx, res, parentID, true); err != nil {
+					return p.apiErrorStatus(c, err, http.StatusNotFound)
+				}
+				message, err := ra.InvokeRowAction(ctx, parentID, c.Param("child_id"), c.Param("action"), parseRequestData(c))
+				if err != nil {
+					return p.apiErrorStatus(c, err, p.actionStatus(err))
+				}
+				return c.JSON(http.StatusOK, map[string]any{"success": true, "message": message})
+			})
+		}
 	}
 }
 

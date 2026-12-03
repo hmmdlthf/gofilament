@@ -286,6 +286,79 @@ class _RelationTableState extends State<_RelationTable> {
         : const [];
   }
 
+  /// Custom row actions of the relation's table (non-link actions, e.g. Reset Password).
+  List<Map<String, dynamic>> get _rowActions {
+    final t = widget.relation['table'];
+    final list = t is Map ? t['actions'] : null;
+    return list is List
+        ? list
+            .whereType<Map>()
+            .map((m) => Map<String, dynamic>.from(m))
+            .where((a) => a['link'] != true)
+            .toList()
+        : const [];
+  }
+
+  bool _rowActionAllowed(Map<String, dynamic> row, String action) {
+    final hidden = _rowMeta[recordId(row)]?['hidden_actions'];
+    if (hidden is List) {
+      return !hidden.map((e) => '$e').contains(action);
+    }
+    return true;
+  }
+
+  Future<void> _runRowAction(
+      Map<String, dynamic> row, Map<String, dynamic> action) async {
+    final childId = recordId(row);
+    final name = '${action['name']}';
+    if (action['has_form'] == true) {
+      final done = await showResourceForm(
+        context,
+        admin: widget.admin,
+        slug: widget.slug,
+        parentId: widget.parentId,
+        relation: _name,
+        id: childId,
+        action: action,
+      );
+      if (done == true) {
+        _notice('${action['label'] ?? 'Done'}');
+        _load();
+      }
+      return;
+    }
+    if (action['requires_confirmation'] == true) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(
+              '${action['modal_heading'] ?? '${action['label'] ?? humanize(name)}?'}'),
+          content: Text(
+              '${action['modal_description'] ?? 'Do you want to continue?'}'),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(tr('Cancel'))),
+            FilledButton(
+              key: const Key('confirm-action'),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text('${action['label'] ?? 'Continue'}'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true) return;
+    }
+    try {
+      final message = await widget.admin.api.runRelationRowAction(
+          widget.slug, widget.parentId, _name, childId, name);
+      _notice(message);
+      _load();
+    } on ApiException catch (e) {
+      _notice(e.message, error: true);
+    }
+  }
+
   String? _linkFor(Map<String, dynamic> row, String action) {
     final links = _rowMeta[recordId(row)]?['links'];
     final url = links is Map ? links[action]?.toString() : null;
@@ -396,7 +469,9 @@ class _RelationTableState extends State<_RelationTable> {
     final canDelete = _can('delete');
     // links (e.g. print) work on read-only views too
     final linkActions = _linkActions;
-    final hasActions = canEdit || canDelete || linkActions.isNotEmpty;
+    final rowActions = _rowActions;
+    final hasActions =
+        canEdit || canDelete || linkActions.isNotEmpty || rowActions.isNotEmpty;
 
     Widget body;
     if (_error != null) {
@@ -430,6 +505,18 @@ class _RelationTableState extends State<_RelationTable> {
                       size: 18),
                   onPressed: () => _openLink(url,
                       refreshOnReturn: a['refresh_on_return'] == true),
+                ),
+            for (final a in rowActions)
+              if (_rowActionAllowed(row, '${a['name']}'))
+                IconButton(
+                  key: Key('rel-$_name-action-${a['name']}-${recordId(row)}'),
+                  tooltip: '${a['label'] ?? humanize('${a['name']}')}',
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(
+                      adminIcon(a['icon'] as String?,
+                          fallback: Icons.play_arrow_outlined),
+                      size: 18),
+                  onPressed: () => _runRowAction(row, a),
                 ),
             if (canEdit)
               IconButton(

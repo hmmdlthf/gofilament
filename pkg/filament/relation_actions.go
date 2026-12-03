@@ -151,3 +151,12 @@ type relationHeaderActions interface {
 }
 
 var _ relationHeaderActions = (*BaseRelationManager[any])(nil)
+
+// relationRowActions is implemented by relation managers with per-row actions
+// (BaseRelationManager).
+type relationRowActions interface {
+	DescribeRowActionForm(ctx *Context, parentID, childID, name string) (map[string]any, error)
+	InvokeRowAction(ctx *Context, parentID, childID, name string, data map[string]any) (string, error)
+}
+
+var _ relationRowActions = (*BaseRelationManager[any])(nil)

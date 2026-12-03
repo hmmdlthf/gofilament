@@ -18,6 +18,7 @@ type BaseField struct {
 	defaultFunc      func(ctx context.Context) any
 	required         bool
 	requiredOnCreate bool
+	hiddenOnEdit     bool
 	disabled         bool
 	columnSpan       int
 	live             bool
@@ -81,6 +82,12 @@ func (f *BaseField) Required(req ...bool) *BaseField {
 
 func (f *BaseField) RequiredOnCreate() *BaseField {
 	f.requiredOnCreate = true
+	return f
+}
+
+// HiddenOnEdit hides the field on edit forms and drops its value during updates.
+func (f *BaseField) HiddenOnEdit(h ...bool) *BaseField {
+	f.hiddenOnEdit = len(h) == 0 || h[0]
 	return f
 }
 
@@ -241,6 +248,11 @@ func (f *TextInputField) DefaultUsing(fn func(ctx context.Context) any) *TextInp
 
 func (f *TextInputField) RequiredOnCreate() *TextInputField {
 	f.BaseField.RequiredOnCreate()
+	return f
+}
+
+func (f *TextInputField) HiddenOnEdit(h ...bool) *TextInputField {
+	f.BaseField.HiddenOnEdit(h...)
 	return f
 }
 
@@ -467,6 +479,11 @@ func (f *SelectField) Default(val any) *SelectField {
 
 func (f *SelectField) Required(req ...bool) *SelectField {
 	f.BaseField.Required(req...)
+	return f
+}
+
+func (f *SelectField) HiddenOnEdit(h ...bool) *SelectField {
+	f.BaseField.HiddenOnEdit(h...)
 	return f
 }
 

@@ -10,13 +10,14 @@ import (
 
 // SectionComponent groups form fields inside a bordered card container.
 type SectionComponent struct {
-	heading     string
-	description string
-	columns     int
-	collapsible bool
-	schema      []Component
-	visibleWhen *Condition
-	gate        func(ctx context.Context) bool
+	heading      string
+	description  string
+	columns      int
+	collapsible  bool
+	hiddenOnEdit bool
+	schema       []Component
+	visibleWhen  *Condition
+	gate         func(ctx context.Context) bool
 }
 
 func Section(heading string) *SectionComponent {
@@ -43,6 +44,12 @@ func (s *SectionComponent) Columns(c int) *SectionComponent {
 
 func (s *SectionComponent) Collapsible(c ...bool) *SectionComponent {
 	s.collapsible = len(c) == 0 || c[0]
+	return s
+}
+
+// HiddenOnEdit hides the section and all of its fields on edit forms.
+func (s *SectionComponent) HiddenOnEdit(h ...bool) *SectionComponent {
+	s.hiddenOnEdit = len(h) == 0 || h[0]
 	return s
 }
 
@@ -88,10 +95,11 @@ func (s *SectionComponent) Render(ctx context.Context, state map[string]any, err
 // ----------------------------------------------------
 
 type GridComponent struct {
-	columns     int
-	schema      []Component
-	visibleWhen *Condition
-	gate        func(ctx context.Context) bool
+	columns      int
+	hiddenOnEdit bool
+	schema       []Component
+	visibleWhen  *Condition
+	gate         func(ctx context.Context) bool
 }
 
 func Grid(columns int) *GridComponent {
@@ -107,6 +115,12 @@ func (g *GridComponent) GetName() string {
 
 func (g *GridComponent) Schema(components ...Component) *GridComponent {
 	g.schema = components
+	return g
+}
+
+// HiddenOnEdit hides the grid and all of its fields on edit forms.
+func (g *GridComponent) HiddenOnEdit(h ...bool) *GridComponent {
+	g.hiddenOnEdit = len(h) == 0 || h[0]
 	return g
 }
 

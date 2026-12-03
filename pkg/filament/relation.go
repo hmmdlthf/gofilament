@@ -307,9 +307,12 @@ func (rm *BaseRelationManager[T]) RowMeta(ctx *Context, records any) map[string]
 	// their Authorize callbacks read the request with FromContext
 	withSelf(ctx)
 	var linkActions []*tables.TableAction[T]
+	var runnableActions []*tables.TableAction[T]
 	for _, a := range tbl.GetActions() {
 		if a.IsLink() {
 			linkActions = append(linkActions, a)
+		} else if a.IsRunnable() {
+			runnableActions = append(runnableActions, a)
 		}
 	}
 	var out map[string]map[string]any
@@ -329,6 +332,15 @@ func (rm *BaseRelationManager[T]) RowMeta(ctx *Context, records any) map[string]
 		}
 		if len(links) > 0 {
 			meta["links"] = links
+		}
+		var hiddenActions []string
+		for _, a := range runnableActions {
+			if !a.IsAvailable(ctx.GoContext(), rec) {
+				hiddenActions = append(hiddenActions, a.GetName())
+			}
+		}
+		if len(hiddenActions) > 0 {
+			meta["hidden_actions"] = hiddenActions
 		}
 		if len(meta) == 0 {
 			continue
@@ -612,8 +624,10 @@ func (rm *BaseRelationManager[T]) validateInput(ctx *Context, parentID string, d
 	if len(comps) == 0 || rm.acceptUnvalidated {
 		return data, nil
 	}
-	withSelf(ctx)
-	withRelationParent(ctx, parentID)
+	if ctx != nil {
+		withSelf(ctx)
+		withRelationParent(ctx, parentID)
+	}
 	return forms.Validate(ctx.GoContext(), comps, data, creating)
 }
 
@@ -622,4 +636,69 @@ func (rm *BaseRelationManager[T]) validateInput(ctx *Context, parentID string, d
 func (rm *BaseRelationManager[T]) AcceptUnvalidatedInput() *BaseRelationManager[T] {
 	rm.acceptUnvalidated = true
 	return rm
+}
+
+func (rm *BaseRelationManager[T]) findRowAction(ctx *Context, parentID, childID, name string) (T, *tables.TableAction[T], error) {
+	var zero T
+	if rm.onFind == nil {
+		return zero, nil, ErrActionUnavailable
+	}
+	if ctx != nil && ctx.Context != nil {
+		withSelf(ctx)
+		withRelationParent(ctx, parentID)
+	}
+	tbl := rm.GetTable()
+	if tbl == nil {
+		return zero, nil, ErrActionUnavailable
+	}
+	if ctx != nil && ctx.Context != nil {
+		tbl.WithContext(ctx.GoContext())
+	}
+	action := tbl.FindAction(name)
+	if action == nil || !action.IsRunnable() {
+		return zero, nil, ErrActionUnavailable
+	}
+	rec, err := rm.onFind(ctx, parentID, childID)
+	if err != nil {
+		return zero, nil, err
+	}
+	if !action.IsAvailable(ctx.GoContext(), rec) {
+		return zero, nil, ErrActionUnavailable
+	}
+	return rec, action, nil
+}
+
+// DescribeRowActionForm returns the schema of a relation row action's modal form.
+func (rm *BaseRelationManager[T]) DescribeRowActionForm(ctx *Context, parentID, childID, name string) (map[string]any, error) {
+	_, action, err := rm.findRowAction(ctx, parentID, childID, name)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{
+		"mode":      "action",
+		"schema":    forms.Describe(ctx.GoContext(), action.FormComponents()),
+		"state":     map[string]any{},
+		"abilities": map[string]bool{"run": true},
+	}, nil
+}
+
+// InvokeRowAction validates any modal form input and runs a relation row action.
+func (rm *BaseRelationManager[T]) InvokeRowAction(ctx *Context, parentID, childID, name string, data map[string]any) (string, error) {
+	rec, action, err := rm.findRowAction(ctx, parentID, childID, name)
+	if err != nil {
+		return "", err
+	}
+	if comps := action.FormComponents(); comps != nil {
+		if data, err = forms.Validate(ctx.GoContext(), comps, data, true); err != nil {
+			return "", err
+		}
+	}
+	if err := action.Run(ctx.GoContext(), rec, data); err != nil {
+		return "", err
+	}
+	msg := action.GetSuccessMessage()
+	if msg == "" {
+		msg = action.GetLabel() + " done"
+	}
+	return msg, nil
 }

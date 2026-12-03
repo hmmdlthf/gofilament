@@ -96,8 +96,14 @@ func (v *validator) walk(components []Component, data, out map[string]any, prefi
 		}
 		switch f := c.(type) {
 		case *SectionComponent:
+			if !v.creating && f.hiddenOnEdit {
+				continue
+			}
 			v.walk(f.schema, data, out, prefix)
 		case *GridComponent:
+			if !v.creating && f.hiddenOnEdit {
+				continue
+			}
 			v.walk(f.schema, data, out, prefix)
 		case *FieldsetComponent:
 			v.walk(f.schema, data, out, prefix)
@@ -121,6 +127,9 @@ func (v *validator) walk(components []Component, data, out map[string]any, prefi
 
 func (v *validator) skip(b *BaseField, data map[string]any) bool {
 	if b.disabled {
+		return true
+	}
+	if !v.creating && b.hiddenOnEdit {
 		return true
 	}
 	if b.visibleFunc != nil && !b.visibleFunc(func(key string) any { return data[key] }) {

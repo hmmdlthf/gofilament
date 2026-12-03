@@ -989,6 +989,35 @@ class AdminApi {
     return '${out['message'] ?? 'Done'}';
   }
 
+  /// The input form of a relation row action.
+  Future<FormPayload> relationActionForm(String slug, String parentId,
+      String relation, String childId, String action) async {
+    final data = _map(await _get(
+        '/resources/$slug/$parentId/relations/$relation/$childId/actions/$action/form'));
+    return FormPayload(
+      mode: 'action',
+      schema: (data['schema'] is List ? data['schema'] as List : const [])
+          .whereType<Map>()
+          .map((m) => Map<String, dynamic>.from(m))
+          .toList(),
+      state: const {},
+      abilities: const {'run': true},
+      optionLabels: const {},
+    );
+  }
+
+  /// Runs row action [action] on [childId] in [relation]; returns the
+  /// server's success message.
+  Future<String> runRelationRowAction(
+      String slug, String parentId, String relation, String childId, String action,
+      [Map<String, dynamic> data = const {}]) async {
+    final out = _map(await _send(
+        'POST',
+        '/resources/$slug/$parentId/relations/$relation/$childId/actions/$action',
+        data));
+    return '${out['message'] ?? 'Done'}';
+  }
+
   Future<void> relationDelete(
           String slug, String id, String relation, String childId) =>
       _send('DELETE', '/resources/$slug/$id/relations/$relation/$childId');

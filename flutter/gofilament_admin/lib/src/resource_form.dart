@@ -210,8 +210,11 @@ class _ResourceFormState extends State<ResourceForm> {
       final payload = _isCreateOption
           ? await api.createOptionForm(widget.slug, widget.createOptionField!)
           : _isAction
-              ? await api.actionForm(
-                  widget.slug, widget.id ?? '', '${widget.action!['name']}')
+              ? (_isRelation
+                  ? await api.relationActionForm(widget.slug, widget.parentId!,
+                      widget.relation!, widget.id!, '${widget.action!['name']}')
+                  : await api.actionForm(
+                      widget.slug, widget.id ?? '', '${widget.action!['name']}'))
               : _isRelation
                   ? await api.relationForm(
                       widget.slug, widget.parentId!, widget.relation!,
@@ -341,8 +344,18 @@ class _ResourceFormState extends State<ResourceForm> {
         return;
       }
       if (_isAction) {
-        await widget.admin.api.runAction(
-            widget.slug, widget.id ?? '', '${widget.action!['name']}', data);
+        if (_isRelation) {
+          await widget.admin.api.runRelationRowAction(
+              widget.slug,
+              widget.parentId!,
+              widget.relation!,
+              widget.id!,
+              '${widget.action!['name']}',
+              data);
+        } else {
+          await widget.admin.api.runAction(
+              widget.slug, widget.id ?? '', '${widget.action!['name']}', data);
+        }
         if (mounted) Navigator.of(context).pop(true);
         return;
       }
@@ -697,6 +710,7 @@ class _ResourceFormState extends State<ResourceForm> {
   /// Whether a node's `visible_when` condition (forms.VisibleWhen) holds for
   /// the values being edited.
   bool _visible(Map<String, dynamic> node) {
+    if (_isEdit && node['hidden_on_edit'] == true) return false;
     final cond = node['visible_when'];
     if (cond is! Map) return true;
     final field = '${cond['field']}';
