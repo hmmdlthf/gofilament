@@ -167,6 +167,7 @@ type Panel struct {
 	featureMgr                      *features.Manager
 	tenantSettings                  *TenantSettingsConfig
 	featuresAdmin                   *TenantFeaturesAdminConfig
+	mcp                             *panelMCP
 }
 
 // NewPanel creates a new Panel with sensible defaults.
@@ -845,6 +846,9 @@ func (p *Panel) middlewareApplies(method, reqPath string) bool {
 	if strings.HasPrefix(rest, "/api/") || rest == "/api" {
 		return true
 	}
+	if p.mcp != nil && (rest == "/mcp" || strings.HasPrefix(rest, "/mcp/") || strings.HasPrefix(rest, "/oauth/") || strings.HasPrefix(rest, "/.well-known/")) {
+		return true
+	}
 	if p.IsFlutter() {
 		// Everything outside the API is the static Flutter bundle.
 		return false
@@ -1202,6 +1206,11 @@ func (p *Panel) Mount(r *router.Router) {
 
 	// 1. Standardized Panel REST API (powers Flutter, mobile apps, and headless integrations)
 	p.RegisterAPIRoutes(r)
+
+	// AI connector (MCP), its sign-in and discovery.
+	if p.mcp != nil {
+		p.mountMCP(r)
+	}
 
 	// 2. If Flutter engine is selected, mount the Flutter Web application (handles assets & SPA)
 	if p.IsFlutter() {

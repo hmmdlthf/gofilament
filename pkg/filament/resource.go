@@ -151,6 +151,7 @@ type BaseResource[T any] struct {
 	canRestore        func(ctx *Context, id string) bool
 	canForceDelete    func(ctx *Context, id string) bool
 	featureGate       Condition
+	mcp               *mcpResourceConfig
 
 	// Global Search
 	globallySearchable  bool
