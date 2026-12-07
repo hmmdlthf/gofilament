@@ -61,6 +61,9 @@ type MCPOptions struct {
 	// Delegate adds the tools of client workspaces the user has delegated
 	// access to (partner panels).
 	Delegate *MCPDelegate
+	// Alias is a short connector path for the host's main panel, e.g.
+	// "/mcp". Tokens then work at both URLs; serve it with MountMCPAlias.
+	Alias string
 }
 
 // MCPRateLimit limits tool calls per connection.
@@ -234,6 +237,7 @@ func (p *Panel) buildMCP() {
 	o := m.o
 	m.as = oauth.New(oauth.Options{
 		Store: o.Store, ResourcePath: p.MCPPath(), Base: strings.TrimRight(p.path, "/"), Panel: p.id, Scopes: o.Scopes,
+		AliasPaths: aliasPaths(o.Alias),
 		SignIn: p.mcpSignIn,
 		Brand:  func(r *http.Request) oauth.Brand { return p.oauthBrand(p.mcpContext(r, "")) },
 		Enabled: func(ctx context.Context, id *oauth.Identity) error {
@@ -467,15 +471,7 @@ func (p *Panel) mountMCP(r *router.Router) {
 	p.buildMCP()
 	m := p.mcp
 	as, srv := m.as, m.srv
-	wrap := func(fn http.HandlerFunc) gcontext.HandlerFunc {
-		return func(c *gcontext.Context) error {
-			ctx := context.WithValue(c.Request.Context(), gcCtxKey{}, c)
-			req := c.Request.WithContext(ctx)
-			req = req.WithContext(context.WithValue(ctx, reqKey{}, req))
-			fn(&c.Response, req)
-			return nil
-		}
-	}
+	wrap := mcpWrap
 	base := strings.TrimRight(p.path, "/")
 	r.GET(as.ProtectedResourcePath(), wrap(as.ServeProtectedResource))
 	r.GET(as.AuthServerMetadataPath(), wrap(as.ServeAuthServerMetadata))
@@ -518,4 +514,55 @@ func (p *Panel) addAIAppsMenuItem() {
 		}
 	}
 	p.userMenu.items = append(items[:at:at], append([]UserMenuItem{item}, items[at:]...)...)
+}
+
+func aliasPaths(alias string) []string {
+	if alias == "" {
+		return nil
+	}
+	return []string{"/" + strings.Trim(alias, "/")}
+}
+
+// mcpWrap adapts a connector handler to GoLaravel, giving it the request's
+// GoLaravel context (for the panel Context).
+func mcpWrap(fn http.HandlerFunc) gcontext.HandlerFunc {
+	return func(c *gcontext.Context) error {
+		ctx := context.WithValue(c.Request.Context(), gcCtxKey{}, c)
+		req := c.Request.WithContext(ctx)
+		req = req.WithContext(context.WithValue(ctx, reqKey{}, req))
+		fn(&c.Response, req)
+		return nil
+	}
+}
+
+// MountMCPAlias serves the short connector URL path (e.g. "/mcp") for the
+// panel pick chooses for the request's host (the platform panel on the
+// base domain, the workspace panel on a workspace host): the MCP server,
+// its protected resource metadata and the authorization server metadata
+// at the host root. The panel must have MCPOptions.Alias set to path and
+// be mounted first. Hosts where pick returns nil answer 404.
+//
+//	filament.MountMCPAlias(app.Router, "/mcp", func(c *gcontext.Context) *filament.Panel {
+//		if tenancy.FromContext(c) != nil {
+//			return tenantPanel
+//		}
+//		return platformPanel
+//	})
+func MountMCPAlias(r *router.Router, path string, pick func(c *gcontext.Context) *Panel) {
+	path = "/" + strings.Trim(path, "/")
+	serve := func(fn func(p *Panel) http.HandlerFunc) gcontext.HandlerFunc {
+		return func(c *gcontext.Context) error {
+			p := pick(c)
+			if p == nil || p.mcp == nil || p.mcp.as == nil || "/"+strings.Trim(p.mcp.o.Alias, "/") != path {
+				return c.JSON(http.StatusNotFound, map[string]string{"error": "no AI connector here"})
+			}
+			return mcpWrap(fn(p))(c)
+		}
+	}
+	mcpHandler := serve(func(p *Panel) http.HandlerFunc { return p.mcp.srv.ServeHTTP })
+	r.POST(path, mcpHandler)
+	r.GET(path, mcpHandler)
+	r.DELETE(path, mcpHandler)
+	r.GET("/.well-known/oauth-protected-resource"+path, serve(func(p *Panel) http.HandlerFunc { return p.mcp.as.ServeProtectedResource }))
+	r.GET("/.well-known/oauth-authorization-server", serve(func(p *Panel) http.HandlerFunc { return p.mcp.as.ServeAuthServerMetadata }))
 }

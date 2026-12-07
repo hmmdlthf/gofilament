@@ -24,6 +24,7 @@ import (
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/tables"
 	"github.com/golaravel/golaravel/pkg/auth"
+	gcontext "github.com/golaravel/golaravel/pkg/context"
 	"github.com/golaravel/golaravel/pkg/golaravel"
 	"github.com/golaravel/golaravel/pkg/mcp"
 	"github.com/golaravel/golaravel/pkg/mcp/oauth"
@@ -800,5 +801,71 @@ func TestMCPDelegateClientTools(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("no workspace audit: %d entries", len(acts))
+	}
+}
+
+func TestMCPAlias(t *testing.T) {
+	_ = ratelimit.Clear()
+	user := func(_ *filament.Context, id string) (auth.Authenticatable, error) {
+		return &filament.PanelUser{ID: id, Login: id}, nil
+	}
+	app := golaravel.New()
+	p := filament.NewPanel("app").Path("/app").BrandName("Acme").AuthValidator(loginValidator)
+	p.MCP(filament.MCPOptions{Store: oauth.NewMemoryStore(), SignInSecret: []byte(strings.Repeat("a", 32)), User: user, Alias: "/mcp"})
+	if err := p.Register(app); err != nil {
+		t.Fatal(err)
+	}
+	filament.MountMCPAlias(app.Router, "/mcp", func(c *gcontext.Context) *filament.Panel {
+		if strings.HasPrefix(c.Request.Host, "nobody.") {
+			return nil
+		}
+		return p
+	})
+	hs := httptest.NewServer(app)
+	t.Cleanup(hs.Close)
+
+	get := func(path string) (int, map[string]any) {
+		res, err := http.Get(hs.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		var m map[string]any
+		_ = json.NewDecoder(res.Body).Decode(&m)
+		return res.StatusCode, m
+	}
+	if st, m := get("/.well-known/oauth-protected-resource/mcp"); st != 200 || m["resource"] != hs.URL+"/mcp" || m["resource_name"] != "Acme" {
+		t.Fatalf("alias prm %d %v", st, m)
+	}
+	if st, m := get("/.well-known/oauth-authorization-server"); st != 200 || m["issuer"] != hs.URL+"/app" {
+		t.Fatalf("root metadata %d %v", st, m)
+	}
+
+	secret, _, err := p.MCPAuth().CreateStaticToken(context.Background(), oauth.StaticToken{
+		Identity: oauth.Identity{UserID: "admin@example.com"}, Audience: hs.URL + "/mcp"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	call := func(host, path string) int {
+		req, _ := http.NewRequest(http.MethodPost, hs.URL+path, strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"me"}}`))
+		if host != "" {
+			req.Host = host
+		}
+		req.Header.Set("Authorization", "Bearer "+secret)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		return res.StatusCode
+	}
+	if st := call("", "/mcp"); st != 200 {
+		t.Fatalf("alias call: %d", st)
+	}
+	if st := call("", "/app/mcp"); st != 200 {
+		t.Fatalf("token for the alias at the panel path: %d", st)
+	}
+	if st := call("nobody.example", "/mcp"); st != 404 {
+		t.Fatalf("host without a panel: %d", st)
 	}
 }
