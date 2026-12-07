@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v1.65.0] - 2026-12-07
+
 ### Added
 - **AI connector per panel (`Panel.MCP`)**, on golaravel's `pkg/mcp` and `pkg/mcp/oauth` ([docs](./DOCUMENTATION.md#18-ai-connector-panelmcp)):
   - Mounts `<panel>/mcp`, the OAuth sign-in at `<panel>/oauth/...` and discovery. The panel's middleware covers them on Flutter panels too.
