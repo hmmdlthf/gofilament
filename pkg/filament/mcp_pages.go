@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"html"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -83,7 +84,7 @@ func (p *Panel) mountMCPPages(r *router.Router) {
 			return "", "Expiry must be 1 to 366 days, or never.", ""
 		}
 		st := oauth.StaticToken{Identity: oauth.Identity{UserID: uid, TenantID: ctx.Tenant()}, Audience: p.mcp.as.Audience(ctx.Request),
-			Scopes: scopes, Label: strings.TrimSpace(c.FormValue("label"))}
+			Scopes: scopes, Label: strings.TrimSpace(c.FormValue("label")), AreasOff: p.untickedAreas(ctx, c.Request.PostForm["area"])}
 		if days > 0 {
 			st.ExpiresAt = time.Now().Add(time.Duration(days) * 24 * time.Hour)
 		}
@@ -100,6 +101,16 @@ func (p *Panel) mountMCPPages(r *router.Router) {
 		}
 		_ = p.mcp.as.Store().RevokeToken(ctx.GoContext(), t.ID, time.Now())
 		return t.ClientName + " was disconnected.", "", ""
+	}))
+	r.POST(base+"/connections/:id/areas", post(func(c *gcontext.Context, ctx *Context, uid string) (string, string, string) {
+		t, err := p.mcp.as.Store().Token(ctx.GoContext(), c.Param("id"))
+		if err != nil || t.UserID != uid || t.Panel != p.id || t.TenantID != ctx.Tenant() || !t.RevokedAt.IsZero() {
+			return "", "Connection not found.", ""
+		}
+		if err := p.mcp.as.SetAreasOff(ctx.GoContext(), t.ID, uid, p.untickedAreas(ctx, c.Request.PostForm["area"])); err != nil {
+			return "", "The areas could not be saved.", ""
+		}
+		return "Saved where " + t.ClientName + " may work.", "", ""
 	}))
 	r.POST(base+"/requests/:id/:decision", post(func(c *gcontext.Context, ctx *Context, uid string) (string, string, string) {
 		a, err := p.mcp.srv.Approvals().Get(ctx.GoContext(), c.Param("id"))
@@ -166,6 +177,27 @@ func (p *Panel) renderAIApps(ctx *Context, uid string, status int, okMsg, errMsg
 			base, esc(a.ID), csrf, base, esc(a.ID), csrf)
 	}
 
+	areas := p.aiAreasFor(ctx)
+	if !p.AIEnabled(ctx) {
+		b.WriteString(alertHTML("err", "AI is switched off for your role here: connected apps only see who you are. Ask an admin to turn it on."))
+	}
+	areaBoxes := func(off []string) string {
+		var sb strings.Builder
+		for _, a := range areas {
+			checked := " checked"
+			if slices.Contains(off, a.Key) {
+				checked = ""
+			}
+			change := ""
+			if a.Change {
+				change = ` <span style="color: var(--gray-500);">(see and change)</span>`
+			}
+			fmt.Fprintf(&sb, `<label style="display: inline-flex; gap: 0.35rem; align-items: center; margin: 0 0.9rem 0.35rem 0; font-size: 0.8125rem;"><input type="checkbox" name="area" value="%s"%s /> %s%s</label>`,
+				esc(a.Key), checked, esc(a.Label), change)
+		}
+		return sb.String()
+	}
+
 	section("Connected apps")
 	conns, _ := p.mcpConnections(ctx, uid)
 	if len(conns) == 0 {
@@ -188,6 +220,11 @@ func (p *Panel) renderAIApps(ctx *Context, uid string, status int, okMsg, errMsg
 <p style="font-size: 0.875rem;"><strong>%s</strong><br><span %s>%s%s · %s</span></p>
 <form method="POST" action="%s/connections/%s/revoke">%s<button type="submit" class="btn btn-danger">Disconnect</button></form></div>`,
 			esc(fmt.Sprint(c["app"])), small, access, kind, last, base, esc(fmt.Sprint(c["id"])), csrf)
+		if len(areas) > 0 {
+			off, _ := c["areas_off"].([]string)
+			fmt.Fprintf(&b, `<form method="POST" action="%s/connections/%s/areas" style="margin: -0.25rem 0 0.75rem; padding: 0 0.75rem;">%s<span %s>Where it may work: </span>%s<button type="submit" class="btn" style="padding: 0.2rem 0.6rem; font-size: 0.8125rem;">Save</button></form>`,
+				base, esc(fmt.Sprint(c["id"])), csrf, small, areaBoxes(off))
+		}
 	}
 
 	if disabled == "" {
@@ -196,9 +233,27 @@ func (p *Panel) renderAIApps(ctx *Context, uid string, status int, okMsg, errMsg
 <form method="POST" action="%s/tokens">%s%s
 <div class="form-group"><label class="form-label" for="access">Access</label><select id="access" name="access" class="form-control"><option value="read">See only</option><option value="write">See and change</option></select></div>
 <div class="form-group"><label class="form-label" for="days">Expires</label><select id="days" name="days" class="form-control"><option value="30">In 30 days</option><option value="90">In 90 days</option><option value="365">In a year</option><option value="0">Never</option></select></div>
-<button type="submit" class="btn btn-primary">Create token</button></form>`,
-			small, base, csrf, p.field("label", "Name", "text", "", `required maxlength="60" placeholder="Cursor on my laptop"`))
+%s<button type="submit" class="btn btn-primary">Create token</button></form>`,
+			small, base, csrf, p.field("label", "Name", "text", "", `required maxlength="60" placeholder="Cursor on my laptop"`), tokenAreas(areaBoxes(nil)))
 	}
 	fmt.Fprintf(&b, `<p style="text-align: center; margin-top: 1.5rem; font-size: 0.8125rem;"><a href="%s">Back to the dashboard</a></p>`, p.path)
 	return p.renderCardPage(ctx, status, "AI apps", "Use "+p.BrandFor(ctx).Name+" from Claude, ChatGPT, Gemini and more", b.String(), true)
+}
+
+func tokenAreas(boxes string) string {
+	if boxes == "" {
+		return ""
+	}
+	return `<div class="form-group"><label class="form-label">Where it may work</label><div>` + boxes + `</div></div>`
+}
+
+// untickedAreas are the areas offered to the user that the form left out.
+func (p *Panel) untickedAreas(ctx *Context, ticked []string) []string {
+	var off []string
+	for _, a := range p.aiAreasFor(ctx) {
+		if !slices.Contains(ticked, a.Key) {
+			off = append(off, a.Key)
+		}
+	}
+	return off
 }

@@ -770,12 +770,20 @@ class AdminApi {
   Future<Map<String, dynamic>> createAiToken(
           {required String label,
           required List<String> scopes,
-          required int expiresInDays}) async =>
+          required int expiresInDays,
+          List<String> areasOff = const []}) async =>
       _map(await _send('POST', '/mcp/tokens', {
         'label': label,
         'scopes': scopes,
         'expires_in_days': expiresInDays,
+        'areas_off': areasOff,
       }));
+
+  /// Changes where a connected AI app may work: the areas it may not use.
+  Future<Map<String, dynamic>> setAiConnectionAreas(
+          String id, List<String> areasOff) async =>
+      _map(await _send('PUT', '/mcp/connections/${Uri.encodeComponent(id)}',
+          {'areas_off': areasOff}));
 
   /// Disconnects one AI app (or revokes a personal token).
   Future<void> revokeAiConnection(String id) =>
@@ -808,12 +816,14 @@ class AdminApi {
           {String? original,
           required String name,
           required String label,
-          required List<String> permissions}) async =>
+          required List<String> permissions,
+          Map<String, dynamic>? ai}) async =>
       _map(await _send(original == null ? 'POST' : 'PUT',
           original == null ? '/roles' : '/roles/$original', {
         'name': name,
         'label': label,
         'permissions': permissions,
+        if (ai != null) 'ai': ai,
       }));
 
   Future<void> deleteRole(String name) => _send('DELETE', '/roles/$name');

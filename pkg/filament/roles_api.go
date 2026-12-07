@@ -39,7 +39,7 @@ func (p *Panel) mountRoleAPI(r *router.Router, prefix string, preflight func(c *
 			if perms == nil {
 				perms = []string{}
 			}
-			out = append(out, map[string]any{"name": role.Name, "label": role.Label, "permissions": perms, "users": len(holders)})
+			out = append(out, map[string]any{"name": role.Name, "label": role.Label, "permissions": perms, "users": len(holders), "ai": role.AI})
 		}
 		panels, tenants := p.grantScopes(ctx)
 		return c.JSON(http.StatusOK, map[string]any{
@@ -47,6 +47,9 @@ func (p *Panel) mountRoleAPI(r *router.Router, prefix string, preflight func(c *
 			"can_find_users": p.roles.cfg.FindUsers != nil,
 			"can_define":     p.canDefineRoles(ctx),
 			"panels":         panels, "tenants": tenants,
+			// the AI columns of the role form (Panel.MCP): one row per
+			// resource or module, with the permissions it stands for
+			"ai_rows": nonNilRows(p.AIRows()),
 		})
 	}
 	r.GET(prefix+"/roles", guard(list))
@@ -125,4 +128,11 @@ func (p *Panel) mountRoleAPI(r *router.Router, prefix string, preflight func(c *
 		}
 		return list(c, ctx)
 	}))
+}
+
+func nonNilRows(r []AIRow) []AIRow {
+	if r == nil {
+		return []AIRow{}
+	}
+	return r
 }

@@ -157,4 +157,64 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('account-menu-roles')), findsNothing);
   });
+
+  testWidgets('a role sets what AI apps may read and change', (tester) async {
+    final roles = <Map<String, dynamic>>[
+      {
+        'name': 'clerk',
+        'label': 'Clerk',
+        'permissions': ['items.viewAny', 'items.create'],
+        'users': 1,
+        'ai': null
+      },
+    ];
+    final saved = <Map<String, dynamic>>[];
+    final panel = FakePanel()
+      ..manageRoles = true
+      ..extraRoutes.addAll({
+        'GET /roles': (_) => {
+              ..._meta(roles, true),
+              'ai_rows': [
+                {
+                  'key': 'items',
+                  'label': 'Items',
+                  'read': ['items.viewAny'],
+                  'change': ['items.create']
+                },
+                {
+                  'key': 'reports',
+                  'label': 'Reports',
+                  'read': ['reports.view'],
+                  'change': <String>[]
+                },
+              ],
+            },
+        'PUT /roles/clerk': (r) {
+          saved.add(Map<String, dynamic>.from(json.decode(r.body) as Map));
+          return _meta(roles, true);
+        },
+      });
+    await _openRoles(tester, panel);
+    await tester.tap(find.text('Clerk'));
+    await tester.pumpAndSettle();
+
+    // Defaults: AI read on where the role can read, AI change off.
+    Checkbox box(String key) => tester.widget<Checkbox>(find.byKey(Key(key)));
+    expect(box('ai-read-items').value, isTrue);
+    expect(box('ai-change-items').value, isFalse);
+    // The role cannot read reports: its AI box is greyed out.
+    expect(box('ai-read-reports').onChanged, isNull);
+
+    await tester.tap(find.byKey(const Key('ai-read-items')));
+    await tester.tap(find.byKey(const Key('ai-change-items')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('role-save')));
+    await tester.tap(find.byKey(const Key('role-save')));
+    await tester.pumpAndSettle();
+    expect(saved.single['ai'], {
+      'off': false,
+      'read_off': ['items.viewAny'],
+      'change_on': ['items.create'],
+    });
+  });
 }

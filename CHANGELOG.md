@@ -9,6 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **AI permissions** for `Panel.MCP` ([docs](./DOCUMENTATION.md#ai-permissions), [plan](./docs/plans/ai-permissions.md)):
+  - `RoleDef.AI` (`AIAccess{Off, ReadOff, ChangeOn}`): AI read on by default where the role can read, AI change off by default (owners and `*` roles included), "No AI". `Panel.AIAllowed`, `Panel.AIEnabled`; `AIPermissionUser` for apps with their own users.
+  - Areas (menu groups and `mcp.Tool.Group`): a workspace setting per area on panels with `Features`; areas per connection on the consent page, the *AI apps* page and `PUT <panel>/api/mcp/connections/{id}`; personal tokens choose areas.
+  - Role screens (web and Flutter) get an *AI apps* section; the roles API returns `ai` and `ai_rows`.
+  - `MCPHidden(fields...)` and `MCPPermission(...)` resource options; `search` returns only what the AI may read; delegated client tools use the grant role's AI access in the client workspace.
+  - Translations of the new Flutter strings (ar, de, es, fr).
+
+### Changed
+- **AI change is off by default.** Write tools are hidden until a role switches AI change on for their permission (or `MCPOptions.AllowAIChanges` on panels without permissions).
+- A tool that changes data must name its permission (`Tool.Ability`); `Panel.MCP` panics otherwise.
+- Resource tools now carry the permission `<slug>.viewAny` and their menu group as area. Needs golaravel v1.33.0.
+
 ## [v1.67.0] - 2026-12-07
 
 ### Added

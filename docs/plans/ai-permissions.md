@@ -1,6 +1,6 @@
 # AI permissions: what an AI app may do
 
-Status: plan, 7 Dec 2026 (updated the same day after review). Follows the AI connector (gopos
+Status: built 7 Dec 2026 (golaravel `feat/mcp-areas`, gofilament `feat/ai-permissions`, gopos next); plan written the same day. Follows the AI connector (gopos
 `docs/plans/mcp-connector.md`, released through golaravel v1.32.0 / gofilament v1.67.0).
 
 ## 1. The problem
@@ -113,8 +113,8 @@ whoever may change workspace settings. Default: none blocked. It is the hard rul
 
 Some columns must not reach an AI even where the resource is readable (cost price, margins, personal IDs):
 
-- `tables.Column.MCPHidden()` hides a column from resource tools; `filament.MCPHiddenFields(...)` does the same
-  for fields added with `MCPFields`.
+- `resource.MCP(filament.MCPHidden("cost_price", "margin"))` hides table columns and `MCPFields` from resource
+  tools (one option on the resource rather than a method on every column type).
 - Per-field AI permissions are not planned; added only if asked for.
 
 ## 8. How it is stored and checked

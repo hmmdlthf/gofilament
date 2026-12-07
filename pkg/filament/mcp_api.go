@@ -28,6 +28,7 @@ func (p *Panel) mountMCPAPI(r *router.Router) {
 		return c.NoContent(http.StatusNoContent)
 	}
 	for _, path := range []string{base, base + "/tokens", base + "/connections/:id", base + "/approvals", base + "/approvals/:id/:decision"} {
+		// (PUT connections/:id changes a connection's areas)
 		r.OPTIONS(path, pre)
 	}
 	handle := func(fn func(c *gcontext.Context, ctx *Context, userID string) error) gcontext.HandlerFunc {
@@ -60,6 +61,8 @@ func (p *Panel) mountMCPAPI(r *router.Router) {
 			"scopes":      p.mcp.o.Scopes,
 			"connections": conns,
 			"pending":     len(pending),
+			"ai_enabled":  p.AIEnabled(ctx),
+			"areas":       nonNilAreas(p.aiAreasFor(ctx)),
 		}
 		if p.mcp.o.Enabled != nil {
 			if err := p.mcp.o.Enabled(ctx); err != nil {
@@ -79,6 +82,7 @@ func (p *Panel) mountMCPAPI(r *router.Router) {
 			Label         string   `json:"label"`
 			Scopes        []string `json:"scopes"`
 			ExpiresInDays int      `json:"expires_in_days"`
+			AreasOff      []string `json:"areas_off"`
 		}
 		if err := c.BindJSON(&in); err != nil {
 			return c.JSON(http.StatusBadRequest, map[string]string{"error": "Send JSON {label, scopes, expires_in_days}."})
@@ -94,6 +98,7 @@ func (p *Panel) mountMCPAPI(r *router.Router) {
 		st := oauth.StaticToken{
 			Identity: oauth.Identity{UserID: uid, TenantID: ctx.Tenant()},
 			Audience: p.mcp.as.Audience(ctx.Request), Scopes: in.Scopes, Label: in.Label,
+			AreasOff: p.knownAreas(in.AreasOff),
 		}
 		if in.ExpiresInDays > 0 {
 			st.ExpiresAt = time.Now().Add(time.Duration(in.ExpiresInDays) * 24 * time.Hour)
@@ -114,6 +119,24 @@ func (p *Panel) mountMCPAPI(r *router.Router) {
 			return p.apiError(c, err)
 		}
 		return c.JSON(http.StatusOK, map[string]any{"success": true})
+	}))
+
+	r.PUT(base+"/connections/:id", handle(func(c *gcontext.Context, ctx *Context, uid string) error {
+		var in struct {
+			AreasOff []string `json:"areas_off"`
+		}
+		if err := c.BindJSON(&in); err != nil {
+			return c.JSON(http.StatusBadRequest, map[string]string{"error": "Send JSON {areas_off}."})
+		}
+		t, err := p.mcp.as.Store().Token(ctx.GoContext(), c.Param("id"))
+		if err != nil || t.UserID != uid || t.Panel != p.id || t.TenantID != ctx.Tenant() || !t.RevokedAt.IsZero() {
+			return c.JSON(http.StatusNotFound, map[string]string{"error": "Connection not found."})
+		}
+		if err := p.mcp.as.SetAreasOff(ctx.GoContext(), t.ID, uid, p.knownAreas(in.AreasOff)); err != nil {
+			return p.apiError(c, err)
+		}
+		t, _ = p.mcp.as.Store().Token(ctx.GoContext(), t.ID)
+		return c.JSON(http.StatusOK, map[string]any{"connection": connectionJSON(t)})
 	}))
 
 	r.GET(base+"/approvals", handle(func(c *gcontext.Context, ctx *Context, uid string) error {
@@ -169,9 +192,13 @@ func (p *Panel) mcpConnections(ctx *Context, uid string) ([]map[string]any, erro
 }
 
 func connectionJSON(t *oauth.Token) map[string]any {
+	areasOff := t.AreasOff
+	if areasOff == nil {
+		areasOff = []string{}
+	}
 	m := map[string]any{
 		"id": t.ID, "app": t.ClientName, "access": t.Scopes, "static": t.Static(),
-		"created_at": t.CreatedAt, "last_ip": t.LastIP,
+		"created_at": t.CreatedAt, "last_ip": t.LastIP, "areas_off": areasOff,
 	}
 	if !t.LastUsedAt.IsZero() {
 		m["last_used_at"] = t.LastUsedAt
@@ -182,4 +209,22 @@ func connectionJSON(t *oauth.Token) map[string]any {
 		m["expires_at"] = t.RefreshExpiresAt
 	}
 	return m
+}
+
+// knownAreas keeps the panel's area keys from a client's list.
+func (p *Panel) knownAreas(keys []string) []string {
+	var out []string
+	for _, k := range keys {
+		if _, ok := p.mcp.areas[k]; ok && !slices.Contains(out, k) {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+func nonNilAreas(a []oauth.Area) []oauth.Area {
+	if a == nil {
+		return []oauth.Area{}
+	}
+	return a
 }
