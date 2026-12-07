@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v1.68.0] - 2026-12-07
+
 ### Added
 - **AI permissions** for `Panel.MCP` ([docs](./DOCUMENTATION.md#ai-permissions), [plan](./docs/plans/ai-permissions.md)):
   - `RoleDef.AI` (`AIAccess{Off, ReadOff, ChangeOn}`): AI read on by default where the role can read, AI change off by default (owners and `*` roles included), "No AI". `Panel.AIAllowed`, `Panel.AIEnabled`; `AIPermissionUser` for apps with their own users.
