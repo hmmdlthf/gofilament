@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v1.67.0] - 2026-12-07
+
 ### Added
 - **Short connector URL:** `MCPOptions.Alias` (e.g. `"/mcp"`) and `MountMCPAlias(router, path, pick)`, which serves the alias for the panel `pick` chooses per host (platform on the base domain, workspace on a workspace host): the MCP server, its protected resource metadata and the authorization server metadata at the host root. Tokens work at the panel's `/mcp` path and at the alias. Needs golaravel v1.32.0.
 
