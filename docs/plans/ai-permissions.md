@@ -68,7 +68,8 @@ Each role gets two AI columns next to its permissions, per resource and per modu
 - **AI: change** covers write tools (later `products_create`/`_update`; module tools such as `themes_publish`).
   It is **off by default**, for every role including owners and `*` roles, and must be switched on.
 - A box can only be ticked where the role has the matching normal permission (greyed out otherwise).
-- **"No AI" switch per role**: its users cannot connect AI apps (question Q1).
+- **"No AI" switch per role**: its users can still connect, but their AI gets no tools except `me` (which says
+  AI is switched off for their role).
 - Roles with **Everything** (`*`): AI read everywhere, AI change only where switched on.
 - Union over the user's roles in this panel and tenant, as for normal permissions.
 - Delegated access (partners in client workspaces) uses the **grant's role** in the client workspace.
@@ -91,12 +92,12 @@ page therefore lists the **areas this user's AI may use** (after layers 1–3), 
 > It will be able to read: ☑ Sales ☑ Inventory ☐ Customers ☑ Reports
 > and change: ☐ Themes *(only shown with "read and change" access)*
 
-- The choice is stored on the connection and can be narrowed or widened later (never beyond layers 1–3) on the
-  *Connected apps* screen (web and Flutter), without reconnecting.
+- The connection stores the areas the user **unticked** (not the ones ticked), so it can be narrowed or widened
+  later (never beyond layers 1–3) on the *Connected apps* screen (web and Flutter), without reconnecting.
 - Personal tokens choose their areas when they are created.
-- A connection made before this release has "all areas" (today's behaviour), shown as such on *Connected apps*.
-- New areas added later (a new module) are **not** given to existing connections automatically; the user adds
-  them on *Connected apps*.
+- A connection made before this release has no unticked areas: all areas (today's behaviour).
+- New areas added later (a new module) are **given to existing connections automatically**, as far as layers
+  1–3 allow; the user can untick them on *Connected apps*.
 
 ## 6. Workspace-wide AI areas (layer 3)
 
@@ -121,10 +122,10 @@ Some columns must not reach an AI even where the resource is readable (cost pric
 ### golaravel
 
 - `mcp.Tool.Group` (shown on role screens and consent).
-- `oauth.Token.Areas []string` (nil = all areas, for existing connections), a new column `areas` on
-  `mcp_tokens` added by `SQLStore.Migrate` (gopos adds it in its own migration); `Server.SetAreas(ctx, tokenID,
-  areas)`; static tokens take `Areas`; `Caller.Values["areas"]`.
-- The consent page passes the chosen areas through the authorization code to the token (`AuthCode.Areas`).
+- `oauth.Token.AreasOff []string` (areas the user unticked; nil = all, so new areas are included), a new
+  column `areas_off` on `mcp_tokens` added by `SQLStore.Migrate` (gopos adds it in its own migration);
+  `Server.SetAreasOff(ctx, tokenID, areas)`; static tokens take `AreasOff`; `Caller.Values["areas_off"]`.
+- The consent page passes the unticked areas through the authorization code to the token (`AuthCode.AreasOff`).
 
 ### gofilament
 
@@ -154,18 +155,18 @@ type AIPermissionUser interface {
   - module tools (`Ability`, area = `Tool.Group`);
   - `search` results (only resources the AI may read);
   - delegated client tools (the grant's role, the client workspace's blocked areas).
-- Sign-in for connecting refuses users whose roles are all "No AI" (Q1), and the consent page shows only the
-  areas left after layers 1–3.
+- Users whose roles are all "No AI" can still connect; the consent page says their AI will have no tools, and
+  otherwise shows only the areas left after layers 1–3.
 - Role screens (web and Flutter `RolesScreen`) get the two AI columns and the "No AI" switch; the roles API
   returns and saves `ai`.
 - *Connected apps* (web `/ai-apps` and Flutter `AiAppsScreen`) shows each connection's areas and lets the user
-  change them (`PUT <panel>/api/mcp/connections/{id}` `{areas}`); creating a personal token asks for areas.
+  change them (`PUT <panel>/api/mcp/connections/{id}` `{areas_off}`); creating a personal token asks for areas.
 
 ### gopos
 
 - Migration: `role_permissions.ai_access BOOLEAN NULL` (NULL = default: on when `can_access`),
   `role_permissions.ai_change BOOLEAN NOT NULL DEFAULT FALSE`, `roles.ai_enabled BOOLEAN NOT NULL DEFAULT TRUE`,
-  `platform_mcp_tokens.areas TEXT NULL`.
+  `platform_mcp_tokens.areas_off TEXT NULL`.
 - `auth.User` gets `AIGrants` and implements `AIPermissionUser`; tenant admins (`Admin`): AI read everywhere,
   AI change only where switched on (via the admin role's rows).
 - The *Roles* resource: two columns on the permissions relation manager and "No AI" on the role form, so the
@@ -178,7 +179,7 @@ type AIPermissionUser interface {
 | Step | Repo | Work | Release |
 |---|---|---|---|
 | 0 | gopos (PR #51, before merging) | theme tools require `workspace_settings.view` (list, preview) and `.update` (create, save slot, publish); test that a cashier's connection cannot use them | in PR #51 |
-| 1 | golaravel | `mcp.Tool.Group`; `Token.Areas` / `AuthCode.Areas` + `areas` column + `SetAreas`; static tokens with areas; docs | minor |
+| 1 | golaravel | `mcp.Tool.Group`; `Token.AreasOff` / `AuthCode.AreasOff` + `areas_off` column + `SetAreasOff`; static tokens with areas; docs | minor |
 | 2 | gofilament | role AI access (`RoleDef.AI`, `AIPermissionUser`, `Panel.AIAllowed`); areas from navigation groups and tool groups; workspace setting `ai.blocked_areas`; consent page with areas; *Connected apps* areas (web + Flutter, API); `MCPHidden()`; resource tools get abilities; `search` filtered; delegated tools; refuse write tools without an ability; role screens (web + Flutter) | minor |
 | 3 | gopos | migration; `auth.User.AIGrants` + `AIPermissionUser`; Roles screen columns; workspace setting; tests | minor |
 
@@ -186,11 +187,12 @@ Steps 1–3 ship as one round; nothing is half on.
 
 ## 10. Testing
 
-- **golaravel:** areas survive code → token → refresh; `SetAreas`; nil areas = all; static token areas.
+- **golaravel:** unticked areas survive code → token → refresh; `SetAreasOff`; nil = all; static token areas.
 - **gofilament:**
   - layer by layer: AI read off for one resource (tool hidden, call refused, `search` skips it); AI change
-    default off; "No AI" role refused at sign-in; union of two roles; `*` role; blocked area in the workspace;
-    a connection without an area; widening a connection's areas never beyond the role;
+    default off; "No AI" role connects but gets only `me`; union of two roles; `*` role; blocked area in the workspace;
+    a connection with an unticked area; a new module's area reaches existing connections; widening a
+    connection's areas never beyond the role;
   - delegated grant role and client workspace blocked areas; `AIPermissionUser` path; `MCPHidden()` columns
     absent from `_list` and `_get`; role screens and *Connected apps* save and load.
 - **gopos:** owner, manager and cashier connections see different tools; switching a role's AI read off for
@@ -207,9 +209,7 @@ Decided (7 Dec 2026):
 - The **workspace-wide "never" switch** ships in the first round, not later.
 - **Sensitive fields** are hidden per column with `MCPHidden()`; no per-field permissions.
 
-Open:
+- A **"No AI" role**'s users can still connect; their AI gets only `me`.
+- **New modules** are added to existing connections automatically (connections store unticked areas).
 
-- **Q1. "No AI" role:** may its users still connect (and see only `me`), or is connecting refused?
-  Recommendation: refused at sign-in with a clear message.
-- **Q2. Areas for new modules on existing connections:** not added automatically (section 5, safer) or added
-  when the role allows them (less friction)? Recommendation: not added automatically.
+No open questions.
