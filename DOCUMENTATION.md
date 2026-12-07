@@ -1922,6 +1922,12 @@ JSON API (signed-in panel user, own connections only):
 | GET | `<panel>/api/mcp/approvals` | pending AI requests |
 | POST | `<panel>/api/mcp/approvals/{id}/approve` or `/reject` | decide |
 
+### Short URL (`Alias`)
+
+`MCPOptions{Alias: "/mcp"}` lets a host's main panel answer at `https://<host>/mcp` too. Several panels can
+share the alias across hosts: mount it once with `filament.MountMCPAlias(router, "/mcp", pick)`, where
+`pick` returns the panel for the request's host (or nil for 404). Tokens work at both URLs.
+
 ### AI apps pages
 
 - **Web panels** get `<panel>/ai-apps` and an *AI apps* item in the user menu: the connector URL with
