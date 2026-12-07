@@ -69,11 +69,25 @@ class _RolesScreenState extends State<RolesScreen> {
     return p is Map ? p.map((k, v) => MapEntry('$k', '$v')) : const {};
   }
 
+  /// Rows of the AI columns (Panel.MCP): {key, label, read, change}.
+  List<Map<String, dynamic>> get _aiRows {
+    final r = _data?['ai_rows'];
+    return r is List
+        ? [
+            for (final x in r)
+              if (x is Map) Map<String, dynamic>.from(x)
+          ]
+        : const [];
+  }
+
   Future<void> _edit([Map<String, dynamic>? role]) async {
     final saved = await showDialog<bool>(
       context: context,
-      builder: (_) =>
-          _RoleDialog(api: widget.api, role: role, permissions: _permissions),
+      builder: (_) => _RoleDialog(
+          api: widget.api,
+          role: role,
+          permissions: _permissions,
+          aiRows: _aiRows),
     );
     if (saved == true) _load();
   }
@@ -244,10 +258,14 @@ class _RolesScreenState extends State<RolesScreen> {
 
 class _RoleDialog extends StatefulWidget {
   const _RoleDialog(
-      {required this.api, required this.role, required this.permissions});
+      {required this.api,
+      required this.role,
+      required this.permissions,
+      this.aiRows = const []});
   final AdminApi api;
   final Map<String, dynamic>? role;
   final Map<String, String> permissions;
+  final List<Map<String, dynamic>> aiRows;
 
   @override
   State<_RoleDialog> createState() => _RoleDialogState();
@@ -264,6 +282,49 @@ class _RoleDialogState extends State<_RoleDialog> {
   String? _error;
   Map<String, String> _fieldErrors = const {};
 
+  // AI columns: whether AI apps of the role's users may read / change per
+  // row (read on by default, change off), and "No AI".
+  late bool _aiOff;
+  final Set<String> _aiRead = {};
+  final Set<String> _aiChange = {};
+
+  static List<String> _strings(Object? v) =>
+      v is List ? [for (final x in v) '$x'] : const [];
+
+  @override
+  void initState() {
+    super.initState();
+    final ai = widget.role?['ai'];
+    final a = ai is Map ? ai : const {};
+    _aiOff = a['off'] == true;
+    final readOff = _strings(a['read_off']);
+    final changeOn = _strings(a['change_on']);
+    for (final row in widget.aiRows) {
+      final read = _strings(row['read']);
+      final change = _strings(row['change']);
+      if (read.isNotEmpty && read.any((p) => !readOff.contains(p))) {
+        _aiRead.add('${row['key']}');
+      }
+      if (change.isNotEmpty && change.every(changeOn.contains)) {
+        _aiChange.add('${row['key']}');
+      }
+    }
+  }
+
+  bool _has(String perm) => _perms.contains('*') || _perms.contains(perm);
+
+  Map<String, dynamic>? get _ai {
+    if (widget.aiRows.isEmpty) return null;
+    final readOff = <String>[];
+    final changeOn = <String>[];
+    for (final row in widget.aiRows) {
+      final key = '${row['key']}';
+      if (!_aiRead.contains(key)) readOff.addAll(_strings(row['read']));
+      if (_aiChange.contains(key)) changeOn.addAll(_strings(row['change']));
+    }
+    return {'off': _aiOff, 'read_off': readOff, 'change_on': changeOn};
+  }
+
   @override
   void dispose() {
     _name.dispose();
@@ -277,7 +338,8 @@ class _RoleDialogState extends State<_RoleDialog> {
           original: widget.role == null ? null : '${widget.role!['name']}',
           name: _name.text.trim(),
           label: _label.text.trim(),
-          permissions: _perms.toList()..sort());
+          permissions: _perms.toList()..sort(),
+          ai: _ai);
       if (mounted) Navigator.pop(context, true);
     } on ApiException catch (e) {
       final errs = e.body?['errors'];
@@ -287,6 +349,60 @@ class _RoleDialogState extends State<_RoleDialog> {
             errs is Map ? errs.map((k, v) => MapEntry('$k', '$v')) : const {};
       });
     }
+  }
+
+  List<Widget> _aiSection(BuildContext context) {
+    final muted = Theme.of(context).textTheme.bodySmall;
+    Widget box(String key, List<String> perms, Set<String> set, bool enabled) =>
+        perms.isEmpty
+            ? const SizedBox(width: 48, child: Center(child: Text('—')))
+            : SizedBox(
+                width: 48,
+                child: Checkbox(
+                  key: Key(
+                      'ai-${identical(set, _aiRead) ? 'read' : 'change'}-$key'),
+                  value: set.contains(key),
+                  onChanged: enabled && !_aiOff
+                      ? (v) => setState(
+                          () => v == true ? set.add(key) : set.remove(key))
+                      : null,
+                ),
+              );
+    return [
+      Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: Text(tr('AI apps'),
+            style: const TextStyle(fontWeight: FontWeight.w700)),
+      ),
+      Text(
+          tr('What AI apps connected by this role\'s users may do, within the permissions below. Reading is on by default; changes are off until you turn them on.'),
+          style: muted),
+      SwitchListTile(
+        key: const Key('ai-off'),
+        dense: true,
+        contentPadding: EdgeInsets.zero,
+        title: Text(tr('No AI')),
+        subtitle: Text(tr('Connected AI apps only see who the user is')),
+        value: _aiOff,
+        onChanged: (v) => setState(() => _aiOff = v),
+      ),
+      Row(children: [
+        Expanded(child: Text(tr('Area'), style: muted)),
+        SizedBox(
+            width: 48, child: Center(child: Text(tr('Read'), style: muted))),
+        SizedBox(
+            width: 48, child: Center(child: Text(tr('Change'), style: muted))),
+      ]),
+      for (final row in widget.aiRows)
+        Row(children: [
+          Expanded(child: Text('${row['label']}')),
+          box('${row['key']}', _strings(row['read']), _aiRead,
+              _strings(row['read']).any(_has)),
+          box('${row['key']}', _strings(row['change']), _aiChange,
+              _strings(row['change']).every(_has)),
+        ]),
+      const Divider(),
+    ];
   }
 
   @override
@@ -325,6 +441,7 @@ class _RoleDialogState extends State<_RoleDialog> {
             onChanged: (v) => setState(
                 () => v == true ? _perms.add('*') : _perms.remove('*')),
           ),
+          if (widget.aiRows.isNotEmpty) ..._aiSection(context),
           for (final g in names) ...[
             Padding(
               padding: const EdgeInsets.only(top: 8),

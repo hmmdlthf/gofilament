@@ -61,6 +61,10 @@ type MCPOptions struct {
 	// Delegate adds the tools of client workspaces the user has delegated
 	// access to (partner panels).
 	Delegate *MCPDelegate
+	// AllowAIChanges lets AI apps change data on panels without a
+	// permission system (no Panel.Roles, users without AIPermissionUser).
+	// With one, AI change is set per role.
+	AllowAIChanges bool
 	// Alias is a short connector path for the host's main panel, e.g.
 	// "/mcp". Tokens then work at both URLs; serve it with MountMCPAlias.
 	Alias string
@@ -77,6 +81,13 @@ type panelMCP struct {
 	o   MCPOptions
 	as  *oauth.Server
 	srv *mcp.Server
+
+	tools          []mcp.Tool // every registered tool
+	areas          map[string]*aiArea
+	areaOrder      []string
+	clientTools    map[string]bool   // delegated client tools (MCPDelegate)
+	toolResource   map[string]string // resource tool -> resource slug
+	resourceLabels map[string]string // resource slug -> plural name
 }
 
 // MCP gives the panel an AI connector: AI apps (Claude, ChatGPT, Gemini,
@@ -238,8 +249,23 @@ func (p *Panel) buildMCP() {
 	m.as = oauth.New(oauth.Options{
 		Store: o.Store, ResourcePath: p.MCPPath(), Base: strings.TrimRight(p.path, "/"), Panel: p.id, Scopes: o.Scopes,
 		AliasPaths: aliasPaths(o.Alias),
-		SignIn: p.mcpSignIn,
-		Brand:  func(r *http.Request) oauth.Brand { return p.oauthBrand(p.mcpContext(r, "")) },
+		SignIn:     p.mcpSignIn,
+		Areas: func(r *http.Request, id *oauth.Identity) ([]oauth.Area, string) {
+			ctx := p.mcpContext(r, id.TenantID)
+			u, err := p.mcpUser(ctx, id.UserID)
+			if err != nil || p.signInAs(ctx, u, id.TenantID) != nil {
+				return nil, ""
+			}
+			if !p.AIEnabled(ctx) {
+				return nil, "AI is switched off for your role here: the app will only see who you are. Ask an admin to turn it on."
+			}
+			areas := p.aiAreasFor(ctx)
+			if len(areas) == 0 {
+				return nil, "Your role gives AI apps nothing to work with here yet: the app will only see who you are."
+			}
+			return areas, ""
+		},
+		Brand: func(r *http.Request) oauth.Brand { return p.oauthBrand(p.mcpContext(r, "")) },
 		Enabled: func(ctx context.Context, id *oauth.Identity) error {
 			if o.Enabled == nil {
 				return nil
@@ -274,10 +300,7 @@ func (p *Panel) buildMCP() {
 			if fctx == nil {
 				return false
 			}
-			if o.Authorize != nil {
-				return o.Authorize(fctx, t)
-			}
-			return p.mcpAbility(fctx, t.Ability)
+			return p.aiToolAllowed(fctx, c, t)
 		},
 		Enabled: func(ctx context.Context, c *mcp.Caller) error {
 			if o.Enabled == nil {
@@ -303,13 +326,34 @@ func (p *Panel) buildMCP() {
 		Logger:   o.Logger,
 	})
 
-	tools, _ := p.mcpToolList()
+	tools, paths := p.mcpToolList()
+	m.toolResource, m.resourceLabels, m.clientTools = map[string]string{}, map[string]string{}, map[string]bool{}
+	for name, path := range paths {
+		if slug, ok := strings.CutPrefix(path, "/api/resources/"); ok {
+			m.toolResource[name] = slug
+		}
+	}
+	for _, res := range p.resources {
+		m.resourceLabels[res.Slug()] = res.GetPluralModelName()
+	}
+	for _, t := range tools {
+		if !t.Annotations.ReadOnly && t.Ability == "" {
+			panic("filament: AI tool " + t.Name + " changes data but names no permission (Tool.Ability)")
+		}
+	}
 	if o.Delegate != nil {
-		tools = append(tools, p.delegateTools(o.Delegate)...)
+		for _, t := range p.delegateTools(o.Delegate) {
+			if t.Name != "clients_list" {
+				m.clientTools[t.Name] = true
+			}
+			tools = append(tools, t)
+		}
 	}
 	for i := range tools {
 		tools[i] = p.wrapTool(tools[i])
 	}
+	m.tools = tools
+	p.buildAIAreas(tools)
 	var resources []mcp.Resource
 	for _, pr := range o.Providers {
 		resources = append(resources, pr.MCPResources()...)
@@ -350,11 +394,7 @@ func (p *Panel) mcpToolList() ([]mcp.Tool, map[string]string) {
 // mcpAllows reports whether c may use t in ctx: ability (or the app's
 // Authorize) and the tool's own Allow.
 func (p *Panel) mcpAllows(ctx *Context, c *mcp.Caller, t *mcp.Tool) bool {
-	if p.mcp != nil && p.mcp.o.Authorize != nil {
-		if !p.mcp.o.Authorize(ctx, t) {
-			return false
-		}
-	} else if !p.mcpAbility(ctx, t.Ability) {
+	if !p.aiToolAllowed(ctx, c, t) {
 		return false
 	}
 	return t.Allow == nil || t.Allow(ctx.GoContext(), c)

@@ -60,6 +60,69 @@ class _AiAppsScreenState extends State<AiAppsScreen> {
 
   String get _url => '${_data['url'] ?? widget.url ?? ''}';
 
+  /// Areas the user's AI apps could use: [{key, label, change}].
+  List<Map<String, dynamic>> get _areas {
+    final a = _data['areas'];
+    return a is List
+        ? [
+            for (final x in a)
+              if (x is Map) Map<String, dynamic>.from(x)
+          ]
+        : const [];
+  }
+
+  /// Checkboxes for the areas, ticked unless in [off].
+  Widget _areaBoxes(Set<String> off, void Function(void Function()) setLocal) =>
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final a in _areas)
+            CheckboxListTile(
+              key: Key('ai-area-${a['key']}'),
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              value: !off.contains('${a['key']}'),
+              title: Text('${a['label']}'),
+              subtitle: a['change'] == true ? Text(tr('See and change')) : null,
+              onChanged: (v) => setLocal(() => v == true
+                  ? off.remove('${a['key']}')
+                  : off.add('${a['key']}')),
+            ),
+        ],
+      );
+
+  Future<void> _editAreas(Map<String, dynamic> c) async {
+    final off = <String>{
+      for (final k in (c['areas_off'] as List? ?? const [])) '$k'
+    };
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: Text(tr('Where {app} may work', {'app': c['app']})),
+          content: SingleChildScrollView(child: _areaBoxes(off, setLocal)),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(tr('Cancel'))),
+            FilledButton(
+                key: const Key('ai-areas-save'),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(tr('Save'))),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await widget.api.setAiConnectionAreas('${c['id']}', off.toList()..sort());
+      _toast(tr('Saved.'));
+    } on ApiException catch (e) {
+      _toast(e.message);
+    }
+    await _load();
+  }
+
   List<Map<String, dynamic>> get _connections {
     final c = _data['connections'];
     return c is List
@@ -117,6 +180,7 @@ class _AiAppsScreenState extends State<AiAppsScreen> {
     final label = TextEditingController();
     var write = false;
     var days = 30;
+    final off = <String>{};
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -153,6 +217,11 @@ class _AiAppsScreenState extends State<AiAppsScreen> {
                 ],
                 onChanged: (v) => setLocal(() => days = v ?? 30),
               ),
+              if (_areas.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(tr('Where it may work')),
+                _areaBoxes(off, setLocal),
+              ],
             ],
           ),
           actions: [
@@ -172,7 +241,8 @@ class _AiAppsScreenState extends State<AiAppsScreen> {
       final res = await widget.api.createAiToken(
           label: label.text.trim(),
           scopes: ['read', if (write) 'write'],
-          expiresInDays: days);
+          expiresInDays: days,
+          areasOff: off.toList()..sort());
       final token = '${res['token']}';
       if (!mounted) return;
       await showDialog<void>(
@@ -263,6 +333,14 @@ class _AiAppsScreenState extends State<AiAppsScreen> {
                   child: ListView(
                     padding: const EdgeInsets.all(16),
                     children: [
+                      if (_data['ai_enabled'] == false)
+                        Card(
+                          key: const Key('ai-role-off'),
+                          child: Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Text(tr(
+                                  'AI is switched off for your role here: connected apps only see who you are. Ask an admin to turn it on.'))),
+                        ),
                       if (disabled != null)
                         Card(
                           color: theme.colorScheme.errorContainer,
@@ -348,11 +426,20 @@ class _AiAppsScreenState extends State<AiAppsScreen> {
                             title: Text('${c['app']}'),
                             subtitle: Text(
                                 '${_access(c['access'])} · ${_when(c['last_used_at'])}'),
-                            trailing: TextButton(
-                              key: Key('ai-disconnect-${c['id']}'),
-                              onPressed: () => _disconnect(c),
-                              child: Text(tr('Disconnect')),
-                            ),
+                            trailing: Wrap(children: [
+                              if (_areas.isNotEmpty)
+                                IconButton(
+                                  key: Key('ai-areas-${c['id']}'),
+                                  tooltip: tr('Where it may work'),
+                                  icon: const Icon(Icons.tune_outlined),
+                                  onPressed: () => _editAreas(c),
+                                ),
+                              TextButton(
+                                key: Key('ai-disconnect-${c['id']}'),
+                                onPressed: () => _disconnect(c),
+                                child: Text(tr('Disconnect')),
+                              ),
+                            ]),
                           ),
                         ),
                       if (disabled == null) ...[

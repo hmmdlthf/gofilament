@@ -21,9 +21,11 @@ void main() {
         'app': 'Claude',
         'access': ['read', 'write'],
         'static': false,
-        'last_used_at': '2026-12-07T10:30:00Z'
+        'last_used_at': '2026-12-07T10:30:00Z',
+        'areas_off': <String>[],
       },
     ];
+    final areaSaves = <Object?>[];
     var requests = <Map<String, dynamic>>[
       {
         'id': 'r1',
@@ -47,7 +49,20 @@ void main() {
             'scopes': ['read', 'write'],
             'connections': connections,
             'pending': requests.length,
+            'ai_enabled': true,
+            'areas': [
+              {'key': 'sales', 'label': 'Sales', 'change': true},
+              {'key': 'finance', 'label': 'Finance', 'change': false},
+            ],
           },
+      'PUT /mcp/connections/c1': (r) {
+        final off = (json.decode(r.body) as Map)['areas_off'];
+        areaSaves.add(off);
+        connections = [
+          {...connections.first, 'areas_off': off}
+        ];
+        return {'connection': connections.first};
+      },
       'GET /mcp/approvals': (_) => {'data': requests},
       'POST /mcp/approvals/r1/approve': (_) {
         decided.add('r1');
@@ -91,6 +106,14 @@ void main() {
     expect(decided, ['r1']);
     expect(find.text('Nothing is waiting for your approval.'), findsOneWidget);
 
+    // Where Claude may work: untick Finance.
+    await tester.tap(find.byKey(const Key('ai-areas-c1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('ai-area-finance')));
+    await tester.tap(find.byKey(const Key('ai-areas-save')));
+    await tester.pumpAndSettle();
+    expect(areaSaves.single, ['finance']);
+
     await tester.tap(find.byKey(const Key('ai-disconnect-c1')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('ai-disconnect-confirm')));
@@ -100,12 +123,15 @@ void main() {
     await tester.tap(find.byKey(const Key('ai-token-new')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('ai-token-label')), 'Cursor');
+    await tester.tap(find.byKey(const Key('ai-area-finance')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('ai-token-create')));
     await tester.pumpAndSettle();
     expect(tokens.single, {
       'label': 'Cursor',
       'scopes': ['read'],
-      'expires_in_days': 30
+      'expires_in_days': 30,
+      'areas_off': ['finance'],
     });
     expect(find.text('mcps_secret123'), findsOneWidget);
     await tester.tap(find.text('Done'));

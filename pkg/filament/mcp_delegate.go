@@ -133,6 +133,7 @@ func asCaller(c *mcp.Caller, ctx *Context, d *Delegation) *mcp.Caller {
 	}
 	tc.Values["filament.ctx"] = ctx
 	tc.Values["delegation"] = d
+	delete(tc.Values, "areas_off") // the partner connection's areas are checked on the partner panel
 	tc.TenantID = d.TenantID
 	tc.User = ctx.User()
 	ctx.Set(ctxMCPCaller, &tc)
@@ -148,6 +149,7 @@ func (p *Panel) delegateTools(m *MCPDelegate) []mcp.Tool {
 	tools := []mcp.Tool{{
 		Name:        "clients_list",
 		Title:       "Client workspaces",
+		Group:       "Clients",
 		Description: "The client workspaces you have delegated access to, with your role and when it ends. Use a workspace key with the " + prefix + "* tools. Changes nothing.",
 		Annotations: mcp.Annotations{ReadOnly: true},
 		Allow:       func(ctx context.Context, c *mcp.Caller) bool { return len(m.activeGrants(callerCtx(c))) > 0 },
@@ -208,6 +210,7 @@ func (p *Panel) delegateTools(m *MCPDelegate) []mcp.Tool {
 
 		ct := mcp.Tool{
 			Name:        prefix + t.Name,
+			Group:       "Clients",
 			Title:       strings.TrimSpace("Client: " + firstNonEmpty(t.Title, t.Name)),
 			Description: t.Description + " Runs in a client workspace (pass workspace from clients_list) with the access the client gave you.",
 			Input:       input,

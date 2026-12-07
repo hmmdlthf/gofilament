@@ -20,6 +20,10 @@ type RoleDef struct {
 	Name        string   `json:"name"`
 	Label       string   `json:"label"`
 	Permissions []string `json:"permissions"`
+	// AI is what AI apps connected to the panel may do for the role's
+	// users (Panel.MCP); nil = the defaults: AI read wherever the role can
+	// read, no AI change.
+	AI *AIAccess `json:"ai,omitempty"`
 }
 
 // RoleBinding gives a user a role in a place: a panel (by id) and a

@@ -55,14 +55,16 @@ type mcpEnv struct {
 
 var mcpUsers = map[string]string{"alice": "pw-alice", "bob": "pw-bob", "carol": "pw-carol"}
 
-func newMCPEnv(t *testing.T, rl filament.MCPRateLimit) *mcpEnv {
+func newMCPEnv(t *testing.T, rl filament.MCPRateLimit, setup ...func(p *filament.Panel, items *filament.BaseResource[*mcpItem])) *mcpEnv {
 	t.Helper()
 	_ = ratelimit.Clear()
 	ctx := context.Background()
 	e := &mcpEnv{t: t, roles: filament.NewMemoryRoleStore(), audit: activitylog.NewMemoryStore(), totp: auth.NewTOTPManager(),
 		disabled: map[string]bool{}, totpSec: map[string]string{}, recovery: map[string][]string{},
 		tenants: map[string][]string{"alice": {"acme", "globex"}, "bob": {"acme"}, "carol": {"globex"}}}
-	_ = e.roles.SaveRole(ctx, filament.RoleDef{Name: "owner", Label: "Owner", Permissions: []string{"*"}})
+	// AI change is off by default: the owner role switches it on for items.update.
+	_ = e.roles.SaveRole(ctx, filament.RoleDef{Name: "owner", Label: "Owner", Permissions: []string{"*"},
+		AI: &filament.AIAccess{ChangeOn: []string{"items.update"}}})
 	_ = e.roles.SaveRole(ctx, filament.RoleDef{Name: "viewer", Label: "Viewer", Permissions: []string{"items.viewAny", "items.view"}})
 	for _, b := range []filament.RoleBinding{
 		{UserID: "alice", Role: "owner", Panel: "app", Tenant: "*"},
@@ -164,6 +166,9 @@ func newMCPEnv(t *testing.T, rl filament.MCPRateLimit) *mcpEnv {
 			},
 		})
 	p.Resources(items, notes)
+	for _, f := range setup {
+		f(p, items)
+	}
 	p.MCP(filament.MCPOptions{
 		Store: oauth.NewMemoryStore(), SignInSecret: []byte(strings.Repeat("x", 32)), User: loadUser, Resources: true,
 		Enabled: func(ctx *filament.Context) error {
@@ -201,6 +206,7 @@ func newMCPEnv(t *testing.T, rl filament.MCPRateLimit) *mcpEnv {
 var reToken = regexp.MustCompile(`name="_token" value="([^"]+)"`)
 var rePendingField = regexp.MustCompile(`name="pending" value="([^"]+)"`)
 var reConsentCSRF = regexp.MustCompile(`name="csrf_token" value="([^"]+)"`)
+var reArea = regexp.MustCompile(`name="area" value="([^"]+)"`)
 
 func mcpBody(t *testing.T, res *http.Response) string {
 	t.Helper()
@@ -259,7 +265,11 @@ func (e *mcpEnv) connect(b *http.Client, user string, signIn func(page, authURL 
 	if !strings.Contains(consent, "Connect TestAI?") {
 		e.t.Fatalf("no consent page for %s: %.800s", user, consent)
 	}
-	res, _ = b.PostForm(authURL, url.Values{"csrf_token": {match(e.t, reConsentCSRF, consent)}, "decision": {"allow"}})
+	form := url.Values{"csrf_token": {match(e.t, reConsentCSRF, consent)}, "decision": {"allow"}}
+	for _, m := range reArea.FindAllStringSubmatch(consent, -1) {
+		form.Add("area", m[1]) // keep every offered area
+	}
+	res, _ = b.PostForm(authURL, form)
 	mcpBody(e.t, res)
 	loc, _ := url.Parse(res.Header.Get("Location"))
 	code := loc.Query().Get("code")
@@ -697,7 +707,7 @@ func TestMCPDelegateClientTools(t *testing.T) {
 		})
 	workspace.Resources(items, secrets)
 	workspace.MCP(filament.MCPOptions{Store: oauth.NewMemoryStore(), SignInSecret: []byte(strings.Repeat("w", 32)),
-		User: func(*filament.Context, string) (auth.Authenticatable, error) { return nil, errors.New("no users") },
+		User:      func(*filament.Context, string) (auth.Authenticatable, error) { return nil, errors.New("no users") },
 		Resources: true, Audit: activitylog.MCPAudit(targetAudit),
 		Enabled: func(ctx *filament.Context) error {
 			if ctx.Tenant() == "globex" {

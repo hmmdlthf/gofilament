@@ -1922,6 +1922,28 @@ JSON API (signed-in panel user, own connections only):
 | GET | `<panel>/api/mcp/approvals` | pending AI requests |
 | POST | `<panel>/api/mcp/approvals/{id}/approve` or `/reject` | decide |
 
+### AI permissions
+
+What an AI app may do for a user narrows in layers ([plan](docs/plans/ai-permissions.md)):
+
+1. the user's normal permission;
+2. **the role's AI access** (`RoleDef.AI`): AI read is on wherever the role can read, unless switched off
+   (`ReadOff`); AI change is off unless switched on (`ChangeOn`), also for `*` roles; `Off` ("No AI") leaves
+   only `me`. The role screens (web and Flutter) show an *AI apps* section with AI read / AI change per resource
+   and module. Apps with their own users implement `filament.AIPermissionUser` (`AIEnabled`,
+   `HasAIPermission(permission, change)`) instead;
+3. **the workspace**: on panels with `Features`, one setting per area, "AI apps may use <area>" (key
+   `ai.<panel>.<area>`), on by default;
+4. **the connection**: the consent page offers the areas left after 1–3 (all ticked); unticked ones are stored on
+   the connection and can be changed on *AI apps* (web and Flutter) or `PUT <panel>/api/mcp/connections/{id}`.
+   New areas reach existing connections automatically.
+
+Areas are the resources' menu groups and the module tools' `mcp.Tool.Group`. Every tool that changes data must
+name its permission (`Tool.Ability`), or `Panel.MCP` refuses to start. Resource tools stand for
+`<slug>.viewAny` (`filament.MCPPermission(...)` changes it) and `filament.MCPHidden(fields...)` keeps sensitive
+columns away from AI apps. `search` only returns records the AI may read. Panels with no permission system
+allow AI changes only with `MCPOptions.AllowAIChanges`.
+
 ### Short URL (`Alias`)
 
 `MCPOptions{Alias: "/mcp"}` lets a host's main panel answer at `https://<host>/mcp` too. Several panels can

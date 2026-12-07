@@ -3,12 +3,14 @@ package filament
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"unicode"
 
 	"github.com/golaravel/golaravel/pkg/mcp"
+	"github.com/golaravel/golaravel/pkg/mcp/oauth"
 )
 
 // MCPContext returns the panel Context of an AI tool call: the connection's
@@ -47,6 +49,9 @@ func (p *Panel) mcpBuiltinTools() []mcp.Tool {
 			if r, ok := u.(interface{ GetRoles() []string }); ok {
 				out["roles"] = r.GetRoles()
 			}
+			if !p.AIEnabled(fctx) {
+				out["ai"] = "AI is switched off for this user's role here; ask an admin of the workspace to turn it on."
+			}
 			return mcp.JSON(out), nil
 		},
 	}}
@@ -54,7 +59,7 @@ func (p *Panel) mcpBuiltinTools() []mcp.Tool {
 		tools = append(tools, mcp.Tool{
 			Name:        "search",
 			Title:       "Search",
-			Description: "Search everything you can see in this panel (records and pages) by name. Changes nothing.",
+			Description: "Search the records an AI app may read here, by name. Changes nothing.",
 			Annotations: mcp.Annotations{ReadOnly: true},
 			Input:       mcp.Object(map[string]mcp.Schema{"query": mcp.String("At least 2 characters")}, "query"),
 			Handle: func(ctx context.Context, c *mcp.Caller, a mcp.Args) (mcp.Result, error) {
@@ -63,7 +68,7 @@ func (p *Panel) mcpBuiltinTools() []mcp.Tool {
 					return mcp.Error("query needs at least 2 characters"), nil
 				}
 				fctx := FromContext(ctx)
-				_, all := p.searchAll(fctx, q)
+				all := p.aiSearch(fctx, c, q)
 				origin := mcp.RequestOrigin(fctx.Request)
 				items := make([]map[string]any, 0, len(all))
 				for _, r := range all {
@@ -90,11 +95,47 @@ func (p *Panel) mcpBuiltinTools() []mcp.Tool {
 	return tools
 }
 
+// aiSearch searches the records of resources with AI tools that the AI
+// may read for this connection (roles, workspace areas, connection areas).
+func (p *Panel) aiSearch(ctx *Context, c *mcp.Caller, q string) []GlobalSearchResult {
+	var all []GlobalSearchResult
+	for _, res := range p.resources {
+		ar, ok := res.(interface {
+			mcpPermission() string
+			mcpGroup() string
+			mcpOn() bool
+		})
+		if !ok || !ar.mcpOn() || !res.IsGloballySearchable() || !gateAllows(ctx, res) {
+			continue
+		}
+		area := areaKey(ar.mcpGroup())
+		if slices.Contains(oauth.AreasOff(c), area) || p.areaBlocked(ctx, area) {
+			continue
+		}
+		if !p.AIAllowed(ctx, ar.mcpPermission(), false) || !p.mcpAbility(ctx, ar.mcpPermission()) {
+			continue
+		}
+		matches := res.SearchGlobal(ctx, q)
+		for i := range matches {
+			if matches[i].Group == "" {
+				matches[i].Group = res.GetPluralModelName()
+			}
+		}
+		all = append(all, matches...)
+	}
+	sort.SliceStable(all, func(i, j int) bool { return all[i].Score > all[j].Score })
+	return all
+}
+
+func (r *BaseResource[T]) mcpOn() bool { return r.mcp != nil }
+
 // ---- resource tools ----
 
 type mcpResourceConfig struct {
 	fields      []string
+	hidden      []string
 	description string
+	permission  string
 }
 
 // MCPResourceOption configures a resource's AI tools.
@@ -103,6 +144,19 @@ type MCPResourceOption func(*mcpResourceConfig)
 // MCPFields adds fields to <slug>_get beyond the table's columns.
 func MCPFields(names ...string) MCPResourceOption {
 	return func(c *mcpResourceConfig) { c.fields = append(c.fields, names...) }
+}
+
+// MCPHidden keeps fields (table columns or MCPFields) away from AI apps,
+// e.g. cost price or margins, even where the resource is readable.
+func MCPHidden(names ...string) MCPResourceOption {
+	return func(c *mcpResourceConfig) { c.hidden = append(c.hidden, names...) }
+}
+
+// MCPPermission is the permission AI read of the resource stands for (on
+// role screens and in checks); default "<slug>.viewAny". Apps whose
+// permissions are not per resource name theirs ("products.view").
+func MCPPermission(permission string) MCPResourceOption {
+	return func(c *mcpResourceConfig) { c.permission = permission }
 }
 
 // MCPDescription replaces the generated tool description's first line.
@@ -148,9 +202,27 @@ func (r *BaseResource[T]) mcpVisible(ctx *Context) bool {
 func (r *BaseResource[T]) mcpColumns(ctx *Context) []string {
 	var names []string
 	for _, c := range r.ColumnsFor(ctx) {
-		names = append(names, c.Name)
+		if r.mcp == nil || !slices.Contains(r.mcp.hidden, c.Name) {
+			names = append(names, c.Name)
+		}
 	}
 	return names
+}
+
+// mcpPermission is the permission AI read of the resource stands for.
+func (r *BaseResource[T]) mcpPermission() string {
+	if r.mcp != nil && r.mcp.permission != "" {
+		return r.mcp.permission
+	}
+	return r.slug + ".viewAny"
+}
+
+// mcpGroup is the area of the resource's tools: its menu group.
+func (r *BaseResource[T]) mcpGroup() string {
+	if strings.TrimSpace(r.navGroup) != "" {
+		return r.navGroup
+	}
+	return "General"
 }
 
 func (r *BaseResource[T]) mcpRow(ctx *Context, rec T, fields []string) map[string]any {
@@ -235,6 +307,8 @@ func (r *BaseResource[T]) mcpTools(p *Panel) []mcp.Tool {
 		Title:       "List " + plural,
 		Description: desc + " Returns {items, next_cursor, total} with the columns you can see; pass next_cursor for the next page. Changes nothing.",
 		Annotations: mcp.Annotations{ReadOnly: true, Idempotent: true},
+		Group:       r.mcpGroup(),
+		Ability:     r.mcpPermission(),
 		Input:       mcp.Object(listProps),
 		Allow:       allow,
 		Handle: func(ctx context.Context, c *mcp.Caller, a mcp.Args) (mcp.Result, error) {
@@ -293,6 +367,8 @@ func (r *BaseResource[T]) mcpTools(p *Panel) []mcp.Tool {
 		Title:       "Get " + single,
 		Description: "Get one " + strings.ToLower(single) + " by id (from " + name + "_list or search). Changes nothing.",
 		Annotations: mcp.Annotations{ReadOnly: true, Idempotent: true},
+		Group:       r.mcpGroup(),
+		Ability:     r.mcpPermission(),
 		Input:       mcp.Object(map[string]mcp.Schema{"id": mcp.String("The record's id")}, "id"),
 		Allow:       allow,
 		Handle: func(ctx context.Context, c *mcp.Caller, a mcp.Args) (mcp.Result, error) {
@@ -315,7 +391,7 @@ func (r *BaseResource[T]) mcpTools(p *Panel) []mcp.Tool {
 				seen[f] = true
 			}
 			for _, f := range r.mcp.fields {
-				if !seen[f] {
+				if !seen[f] && !slices.Contains(r.mcp.hidden, f) {
 					fields = append(fields, f)
 				}
 			}

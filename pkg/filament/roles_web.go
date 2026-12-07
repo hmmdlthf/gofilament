@@ -52,6 +52,7 @@ func (p *Panel) SaveRoleFor(ctx *Context, original string, r RoleDef) error {
 	}
 	sort.Strings(perms)
 	r.Permissions = perms
+	r.AI = cleanAIAccess(r)
 	roles, err := p.roles.store.ListRoles(ctx.GoContext())
 	if err != nil {
 		return err
@@ -341,7 +342,33 @@ func (p *Panel) renderRoleForm(ctx *Context, status int, original string, r Role
 		}
 		b.WriteString(`</fieldset>`)
 	}
-	b.WriteString(`</div><div style="margin-top: 1rem;"><button type="submit" class="btn btn-primary">Save role</button></div></form>`)
+	b.WriteString(`</div>`)
+	if rows := p.AIRows(); len(rows) > 0 {
+		off := ""
+		if r.AI != nil && r.AI.Off {
+			off = " checked"
+		}
+		fmt.Fprintf(&b, `<h3 style="font-size: 1rem; font-weight: 700; margin: 1.5rem 0 0.25rem;">AI apps</h3>
+<p style="font-size: 0.8125rem; color: var(--gray-500); margin-bottom: 0.5rem;">What AI apps connected by this role's users may do, within the permissions above. Reading is on by default; changes are off until you turn them on.</p>
+<label style="display: flex; gap: 0.5rem; margin: 0.5rem 0;"><input type="checkbox" name="ai_off" value="1"%s /> <strong>No AI</strong> (connected AI apps only see who the user is)</label>
+<table class="filament-table" data-ai-rows><thead><tr><th>Area</th><th>AI: read</th><th>AI: change</th></tr></thead><tbody>`, off)
+		for _, row := range rows {
+			read, change := aiRowState(r.AI, row)
+			cell := func(name string, perms []string, on bool) string {
+				if len(perms) == 0 {
+					return `<td style="color: var(--gray-400);">—</td>`
+				}
+				c := ""
+				if on {
+					c = " checked"
+				}
+				return fmt.Sprintf(`<td><input type="checkbox" name="%s" value="%s"%s /></td>`, name, esc(row.Key), c)
+			}
+			fmt.Fprintf(&b, `<tr><td>%s</td>%s%s</tr>`, esc(row.Label), cell("ai_read", row.ReadPerms, read), cell("ai_change", row.ChangePerms, change))
+		}
+		b.WriteString(`</tbody></table>`)
+	}
+	b.WriteString(`<div style="margin-top: 1rem;"><button type="submit" class="btn btn-primary">Save role</button></div></form>`)
 	return p.renderPanelPage(ctx, status, title, b.String())
 }
 
@@ -434,6 +461,9 @@ func (p *Panel) mountRoleRoutes(r *router.Router) {
 	save := func(original string, c *gcontext.Context, ctx *Context) error {
 		_ = c.Request.ParseForm()
 		def := RoleDef{Name: c.Request.PostFormValue("name"), Label: c.Request.PostFormValue("label"), Permissions: c.Request.PostForm["permissions"]}
+		if rows := p.AIRows(); len(rows) > 0 {
+			def.AI = aiFromForm(rows, c.Request.PostFormValue("ai_off") != "", c.Request.PostForm["ai_read"], c.Request.PostForm["ai_change"])
+		}
 		if err := p.SaveRoleFor(ctx, original, def); err != nil {
 			status, msg, errs := roleErrorMessage(err)
 			return p.renderRoleForm(ctx, status, original, def, errs, msg)
