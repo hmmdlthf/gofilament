@@ -298,6 +298,11 @@ func populateCauserFromContext(b *Builder, ctx *filament.Context) {
 	} else if u := ctx.User(); u != nil {
 		id := u.GetAuthIdentifier()
 		name := extractUserName(u, id)
+		if c := filament.MCPCaller(ctx); c != nil {
+			// changed through an AI app the user connected
+			name += " via " + appName(c) + " (AI)"
+			b.Property("via_ai", appName(c)).Property("ai_connection", c.TokenID)
+		}
 		b.Causer("User", id, name)
 	}
 

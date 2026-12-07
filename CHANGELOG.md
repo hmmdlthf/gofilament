@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **AI connector per panel (`Panel.MCP`)**, on golaravel's `pkg/mcp` and `pkg/mcp/oauth` ([docs](./DOCUMENTATION.md#18-ai-connector-panelmcp)):
+  - Mounts `<panel>/mcp`, the OAuth sign-in at `<panel>/oauth/...` and discovery. The panel's middleware covers them on Flutter panels too.
+  - Connecting uses the panel's own sign-in: a web session, else `AuthValidator` with two-factor (authenticator or recovery code) and login throttling, with the panel's brand.
+  - Every call rebuilds the panel Context for the token's user and tenant and checks panel access, roles, `CanAccess` and the tenant again, so changes apply on the next call. `MCPContext(ctx)` gives it to tools.
+  - Tool abilities use the panel's roles (or the user's `HasPermission`); `Enabled` gates the connector (e.g. a plan feature) at sign-in and on every call.
+  - Built-in `me` and `search` tools; read-only `<slug>_list` / `<slug>_get` for resources marked `.MCP()`, limited to the table's columns (`MCPFields` adds more).
+  - Rate limit per connection (60/minute, 1000/hour), an approval page for `ConfirmInPanel` tools, and a JSON API for connections, static tokens and AI requests (`<panel>/api/mcp`).
+  - `activitylog.MCPAudit` logs every call as the user "via <app> (AI)"; record changes during AI calls are marked too.
+
 ## [v1.62.0] - 2026-12-01
 
 ### Added

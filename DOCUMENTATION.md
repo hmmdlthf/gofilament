@@ -1855,6 +1855,73 @@ Who may use it: `TenantSettingsConfig.CanManage`, else the `tenant-settings.mana
 
 `TenantFeaturesAdmin` adds `<panel>/tenant-features` (a tenant list, or a tenant key field without `Tenants`) and `<panel>/tenant-features/{tenant}`, with the same controls plus a **Super admin only** badge. With `Tenants` set, only listed tenants open (404 otherwise). Access: `CanManage`, else `tenant-features.manage` with `Roles`, else every user of the panel, so protect a central panel with `CanAccess`.
 
+## 18. AI Connector (`Panel.MCP`)
+
+`Panel.MCP` gives a panel its own AI connector: AI apps (Claude, ChatGPT, Gemini, Cursor) connect at
+`<panel>/mcp`, the user signs in with the panel's own sign-in and allows access, and every call runs as
+that user in this panel. It is built on golaravel's `pkg/mcp` (protocol) and `pkg/mcp/oauth` (sign-in).
+
+```go
+store, _ := oauth.NewSQLStore(db, database.Postgres) // shared by every panel; Migrate it
+panel.MCP(filament.MCPOptions{
+    Store:        store,
+    SignInSecret: appKey,                        // 32+ bytes, same on every instance
+    User:         loadUser,                      // func(ctx, userID) — an error refuses (disabled user)
+    Resources:    true,                          // <slug>_list / <slug>_get for resources marked .MCP()
+    Providers:    []mcp.Provider{reports.MCP{}}, // module tools
+    Enabled:      planHasAIConnector,            // func(ctx) error, at sign-in and on every call
+    Audit:        activitylog.MCPAudit(),
+    Confirm:      mcp.ConfirmPolicy{Destructive: mcp.ConfirmInChat},
+})
+products.MCP() // read-only tools for this resource
+```
+
+What it mounts (on the root router, so call it before `Register`/`Mount`):
+
+| Path | What |
+|---|---|
+| `<panel>/mcp` | the MCP server |
+| `<panel>/oauth/{register,authorize,token,revoke}` | sign-in for AI apps (OAuth 2.1 + PKCE) |
+| `/.well-known/oauth-protected-resource<panel>/mcp`, `/.well-known/oauth-authorization-server<panel>` | discovery |
+| `<panel>/mcp/approvals/{id}` | approving a request that needs the panel (`mcp.ConfirmInPanel`) |
+| `<panel>/api/mcp/...` | JSON API for the Connect AI, Connected apps and AI requests pages |
+
+- **Sign-in.** A signed-in web session of the panel is used directly (not while impersonating).
+  Otherwise the page uses the panel's `AuthValidator`, its two-factor sign-in (authenticator code or
+  recovery code) and login throttling, and keeps the sign-in in a signed cookie for 15 minutes, only
+  for connecting and approving. The pages carry the panel's brand (`BrandUsing`).
+- **Every call is the panel.** The token's user is loaded with `User` and checked like a panel
+  request: the token's tenant must still be one the user may use, roles must still give access to the
+  panel, `CanAccess`, email verification. Losing a role, the workspace or the account takes effect on
+  the next call, without revoking tokens. Delegated sessions cannot be used by AI apps.
+- **Tools.** Read-only tools need the `read` scope, others `write`. A tool's `Ability` is checked with
+  the panel's roles (`UserCan`), else the user's `HasPermission`; `MCPOptions.Authorize` replaces this.
+  Handlers get the panel Context with `filament.MCPContext(ctx)` (same as `FromContext`).
+- **Built-in tools:** `me` (user, panel, workspace, locale, currency) and, with global search on,
+  `search`.
+- **Resource tools.** `.MCP()` adds `<slug>_list` (search, filters from the table, sort, `limit` up to
+  50, `cursor`; returns `{items, next_cursor, total}`) and `<slug>_get`. They show only the table's
+  columns (plus `filament.MCPFields(...)`) and use the resource's own `CanViewAny`/`CanView`, roles and
+  feature gate. There are no write tools for resources yet.
+- **Audit.** `activitylog.MCPAudit(store...)` logs every call as the user, "… via Claude (AI)", with the
+  tool, an argument summary and the outcome. Record changes made during an AI call are logged with
+  "via <app> (AI)" too.
+- **Rate limit.** 60 calls a minute and 1000 an hour per connection (`MCPOptions.RateLimit`).
+- **Approvals.** A tool with `Confirm: mcp.ConfirmInPanel` returns a link to `<panel>/mcp/approvals/{id}`;
+  the user approves there (or through the API) and the AI app calls again.
+- `panel.MCPAuth()` gives the OAuth server (static tokens, `Prune` from the scheduler); `panel.MCPServer()`
+  the MCP server.
+
+JSON API (signed-in panel user, own connections only):
+
+| Method | Path | |
+|---|---|---|
+| GET | `<panel>/api/mcp` | `{url, enabled, disabled_reason?, scopes, connections, pending}` |
+| POST | `<panel>/api/mcp/tokens` | `{label, scopes, expires_in_days}` → `{token, connection, url}`; the token is shown once |
+| DELETE | `<panel>/api/mcp/connections/{id}` | revoke |
+| GET | `<panel>/api/mcp/approvals` | pending AI requests |
+| POST | `<panel>/api/mcp/approvals/{id}/approve` or `/reject` | decide |
+
 ## Summary Checklist for AI Agents & Developers
 
 When using this documentation to build applications with GoFilament:
