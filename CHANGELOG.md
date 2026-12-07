@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v1.66.0] - 2026-12-07
+
 ### Added
 - **AI apps pages** for `Panel.MCP` ([docs](./DOCUMENTATION.md#ai-apps-pages)):
   - Web panels: `<panel>/ai-apps` (in the user menu) with the connector URL and steps per AI app, AI requests to approve or reject, connected apps to disconnect, and personal tokens shown once.
