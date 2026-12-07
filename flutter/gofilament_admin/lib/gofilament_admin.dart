@@ -9,6 +9,7 @@
 library;
 
 export 'src/account.dart';
+export 'src/ai_apps_screen.dart';
 export 'src/settings.dart';
 export 'src/api.dart';
 export 'src/delegation.dart' show DelegationBanner;

@@ -18,6 +18,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/golaravel/gofilament/pkg/activitylog"
 	"github.com/golaravel/gofilament/pkg/filament"
@@ -602,5 +603,202 @@ func TestMCPConnectorOnWebPanelUsesTheWebSession(t *testing.T) {
 	rec := w.do("GET", "/admin/oauth/authorize?"+q.Encode(), nil)
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "Connect TestAI?") {
 		t.Fatalf("signed-in web user should go straight to consent: %d %.400s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestMCPAIAppsWebPage(t *testing.T) {
+	_ = ratelimit.Clear()
+	app := golaravel.New()
+	p := filament.NewPanel("admin").Path("/admin").Login().AuthValidator(loginValidator)
+	p.MCP(filament.MCPOptions{Store: oauth.NewMemoryStore(), SignInSecret: []byte(strings.Repeat("y", 32)),
+		User: func(_ *filament.Context, id string) (auth.Authenticatable, error) {
+			return &filament.PanelUser{ID: "1", Login: id}, nil
+		}})
+	if err := p.Register(app); err != nil {
+		t.Fatal(err)
+	}
+	w := newWebClient(t, app)
+	page := w.do("GET", "/admin/login", nil)
+	w.do("POST", "/admin/login", url.Values{"_token": {w.csrfFrom(page.Body.String())}, "email": {"admin@example.com"}, "password": {"secret"}})
+
+	rec := w.do("GET", "/admin/ai-apps", nil)
+	body := rec.Body.String()
+	if rec.Code != 200 || !strings.Contains(body, "https://example.com/admin/mcp") || !strings.Contains(body, "No AI app is connected") || !strings.Contains(body, "Claude Code") {
+		t.Fatalf("page: %d %.600s", rec.Code, body)
+	}
+	if dash := w.do("GET", "/admin", nil).Body.String(); !strings.Contains(dash, "/admin/ai-apps") {
+		t.Fatal("no AI apps item in the user menu")
+	}
+
+	// A personal token: shown once, then listed and revocable.
+	rec = w.do("POST", "/admin/ai-apps/tokens", url.Values{"_token": {w.csrfFrom(body)}, "label": {"Cursor"}, "access": {"write"}, "days": {"30"}})
+	body = rec.Body.String()
+	secret := regexp.MustCompile(`mcps_[A-Za-z0-9_-]+`).FindString(body)
+	if secret == "" || !strings.Contains(body, "Cursor") || !strings.Contains(body, "read and change") {
+		t.Fatalf("token: %d %.800s", rec.Code, body)
+	}
+	if c, err := p.MCPAuth().Authenticate(func() *http.Request {
+		r := httptest.NewRequest("POST", "https://example.com/admin/mcp", nil)
+		r.Header.Set("Authorization", "Bearer "+secret)
+		return r
+	}()); err != nil || c.UserID() != "admin@example.com" {
+		t.Fatalf("token does not work: %v", err)
+	}
+	if rec := w.do("POST", "/admin/ai-apps/tokens", url.Values{"label": {"x"}}); rec.Code != http.StatusForbidden {
+		t.Fatalf("missing CSRF: %d", rec.Code)
+	}
+	id := regexp.MustCompile(`/admin/ai-apps/connections/([^/]+)/revoke`).FindStringSubmatch(body)[1]
+	rec = w.do("POST", "/admin/ai-apps/connections/"+id+"/revoke", url.Values{"_token": {w.csrfFrom(body)}})
+	if !strings.Contains(rec.Body.String(), "Cursor was disconnected") || !strings.Contains(rec.Body.String(), "No AI app is connected") {
+		t.Fatalf("revoke: %.600s", rec.Body.String())
+	}
+
+	// An AI request waiting for approval.
+	now := time.Now()
+	_ = p.MCPServer().Approvals().Create(context.Background(), &mcp.Approval{ID: "ap1", UserID: "admin@example.com", Audience: "https://example.com/admin/mcp",
+		Tool: "payout", Summary: "Pay out 10.00", ClientName: "Claude", Status: mcp.ApprovalPending, CreatedAt: now, ExpiresAt: now.Add(time.Minute)})
+	body = w.do("GET", "/admin/ai-apps", nil).Body.String()
+	if !strings.Contains(body, "Pay out 10.00") || !strings.Contains(body, "AI requests waiting (1)") {
+		t.Fatalf("pending: %.800s", body)
+	}
+	rec = w.do("POST", "/admin/ai-apps/requests/ap1/approve", url.Values{"_token": {w.csrfFrom(body)}})
+	if a, _ := p.MCPServer().Approvals().Get(context.Background(), "ap1"); a.Status != mcp.ApprovalApproved || !strings.Contains(rec.Body.String(), "Approved") {
+		t.Fatalf("approve: %v %.400s", a.Status, rec.Body.String())
+	}
+}
+
+func TestMCPDelegateClientTools(t *testing.T) {
+	_ = ratelimit.Clear()
+	ctx := context.Background()
+	roles := filament.NewMemoryRoleStore()
+	_ = roles.SaveRole(ctx, filament.RoleDef{Name: "viewer", Label: "Viewer", Permissions: []string{"items.viewAny", "items.view", "secrets.viewAny", "secrets.view"}})
+	targetAudit := activitylog.NewMemoryStore()
+
+	items := filament.NewResource[*mcpItem]("items").ModelName("Item").PluralModelName("Items").RecordID(func(i *mcpItem) string { return i.ID }).MCP()
+	items.Table(func(tb *tables.Table[*mcpItem]) *tables.Table[*mcpItem] {
+		return tb.Columns(tables.TextColumn[*mcpItem]("name"))
+	})
+	items.OnList(func(ctx *filament.Context, _, _, _ string, _, _ int, _ map[string]string) ([]*mcpItem, int, error) {
+		return []*mcpItem{{ID: "1", Name: ctx.Tenant() + " item 1"}}, 1, nil
+	})
+	secrets := filament.NewResource[*mcpItem]("secrets").RecordID(func(i *mcpItem) string { return i.ID }).MCP()
+	secrets.Table(func(tb *tables.Table[*mcpItem]) *tables.Table[*mcpItem] {
+		return tb.Columns(tables.TextColumn[*mcpItem]("name"))
+	})
+	secrets.OnList(func(*filament.Context, string, string, string, int, int, map[string]string) ([]*mcpItem, int, error) {
+		return []*mcpItem{{ID: "s", Name: "secret"}}, 1, nil
+	})
+	workspace := filament.NewPanel("app").Path("/app").Roles(roles).
+		Tenancy(&filament.TenantConfig{CanAccessTenant: func(*filament.Context, string) bool { return false }}).
+		DelegatedAccess(filament.DelegatedAccess{
+			Verify:      func(*filament.Context, string) (*filament.Delegation, error) { return nil, errors.New("not used") },
+			RefusePaths: []string{"/api/resources/secrets"},
+		})
+	workspace.Resources(items, secrets)
+	workspace.MCP(filament.MCPOptions{Store: oauth.NewMemoryStore(), SignInSecret: []byte(strings.Repeat("w", 32)),
+		User: func(*filament.Context, string) (auth.Authenticatable, error) { return nil, errors.New("no users") },
+		Resources: true, Audit: activitylog.MCPAudit(targetAudit),
+		Enabled: func(ctx *filament.Context) error {
+			if ctx.Tenant() == "globex" {
+				return errors.New("The AI connector is not in this client's plan")
+			}
+			return nil
+		}})
+
+	grants := []*filament.Delegation{
+		{ID: "g1", UserID: "pat", UserName: "Pat", OnBehalfOf: "Partners", TenantID: "acme", TenantName: "Acme", Role: "viewer", ExpiresAt: time.Now().Add(time.Hour)},
+		{ID: "g2", UserID: "pat", UserName: "Pat", OnBehalfOf: "Partners", TenantID: "globex", Role: "viewer", ExpiresAt: time.Now().Add(time.Hour)},
+		{ID: "g3", UserID: "pat", UserName: "Pat", OnBehalfOf: "Partners", TenantID: "initech", Role: "viewer", ExpiresAt: time.Now().Add(-time.Hour)},
+	}
+	pat := func(_ *filament.Context, id string) (auth.Authenticatable, error) {
+		return &filament.PanelUser{ID: id, Login: id}, nil
+	}
+	partner := filament.NewPanel("partner").Path("/partner").Flutter(t.TempDir()).
+		AuthValidator(func(ctx *filament.Context, login, pw string) (auth.Authenticatable, string, error) {
+			if login == "pat" && pw == "pw-pat" {
+				return &filament.PanelUser{ID: "pat", Login: "pat"}, "", nil
+			}
+			return nil, "", errors.New("bad")
+		})
+	partner.MCP(filament.MCPOptions{Store: oauth.NewMemoryStore(), SignInSecret: []byte(strings.Repeat("p", 32)), User: pat,
+		Delegate: &filament.MCPDelegate{Target: workspace, Grants: func(ctx *filament.Context) ([]*filament.Delegation, error) {
+			if ctx.User() != nil && ctx.User().GetAuthIdentifier() == "pat" {
+				return grants, nil
+			}
+			return nil, nil
+		}}})
+	app := golaravel.New()
+	for _, p := range []*filament.Panel{workspace, partner} {
+		if err := p.Register(app); err != nil {
+			t.Fatal(err)
+		}
+	}
+	hs := httptest.NewServer(app)
+	t.Cleanup(hs.Close)
+
+	secret, _, err := partner.MCPAuth().CreateStaticToken(ctx, oauth.StaticToken{Identity: oauth.Identity{UserID: "pat"}, Audience: hs.URL + "/partner/mcp", Scopes: []string{"read"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := &mcpEnv{t: t, base: hs.URL}
+	rpc := func(method string, params any) mcpOut {
+		body, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": method, "params": params})
+		req, _ := http.NewRequest(http.MethodPost, hs.URL+"/partner/mcp", strings.NewReader(string(body)))
+		req.Header.Set("Authorization", "Bearer "+secret)
+		req.Header.Set("Content-Type", "application/json")
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out mcpOut
+		_ = json.NewDecoder(res.Body).Decode(&out)
+		res.Body.Close()
+		out.Status = res.StatusCode
+		return out
+	}
+	_ = e
+	var names []string
+	for _, tl := range rpc("tools/list", nil).Result.Tools {
+		names = append(names, tl.Name)
+	}
+	if got := strings.Join(names, ","); got != "me,clients_list,client_me,client_items_list,client_items_get" {
+		t.Fatalf("partner tools: %s", got)
+	}
+	call := func(tool string, args map[string]any) mcpOut {
+		return rpc("tools/call", map[string]any{"name": tool, "arguments": args})
+	}
+	if out := call("clients_list", nil); !strings.Contains(out.text(), `"workspace":"acme"`) || !strings.Contains(out.text(), `"workspace":"globex"`) || strings.Contains(out.text(), "initech") {
+		t.Fatalf("clients_list: %s", out.text())
+	}
+	if out := call("client_items_list", map[string]any{"workspace": "acme"}); out.Result.IsError || !strings.Contains(out.text(), "acme item 1") {
+		t.Fatalf("acme items: %+v", out)
+	}
+	if out := call("client_items_list", map[string]any{"workspace": "Acme"}); out.Result.IsError {
+		t.Fatalf("by name: %s", out.text())
+	}
+	if out := call("client_items_list", map[string]any{"workspace": "globex"}); !out.Result.IsError || !strings.Contains(out.text(), "not in this client's plan") {
+		t.Fatalf("globex: %s", out.text())
+	}
+	if out := call("client_items_list", map[string]any{"workspace": "initech"}); !out.Result.IsError || !strings.Contains(out.text(), "no active access") {
+		t.Fatalf("expired grant: %s", out.text())
+	}
+	if out := call("client_items_list", map[string]any{}); !out.Result.IsError || !strings.Contains(out.text(), "workspace") {
+		t.Fatalf("no workspace: %s", out.text())
+	}
+	if out := call("client_secrets_list", map[string]any{"workspace": "acme"}); out.Error == nil && !out.Result.IsError {
+		t.Fatalf("refused screen ran: %s", out.text())
+	}
+	if out := call("client_me", map[string]any{"workspace": "acme"}); !strings.Contains(out.text(), `"key":"acme"`) || !strings.Contains(out.text(), "delegate:pat") {
+		t.Fatalf("client_me: %s", out.text())
+	}
+	acts, _, _ := targetAudit.Query(ctx, activitylog.Filter{PerPage: 100})
+	found := false
+	for _, a := range acts {
+		if a.Event == "ai_tool" && a.CauserType == "Delegate" && a.CauserID == "pat" && a.Properties["tool"] == "items_list" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("no workspace audit: %d entries", len(acts))
 	}
 }

@@ -760,6 +760,45 @@ class AdminApi {
       _send(
           'POST', '/resources/$slug/reorder', {'order': ids, 'offset': offset});
 
+  /// The AI connector (Panel.MCP): {url, enabled, disabled_reason, scopes,
+  /// connections: [{id, app, access, static, created_at, last_used_at,
+  /// expires_at, last_ip}], pending}.
+  Future<Map<String, dynamic>> aiConnector() async => _map(await _get('/mcp'));
+
+  /// Creates a personal token for AI apps without sign-in. The answer's
+  /// token is shown once: {token, connection, url}.
+  Future<Map<String, dynamic>> createAiToken(
+          {required String label,
+          required List<String> scopes,
+          required int expiresInDays}) async =>
+      _map(await _send('POST', '/mcp/tokens', {
+        'label': label,
+        'scopes': scopes,
+        'expires_in_days': expiresInDays,
+      }));
+
+  /// Disconnects one AI app (or revokes a personal token).
+  Future<void> revokeAiConnection(String id) =>
+      _send('DELETE', '/mcp/connections/${Uri.encodeComponent(id)}');
+
+  /// AI requests waiting for the user's approval: [{id, app, tool, summary,
+  /// arguments, created_at, expires_at}].
+  Future<List<Map<String, dynamic>>> aiRequests() async {
+    final data = _map(await _get('/mcp/approvals'));
+    final d = data['data'];
+    return d is List
+        ? [
+            for (final x in d)
+              if (x is Map) Map<String, dynamic>.from(x)
+          ]
+        : const [];
+  }
+
+  /// Approves or rejects an AI request.
+  Future<void> decideAiRequest(String id, {required bool approve}) => _send(
+      'POST',
+      '/mcp/approvals/${Uri.encodeComponent(id)}/${approve ? 'approve' : 'reject'}');
+
   /// Roles (Panel.Roles): {roles: [{name, label, permissions, users}],
   /// permissions: {name: label}, can_find_users}.
   Future<Map<String, dynamic>> roles() async => _map(await _get('/roles'));
@@ -1008,8 +1047,8 @@ class AdminApi {
 
   /// Runs row action [action] on [childId] in [relation]; returns the
   /// server's success message.
-  Future<String> runRelationRowAction(
-      String slug, String parentId, String relation, String childId, String action,
+  Future<String> runRelationRowAction(String slug, String parentId,
+      String relation, String childId, String action,
       [Map<String, dynamic> data = const {}]) async {
     final out = _map(await _send(
         'POST',

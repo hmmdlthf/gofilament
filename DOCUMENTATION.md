@@ -1922,6 +1922,34 @@ JSON API (signed-in panel user, own connections only):
 | GET | `<panel>/api/mcp/approvals` | pending AI requests |
 | POST | `<panel>/api/mcp/approvals/{id}/approve` or `/reject` | decide |
 
+### AI apps pages
+
+- **Web panels** get `<panel>/ai-apps` and an *AI apps* item in the user menu: the connector URL with
+  steps for Claude, ChatGPT, Gemini, Claude Code and Cursor; AI requests waiting for approval (Approve /
+  Reject); the user's connected apps (Disconnect); and personal tokens (shown once).
+- **Flutter panels** show the same in the account hub (*AI apps*, `AiAppsScreen`) when the schema has
+  `ai_connector` (sent to signed-in users of a panel with `MCP`, not to delegates).
+
+### Partners working in client workspaces (`MCPDelegate`)
+
+```go
+partnerPanel.MCP(filament.MCPOptions{
+    ...,
+    Delegate: &filament.MCPDelegate{
+        Target: workspacePanel,                 // has DelegatedAccess (and MCP for its tools)
+        Grants: partnerGrants,                  // func(ctx) ([]*filament.Delegation, error) for ctx.User()
+        Prepare: setHostTenant,                 // optional, for apps that resolve the tenant by host
+    },
+})
+```
+
+The partner's connector gets `clients_list` and every tool of the workspace panel as `client_<tool>`
+with a required `workspace` argument. A call runs in the workspace panel as the delegate, like a
+delegated session: the grant's role, its tenant, `RefusePaths` (resource tools stand for
+`/api/resources/<slug>`, other tools for `/mcp/tools/<name>`) and the workspace's `Enabled` check
+apply; no grant or an expired one is a tool error. A client tool is listed when at least one active
+grant allows it. Calls are audited in both panels.
+
 ## Summary Checklist for AI Agents & Developers
 
 When using this documentation to build applications with GoFilament:

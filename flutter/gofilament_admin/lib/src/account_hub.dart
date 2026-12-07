@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'account.dart';
+import 'ai_apps_screen.dart';
 import 'controller.dart';
 import 'i18n.dart';
 import 'responsive.dart';
@@ -111,6 +112,14 @@ class _AccountHubState extends State<AccountHub> {
         : null;
   }
 
+  /// The schema's ai_connector (Panel.MCP), when the user may connect apps.
+  Map<String, dynamic>? get _aiConnector {
+    final ai = admin.schema['ai_connector'];
+    return ai is Map && ai['enabled'] == true
+        ? Map<String, dynamic>.from(ai)
+        : null;
+  }
+
   /// The schema's tenant_settings, when the user may change them.
   Map<String, dynamic>? get _tenantSettings {
     final ts = admin.schema['tenant_settings'];
@@ -149,6 +158,19 @@ class _AccountHubState extends State<AccountHub> {
             onTap: () => _open(
                 (c) => showAccountPage(c, (_) => SettingsScreen(admin: admin))),
           ),
+          if (_aiConnector != null)
+            _NavCard(
+              key: const Key('account-menu-ai-apps'),
+              icon: Icons.smart_toy_outlined,
+              color: palette.color('success'),
+              title: tr('AI apps'),
+              subtitle: tr('Use this from Claude, ChatGPT, Gemini and more'),
+              onTap: () => _open((c) => Navigator.of(c).push(
+                  MaterialPageRoute<void>(
+                      builder: (_) => AiAppsScreen(
+                          api: admin.api,
+                          url: '${_aiConnector!['url'] ?? ''}')))),
+            ),
           if (admin.schema['manage_roles'] == true)
             _NavCard(
               key: const Key('account-menu-roles'),

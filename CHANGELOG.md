@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **AI apps pages** for `Panel.MCP` ([docs](./DOCUMENTATION.md#ai-apps-pages)):
+  - Web panels: `<panel>/ai-apps` (in the user menu) with the connector URL and steps per AI app, AI requests to approve or reject, connected apps to disconnect, and personal tokens shown once.
+  - Flutter admin: *AI apps* in the account hub (`AiAppsScreen`) with the same, from the schema's new `ai_connector` entry and the `<panel>/api/mcp` API. Translations in ar, de, es and fr.
+- **`MCPDelegate`**: a partner panel's connector gets `clients_list` and the workspace panel's tools as `client_<tool>` with a `workspace` argument. Each call runs as the delegate in that workspace with the grant's role, tenant, `RefusePaths` and the workspace's `Enabled`, and is audited in both panels.
+
 ## [v1.65.0] - 2026-12-07
 
 ### Added

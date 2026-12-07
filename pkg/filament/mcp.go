@@ -58,6 +58,9 @@ type MCPOptions struct {
 	// Instructions for the model; default names the panel and suggests me.
 	Instructions string
 	Logger       *slog.Logger
+	// Delegate adds the tools of client workspaces the user has delegated
+	// access to (partner panels).
+	Delegate *MCPDelegate
 }
 
 // MCPRateLimit limits tool calls per connection.
@@ -296,17 +299,9 @@ func (p *Panel) buildMCP() {
 		Logger:   o.Logger,
 	})
 
-	var tools []mcp.Tool
-	tools = append(tools, p.mcpBuiltinTools()...)
-	if o.Resources {
-		for _, res := range p.resources {
-			if mr, ok := res.(interface{ mcpTools(p *Panel) []mcp.Tool }); ok {
-				tools = append(tools, mr.mcpTools(p)...)
-			}
-		}
-	}
-	for _, pr := range o.Providers {
-		tools = append(tools, pr.MCPTools()...)
+	tools, _ := p.mcpToolList()
+	if o.Delegate != nil {
+		tools = append(tools, p.delegateTools(o.Delegate)...)
 	}
 	for i := range tools {
 		tools[i] = p.wrapTool(tools[i])
@@ -316,6 +311,49 @@ func (p *Panel) buildMCP() {
 		resources = append(resources, pr.MCPResources()...)
 	}
 	m.srv.Register(mcp.Set{Tools: tools, Resources: resources})
+}
+
+// mcpToolList is the panel's own tools, unwrapped, with the panel path
+// each one stands for (for delegated access's refused paths).
+func (p *Panel) mcpToolList() ([]mcp.Tool, map[string]string) {
+	var tools []mcp.Tool
+	paths := map[string]string{}
+	tools = append(tools, p.mcpBuiltinTools()...)
+	resources := p.mcp == nil || p.mcp.o.Resources
+	if resources {
+		for _, res := range p.resources {
+			if mr, ok := res.(interface{ mcpTools(p *Panel) []mcp.Tool }); ok {
+				for _, t := range mr.mcpTools(p) {
+					paths[t.Name] = "/api/resources/" + res.Slug()
+					tools = append(tools, t)
+				}
+			}
+		}
+	}
+	if p.mcp != nil {
+		for _, pr := range p.mcp.o.Providers {
+			tools = append(tools, pr.MCPTools()...)
+		}
+	}
+	for _, t := range tools {
+		if paths[t.Name] == "" {
+			paths[t.Name] = "/mcp/tools/" + t.Name
+		}
+	}
+	return tools, paths
+}
+
+// mcpAllows reports whether c may use t in ctx: ability (or the app's
+// Authorize) and the tool's own Allow.
+func (p *Panel) mcpAllows(ctx *Context, c *mcp.Caller, t *mcp.Tool) bool {
+	if p.mcp != nil && p.mcp.o.Authorize != nil {
+		if !p.mcp.o.Authorize(ctx, t) {
+			return false
+		}
+	} else if !p.mcpAbility(ctx, t.Ability) {
+		return false
+	}
+	return t.Allow == nil || t.Allow(ctx.GoContext(), c)
 }
 
 // mcpAbility: no ability, or the panel's roles allow it, or the user's own
@@ -458,4 +496,26 @@ func (p *Panel) mountMCP(r *router.Router) {
 	r.POST(mcpPath+"/approvals/:id", wrap(p.serveApproval))
 
 	p.mountMCPAPI(r)
+	if !p.IsFlutter() {
+		p.mountMCPPages(r)
+		p.addAIAppsMenuItem()
+	}
+}
+
+// addAIAppsMenuItem puts "AI apps" in the web user menu, before Sign Out.
+func (p *Panel) addAIAppsMenuItem() {
+	items := p.userMenu.items
+	for _, it := range items {
+		if it.URL == "/ai-apps" {
+			return
+		}
+	}
+	item := UserMenuItem{Label: "AI apps", URL: "/ai-apps", Icon: "heroicon-sparkles"}
+	at := len(items)
+	for i, it := range items {
+		if it.URL == "/logout" {
+			at = i
+		}
+	}
+	p.userMenu.items = append(items[:at:at], append([]UserMenuItem{item}, items[at:]...)...)
 }

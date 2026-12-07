@@ -137,6 +137,9 @@ class FakePanel {
   /// The schema's tenant_settings entry (Panel.Features), if any.
   Map<String, dynamic>? tenantSettings;
 
+  /// The schema's ai_connector entry (Panel.MCP), if any.
+  Map<String, dynamic>? aiConnector;
+
   /// The schema's tenant_features_admin entry (central panels), if any.
   Map<String, dynamic>? featuresAdmin;
 
@@ -864,6 +867,7 @@ class FakePanel {
         if (tenants.isNotEmpty) 'tenant': activeTenant,
         'manage_roles': manageRoles,
         if (tenantSettings != null) 'tenant_settings': tenantSettings,
+        if (aiConnector != null) 'ai_connector': aiConnector,
         if (featuresAdmin != null) 'tenant_features_admin': featuresAdmin,
         'workflow_maps': workflowMaps,
         'notifications': notificationsOn,
