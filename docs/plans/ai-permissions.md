@@ -1,6 +1,6 @@
 # AI permissions: what an AI app may do
 
-Status: built 7 Dec 2026 (golaravel `feat/mcp-areas`, gofilament `feat/ai-permissions`, gopos next); plan written the same day. Follows the AI connector (gopos
+Status: built 7 Dec 2026 (golaravel `feat/mcp-areas`, gofilament `feat/ai-permissions`, gopos `feat/ai-permissions`); plan written the same day. Follows the AI connector (gopos
 `docs/plans/mcp-connector.md`, released through golaravel v1.32.0 / gofilament v1.67.0).
 
 ## 1. The problem
@@ -101,12 +101,13 @@ page therefore lists the **areas this user's AI may use** (after layers 1–3), 
 
 ## 6. Workspace-wide AI areas (layer 3)
 
-A workspace setting: **"Areas AI may never use in this workspace"**, a multi-select of the areas, changed by
-whoever may change workspace settings. Default: none blocked. It is the hard rule an owner reaches for first
-("AI never touches Finance") without editing every role.
+Workspace settings: **"AI apps may use <area>"**, one switch per area (group "AI apps"), changed by whoever
+may change workspace settings. Default: on. It is the hard rule an owner reaches for first ("AI never touches
+Finance") without editing every role.
 
-- On panels with tenant settings (gofilament `Panel.Features` / `TenantSettings`), `Panel.MCP` registers it as a
-  tenant feature (`ai.blocked_areas`), shown on the workspace settings page.
+- On panels with tenant settings (gofilament `Panel.Features` / `TenantSettings`), `Panel.MCP` registers one
+  tenant feature per area, `ai.<panel>.<area>` (e.g. `ai.app.themes`), shown on the workspace settings page.
+  (Built as switches rather than the planned `ai.blocked_areas` multi-select: new areas then appear on their own.)
 - On the platform panel (no workspace), there is no such setting; roles and connections still apply.
 
 ## 7. Sensitive fields (layer 7)
@@ -164,14 +165,16 @@ type AIPermissionUser interface {
 
 ### gopos
 
-- Migration: `role_permissions.ai_access BOOLEAN NULL` (NULL = default: on when `can_access`),
+- Migration: `role_permissions.ai_access BOOLEAN NOT NULL DEFAULT TRUE` (AI read where `can_access`),
   `role_permissions.ai_change BOOLEAN NOT NULL DEFAULT FALSE`, `roles.ai_enabled BOOLEAN NOT NULL DEFAULT TRUE`,
   `platform_mcp_tokens.areas_off TEXT NULL`.
 - `auth.User` gets `AIGrants` and implements `AIPermissionUser`; tenant admins (`Admin`): AI read everywhere,
   AI change only where switched on (via the admin role's rows).
 - The *Roles* resource: two columns on the permissions relation manager and "No AI" on the role form, so the
   Flutter back office shows them with no Flutter code.
-- Workspace settings: `ai.blocked_areas`, with gopos's navigation groups as the areas.
+- Workspace settings: the `ai.app.<area>` switches gofilament registers.
+- Tenant admins have no permission rows of their own; AI change for them is switched on with a row on their
+  `OWNER` role (`ai_change`).
 - `MCPHidden()` on sensitive columns once resource tools are turned on (plan phase 5a): cost price, margins.
 
 ## 9. Steps

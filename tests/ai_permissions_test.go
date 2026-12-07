@@ -168,6 +168,15 @@ func TestAIAreasWorkspaceAndConnection(t *testing.T) {
 	if _, m := e.panelAPI("alice", "GET", "/app/api/mcp", nil); len(m["areas"].([]any)) != 0 {
 		t.Fatalf("blocked area offered: %v", m["areas"])
 	}
+
+	// A panel built again on the same manager (an app built twice) reuses
+	// the switches instead of failing to register them.
+	again := newMCPEnv(t, filament.MCPRateLimit{Disabled: true}, func(p *filament.Panel, _ *filament.BaseResource[*mcpItem]) {
+		p.Features(mgr)
+	})
+	if got := strings.Join(again.tools(again.connect(again.browser(), "alice", nil)), ","); strings.Contains(got, "items_list") {
+		t.Fatalf("second panel ignores the workspace switch: %s", got)
+	}
 }
 
 // Hidden fields never reach the AI.

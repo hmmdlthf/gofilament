@@ -51,7 +51,7 @@ type AIPermissionUser interface {
 // aiArea is one area tools are grouped in.
 type aiArea struct {
 	Key, Label string
-	feature    *features.Feature[bool] // workspace switch (nil: none)
+	setting    string // workspace switch's feature key ("": none)
 }
 
 // areaKey turns a group label into an area key ("Sales & orders" -> "sales-orders").
@@ -187,10 +187,12 @@ func (p *Panel) areaBlocked(ctx *Context, area string) bool {
 		return false
 	}
 	a, ok := p.mcp.areas[area]
-	if !ok || a.feature == nil {
+	if !ok || a.setting == "" || p.featureMgr == nil {
 		return false
 	}
-	return !a.feature.Value(ctx.GoContext())
+	v, err := p.featureMgr.Get(ctx.GoContext(), a.setting)
+	on, isBool := v.(bool)
+	return err == nil && isBool && !on
 }
 
 // aiToolAllowed is the AI check for one of the panel's tools: layers 1–4
@@ -276,14 +278,23 @@ func (p *Panel) buildAIAreas(tools []mcp.Tool) {
 	if p.featureMgr == nil {
 		return
 	}
+	// the manager may be shared and outlive the panel (an app built twice
+	// in tests): a switch registered before is reused
+	known := map[string]bool{}
+	for _, d := range p.featureMgr.Definitions() {
+		known[d.Key] = true
+	}
 	var defs []features.Definition
 	for _, key := range m.areaOrder {
 		a := m.areas[key]
-		a.feature = features.Bool("ai."+areaKey(p.id)+"."+key, true).
-			Label("AI apps may use " + a.Label).
-			Description("Off: no AI app connected by anyone in this workspace can read or change " + a.Label + ".").
-			Group("AI apps")
-		defs = append(defs, a.feature)
+		a.setting = "ai." + areaKey(p.id) + "." + key
+		if known[a.setting] {
+			continue
+		}
+		defs = append(defs, features.Bool(a.setting, true).
+			Label("AI apps may use "+a.Label).
+			Description("Off: no AI app connected by anyone in this workspace can read or change "+a.Label+".").
+			Group("AI apps"))
 	}
 	if err := p.featureMgr.Register(defs...); err != nil {
 		panic("filament: AI area settings: " + err.Error())
