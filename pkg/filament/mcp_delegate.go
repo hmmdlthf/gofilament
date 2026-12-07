@@ -1,0 +1,272 @@
+package filament
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"maps"
+	"strings"
+	"time"
+
+	"github.com/golaravel/golaravel/pkg/auth"
+	"github.com/golaravel/golaravel/pkg/mcp"
+)
+
+// MCPDelegate gives a partner panel's AI connector the tools of the client
+// workspaces its user has delegated access to: clients_list, and every tool
+// of the workspace panel as <Prefix><tool> with a required "workspace"
+// argument. Each call runs in the workspace panel as the delegate, exactly
+// like a delegated session there (DelegatedAccess): the grant's role, its
+// tenant, RefusePaths and the workspace's own Enabled check apply. No grant,
+// an expired grant or a refused tool is a tool error. Calls are audited in
+// the partner panel (its Audit) and in the workspace panel (the target's
+// Audit).
+type MCPDelegate struct {
+	// Target is the workspace panel; it needs DelegatedAccess (and its
+	// tools come from its own MCP options, or its resources marked .MCP()).
+	Target *Panel
+	// Prefix of the client tools; default "client_".
+	Prefix string
+	// Grants returns the signed-in partner user's delegations (active or
+	// not: expired ones are skipped).
+	Grants func(ctx *Context) ([]*Delegation, error)
+	// Prepare sets up the workspace Context for the delegation, for apps
+	// that resolve the tenant themselves (by host); optional.
+	Prepare func(ctx *Context, d *Delegation) error
+}
+
+const ctxDelegateCache = "filament_mcp_delegate_cache"
+
+func (m *MCPDelegate) prefix() string {
+	if m.Prefix == "" {
+		return "client_"
+	}
+	return m.Prefix
+}
+
+// activeGrants are the user's unexpired grants, one per tenant.
+func (m *MCPDelegate) activeGrants(ctx *Context) []*Delegation {
+	if ctx == nil || m.Grants == nil {
+		return nil
+	}
+	gs, err := m.Grants(ctx)
+	if err != nil {
+		return nil
+	}
+	now := time.Now()
+	var out []*Delegation
+	seen := map[string]bool{}
+	for _, d := range gs {
+		if d == nil || d.TenantID == "" || d.Role == "" || !now.Before(d.ExpiresAt) || seen[d.TenantID] {
+			continue
+		}
+		seen[d.TenantID] = true
+		out = append(out, d)
+	}
+	return out
+}
+
+func (m *MCPDelegate) grantFor(ctx *Context, workspace string) *Delegation {
+	ws := strings.TrimSpace(workspace)
+	for _, d := range m.activeGrants(ctx) {
+		if d.TenantID == ws || (d.TenantName != "" && strings.EqualFold(d.TenantName, ws)) {
+			return d
+		}
+	}
+	return nil
+}
+
+// delegateContext is the workspace panel's Context for d, as the delegate,
+// for a request to the panel path path.
+func (target *Panel) delegateContext(partner *Context, d *Delegation, prepare func(*Context, *Delegation) error, path string) (*Context, error) {
+	if target.delegation == nil || (target.roles == nil && target.delegation.User == nil) {
+		return nil, errors.New("delegated access is not enabled in the client workspace")
+	}
+	r := partner.Request.Clone(partner.Request.Context())
+	r.URL.Path = strings.TrimRight(target.path, "/") + path
+	if target.tenancyEnabled() && target.tenantConfig.HeaderName != "" {
+		r.Header.Set(target.tenantConfig.HeaderName, d.TenantID)
+	}
+	gc := partner.Context.Copy()
+	gc.Request = r
+	for _, k := range []string{auth.ContextUserKey, ctxPermissions, ctxBrand, ctxDelegation, ctxMCPCaller, "filament_tenant_record", "current_tenant", ctxDelegateCache} {
+		gc.Set(k, nil)
+	}
+	ctx := NewContext(gc, target)
+	ctx.Set(ctxDelegation, d)
+	if target.tenancyEnabled() {
+		ctx.setTenantInstance(&TenantItem{Key: d.TenantID, Name: firstNonEmpty(d.TenantName, d.TenantID)})
+	} else {
+		ctx.SetTenant(d.TenantID)
+	}
+	if prepare != nil {
+		if err := prepare(ctx, d); err != nil {
+			return nil, err
+		}
+	}
+	var user auth.Authenticatable = &DelegatedUser{Delegation: d}
+	if target.delegation.User != nil {
+		u, err := target.delegation.User(ctx, d)
+		if err != nil || u == nil {
+			return nil, errors.New("your access to this client workspace cannot be used")
+		}
+		user = u
+	}
+	ctx.Set(auth.ContextUserKey, user)
+	if target.delegationRefused(ctx) {
+		return nil, errors.New("your delegated access doesn't cover this")
+	}
+	if target.mcp != nil && target.mcp.o.Enabled != nil {
+		if err := target.mcp.o.Enabled(ctx); err != nil {
+			return nil, err
+		}
+	}
+	return ctx, nil
+}
+
+// asCaller is c acting in the workspace context ctx.
+func asCaller(c *mcp.Caller, ctx *Context, d *Delegation) *mcp.Caller {
+	tc := *c
+	tc.Values = maps.Clone(c.Values)
+	if tc.Values == nil {
+		tc.Values = map[string]any{}
+	}
+	tc.Values["filament.ctx"] = ctx
+	tc.Values["delegation"] = d
+	tc.TenantID = d.TenantID
+	tc.User = ctx.User()
+	ctx.Set(ctxMCPCaller, &tc)
+	return &tc
+}
+
+func (p *Panel) delegateTools(m *MCPDelegate) []mcp.Tool {
+	if m.Target == nil || m.Grants == nil {
+		panic("filament: MCPDelegate needs a Target panel and Grants")
+	}
+	target := m.Target
+	prefix := m.prefix()
+	tools := []mcp.Tool{{
+		Name:        "clients_list",
+		Title:       "Client workspaces",
+		Description: "The client workspaces you have delegated access to, with your role and when it ends. Use a workspace key with the " + prefix + "* tools. Changes nothing.",
+		Annotations: mcp.Annotations{ReadOnly: true},
+		Allow:       func(ctx context.Context, c *mcp.Caller) bool { return len(m.activeGrants(callerCtx(c))) > 0 },
+		Handle: func(ctx context.Context, c *mcp.Caller, _ mcp.Args) (mcp.Result, error) {
+			var items []map[string]any
+			for _, d := range m.activeGrants(FromContext(ctx)) {
+				items = append(items, map[string]any{"workspace": d.TenantID, "name": firstNonEmpty(d.TenantName, d.TenantID),
+					"role": d.Role, "expires_at": d.ExpiresAt, "on_behalf_of": d.OnBehalfOf})
+			}
+			return mcp.JSON(map[string]any{"items": items, "total": len(items)}), nil
+		},
+	}}
+
+	targetTools, paths := target.mcpToolList()
+	for _, t := range targetTools {
+		t := t
+		path := paths[t.Name]
+		// The workspace context for listing, built once per request and grant.
+		cached := func(partner *Context, d *Delegation) *Context {
+			key := d.TenantID + "\x1f" + path
+			cache, _ := partner.Get(ctxDelegateCache)
+			mm, _ := cache.(map[string]*Context)
+			if mm == nil {
+				mm = map[string]*Context{}
+				partner.Set(ctxDelegateCache, mm)
+			}
+			if ctx, ok := mm[key]; ok {
+				return ctx
+			}
+			ctx, _ := target.delegateContext(partner, d, m.Prepare, path)
+			mm[key] = ctx
+			return ctx
+		}
+		input := mcp.Schema{"type": "object", "properties": map[string]any{}}
+		for k, v := range t.Input {
+			input[k] = v
+		}
+		props := map[string]any{}
+		if old, ok := input["properties"].(map[string]any); ok {
+			maps.Copy(props, old)
+		} else if old, ok := input["properties"].(map[string]mcp.Schema); ok {
+			for k, v := range old {
+				props[k] = v
+			}
+		}
+		props["workspace"] = mcp.String("Client workspace key from clients_list")
+		input["properties"] = props
+		var req []string
+		switch r := t.Input["required"].(type) {
+		case []string:
+			req = append(req, r...)
+		case []any:
+			for _, x := range r {
+				req = append(req, fmt.Sprint(x))
+			}
+		}
+		input["required"] = append(req, "workspace")
+
+		ct := mcp.Tool{
+			Name:        prefix + t.Name,
+			Title:       strings.TrimSpace("Client: " + firstNonEmpty(t.Title, t.Name)),
+			Description: t.Description + " Runs in a client workspace (pass workspace from clients_list) with the access the client gave you.",
+			Input:       input,
+			Output:      t.Output,
+			Annotations: t.Annotations,
+			Confirm:     t.Confirm,
+			Allow: func(ctx context.Context, c *mcp.Caller) bool {
+				partner := callerCtx(c)
+				for _, d := range m.activeGrants(partner) {
+					if tctx := cached(partner, d); tctx != nil && target.mcpAllows(tctx, asCaller(c, tctx, d), &t) {
+						return true
+					}
+				}
+				return false
+			},
+			Summary: func(a mcp.Args) string {
+				s := ""
+				if t.Summary != nil {
+					s = t.Summary(a)
+				}
+				return strings.TrimSpace(firstNonEmpty(s, "Run "+t.Name) + " in client workspace " + a.String("workspace"))
+			},
+			Handle: func(ctx context.Context, c *mcp.Caller, a mcp.Args) (mcp.Result, error) {
+				partner := FromContext(ctx)
+				ws := a.String("workspace")
+				d := m.grantFor(partner, ws)
+				if d == nil {
+					return mcp.Error(fmt.Sprintf("You have no active access to workspace %q.", ws), "call clients_list for the workspaces you can use"), nil
+				}
+				tctx, err := target.delegateContext(partner, d, m.Prepare, path)
+				if err != nil {
+					return mcp.Error(err.Error() + "."), nil
+				}
+				tc := asCaller(c, tctx, d)
+				if !target.mcpAllows(tctx, tc, &t) {
+					return mcp.Error(fmt.Sprintf("Your access in %s doesn't allow %s.", firstNonEmpty(d.TenantName, d.TenantID), t.Name)), nil
+				}
+				args := maps.Clone(a)
+				delete(args, "workspace")
+				fc := forCall(tctx, ctx)
+				start := time.Now()
+				res, err := t.Handle(fc.Request.Context(), tc, args)
+				if target.mcp != nil && target.mcp.o.Audit != nil {
+					rec := mcp.CallRecord{Tool: t.Name, Arguments: args, Outcome: mcp.OutcomeOK, StartedAt: start, Duration: time.Since(start)}
+					if t.Summary != nil {
+						rec.Summary = t.Summary(args)
+					}
+					switch {
+					case err != nil:
+						rec.Outcome, rec.Error = mcp.OutcomeError, err.Error()
+					case res.IsError:
+						rec.Outcome = mcp.OutcomeError
+					}
+					target.mcp.o.Audit(fc, tc, rec)
+				}
+				return res, err
+			},
+		}
+		tools = append(tools, ct)
+	}
+	return tools
+}

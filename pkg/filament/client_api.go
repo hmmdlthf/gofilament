@@ -282,6 +282,10 @@ func (p *Panel) decorateSchema(ctx *Context, schema map[string]any) {
 	schema["tenancy"] = p.tenantConfig != nil && p.tenantConfig.Enabled
 	schema["tenant"] = ctx.Tenant()
 	schema["manage_roles"] = p.canManageRoles(ctx)
+	if p.mcp != nil && p.mcp.as != nil && ctx.User() != nil && DelegationOf(ctx) == nil {
+		// the Connect AI / Connected apps / AI requests screen (API at api/mcp)
+		schema["ai_connector"] = map[string]any{"enabled": true, "path": "/mcp", "url": p.mcp.as.Audience(ctx.Request)}
+	}
 	schema["notifications"] = p.hasNotifications
 	schema["background_jobs"] = p.jobs != nil
 	schema["export"] = map[string]any{

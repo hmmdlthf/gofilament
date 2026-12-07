@@ -1,0 +1,204 @@
+package filament
+
+import (
+	"fmt"
+	"html"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	gcontext "github.com/golaravel/golaravel/pkg/context"
+	"github.com/golaravel/golaravel/pkg/mcp"
+	"github.com/golaravel/golaravel/pkg/mcp/oauth"
+	"github.com/golaravel/golaravel/pkg/router"
+)
+
+// aiAppSteps are short how-to steps per AI app, shown on Connect AI.
+var aiAppSteps = []struct{ App, Steps string }{
+	{"Claude (claude.ai and the desktop app)", "Settings → Connectors → Add custom connector. Paste the URL, then sign in here when asked."},
+	{"ChatGPT", "Settings → Connectors (developer mode) → Create. Paste the URL and choose OAuth, then sign in here."},
+	{"Gemini", "Add a custom MCP server with the URL; Gemini opens this sign-in page."},
+	{"Claude Code", "Run: claude mcp add --transport http <name> <URL> — then /mcp to sign in. Or use a personal token below."},
+	{"Cursor and other apps without sign-in", "Create a personal token below and add the URL with the header Authorization: Bearer <token>."},
+}
+
+// mountMCPPages serves the web engine's AI apps page at <panel>/ai-apps:
+// the connector URL with steps per app, AI requests waiting for approval,
+// the user's connections (revoke) and personal tokens. Flutter panels show
+// the same from the JSON API.
+func (p *Panel) mountMCPPages(r *router.Router) {
+	base := strings.TrimRight(p.path, "/") + "/ai-apps"
+	user := func(c *gcontext.Context) (*Context, string, error) {
+		ctx, err := p.AuthorizeAccess(c)
+		if err != nil {
+			return nil, "", err
+		}
+		u := ctx.User()
+		if u == nil {
+			return nil, "", denied(c.Redirect(http.StatusSeeOther, p.path+"/login"))
+		}
+		if DelegationOf(ctx) != nil || ImpersonatorID(ctx) != "" {
+			return nil, "", denied(c.String(http.StatusForbidden, "403 Forbidden: use your own account to manage AI apps."))
+		}
+		return ctx, u.GetAuthIdentifier(), nil
+	}
+	post := func(fn func(c *gcontext.Context, ctx *Context, uid string) (ok, errMsg string, secret string)) gcontext.HandlerFunc {
+		return func(c *gcontext.Context) error {
+			ctx, uid, err := user(c)
+			if err != nil {
+				return err
+			}
+			if !p.formGuard(c) {
+				return p.renderAIApps(ctx, uid, http.StatusForbidden, "", "This page expired. Try again.", "")
+			}
+			ok, e, secret := fn(c, ctx, uid)
+			status := http.StatusOK
+			if e != "" {
+				status = http.StatusUnprocessableEntity
+			}
+			return p.renderAIApps(ctx, uid, status, ok, e, secret)
+		}
+	}
+
+	r.GET(base, func(c *gcontext.Context) error {
+		ctx, uid, err := user(c)
+		if err != nil {
+			return err
+		}
+		return p.renderAIApps(ctx, uid, http.StatusOK, "", "", "")
+	})
+	r.POST(base+"/tokens", post(func(c *gcontext.Context, ctx *Context, uid string) (string, string, string) {
+		if p.mcp.o.Enabled != nil {
+			if err := p.mcp.o.Enabled(ctx); err != nil {
+				return "", err.Error(), ""
+			}
+		}
+		scopes := []string{mcp.ScopeRead}
+		if c.FormValue("access") == "write" {
+			scopes = append(scopes, mcp.ScopeWrite)
+		}
+		days, _ := strconv.Atoi(c.FormValue("days"))
+		if days < 0 || days > 366 {
+			return "", "Expiry must be 1 to 366 days, or never.", ""
+		}
+		st := oauth.StaticToken{Identity: oauth.Identity{UserID: uid, TenantID: ctx.Tenant()}, Audience: p.mcp.as.Audience(ctx.Request),
+			Scopes: scopes, Label: strings.TrimSpace(c.FormValue("label"))}
+		if days > 0 {
+			st.ExpiresAt = time.Now().Add(time.Duration(days) * 24 * time.Hour)
+		}
+		secret, _, err := p.mcp.as.CreateStaticToken(ctx.GoContext(), st)
+		if err != nil {
+			return "", "The token could not be created.", ""
+		}
+		return "Token created. Copy it now: it is not shown again.", "", secret
+	}))
+	r.POST(base+"/connections/:id/revoke", post(func(c *gcontext.Context, ctx *Context, uid string) (string, string, string) {
+		t, err := p.mcp.as.Store().Token(ctx.GoContext(), c.Param("id"))
+		if err != nil || t.UserID != uid || t.Panel != p.id || t.TenantID != ctx.Tenant() {
+			return "", "Connection not found.", ""
+		}
+		_ = p.mcp.as.Store().RevokeToken(ctx.GoContext(), t.ID, time.Now())
+		return t.ClientName + " was disconnected.", "", ""
+	}))
+	r.POST(base+"/requests/:id/:decision", post(func(c *gcontext.Context, ctx *Context, uid string) (string, string, string) {
+		a, err := p.mcp.srv.Approvals().Get(ctx.GoContext(), c.Param("id"))
+		if err != nil || a.UserID != uid || a.TenantID != ctx.Tenant() || a.Audience != p.mcp.as.Audience(ctx.Request) {
+			return "", "Request not found.", ""
+		}
+		msg := "Approved. The AI app can go ahead."
+		if c.Param("decision") == "approve" {
+			err = p.mcp.srv.Approve(ctx.GoContext(), a.ID, uid)
+		} else {
+			err = p.mcp.srv.Reject(ctx.GoContext(), a.ID, uid)
+			msg = "Rejected."
+		}
+		if err != nil {
+			return "", "This request was already decided or expired.", ""
+		}
+		return msg, "", ""
+	}))
+}
+
+func (p *Panel) renderAIApps(ctx *Context, uid string, status int, okMsg, errMsg, secret string) error {
+	esc := html.EscapeString
+	url := p.mcp.as.Audience(ctx.Request)
+	csrf := p.csrfHiddenInput(ctx.Context, "")
+	base := strings.TrimRight(p.path, "/") + "/ai-apps"
+	var b strings.Builder
+	b.WriteString(alertHTML("ok", okMsg))
+	b.WriteString(alertHTML("err", errMsg))
+	disabled := ""
+	if p.mcp.o.Enabled != nil {
+		if err := p.mcp.o.Enabled(ctx); err != nil {
+			disabled = err.Error()
+			b.WriteString(alertHTML("err", disabled))
+		}
+	}
+	section := func(title string) {
+		fmt.Fprintf(&b, `<h3 style="font-size: 1rem; font-weight: 700; margin: 1.5rem 0 0.75rem;">%s</h3>`, esc(title))
+	}
+	small := `style="font-size: 0.875rem; color: var(--gray-500);"`
+
+	if secret != "" {
+		fmt.Fprintf(&b, `<div class="filament-card" style="padding: 0.75rem; margin-bottom: 1rem;"><p %s>Your token (shown once):</p>
+<p data-ai-token style="font-family: monospace; word-break: break-all; padding: 0.5rem; background: var(--gray-100); border-radius: 0.375rem;">%s</p></div>`, small, esc(secret))
+	}
+
+	section("Connect an AI app")
+	fmt.Fprintf(&b, `<p %s>Add this URL as a connector in your AI app. You sign in here and choose what it may do; it then works as you, with your access.</p>
+<p data-ai-url style="font-family: monospace; word-break: break-all; padding: 0.5rem; background: var(--gray-100); border-radius: 0.375rem;">%s</p><ul style="font-size: 0.875rem; padding-left: 1.25rem;">`, small, esc(url))
+	for _, s := range aiAppSteps {
+		fmt.Fprintf(&b, `<li style="margin-bottom: 0.4rem;"><strong>%s</strong>: %s</li>`, esc(s.App), esc(s.Steps))
+	}
+	b.WriteString(`</ul>`)
+
+	pending, _ := p.mcp.srv.Approvals().Pending(ctx.GoContext(), mcp.ApprovalFilter{UserID: uid, TenantID: ctx.Tenant(), Audience: url})
+	section(fmt.Sprintf("AI requests waiting (%d)", len(pending)))
+	if len(pending) == 0 {
+		fmt.Fprintf(&b, `<p %s>Nothing is waiting for your approval.</p>`, small)
+	}
+	for _, a := range pending {
+		fmt.Fprintf(&b, `<div class="filament-card" style="padding: 0.75rem; margin-bottom: 0.5rem;"><p style="font-size: 0.875rem;"><strong>%s</strong><br><span %s>%s · %s · until %s</span></p>
+<div style="display: flex; gap: 0.5rem; margin-top: 0.5rem;"><form method="POST" action="%s/requests/%s/reject">%s<button type="submit" class="btn">Reject</button></form>
+<form method="POST" action="%s/requests/%s/approve">%s<button type="submit" class="btn btn-primary">Approve</button></form></div></div>`,
+			esc(a.Summary), small, esc(firstSet(a.ClientName, "AI app")), esc(a.Tool), a.ExpiresAt.Format("15:04"),
+			base, esc(a.ID), csrf, base, esc(a.ID), csrf)
+	}
+
+	section("Connected apps")
+	conns, _ := p.mcpConnections(ctx, uid)
+	if len(conns) == 0 {
+		fmt.Fprintf(&b, `<p %s>No AI app is connected.</p>`, small)
+	}
+	for _, c := range conns {
+		access := "read"
+		if sc, ok := c["access"].([]string); ok && len(sc) > 1 {
+			access = "read and change"
+		}
+		last := "never used"
+		if t, ok := c["last_used_at"].(time.Time); ok {
+			last = "last used " + t.Format("2 Jan 15:04")
+		}
+		kind := ""
+		if c["static"] == true {
+			kind = " · personal token"
+		}
+		fmt.Fprintf(&b, `<div class="filament-card" style="padding: 0.75rem; margin-bottom: 0.5rem; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
+<p style="font-size: 0.875rem;"><strong>%s</strong><br><span %s>%s%s · %s</span></p>
+<form method="POST" action="%s/connections/%s/revoke">%s<button type="submit" class="btn btn-danger">Disconnect</button></form></div>`,
+			esc(fmt.Sprint(c["app"])), small, access, kind, last, base, esc(fmt.Sprint(c["id"])), csrf)
+	}
+
+	if disabled == "" {
+		section("Personal token")
+		fmt.Fprintf(&b, `<p %s>For apps that cannot sign in (Cursor, scripts). Treat it like a password.</p>
+<form method="POST" action="%s/tokens">%s%s
+<div class="form-group"><label class="form-label" for="access">Access</label><select id="access" name="access" class="form-control"><option value="read">See only</option><option value="write">See and change</option></select></div>
+<div class="form-group"><label class="form-label" for="days">Expires</label><select id="days" name="days" class="form-control"><option value="30">In 30 days</option><option value="90">In 90 days</option><option value="365">In a year</option><option value="0">Never</option></select></div>
+<button type="submit" class="btn btn-primary">Create token</button></form>`,
+			small, base, csrf, p.field("label", "Name", "text", "", `required maxlength="60" placeholder="Cursor on my laptop"`))
+	}
+	fmt.Fprintf(&b, `<p style="text-align: center; margin-top: 1.5rem; font-size: 0.8125rem;"><a href="%s">Back to the dashboard</a></p>`, p.path)
+	return p.renderCardPage(ctx, status, "AI apps", "Use "+p.BrandFor(ctx).Name+" from Claude, ChatGPT, Gemini and more", b.String(), true)
+}
