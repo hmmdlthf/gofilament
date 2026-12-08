@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'i18n.dart';
 
 import 'package:flutter/material.dart';
@@ -27,13 +28,14 @@ import 'theme.dart';
 Duration jobPollInterval = const Duration(seconds: 1);
 
 class ResourceListPage extends StatefulWidget {
-  const ResourceListPage(
-      {super.key,
-      required this.admin,
-      required this.slug,
-      this.openRecord,
-      this.initialFilters = const {},
-      this.initialSearch = ''});
+  const ResourceListPage({
+    super.key,
+    required this.admin,
+    required this.slug,
+    this.openRecord,
+    this.initialFilters = const {},
+    this.initialSearch = '',
+  });
 
   final AdminController admin;
   final String slug;
@@ -171,7 +173,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
     final names = _resource['advanced_search_columns'];
     final labels = {
       for (final c in _allColumns)
-        '${c['name']}': '${c['label'] ?? humanize('${c['name']}')}'
+        '${c['name']}': '${c['label'] ?? humanize('${c['name']}')}',
     };
     return {
       if (names is List)
@@ -180,8 +182,11 @@ class _ResourceListPageState extends State<ResourceListPage> {
   }
 
   Future<void> _editAdvanced() async {
-    final next = await showAdvancedSearchDialog(context,
-        fields: _advancedFields, current: _advanced);
+    final next = await showAdvancedSearchDialog(
+      context,
+      fields: _advancedFields,
+      current: _advanced,
+    );
     if (next == null || !mounted) return;
     setState(() {
       _advanced = next;
@@ -202,7 +207,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
         _views = list is List
             ? [
                 for (final v in list)
-                  if (v is Map) Map<String, dynamic>.from(v)
+                  if (v is Map) Map<String, dynamic>.from(v),
               ]
             : const [];
         _canShareViews = data['can_share'] == true;
@@ -232,9 +237,11 @@ class _ResourceListPageState extends State<ResourceListPage> {
       _descending = st['direction'] == 'desc';
       _filters
         ..clear()
-        ..addAll(st['filters'] is Map
-            ? (st['filters'] as Map).map((k, v) => MapEntry('$k', '$v'))
-            : const {});
+        ..addAll(
+          st['filters'] is Map
+              ? (st['filters'] as Map).map((k, v) => MapEntry('$k', '$v'))
+              : const {},
+        );
       _advanced = AdvancedSearch.decode('${st['advanced_search'] ?? ''}');
       final cols = st['columns'];
       if (cols is List && cols.isNotEmpty) {
@@ -256,8 +263,12 @@ class _ResourceListPageState extends State<ResourceListPage> {
     );
     if (result == null) return;
     try {
-      final v = await api.saveView(widget.slug, result.$1, _viewState,
-          shared: result.$2);
+      final v = await api.saveView(
+        widget.slug,
+        result.$1,
+        _viewState,
+        shared: result.$2,
+      );
       await _loadViews();
       if (mounted) setState(() => _viewId = '${v['id']}');
       _toast(tr('View saved.'));
@@ -300,28 +311,32 @@ class _ResourceListPageState extends State<ResourceListPage> {
     final current = _currentView;
     return [
       CheckedPopupMenuItem(
-          key: const Key('view-all'),
-          value: ':all',
-          checked: _viewId == null,
-          child: Text(tr('All records'))),
+        key: const Key('view-all'),
+        value: ':all',
+        checked: _viewId == null,
+        child: Text(tr('All records')),
+      ),
       for (final v in _views)
         CheckedPopupMenuItem(
           key: Key('view-${v['id']}'),
           value: '${v['id']}',
           checked: '${v['id']}' == _viewId,
           child: Text(
-              '${v['name']}${v['shared'] == true ? ' ${tr('(shared)')}' : ''}'),
+            '${v['name']}${v['shared'] == true ? ' ${tr('(shared)')}' : ''}',
+          ),
         ),
       const PopupMenuDivider(),
       PopupMenuItem(
-          key: const Key('view-save'),
-          value: ':save',
-          child: Text(tr('Save current view…'))),
+        key: const Key('view-save'),
+        value: ':save',
+        child: Text(tr('Save current view…')),
+      ),
       if (current != null && current['can_delete'] == true)
         PopupMenuItem(
-            key: const Key('view-delete'),
-            value: ':delete',
-            child: Text(tr('Delete "{name}"', {'name': current['name']}))),
+          key: const Key('view-delete'),
+          value: ':delete',
+          child: Text(tr('Delete "{name}"', {'name': current['name']})),
+        ),
     ];
   }
 
@@ -334,13 +349,16 @@ class _ResourceListPageState extends State<ResourceListPage> {
       itemBuilder: (_) => _viewItems(),
       child: Padding(
         padding: const EdgeInsets.all(8),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.bookmarks_outlined, size: 20),
-          if (current != null) ...[
-            const SizedBox(width: 4),
-            Text('${current['name']}', key: const Key('view-current')),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.bookmarks_outlined, size: 20),
+            if (current != null) ...[
+              const SizedBox(width: 4),
+              Text('${current['name']}', key: const Key('view-current')),
+            ],
           ],
-        ]),
+        ),
       ),
     );
   }
@@ -400,7 +418,9 @@ class _ResourceListPageState extends State<ResourceListPage> {
   }
 
   Future<void> _runAction(
-      Map<String, dynamic> row, Map<String, dynamic> action) async {
+    Map<String, dynamic> row,
+    Map<String, dynamic> action,
+  ) async {
     final id = recordId(row);
     final name = '${action['name']}';
     if (action['link'] == true) {
@@ -421,8 +441,13 @@ class _ResourceListPageState extends State<ResourceListPage> {
       return;
     }
     if (action['has_form'] == true) {
-      final done = await showResourceForm(context,
-          admin: admin, slug: widget.slug, id: id, action: action);
+      final done = await showResourceForm(
+        context,
+        admin: admin,
+        slug: widget.slug,
+        id: id,
+        action: action,
+      );
       if (done == true) {
         _toast('${action['label'] ?? 'Done'}');
         _load();
@@ -434,13 +459,16 @@ class _ResourceListPageState extends State<ResourceListPage> {
         context: context,
         builder: (ctx) => AlertDialog(
           title: Text(
-              '${action['modal_heading'] ?? '${action['label'] ?? name}?'}'),
+            '${action['modal_heading'] ?? '${action['label'] ?? name}?'}',
+          ),
           content: Text(
-              '${action['modal_description'] ?? 'Do you want to continue?'}'),
+            '${action['modal_description'] ?? 'Do you want to continue?'}',
+          ),
           actions: [
             TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: Text(tr('Cancel'))),
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(tr('Cancel')),
+            ),
             FilledButton(
               key: const Key('confirm-action'),
               onPressed: () => Navigator.pop(ctx, true),
@@ -477,8 +505,12 @@ class _ResourceListPageState extends State<ResourceListPage> {
   Future<void> _runHeaderAction(Map<String, dynamic> action) async {
     final name = '${action['name']}';
     if (action['has_form'] == true) {
-      final done = await showResourceForm(context,
-          admin: admin, slug: widget.slug, action: action);
+      final done = await showResourceForm(
+        context,
+        admin: admin,
+        slug: widget.slug,
+        action: action,
+      );
       if (done == true) {
         _toast('${action['label'] ?? 'Done'}');
         _load();
@@ -490,13 +522,16 @@ class _ResourceListPageState extends State<ResourceListPage> {
         context: context,
         builder: (ctx) => AlertDialog(
           title: Text(
-              '${action['modal_heading'] ?? '${action['label'] ?? name}?'}'),
+            '${action['modal_heading'] ?? '${action['label'] ?? name}?'}',
+          ),
           content: Text(
-              '${action['modal_description'] ?? tr('Do you want to continue?')}'),
+            '${action['modal_description'] ?? tr('Do you want to continue?')}',
+          ),
           actions: [
             TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: Text(tr('Cancel'))),
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(tr('Cancel')),
+            ),
             FilledButton(
               key: const Key('confirm-header-action'),
               onPressed: () => Navigator.pop(ctx, true),
@@ -578,14 +613,16 @@ class _ResourceListPageState extends State<ResourceListPage> {
       _error = null;
     });
     try {
-      final page = await api.list(widget.slug,
-          page: _page,
-          perPage: _perPage,
-          search: _search.text.trim(),
-          sort: _group.isNotEmpty ? _group : _sort,
-          descending: _group.isNotEmpty ? false : _descending,
-          filters: _filters,
-          advancedSearch: _advanced.encode());
+      final page = await api.list(
+        widget.slug,
+        page: _page,
+        perPage: _perPage,
+        search: _search.text.trim(),
+        sort: _group.isNotEmpty ? _group : _sort,
+        descending: _group.isNotEmpty ? false : _descending,
+        filters: _filters,
+        advancedSearch: _advanced.encode(),
+      );
       if (!mounted || request != _requestId) return;
       setState(() {
         _rows = page.rows;
@@ -624,14 +661,22 @@ class _ResourceListPageState extends State<ResourceListPage> {
     final scheme = Theme.of(context).colorScheme;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
+      ..showSnackBar(
+        SnackBar(
           content: Text(message),
-          backgroundColor: error ? scheme.error : null));
+          backgroundColor: error ? scheme.error : null,
+        ),
+      );
   }
 
   Future<void> _openForm({String? id, bool readOnly = false}) async {
-    final saved = await showResourceForm(context,
-        admin: admin, slug: widget.slug, id: id, readOnly: readOnly);
+    final saved = await showResourceForm(
+      context,
+      admin: admin,
+      slug: widget.slug,
+      id: id,
+      readOnly: readOnly,
+    );
     if (saved == true) {
       _toast(id == null ? 'Created' : 'Saved');
       _load();
@@ -646,12 +691,14 @@ class _ResourceListPageState extends State<ResourceListPage> {
         content: Text(message),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(tr('Cancel'))),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(tr('Cancel')),
+          ),
           FilledButton(
             key: const Key('confirm-delete'),
             style: FilledButton.styleFrom(
-                backgroundColor: Theme.of(ctx).colorScheme.error),
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+            ),
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(tr('Delete')),
           ),
@@ -663,7 +710,9 @@ class _ResourceListPageState extends State<ResourceListPage> {
 
   Future<void> _delete(Map<String, dynamic> row) async {
     if (!await _confirm(
-        tr('Delete this record?'), tr('This cannot be undone.'))) {
+      tr('Delete this record?'),
+      tr('This cannot be undone.'),
+    )) {
       return;
     }
     try {
@@ -686,8 +735,10 @@ class _ResourceListPageState extends State<ResourceListPage> {
   }
 
   Future<void> _forceDelete(Map<String, dynamic> row) async {
-    if (!await _confirm(tr('Delete this record for good?'),
-        tr('It cannot be restored afterwards.'))) {
+    if (!await _confirm(
+      tr('Delete this record for good?'),
+      tr('It cannot be restored afterwards.'),
+    )) {
       return;
     }
     try {
@@ -702,8 +753,10 @@ class _ResourceListPageState extends State<ResourceListPage> {
   Future<void> _deleteSelected() async {
     final ids = _selected.toList();
     if (ids.isEmpty) return;
-    if (!await _confirm(tr('Delete {n} records?', {'n': ids.length}),
-        tr('This cannot be undone.'))) {
+    if (!await _confirm(
+      tr('Delete {n} records?', {'n': ids.length}),
+      tr('This cannot be undone.'),
+    )) {
       return;
     }
     try {
@@ -717,23 +770,33 @@ class _ResourceListPageState extends State<ResourceListPage> {
   }
 
   Future<void> _toggleCell(
-      Map<String, dynamic> row, String column, bool value) async {
+    Map<String, dynamic> row,
+    String column,
+    bool value,
+  ) async {
     final previous = row[column];
     setState(() => row[column] = value);
     final id = recordId(row);
     final meta = _rowMeta[id];
     try {
-      final version = await api.updateCell(widget.slug, id, column, value,
-          version: meta?['version']?.toString());
+      final version = await api.updateCell(
+        widget.slug,
+        id,
+        column,
+        value,
+        version: meta?['version']?.toString(),
+      );
       if (version != null && meta != null) meta['version'] = version;
     } on ApiException catch (e) {
       if (mounted) setState(() => row[column] = previous);
       _toast(
-          e.isConflict
-              ? tr(
-                  'This record was changed by someone else. Reload the list to see their changes.')
-              : e.message,
-          error: true);
+        e.isConflict
+            ? tr(
+                'This record was changed by someone else. Reload the list to see their changes.',
+              )
+            : e.message,
+        error: true,
+      );
     }
   }
 
@@ -755,16 +818,19 @@ class _ResourceListPageState extends State<ResourceListPage> {
   Future<void> _exportJob(String format) async {
     final columns = [
       for (final c in _columns)
-        if (c['type'] != 'image') '${c['name']}'
+        if (c['type'] != 'image') '${c['name']}',
     ];
-    var job = await api.startExportJob(widget.slug, format,
-        search: _search.text.trim(),
-        sort: _sort,
-        descending: _descending,
-        filters: _filters,
-        advancedSearch: _advanced.encode(),
-        ids: _selected.toList(),
-        columns: columns);
+    var job = await api.startExportJob(
+      widget.slug,
+      format,
+      search: _search.text.trim(),
+      sort: _sort,
+      descending: _descending,
+      filters: _filters,
+      advancedSearch: _advanced.encode(),
+      ids: _selected.toList(),
+      columns: columns,
+    );
     final id = '${job['id']}';
     _toast(tr('Preparing the export…'));
     while (job['status'] == 'queued' || job['status'] == 'running') {
@@ -774,21 +840,25 @@ class _ResourceListPageState extends State<ResourceListPage> {
     }
     if (job['status'] != 'done') {
       _toast(
-          tr('The export failed: {message}', {'message': job['message'] ?? ''}),
-          error: true);
+        tr('The export failed: {message}', {'message': job['message'] ?? ''}),
+        error: true,
+      );
       return;
     }
     final bytes = await api.jobFile(id);
     final name = '${job['file_name'] ?? '${widget.slug}.$format'}';
     final ok = await saveFile(
-        name,
-        bytes,
-        format == 'xlsx'
-            ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-            : 'text/csv');
-    _toast(ok
-        ? tr('Exported {n} rows.', {'n': job['total'] ?? ''})
-        : tr('Export is not available on this device yet.'));
+      name,
+      bytes,
+      format == 'xlsx'
+          ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+          : 'text/csv',
+    );
+    _toast(
+      ok
+          ? tr('Exported {n} rows.', {'n': job['total'] ?? ''})
+          : tr('Export is not available on this device yet.'),
+    );
   }
 
   Future<void> _export(String format) async {
@@ -822,13 +892,15 @@ class _ResourceListPageState extends State<ResourceListPage> {
         // page through the current search / filter result, capped
         var page = 1;
         while (rows.length < maxRows) {
-          final chunk = await api.list(widget.slug,
-              page: page,
-              perPage: chunkSize,
-              search: _search.text.trim(),
-              sort: _sort,
-              descending: _descending,
-              filters: _filters);
+          final chunk = await api.list(
+            widget.slug,
+            page: page,
+            perPage: chunkSize,
+            search: _search.text.trim(),
+            sort: _sort,
+            descending: _descending,
+            filters: _filters,
+          );
           rows.addAll(chunk.rows);
           if (chunk.rows.isEmpty || rows.length >= chunk.total) break;
           page++;
@@ -838,14 +910,14 @@ class _ResourceListPageState extends State<ResourceListPage> {
 
       final export = TableExport(
         headers: [
-          for (final c in columns) '${c['label'] ?? humanize('${c['name']}')}'
+          for (final c in columns) '${c['label'] ?? humanize('${c['name']}')}',
         ],
         rows: [
           for (final r in rows)
             [
               for (final c in columns)
-                _exportText(c, valueAt(r, '${c['name']}'))
-            ]
+                _exportText(c, valueAt(r, '${c['name']}')),
+            ],
         ],
       );
       final name = '${widget.slug}-${formatDate(DateTime.now())}';
@@ -853,13 +925,17 @@ class _ResourceListPageState extends State<ResourceListPage> {
           ? await saveFile(
               '$name.xlsx',
               export.toXlsx(
-                  sheetName: '${_resource['plural_model_name'] ?? 'Export'}'),
-              'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+                sheetName: '${_resource['plural_model_name'] ?? 'Export'}',
+              ),
+              'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            )
           : await saveFile('$name.csv', export.toCsv(), 'text/csv');
       if (ok) {
-        _toast(rows.length >= maxRows && _selected.isEmpty
-            ? tr('Exported {n} rows (limit reached).', {'n': rows.length})
-            : tr('Exported {n} rows.', {'n': rows.length}));
+        _toast(
+          rows.length >= maxRows && _selected.isEmpty
+              ? tr('Exported {n} rows (limit reached).', {'n': rows.length})
+              : tr('Exported {n} rows.', {'n': rows.length}),
+        );
       } else {
         _toast(tr('Export is not available on this device yet.'), error: true);
       }
@@ -878,41 +954,48 @@ class _ResourceListPageState extends State<ResourceListPage> {
     final wide = !sizes.isPhone;
     final page = Padding(
       padding: EdgeInsets.all(sizes.pagePadding),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        _toolbar(context),
-        SizedBox(height: sizes.gap + 2),
-        if (_selected.isNotEmpty) _selectionBar(context),
-        Expanded(
-          child: Card(
-            clipBehavior: Clip.antiAlias,
-            child: Column(children: [
-              if (_loading)
-                const LinearProgressIndicator(minHeight: 2)
-              else
-                const SizedBox(height: 2),
-              Expanded(child: _content(context, wide)),
-              const Divider(),
-              _pagination(context),
-            ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _toolbar(context),
+          SizedBox(height: sizes.gap + 2),
+          if (_selected.isNotEmpty) _selectionBar(context),
+          Expanded(
+            child: Card(
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                children: [
+                  if (_loading)
+                    const LinearProgressIndicator(minHeight: 2)
+                  else
+                    const SizedBox(height: 2),
+                  Expanded(child: _content(context, wide)),
+                  const Divider(),
+                  _pagination(context),
+                ],
+              ),
+            ),
           ),
-        ),
-      ]),
+        ],
+      ),
     );
     if (!sizes.isPhone || !_canCreate || _showBoard) return page;
     // phones: "New" is a floating button above the pagination bar
-    return Stack(children: [
-      Positioned.fill(child: page),
-      PositionedDirectional(
-        end: sizes.pagePadding + 12,
-        bottom: sizes.pagePadding + 60,
-        child: FloatingActionButton(
-          key: const Key('list-create'),
-          tooltip: _createLabel,
-          onPressed: () => _openForm(),
-          child: const Icon(Icons.add),
+    return Stack(
+      children: [
+        Positioned.fill(child: page),
+        PositionedDirectional(
+          end: sizes.pagePadding + 12,
+          bottom: sizes.pagePadding + 60,
+          child: FloatingActionButton(
+            key: const Key('list-create'),
+            tooltip: _createLabel,
+            onPressed: () => _openForm(),
+            child: const Icon(Icons.add),
+          ),
         ),
-      ),
-    ]);
+      ],
+    );
   }
 
   /// The toolbar's secondary actions, most important first: the ones that
@@ -924,8 +1007,12 @@ class _ResourceListPageState extends State<ResourceListPage> {
         _ToolAction(
           id: 'header-${a['name']}',
           label: '${a['label'] ?? humanize('${a['name']}')}',
-          icon: Icon(adminIcon(a['icon'] as String?,
-              fallback: Icons.play_circle_outline)),
+          icon: Icon(
+            adminIcon(
+              a['icon'] as String?,
+              fallback: Icons.play_circle_outline,
+            ),
+          ),
           onPressed: () => _runHeaderAction(a),
         ),
       if (_advancedEnabled)
@@ -935,8 +1022,10 @@ class _ResourceListPageState extends State<ResourceListPage> {
           icon: Badge(
             isLabelVisible: !_advanced.isEmpty,
             label: Text('${_advanced.length}'),
-            child: Icon(Icons.manage_search,
-                color: _advanced.isEmpty ? null : primary),
+            child: Icon(
+              Icons.manage_search,
+              color: _advanced.isEmpty ? null : primary,
+            ),
           ),
           onPressed: _editAdvanced,
         ),
@@ -958,16 +1047,18 @@ class _ResourceListPageState extends State<ResourceListPage> {
           icon: Icon(Icons.segment, color: _group.isEmpty ? null : primary),
           menu: () => [
             CheckedPopupMenuItem(
-                key: const Key('group-none'),
-                value: '',
-                checked: _group.isEmpty,
-                child: Text(tr('No grouping'))),
+              key: const Key('group-none'),
+              value: '',
+              checked: _group.isEmpty,
+              child: Text(tr('No grouping')),
+            ),
             for (final g in _groups)
               CheckedPopupMenuItem(
-                  key: Key('group-$g'),
-                  value: g,
-                  checked: _group == g,
-                  child: Text(_columnLabel(g))),
+                key: Key('group-$g'),
+                value: g,
+                checked: _group == g,
+                child: Text(_columnLabel(g)),
+              ),
           ],
           onSelected: (g) {
             setState(() {
@@ -997,9 +1088,9 @@ class _ResourceListPageState extends State<ResourceListPage> {
         _ToolAction(
           id: 'board',
           label: _showBoard ? 'Table' : 'Board',
-          icon: Icon(_showBoard
-              ? Icons.table_rows_outlined
-              : Icons.view_kanban_outlined),
+          icon: Icon(
+            _showBoard ? Icons.table_rows_outlined : Icons.view_kanban_outlined,
+          ),
           onPressed: () => setState(() => _showBoard = !_showBoard),
         ),
       if (_exportEnabled)
@@ -1028,7 +1119,8 @@ class _ResourceListPageState extends State<ResourceListPage> {
                   ? const SizedBox(
                       width: 20,
                       height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2))
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
                   : const Icon(Icons.download_outlined, size: 20),
             ),
           ),
@@ -1039,10 +1131,12 @@ class _ResourceListPageState extends State<ResourceListPage> {
           label: tr('Import'),
           icon: const Icon(Icons.upload_file_outlined),
           onPressed: () async {
-            final n = await showImportDialog(context,
-                api: api,
-                slug: widget.slug,
-                title: '${_resource['plural_model_name'] ?? widget.slug}');
+            final n = await showImportDialog(
+              context,
+              api: api,
+              slug: widget.slug,
+              title: '${_resource['plural_model_name'] ?? widget.slug}',
+            );
             if (n != null && n > 0) _load();
           },
         ),
@@ -1103,19 +1197,27 @@ class _ResourceListPageState extends State<ResourceListPage> {
               key: Key('list-more-${a.id}'),
               value: a.id,
               enabled: a.enabled,
-              child: Row(children: [
-                IconTheme.merge(
-                    data: const IconThemeData(size: 20), child: a.icon),
-                const SizedBox(width: 12),
-                Expanded(
-                    child: Text(a.label,
-                        maxLines: 1, overflow: TextOverflow.ellipsis)),
-                if (a.menu != null)
-                  const Padding(
-                    padding: EdgeInsetsDirectional.only(start: 8),
-                    child: Icon(Icons.arrow_right, size: 20),
+              child: Row(
+                children: [
+                  IconTheme.merge(
+                    data: const IconThemeData(size: 20),
+                    child: a.icon,
                   ),
-              ]),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      a.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (a.menu != null)
+                    const Padding(
+                      padding: EdgeInsetsDirectional.only(start: 8),
+                      child: Icon(Icons.arrow_right, size: 20),
+                    ),
+                ],
+              ),
             ),
         ],
         onSelected: (id) async {
@@ -1132,10 +1234,14 @@ class _ResourceListPageState extends State<ResourceListPage> {
               .context
               .findRenderObject()! as RenderBox;
           final rect = Rect.fromPoints(
-            button.localToGlobal(Offset(0, button.size.height),
-                ancestor: overlay),
-            button.localToGlobal(button.size.bottomRight(Offset.zero),
-                ancestor: overlay),
+            button.localToGlobal(
+              Offset(0, button.size.height),
+              ancestor: overlay,
+            ),
+            button.localToGlobal(
+              button.size.bottomRight(Offset.zero),
+              ancestor: overlay,
+            ),
           );
           final v = await showMenu<String>(
             context: anchor,
@@ -1193,106 +1299,122 @@ class _ResourceListPageState extends State<ResourceListPage> {
     final filters = [for (final f in _filterDefs) _filterChip(context, f)];
     Widget filterRow() => SingleChildScrollView(
           scrollDirection: Axis.horizontal,
-          child: Row(children: [
-            for (final f in filters)
-              Padding(
+          child: Row(
+            children: [
+              for (final f in filters)
+                Padding(
                   padding: EdgeInsetsDirectional.only(end: sizes.gap - 2),
-                  child: f)
-          ]),
+                  child: f,
+                ),
+            ],
+          ),
         );
 
     final all = _toolActions(context);
 
-    return LayoutBuilder(builder: (context, c) {
-      // which actions show as icons: all of them when they fit, otherwise
-      // the most important ones and a ⋮ menu; phones keep only ⋮
-      final slot = sizes.iconButtonSize + 4;
-      final createText =
-          sizes.isDesktop || c.maxWidth >= 720 ? _createLabel : tr('New');
-      var createWidth = 0.0;
-      if (_canCreate && !sizes.isPhone) {
-        final painter = TextPainter(
+    return LayoutBuilder(
+      builder: (context, c) {
+        // which actions show as icons: all of them when they fit, otherwise
+        // the most important ones and a ⋮ menu; phones keep only ⋮
+        final slot = sizes.iconButtonSize + 4;
+        final createText =
+            sizes.isDesktop || c.maxWidth >= 720 ? _createLabel : tr('New');
+        var createWidth = 0.0;
+        if (_canCreate && !sizes.isPhone) {
+          final painter = TextPainter(
             text: TextSpan(
-                text: createText,
-                style: theme.textTheme.labelLarge
-                    ?.copyWith(fontWeight: FontWeight.w600)),
-            textDirection: Directionality.of(context))
-          ..layout();
-        createWidth = painter.width + 18 + 8 + 32 + sizes.gap;
-      }
-      final filtersInline = sizes.isDesktop && filters.isNotEmpty;
-      final searchWidth = sizes.isPhone
-          ? c.maxWidth * 0.6
-          : (sizes.isDesktop ? 300.0 : (c.maxWidth * 0.42).clamp(200.0, 300.0));
-      final room = c.maxWidth -
-          searchWidth -
-          sizes.gap -
-          createWidth -
-          (filtersInline ? 180 : 0);
-      final fit = sizes.isPhone ? 0 : (room / slot).floor();
-      final List<_ToolAction> inline;
-      final List<_ToolAction> overflow;
-      if (all.length <= fit || (sizes.isPhone && all.length == 1)) {
-        inline = all;
-        overflow = const [];
-      } else {
-        final n = (fit - 1).clamp(0, all.length);
-        // the n most important stay inline, the rest go under ⋮
-        final keep = all.take(n).toSet();
-        inline = [
-          for (final a in all)
-            if (keep.contains(a)) a
-        ];
-        overflow = [
-          for (final a in all)
-            if (!keep.contains(a)) a
-        ];
-      }
-      // the inline icons in a stable visual order
-      inline.sort((x, y) => _actionOrder(x.id).compareTo(_actionOrder(y.id)));
-
-      final actions = <Widget>[
-        for (final a in inline) _inlineAction(a),
-        if (overflow.isNotEmpty) _moreMenu(overflow),
-        if (_canCreate && !sizes.isPhone) ...[
-          SizedBox(width: sizes.gap),
-          SizedBox(
-            height: sizes.searchHeight,
-            child: FilledButton.icon(
-              key: const Key('list-create'),
-              onPressed: () => _openForm(),
-              icon: const Icon(Icons.add, size: 18),
-              label: Text(createText),
+              text: createText,
+              style: theme.textTheme.labelLarge?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
             ),
-          ),
-        ],
-      ];
+            textDirection: Directionality.of(context),
+          )..layout();
+          createWidth = painter.width + 18 + 8 + 32 + sizes.gap;
+        }
+        final filtersInline = sizes.isDesktop && filters.isNotEmpty;
+        final searchWidth = sizes.isPhone
+            ? c.maxWidth * 0.6
+            : (sizes.isDesktop
+                ? 300.0
+                : (c.maxWidth * 0.42).clamp(200.0, 300.0));
+        final room = c.maxWidth -
+            searchWidth -
+            sizes.gap -
+            createWidth -
+            (filtersInline ? 180 : 0);
+        final fit = sizes.isPhone ? 0 : (room / slot).floor();
+        final List<_ToolAction> inline;
+        final List<_ToolAction> overflow;
+        if (all.length <= fit || (sizes.isPhone && all.length == 1)) {
+          inline = all;
+          overflow = const [];
+        } else {
+          final n = (fit - 1).clamp(0, all.length);
+          // the n most important stay inline, the rest go under ⋮
+          final keep = all.take(n).toSet();
+          inline = [
+            for (final a in all)
+              if (keep.contains(a)) a,
+          ];
+          overflow = [
+            for (final a in all)
+              if (!keep.contains(a)) a,
+          ];
+        }
+        // the inline icons in a stable visual order
+        inline.sort((x, y) => _actionOrder(x.id).compareTo(_actionOrder(y.id)));
 
-      if (filtersInline) {
-        return Row(children: [
-          SizedBox(width: searchWidth, child: searchField),
-          SizedBox(width: sizes.gap),
-          Expanded(child: filterRow()),
-          ...actions,
-        ]);
-      }
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          if (sizes.isPhone)
-            Expanded(child: searchField)
-          else ...[
-            SizedBox(width: searchWidth, child: searchField),
-            const Spacer(),
+        final actions = <Widget>[
+          for (final a in inline) _inlineAction(a),
+          if (overflow.isNotEmpty) _moreMenu(overflow),
+          if (_canCreate && !sizes.isPhone) ...[
+            SizedBox(width: sizes.gap),
+            SizedBox(
+              height: sizes.searchHeight,
+              child: FilledButton.icon(
+                key: const Key('list-create'),
+                onPressed: () => _openForm(),
+                icon: const Icon(Icons.add, size: 18),
+                label: Text(createText),
+              ),
+            ),
           ],
-          if (sizes.isPhone) const SizedBox(width: 4),
-          ...actions,
-        ]),
-        if (filters.isNotEmpty) ...[
-          SizedBox(height: sizes.gap),
-          filterRow(),
-        ],
-      ]);
-    });
+        ];
+
+        if (filtersInline) {
+          return Row(
+            children: [
+              SizedBox(width: searchWidth, child: searchField),
+              SizedBox(width: sizes.gap),
+              Expanded(child: filterRow()),
+              ...actions,
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                if (sizes.isPhone)
+                  Expanded(child: searchField)
+                else ...[
+                  SizedBox(width: searchWidth, child: searchField),
+                  const Spacer(),
+                ],
+                if (sizes.isPhone) const SizedBox(width: 4),
+                ...actions,
+              ],
+            ),
+            if (filters.isNotEmpty) ...[
+              SizedBox(height: sizes.gap),
+              filterRow(),
+            ],
+          ],
+        );
+      },
+    );
   }
 
   static const _visualOrder = [
@@ -1345,23 +1467,31 @@ class _ResourceListPageState extends State<ResourceListPage> {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-              color: selected.isEmpty
-                  ? theme.dividerColor
-                  : theme.colorScheme.primary),
+            color: selected.isEmpty
+                ? theme.dividerColor
+                : theme.colorScheme.primary,
+          ),
           color: selected.isEmpty
               ? null
               : theme.colorScheme.primary.withValues(alpha: 0.08),
         ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.filter_list,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.filter_list,
               size: 16,
               color: selected.isEmpty
                   ? theme.colorScheme.onSurfaceVariant
-                  : theme.colorScheme.primary),
-          const SizedBox(width: 6),
-          Text(selected.isEmpty ? label : '$label: ${selected.first.label}',
-              style: const TextStyle(fontSize: 13)),
-        ]),
+                  : theme.colorScheme.primary,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              selected.isEmpty ? label : '$label: ${selected.first.label}',
+              style: const TextStyle(fontSize: 13),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1393,15 +1523,18 @@ class _ResourceListPageState extends State<ResourceListPage> {
 
   Future<void> _reorder() async {
     final columns = _columns;
-    final ids = await showReorderDialog(context, rows: [
-      for (final r in _rows)
-        (
-          id: recordId(r),
-          title: columns.isEmpty
-              ? recordId(r)
-              : displayValue(valueAt(r, '${columns.first['name']}')),
-        )
-    ]);
+    final ids = await showReorderDialog(
+      context,
+      rows: [
+        for (final r in _rows)
+          (
+            id: recordId(r),
+            title: columns.isEmpty
+                ? recordId(r)
+                : displayValue(valueAt(r, '${columns.first['name']}')),
+          ),
+      ],
+    );
     if (ids == null) return;
     try {
       await api.reorder(widget.slug, ids, offset: (_page - 1) * _perPage);
@@ -1418,19 +1551,24 @@ class _ResourceListPageState extends State<ResourceListPage> {
   }
 
   Future<void> _bulkEdit() async {
-    final res = await showBulkEditDialog(context,
-        api: api,
-        slug: widget.slug,
-        ids: _selected.toList(),
-        fields: _bulkEditFields);
+    final res = await showBulkEditDialog(
+      context,
+      api: api,
+      slug: widget.slug,
+      ids: _selected.toList(),
+      fields: _bulkEditFields,
+    );
     if (res == null) return;
     final failed = (res['failed'] as num?)?.toInt() ?? 0;
     _toast(
-        failed == 0
-            ? tr('{n} records changed.', {'n': res['updated']})
-            : tr('{n} changed, {failed} not changed.',
-                {'n': res['updated'], 'failed': failed}),
-        error: failed > 0);
+      failed == 0
+          ? tr('{n} records changed.', {'n': res['updated']})
+          : tr('{n} changed, {failed} not changed.', {
+              'n': res['updated'],
+              'failed': failed,
+            }),
+      error: failed > 0,
+    );
     setState(_selected.clear);
     _load();
   }
@@ -1444,30 +1582,40 @@ class _ResourceListPageState extends State<ResourceListPage> {
         color: theme.colorScheme.primary.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(10),
       ),
-      child: Row(children: [
-        Text(tr('{n} selected', {'n': _selected.length}),
-            style: const TextStyle(fontWeight: FontWeight.w600)),
-        const Spacer(),
-        TextButton(
+      child: Row(
+        children: [
+          Text(
+            tr('{n} selected', {'n': _selected.length}),
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+          const Spacer(),
+          TextButton(
             onPressed: () => setState(_selected.clear),
-            child: Text(tr('Clear'))),
-        if (_bulkEditFields.isNotEmpty)
-          TextButton.icon(
-            key: const Key('bulk-edit'),
-            onPressed: _bulkEdit,
-            icon: const Icon(Icons.edit_note, size: 18),
-            label: Text(tr('Change')),
+            child: Text(tr('Clear')),
           ),
-        if (_canDeleteAny && _bulkActions.contains('delete_bulk'))
-          TextButton.icon(
-            key: const Key('bulk-delete'),
-            onPressed: _deleteSelected,
-            icon: Icon(Icons.delete_outline,
-                size: 18, color: theme.colorScheme.error),
-            label: Text(tr('Delete'),
-                style: TextStyle(color: theme.colorScheme.error)),
-          ),
-      ]),
+          if (_bulkEditFields.isNotEmpty)
+            TextButton.icon(
+              key: const Key('bulk-edit'),
+              onPressed: _bulkEdit,
+              icon: const Icon(Icons.edit_note, size: 18),
+              label: Text(tr('Change')),
+            ),
+          if (_canDeleteAny && _bulkActions.contains('delete_bulk'))
+            TextButton.icon(
+              key: const Key('bulk-delete'),
+              onPressed: _deleteSelected,
+              icon: Icon(
+                Icons.delete_outline,
+                size: 18,
+                color: theme.colorScheme.error,
+              ),
+              label: Text(
+                tr('Delete'),
+                style: TextStyle(color: theme.colorScheme.error),
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -1483,29 +1631,156 @@ class _ResourceListPageState extends State<ResourceListPage> {
     }
     if (_error != null) {
       return Center(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
-          const SizedBox(height: 12),
-          OutlinedButton(onPressed: _load, child: Text(tr('Try again'))),
-        ]),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+            const SizedBox(height: 12),
+            OutlinedButton(onPressed: _load, child: Text(tr('Try again'))),
+          ],
+        ),
       );
     }
     if (_rows.isEmpty && !_loading) {
       final filtered = _search.text.isNotEmpty || _filters.isNotEmpty;
       return Center(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.inbox_outlined,
-              size: 44, color: theme.colorScheme.onSurfaceVariant),
-          const SizedBox(height: 10),
-          Text(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.inbox_outlined,
+              size: 44,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(height: 10),
+            Text(
               filtered
                   ? tr('No records match your search.')
                   : tr('No records yet.'),
-              style: TextStyle(color: theme.colorScheme.onSurfaceVariant)),
-        ]),
+              style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+            ),
+          ],
+        ),
       );
     }
+    final grid = (_resource['content_grid'] as num?)?.toDouble() ?? 0;
+    if (grid > 0) return _grid(context, grid);
     return wide ? _table(context) : _cards(context);
+  }
+
+  /// The records as a grid of cards (Resource.ContentGrid): picture on
+  /// top, title, up to two more columns, and the row actions.
+  Widget _grid(BuildContext context, double minCardWidth) {
+    final theme = Theme.of(context);
+    final imageColumn = _columns.cast<Map<String, dynamic>?>().firstWhere(
+          (c) => c!['type'] == 'image',
+          orElse: () => null,
+        );
+    final columns = [
+      for (final c in _columns)
+        if (imageColumn == null || c['name'] != imageColumn['name']) c,
+    ];
+    final rows = [
+      for (final e in _tableRows(_columns))
+        if (e.row != null) e.row!,
+    ];
+    return LayoutBuilder(
+      builder: (context, box) {
+        const gap = 12.0;
+        final usable = box.maxWidth - gap * 2;
+        // phones: two narrow cards side by side rather than one huge card
+        final min =
+            usable < minCardWidth * 2 ? (usable - gap) / 2 : minCardWidth;
+        final cols = (usable / min).floor().clamp(1, 6);
+        final cardWidth = (usable - gap * (cols - 1)) / cols;
+        final pictureHeight = imageColumn == null ? 0.0 : cardWidth * 3 / 4;
+        final extra = columns.length > 1 ? (columns.length > 2 ? 2 : 1) : 0;
+        final extent = pictureHeight + 74 + extra * 20 + 44;
+        return GridView.builder(
+          key: const Key('resource-grid'),
+          padding: EdgeInsets.fromLTRB(gap, gap, gap, _canCreate ? 84 : gap),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: cols,
+            crossAxisSpacing: gap,
+            mainAxisSpacing: gap,
+            mainAxisExtent: extent,
+          ),
+          itemCount: rows.length,
+          itemBuilder: (context, i) {
+            final row = rows[i];
+            final title = columns.isEmpty
+                ? recordId(row)
+                : displayValue(valueAt(row, '${columns.first['name']}'));
+            final open = _actions.contains('edit') &&
+                    _hasForm &&
+                    _rowAllows(row, 'update')
+                ? () => _openForm(id: recordId(row))
+                : (_actions.contains('view') && _hasForm
+                    ? () => _openForm(id: recordId(row), readOnly: true)
+                    : null);
+            return Card(
+              key: Key('grid-card-${recordId(row)}'),
+              margin: EdgeInsets.zero,
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: open,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (imageColumn != null)
+                      cardPicture(
+                        context,
+                        imageColumn,
+                        row,
+                        width: cardWidth,
+                        height: pictureHeight,
+                        radius: 0,
+                      ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+                      child: Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 15,
+                        ),
+                      ),
+                    ),
+                    for (final c in columns.skip(1).take(2))
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+                        child: DefaultTextStyle.merge(
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: _cell(context, c, row),
+                          ),
+                        ),
+                      ),
+                    const Spacer(),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: 4, bottom: 2),
+                        child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: _rowActions(context, row)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   Widget _refinedChip(BuildContext context, Map<String, dynamic> filter) {
@@ -1517,18 +1792,20 @@ class _ResourceListPageState extends State<ResourceListPage> {
         (_filters[column] ?? '').split(',').where((v) => v.isNotEmpty).toSet();
     final labels = [
       for (final o in options)
-        if (current.contains('${o['value']}')) '${o['label'] ?? o['value']}'
+        if (current.contains('${o['value']}')) '${o['label'] ?? o['value']}',
     ];
     final active = current.isNotEmpty;
     return InkWell(
       key: Key('filter-$column'),
       borderRadius: BorderRadius.circular(10),
       onTap: () async {
-        final chosen = await showRefinedFilterDialog(context,
-            label: label,
-            options: options,
-            selected: current,
-            multiple: filter['multiple'] != false);
+        final chosen = await showRefinedFilterDialog(
+          context,
+          label: label,
+          options: options,
+          selected: current,
+          multiple: filter['multiple'] != false,
+        );
         if (chosen == null || !mounted) return;
         setState(() {
           if (chosen.isEmpty) {
@@ -1545,25 +1822,32 @@ class _ResourceListPageState extends State<ResourceListPage> {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-              color: active ? theme.colorScheme.primary : theme.dividerColor),
+            color: active ? theme.colorScheme.primary : theme.dividerColor,
+          ),
           color:
               active ? theme.colorScheme.primary.withValues(alpha: 0.08) : null,
         ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.checklist,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.checklist,
               size: 16,
               color: active
                   ? theme.colorScheme.primary
-                  : theme.colorScheme.onSurfaceVariant),
-          const SizedBox(width: 6),
-          Text(
+                  : theme.colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 6),
+            Text(
               !active
                   ? label
                   : labels.length <= 2
                       ? '$label: ${labels.join(', ')}'
                       : '$label: ${labels.length} selected',
-              style: const TextStyle(fontSize: 13)),
-        ]),
+              style: const TextStyle(fontSize: 13),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1579,8 +1863,12 @@ class _ResourceListPageState extends State<ResourceListPage> {
       key: Key('filter-$column'),
       borderRadius: BorderRadius.circular(10),
       onTap: () async {
-        final next = await showRangeFilterDialog(context,
-            label: label, dates: dates, value: value);
+        final next = await showRangeFilterDialog(
+          context,
+          label: label,
+          dates: dates,
+          value: value,
+        );
         if (next == null || !mounted) return;
         setState(() {
           if (next.isEmpty) {
@@ -1597,20 +1885,28 @@ class _ResourceListPageState extends State<ResourceListPage> {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-              color: active ? theme.colorScheme.primary : theme.dividerColor),
+            color: active ? theme.colorScheme.primary : theme.dividerColor,
+          ),
           color:
               active ? theme.colorScheme.primary.withValues(alpha: 0.08) : null,
         ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(dates ? Icons.date_range : Icons.straighten,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              dates ? Icons.date_range : Icons.straighten,
               size: 16,
               color: active
                   ? theme.colorScheme.primary
-                  : theme.colorScheme.onSurfaceVariant),
-          const SizedBox(width: 6),
-          Text(rangeSummary(label, value),
-              style: const TextStyle(fontSize: 13)),
-        ]),
+                  : theme.colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              rangeSummary(label, value),
+              style: const TextStyle(fontSize: 13),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1620,8 +1916,11 @@ class _ResourceListPageState extends State<ResourceListPage> {
   Widget _table(BuildContext context) {
     final columns = _columns;
     final sortIndex = columns.indexWhere((c) => c['name'] == _sort);
-    final hasRowActions =
-        _actions.intersection({'view', 'edit', 'delete'}).isNotEmpty;
+    final hasRowActions = _actions.intersection({
+      'view',
+      'edit',
+      'delete',
+    }).isNotEmpty;
 
     // Horizontal outside, vertical inside: the sideways scrollbar sits at
     // the bottom of the visible area (not after the last row), and mouse
@@ -1657,9 +1956,10 @@ class _ResourceListPageState extends State<ResourceListPage> {
                             name: '${c['name']}',
                             width: _widths['${c['name']}'],
                             label: Text(
-                                '${c['label'] ?? humanize('${c['name']}')}'
-                                    .toUpperCase(),
-                                overflow: TextOverflow.ellipsis),
+                              '${c['label'] ?? humanize('${c['name']}')}'
+                                  .toUpperCase(),
+                              overflow: TextOverflow.ellipsis,
+                            ),
                             onResize: (w) =>
                                 setState(() => _widths['${c['name']}'] = w),
                             onResizeEnd: _saveWidths,
@@ -1693,14 +1993,20 @@ class _ResourceListPageState extends State<ResourceListPage> {
                               key: ValueKey(recordId(row)),
                               selected: _selected.contains(recordId(row)),
                               onSelectChanged: _selectable
-                                  ? (v) => setState(() => v == true
-                                      ? _selected.add(recordId(row))
-                                      : _selected.remove(recordId(row)))
+                                  ? (v) => setState(
+                                        () => v == true
+                                            ? _selected.add(recordId(row))
+                                            : _selected.remove(recordId(row)),
+                                      )
                                   : null,
                               cells: [
                                 for (final c in columns)
-                                  DataCell(sizedCell(_widths['${c['name']}'],
-                                      _cell(context, c, row))),
+                                  DataCell(
+                                    sizedCell(
+                                      _widths['${c['name']}'],
+                                      _cell(context, c, row),
+                                    ),
+                                  ),
                                 if (hasRowActions)
                                   DataCell(_rowActions(context, row)),
                               ],
@@ -1738,25 +2044,31 @@ class _ResourceListPageState extends State<ResourceListPage> {
         while (i < _rows.length && key(_rows[i]) == k) {
           members.add(_rows[i++]);
         }
-        out.add(_TableRow(
+        out.add(
+          _TableRow(
             label:
                 '${_columnLabel(_group)}: ${k.isEmpty ? '(none)' : k} (${members.length})',
-            kind: 'group'));
+            kind: 'group',
+          ),
+        );
         out.addAll(members.map((r) => _TableRow(row: r)));
         if (summarized.isNotEmpty && !_totalsOnly) {
-          out.add(_TableRow(
-              label: 'Subtotal', kind: 'subtotal', sums: sums(members)));
+          out.add(
+            _TableRow(label: 'Subtotal', kind: 'subtotal', sums: sums(members)),
+          );
         }
       }
     }
     if (summarized.isNotEmpty && _rows.isNotEmpty) {
       if (!_totalsOnly) {
-        out.add(_TableRow(
-            label: tr('This page'), kind: 'summary', sums: sums(_rows)));
+        out.add(
+          _TableRow(label: tr('This page'), kind: 'summary', sums: sums(_rows)),
+        );
       }
       if (_totals.isNotEmpty) {
-        out.add(_TableRow(
-            label: tr('All results'), kind: 'summary', sums: _totals));
+        out.add(
+          _TableRow(label: tr('All results'), kind: 'summary', sums: _totals),
+        );
       }
     }
     for (var i = 0; i < out.length; i++) {
@@ -1765,36 +2077,52 @@ class _ResourceListPageState extends State<ResourceListPage> {
     return out;
   }
 
-  DataRow _extraRow(BuildContext context, _TableRow entry,
-      List<Map<String, dynamic>> columns, bool hasRowActions) {
+  DataRow _extraRow(
+    BuildContext context,
+    _TableRow entry,
+    List<Map<String, dynamic>> columns,
+    bool hasRowActions,
+  ) {
     final theme = Theme.of(context);
     final group = entry.kind == 'group';
     final summarized = _summarized;
     return DataRow(
       key: ValueKey('${entry.kind}-${entry.pos}'),
-      color: WidgetStatePropertyAll(group
-          ? theme.colorScheme.surfaceContainerHighest
-          : theme.colorScheme.surfaceContainerLow),
+      color: WidgetStatePropertyAll(
+        group
+            ? theme.colorScheme.surfaceContainerHighest
+            : theme.colorScheme.surfaceContainerLow,
+      ),
       cells: [
         for (var i = 0; i < columns.length; i++)
-          DataCell(sizedCell(
-            _widths['${columns[i]['name']}'],
-            group
-                ? (i == 0
-                    ? Text(entry.label,
-                        key: Key('group-row-${entry.label}'),
-                        style: const TextStyle(fontWeight: FontWeight.w700))
-                    : const SizedBox.shrink())
-                : summarized.containsKey('${columns[i]['name']}')
-                    ? summaryCell(context, entry.sums?['${columns[i]['name']}'],
-                        summarized['${columns[i]['name']}']!)
-                    : (i == 0
-                        ? Text(entry.label,
-                            style: TextStyle(
+          DataCell(
+            sizedCell(
+              _widths['${columns[i]['name']}'],
+              group
+                  ? (i == 0
+                      ? Text(
+                          entry.label,
+                          key: Key('group-row-${entry.label}'),
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        )
+                      : const SizedBox.shrink())
+                  : summarized.containsKey('${columns[i]['name']}')
+                      ? summaryCell(
+                          context,
+                          entry.sums?['${columns[i]['name']}'],
+                          summarized['${columns[i]['name']}']!,
+                        )
+                      : (i == 0
+                          ? Text(
+                              entry.label,
+                              style: TextStyle(
                                 fontWeight: FontWeight.w600,
-                                color: theme.colorScheme.onSurfaceVariant))
-                        : const SizedBox.shrink()),
-          )),
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            )
+                          : const SizedBox.shrink()),
+            ),
+          ),
         if (hasRowActions) const DataCell(SizedBox.shrink()),
       ],
     );
@@ -1804,12 +2132,13 @@ class _ResourceListPageState extends State<ResourceListPage> {
     final theme = Theme.of(context);
     // the first image column becomes the card's picture; the others are
     // listed like any column
-    final imageColumn = _columns
-        .cast<Map<String, dynamic>?>()
-        .firstWhere((c) => c!['type'] == 'image', orElse: () => null);
+    final imageColumn = _columns.cast<Map<String, dynamic>?>().firstWhere(
+          (c) => c!['type'] == 'image',
+          orElse: () => null,
+        );
     final columns = [
       for (final c in _columns)
-        if (imageColumn == null || c['name'] != imageColumn['name']) c
+        if (imageColumn == null || c['name'] != imageColumn['name']) c,
     ];
     final entries = _tableRows(_columns);
     return ListView.separated(
@@ -1836,37 +2165,57 @@ class _ResourceListPageState extends State<ResourceListPage> {
                       : null),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              if (imageColumn != null)
-                Padding(
-                  padding: const EdgeInsets.only(right: 12, top: 2),
-                  child: cardPicture(context, imageColumn, row),
-                ),
-              Expanded(
-                child: Column(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (imageColumn != null)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 12, top: 2),
+                    child: cardPicture(context, imageColumn, row),
+                  ),
+                Expanded(
+                  child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(children: [
-                        Expanded(
-                            child: Text(title,
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 15))),
-                        _rowActions(context, row),
-                      ]),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              title,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 15,
+                              ),
+                            ),
+                          ),
+                          _rowActions(context, row),
+                        ],
+                      ),
                       const SizedBox(height: 4),
-                      Wrap(spacing: 16, runSpacing: 6, children: [
-                        for (final c in columns.skip(1))
-                          Row(mainAxisSize: MainAxisSize.min, children: [
-                            Text('${c['label'] ?? humanize('${c['name']}')}: ',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant)),
-                            _cell(context, c, row),
-                          ]),
-                      ]),
-                    ]),
-              ),
-            ]),
+                      Wrap(
+                        spacing: 16,
+                        runSpacing: 6,
+                        children: [
+                          for (final c in columns.skip(1))
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  '${c['label'] ?? humanize('${c['name']}')}: ',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                                _cell(context, c, row),
+                              ],
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -1881,9 +2230,11 @@ class _ResourceListPageState extends State<ResourceListPage> {
         key: Key('group-card-${entry.label}'),
         color: theme.colorScheme.surfaceContainerHighest,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        child: Text(entry.label,
-            key: Key('group-row-${entry.label}'),
-            style: const TextStyle(fontWeight: FontWeight.w700)),
+        child: Text(
+          entry.label,
+          key: Key('group-row-${entry.label}'),
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
       );
     }
     final summarized = _summarized;
@@ -1891,100 +2242,133 @@ class _ResourceListPageState extends State<ResourceListPage> {
       key: Key('${entry.kind}-card-${entry.pos}'),
       color: theme.colorScheme.surfaceContainerLow,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(entry.label,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            entry.label,
             style: TextStyle(
-                fontWeight: FontWeight.w600,
-                color: theme.colorScheme.onSurfaceVariant)),
-        const SizedBox(height: 4),
-        Wrap(spacing: 20, runSpacing: 6, children: [
-          for (final e in summarized.entries)
-            if (entry.sums?[e.key] != null)
-              Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(_columnLabel(e.key),
+              fontWeight: FontWeight.w600,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 20,
+            runSpacing: 6,
+            children: [
+              for (final e in summarized.entries)
+                if (entry.sums?[e.key] != null)
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _columnLabel(e.key),
                         style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant)),
-                    summaryCell(context, entry.sums![e.key], e.value),
-                  ]),
-        ]),
-      ]),
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      summaryCell(context, entry.sums![e.key], e.value),
+                    ],
+                  ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
   Widget _rowActions(BuildContext context, Map<String, dynamic> row) {
     final theme = Theme.of(context);
     final id = recordId(row);
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      if (_actions.contains('view') && _hasForm)
-        IconButton(
-          key: Key('row-view-$id'),
-          tooltip: tr('View'),
-          visualDensity: VisualDensity.compact,
-          icon: const Icon(Icons.visibility_outlined, size: 19),
-          onPressed: () => _openForm(id: id, readOnly: true),
-        ),
-      for (final action in _rowCustomActions(row))
-        IconButton(
-          key: Key('row-action-${action['name']}-$id'),
-          tooltip: '${action['label'] ?? action['name']}',
-          visualDensity: VisualDensity.compact,
-          icon: Icon(
-              adminIcon(action['icon'] as String?,
-                  fallback: Icons.play_circle_outline),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (_actions.contains('view') && _hasForm)
+          IconButton(
+            key: Key('row-view-$id'),
+            tooltip: tr('View'),
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.visibility_outlined, size: 19),
+            onPressed: () => _openForm(id: id, readOnly: true),
+          ),
+        for (final action in _rowCustomActions(row))
+          IconButton(
+            key: Key('row-action-${action['name']}-$id'),
+            tooltip: '${action['label'] ?? action['name']}',
+            visualDensity: VisualDensity.compact,
+            icon: Icon(
+              adminIcon(
+                action['icon'] as String?,
+                fallback: Icons.play_circle_outline,
+              ),
               size: 19,
               color: AdminPalette.of(context)
-                  .color('${action['color'] ?? 'primary'}', 500)),
-          onPressed: () => _runAction(row, action),
-        ),
-      if (_actions.contains('edit') && _hasForm && _rowAllows(row, 'update'))
-        IconButton(
-          key: Key('row-edit-$id'),
-          tooltip: tr('Edit'),
-          visualDensity: VisualDensity.compact,
-          icon: const Icon(Icons.edit_outlined, size: 19),
-          onPressed: () => _openForm(id: id),
-        ),
-      if (_rowMeta[id]?['restore'] == true)
-        IconButton(
-          key: Key('row-restore-$id'),
-          tooltip: tr('Restore'),
-          visualDensity: VisualDensity.compact,
-          icon: const Icon(Icons.restore_from_trash_outlined, size: 19),
-          onPressed: () => _restore(row),
-        ),
-      if (_rowMeta[id]?['force_delete'] == true)
-        IconButton(
-          key: Key('row-force-delete-$id'),
-          tooltip: tr('Delete for good'),
-          visualDensity: VisualDensity.compact,
-          icon: Icon(Icons.delete_forever_outlined,
-              size: 19, color: theme.colorScheme.error),
-          onPressed: () => _forceDelete(row),
-        ),
-      if (_actions.contains('delete') &&
-          _canDeleteAny &&
-          _rowAllows(row, 'delete'))
-        IconButton(
-          key: Key('row-delete-$id'),
-          tooltip: tr('Delete'),
-          visualDensity: VisualDensity.compact,
-          icon: Icon(Icons.delete_outline,
-              size: 19, color: theme.colorScheme.error),
-          onPressed: () => _delete(row),
-        ),
-    ]);
+                  .color('${action['color'] ?? 'primary'}', 500),
+            ),
+            onPressed: () => _runAction(row, action),
+          ),
+        if (_actions.contains('edit') && _hasForm && _rowAllows(row, 'update'))
+          IconButton(
+            key: Key('row-edit-$id'),
+            tooltip: tr('Edit'),
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.edit_outlined, size: 19),
+            onPressed: () => _openForm(id: id),
+          ),
+        if (_rowMeta[id]?['restore'] == true)
+          IconButton(
+            key: Key('row-restore-$id'),
+            tooltip: tr('Restore'),
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.restore_from_trash_outlined, size: 19),
+            onPressed: () => _restore(row),
+          ),
+        if (_rowMeta[id]?['force_delete'] == true)
+          IconButton(
+            key: Key('row-force-delete-$id'),
+            tooltip: tr('Delete for good'),
+            visualDensity: VisualDensity.compact,
+            icon: Icon(
+              Icons.delete_forever_outlined,
+              size: 19,
+              color: theme.colorScheme.error,
+            ),
+            onPressed: () => _forceDelete(row),
+          ),
+        if (_actions.contains('delete') &&
+            _canDeleteAny &&
+            _rowAllows(row, 'delete'))
+          IconButton(
+            key: Key('row-delete-$id'),
+            tooltip: tr('Delete'),
+            visualDensity: VisualDensity.compact,
+            icon: Icon(
+              Icons.delete_outline,
+              size: 19,
+              color: theme.colorScheme.error,
+            ),
+            onPressed: () => _delete(row),
+          ),
+      ],
+    );
   }
 
-  Widget _cell(BuildContext context, Map<String, dynamic> column,
-      Map<String, dynamic> row) {
-    return adminCell(context, column, row,
-        onToggle: (name, v) => _toggleCell(row, name, v),
-        onNotice: _toast,
-        currency: '${admin.schema['currency'] ?? ''}',
-        admin: admin);
+  Widget _cell(
+    BuildContext context,
+    Map<String, dynamic> column,
+    Map<String, dynamic> row,
+  ) {
+    return adminCell(
+      context,
+      column,
+      row,
+      onToggle: (name, v) => _toggleCell(row, name, v),
+      onNotice: _toast,
+      currency: '${admin.schema['currency'] ?? ''}',
+      admin: admin,
+    );
   }
 
   Widget _pagination(BuildContext context) {
@@ -2003,59 +2387,69 @@ class _ResourceListPageState extends State<ResourceListPage> {
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-      child: Row(children: [
-        Expanded(
-          child: Text(
-              tr('{from}–{to} of {total}',
-                  {'from': from, 'to': to, 'total': _total}),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              tr('{from}–{to} of {total}', {
+                'from': from,
+                'to': to,
+                'total': _total,
+              }),
               key: const Key('list-count'),
-              style: theme.textTheme.bodySmall
-                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-        ),
-        DropdownButton<int>(
-          value: _perPage,
-          underline: const SizedBox.shrink(),
-          isDense: true,
-          style: theme.textTheme.bodySmall
-              ?.copyWith(color: theme.colorScheme.onSurface),
-          items: [
-            for (final o in options)
-              DropdownMenuItem(
-                  value: o, child: Text(tr('{n} / page', {'n': o})))
-          ],
-          onChanged: (v) {
-            if (v == null) return;
-            setState(() {
-              _perPage = v;
-              _page = 1;
-            });
-            _load();
-          },
-        ),
-        IconButton(
-          key: const Key('list-prev'),
-          tooltip: tr('Previous page'),
-          icon: const Icon(Icons.chevron_left),
-          onPressed: _page > 1
-              ? () {
-                  setState(() => _page--);
-                  _load();
-                }
-              : null,
-        ),
-        Text('$_page / $pages', style: theme.textTheme.bodySmall),
-        IconButton(
-          key: const Key('list-next'),
-          tooltip: tr('Next page'),
-          icon: const Icon(Icons.chevron_right),
-          onPressed: _page < pages
-              ? () {
-                  setState(() => _page++);
-                  _load();
-                }
-              : null,
-        ),
-      ]),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          DropdownButton<int>(
+            value: _perPage,
+            underline: const SizedBox.shrink(),
+            isDense: true,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurface,
+            ),
+            items: [
+              for (final o in options)
+                DropdownMenuItem(
+                  value: o,
+                  child: Text(tr('{n} / page', {'n': o})),
+                ),
+            ],
+            onChanged: (v) {
+              if (v == null) return;
+              setState(() {
+                _perPage = v;
+                _page = 1;
+              });
+              _load();
+            },
+          ),
+          IconButton(
+            key: const Key('list-prev'),
+            tooltip: tr('Previous page'),
+            icon: const Icon(Icons.chevron_left),
+            onPressed: _page > 1
+                ? () {
+                    setState(() => _page--);
+                    _load();
+                  }
+                : null,
+          ),
+          Text('$_page / $pages', style: theme.textTheme.bodySmall),
+          IconButton(
+            key: const Key('list-next'),
+            tooltip: tr('Next page'),
+            icon: const Icon(Icons.chevron_right),
+            onPressed: _page < pages
+                ? () {
+                    setState(() => _page++);
+                    _load();
+                  }
+                : null,
+          ),
+        ],
+      ),
     );
   }
 }
@@ -2095,32 +2489,37 @@ class _SaveViewDialogState extends State<_SaveViewDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
         title: Text(tr('Save view')),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(
-            key: const Key('view-name'),
-            controller: _name,
-            autofocus: true,
-            maxLength: 80,
-            decoration: InputDecoration(labelText: tr('Name')),
-            onSubmitted: (_) => _ok(),
-          ),
-          if (widget.canShare)
-            SwitchListTile(
-              key: const Key('view-shared'),
-              contentPadding: EdgeInsets.zero,
-              title: Text(tr('Share with everyone')),
-              value: _shared,
-              onChanged: (v) => setState(() => _shared = v),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              key: const Key('view-name'),
+              controller: _name,
+              autofocus: true,
+              maxLength: 80,
+              decoration: InputDecoration(labelText: tr('Name')),
+              onSubmitted: (_) => _ok(),
             ),
-        ]),
+            if (widget.canShare)
+              SwitchListTile(
+                key: const Key('view-shared'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(tr('Share with everyone')),
+                value: _shared,
+                onChanged: (v) => setState(() => _shared = v),
+              ),
+          ],
+        ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(tr('Cancel'))),
+            onPressed: () => Navigator.pop(context),
+            child: Text(tr('Cancel')),
+          ),
           FilledButton(
-              key: const Key('view-save-ok'),
-              onPressed: _ok,
-              child: Text(tr('Save'))),
+            key: const Key('view-save-ok'),
+            onPressed: _ok,
+            child: Text(tr('Save')),
+          ),
         ],
       );
 }

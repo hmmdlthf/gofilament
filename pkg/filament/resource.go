@@ -169,6 +169,7 @@ type BaseResource[T any] struct {
 
 	// Pagination & Infinite Scroll
 	listMode                 ListMode
+	contentGrid              int
 	perPage                  int
 	perPageOptions           []int
 	mobilePaginationPosition PaginationPosition
@@ -276,6 +277,23 @@ func (r *BaseResource[T]) PerPageOptions(opts ...int) *BaseResource[T] {
 	}
 	return r
 }
+
+// ContentGrid shows the list as a grid of cards instead of table rows, on
+// every screen size: the first image column is the card's picture (top,
+// 4:3), the first other column its title, the rest small lines, and the row
+// actions under it. minCardWidth is the narrowest card in logical pixels
+// (0: 260); phones get one or two columns. Use it for visual records such
+// as themes, media or products.
+func (r *BaseResource[T]) ContentGrid(minCardWidth ...int) *BaseResource[T] {
+	r.contentGrid = 260
+	if len(minCardWidth) > 0 && minCardWidth[0] > 0 {
+		r.contentGrid = minCardWidth[0]
+	}
+	return r
+}
+
+// GetContentGrid returns the grid's narrowest card width, 0 for a table.
+func (r *BaseResource[T]) GetContentGrid() int { return r.contentGrid }
 
 // GetListMode returns the configured ListMode.
 func (r *BaseResource[T]) GetListMode() ListMode {

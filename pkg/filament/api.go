@@ -335,6 +335,8 @@ func (p *Panel) RegisterAPIRoutes(r *router.Router) {
 			PerPage                  int                `json:"per_page"`
 			PerPageOptions           []int              `json:"per_page_options,omitempty"`
 			MobilePaginationPosition string             `json:"mobile_pagination_position"`
+			// ContentGrid > 0 lists the records as cards at least this wide.
+			ContentGrid int `json:"content_grid,omitempty"`
 		}
 
 		var resourceDTOs []resourceDTO
@@ -442,6 +444,7 @@ func (p *Panel) RegisterAPIRoutes(r *router.Router) {
 					PerPage:                  perPage,
 					PerPageOptions:           perPageOpts,
 					MobilePaginationPosition: string(mobPos),
+					ContentGrid:              contentGridOf(res),
 				})
 			}
 		}
@@ -2178,4 +2181,11 @@ func isDryRun(c *gcontext.Context, field string) bool {
 type versionChecker interface {
 	checkCellVersion(ctx *Context, id string, data map[string]any) error
 	currentVersion(ctx *Context, id string) string
+}
+
+func contentGridOf(res any) int {
+	if g, ok := res.(interface{ GetContentGrid() int }); ok {
+		return g.GetContentGrid()
+	}
+	return 0
 }

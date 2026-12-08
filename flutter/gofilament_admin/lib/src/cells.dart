@@ -29,9 +29,14 @@ Widget adminCell(
       final builder = admin?.components.cells['${column['component']}'];
       if (builder != null) {
         return builder(
-            context,
-            AdminCellContext(
-                admin: admin, column: column, row: row, value: value));
+          context,
+          AdminCellContext(
+            admin: admin,
+            column: column,
+            row: row,
+            value: value,
+          ),
+        );
       }
       return Text(displayValue(value));
     case 'toggle':
@@ -45,11 +50,13 @@ Widget adminCell(
     case 'icon':
       if (value is bool || value == null) {
         final on = value == true;
-        return Icon(on ? Icons.check_circle : Icons.remove_circle_outline,
-            size: 18,
-            color: on
-                ? palette.color('success', dark ? 400 : 600)
-                : theme.colorScheme.onSurfaceVariant);
+        return Icon(
+          on ? Icons.check_circle : Icons.remove_circle_outline,
+          size: 18,
+          color: on
+              ? palette.color('success', dark ? 400 : 600)
+              : theme.colorScheme.onSurfaceVariant,
+        );
       }
       return Text(displayValue(value));
     case 'badge':
@@ -57,15 +64,17 @@ Widget adminCell(
       final options = column['options'];
       // booleans are keyed "true" / "false"; a missing false is common in
       // JSON (omitempty), so treat null as false when the badge expects it
-      final bool expectsBool = (colors is Map && colors.containsKey('false')) ||
+      final bool expectsBool =
+          (colors is Map && colors.containsKey('false')) ||
           (options is Map && options.containsKey('false'));
       final text = value is bool
           ? '$value'
           : (value == null && expectsBool ? 'false' : displayValue(value));
       if (text.isEmpty) return const SizedBox.shrink();
       final role = colors is Map ? '${colors[text] ?? 'gray'}' : 'gray';
-      final label =
-          options is Map && options[text] != null ? '${options[text]}' : text;
+      final label = options is Map && options[text] != null
+          ? '${options[text]}'
+          : text;
       final color = palette.color(role, dark ? 300 : 700);
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
@@ -73,17 +82,25 @@ Widget adminCell(
           color: palette.color(role, 500).withValues(alpha: dark ? 0.2 : 0.12),
           borderRadius: BorderRadius.circular(999),
         ),
-        child: Text(label,
-            style: TextStyle(
-                color: color, fontSize: 12, fontWeight: FontWeight.w600)),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: color,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
       );
     case 'money':
       final code = '${column['currency'] ?? ''}';
-      return Text(formatMoney(value, code.isEmpty ? currency : code),
-          style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]));
+      return Text(
+        formatMoney(value, code.isEmpty ? currency : code),
+        style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]),
+      );
     case 'datetime':
       final format = '${column['date_time_format'] ?? ''}';
-      final dateOnly = format.isNotEmpty &&
+      final dateOnly =
+          format.isNotEmpty &&
           !format.contains('15') &&
           !format.contains('03') &&
           !format.contains('3:');
@@ -95,26 +112,35 @@ Widget adminCell(
           : displayValue(value);
       if (url.isEmpty) return const SizedBox.shrink();
       return ClipRRect(
-        borderRadius:
-            BorderRadius.circular(column['circular'] == true ? 999 : 6),
-        child: Image.network(url,
-            width: 34,
-            height: 34,
-            fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) =>
-                const Icon(Icons.image_not_supported_outlined, size: 18)),
+        borderRadius: BorderRadius.circular(
+          column['circular'] == true ? 999 : 6,
+        ),
+        child: Image.network(
+          url,
+          width: 34,
+          height: 34,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) =>
+              const Icon(Icons.image_not_supported_outlined, size: 18),
+        ),
       );
     case 'color':
       final c = parseColor(displayValue(value));
-      return Row(mainAxisSize: MainAxisSize.min, children: [
-        Container(
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
             width: 14,
             height: 14,
             decoration: BoxDecoration(
-                color: c, borderRadius: BorderRadius.circular(4))),
-        const SizedBox(width: 6),
-        Text(displayValue(value)),
-      ]);
+              color: c,
+              borderRadius: BorderRadius.circular(4),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(displayValue(value)),
+        ],
+      );
   }
 
   var text = displayValue(value);
@@ -125,7 +151,8 @@ Widget adminCell(
     maxLines: 1,
     overflow: TextOverflow.ellipsis,
     style: TextStyle(
-        fontWeight: column['weight'] == 'bold' ? FontWeight.w600 : null),
+      fontWeight: column['weight'] == 'bold' ? FontWeight.w600 : null,
+    ),
   );
   if (column['copyable'] == true && text.isNotEmpty) {
     return InkWell(
@@ -133,23 +160,34 @@ Widget adminCell(
         Clipboard.setData(ClipboardData(text: displayValue(value)));
         onNotice?.call('Copied');
       },
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Flexible(child: label),
-        const SizedBox(width: 4),
-        Icon(Icons.copy, size: 13, color: theme.colorScheme.onSurfaceVariant),
-      ]),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(child: label),
+          const SizedBox(width: 4),
+          Icon(Icons.copy, size: 13, color: theme.colorScheme.onSurfaceVariant),
+        ],
+      ),
     );
   }
   return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 360), child: label);
+    constraints: const BoxConstraints(maxWidth: 360),
+    child: label,
+  );
 }
 
 /// The picture of a list card on narrow screens: the row's image from an
 /// image column (the link the server sent), or a placeholder so cards
 /// line up. Circular columns draw a round picture.
 Widget cardPicture(
-    BuildContext context, Map<String, dynamic> column, Map<String, dynamic> row,
-    {double size = 52}) {
+  BuildContext context,
+  Map<String, dynamic> column,
+  Map<String, dynamic> row, {
+  double size = 52,
+  double? width,
+  double? height,
+  double radius = 8,
+}) {
   final scheme = Theme.of(context).colorScheme;
   final name = '${column['name']}';
   final links = row[imageLinksKey];
@@ -161,21 +199,26 @@ Widget cardPicture(
     if (s.startsWith('http') || s.startsWith('/')) url = s;
   }
   final circular = column['circular'] == true;
-  final placeholder =
-      Icon(Icons.image_outlined, color: scheme.onSurfaceVariant);
+  final placeholder = Icon(
+    Icons.image_outlined,
+    color: scheme.onSurfaceVariant,
+  );
   final box = SizedBox(
     key: Key('card-picture-${recordId(row)}'),
-    width: size,
-    height: size,
+    width: width ?? size,
+    height: height ?? size,
     child: ColoredBox(
       color: scheme.surfaceContainerHighest,
       child: url.isEmpty
           ? placeholder
-          : Image.network(url,
-              fit: BoxFit.cover, errorBuilder: (_, __, ___) => placeholder),
+          : Image.network(
+              url,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => placeholder,
+            ),
     ),
   );
   return circular
       ? ClipOval(child: box)
-      : ClipRRect(borderRadius: BorderRadius.circular(8), child: box);
+      : ClipRRect(borderRadius: BorderRadius.circular(radius), child: box);
 }

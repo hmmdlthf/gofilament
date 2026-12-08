@@ -690,6 +690,10 @@ Other available layout containers include:
 - `forms.Fieldset(legend).Schema(...)`
 - `forms.Split(leftCol, rightCol)`
 
+#### Card grid lists
+
+`res.ContentGrid(minCardWidth...)` lists a resource as cards instead of table rows, on phones and desktops, for visual records (themes, media, products). The first `tables.ImageColumn` is the card's picture (4:3, on top), the first other column its title, the next two small lines under it, and the row actions at the bottom. `minCardWidth` defaults to 260 logical pixels; phones get two cards per row.
+
 #### Builder (typed blocks)
 
 `forms.Builder(name)` is a list where each row is one of several block types, each with its own fields (like Filament's Builder). Use it for page sections, content blocks or any list whose rows differ:
