@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v1.69.0] - 2026-12-08
+
 ### Added
 - **`forms.Builder`**: a list of typed blocks (`forms.Block(name).Label().Icon().MaxItems().Schema(...)`), stored as rows with the block name under `"type"`. Validated per block (with per-block limits), unknown blocks kept on save, uploads and nested lists inside blocks, server-rendered HTML, schema JSON (`type: "builder"`, `blocks`) and the Flutter editor (Add menu, labels and icons, reorder, duplicate, collapse). Generated Dart clients type Builder rows as maps. ([docs](./DOCUMENTATION.md#builder-typed-blocks))
 - The Flutter repeater editor edits lists inside repeater rows, and shows a repeater's `AddActionLabel`.
