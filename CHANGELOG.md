@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v1.70.0] - 2026-12-08
+
 ### Added
 - **AI refusal reasons**: when an AI app is refused a tool, it is told which switch refused it and who can change it: the area unticked for the connection, the area switched off in the workspace, AI switched off for the user's role, or AI read / AI change off for that permission on the role. When the user's normal permission refuses it, the default "you do not have permission" message stays. ([docs](./DOCUMENTATION.md#ai-permissions))
 
