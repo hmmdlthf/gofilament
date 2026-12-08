@@ -1,13 +1,19 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
 import 'i18n.dart';
+import 'icons.dart';
 
 import 'format.dart';
 
 /// Edits a repeater: a list of items, each with the repeater's child fields.
 /// Supports text-like, number, toggle and select / radio (listed options)
-/// children; other child types are edited as text. The server validates
-/// every item again on save.
+/// children, and lists (repeaters) inside items; other child types are
+/// edited as text. A builder (node type "builder") is a repeater whose items
+/// each pick one of the node's `blocks` (stored under "type") and show that
+/// block's fields. The server validates every item again on save.
 class RepeaterEditor extends StatefulWidget {
   const RepeaterEditor({
     super.key,
@@ -30,8 +36,12 @@ class RepeaterEditor extends StatefulWidget {
 
   /// Builds the editor of file and image fields in rows (uploads go to the
   /// form's endpoint); without it those fields are shown as text.
-  final Widget Function(Map<String, dynamic> field, dynamic value, bool enabled,
-      ValueChanged<dynamic> onChanged)? fileEditor;
+  final Widget Function(
+    Map<String, dynamic> field,
+    dynamic value,
+    bool enabled,
+    ValueChanged<dynamic> onChanged,
+  )? fileEditor;
 
   @override
   State<RepeaterEditor> createState() => _RepeaterEditorState();
@@ -60,32 +70,69 @@ class _RepeaterEditorState extends State<RepeaterEditor> {
 
   String get _name => '${widget.node['name']}';
 
-  List<Map<String, dynamic>> get _fields {
+  bool get _isBuilder => widget.node['type'] == 'builder';
+
+  List<Map<String, dynamic>> get _blocks =>
+      (widget.node['blocks'] is List ? widget.node['blocks'] as List : const [])
+          .whereType<Map>()
+          .map((m) => Map<String, dynamic>.from(m))
+          .toList();
+
+  Map<String, dynamic>? _blockOf(Map<String, dynamic> item) {
+    for (final b in _blocks) {
+      if (b['name'] == item['type']) return b;
+    }
+    return null;
+  }
+
+  /// The fields of [nodes]: inputs, and lists (nested repeaters) as one
+  /// field of type `repeater_list`.
+  static List<Map<String, dynamic>> _fieldsIn(dynamic nodes) {
     final out = <Map<String, dynamic>>[];
     void walk(dynamic nodes) {
       if (nodes is! List) return;
       for (final n in nodes.whereType<Map>()) {
         if (n['kind'] == 'field' && n['name'] != null) {
           out.add(Map<String, dynamic>.from(n));
+        } else if (n['kind'] == 'repeater' && n['name'] != null) {
+          out.add({...Map<String, dynamic>.from(n), 'type': 'repeater_list'});
         } else {
           walk(n['children']);
         }
       }
     }
 
-    walk(widget.node['children']);
+    walk(nodes);
     return out;
   }
+
+  List<Map<String, dynamic>> get _fields => _fieldsIn(widget.node['children']);
+
+  /// The fields of item [i]: its block's for a builder.
+  List<Map<String, dynamic>> _fieldsFor(int i) {
+    if (!_isBuilder) return _fields;
+    final b = _blockOf(_items[i]);
+    return b == null ? const [] : _fieldsIn(b['children']);
+  }
+
+  bool _canAdd(Map<String, dynamic> block) {
+    final max = (block['max_items'] as num?)?.toInt() ?? 0;
+    return max == 0 ||
+        _items.where((it) => it['type'] == block['name']).length < max;
+  }
+
+  final Set<int> _collapsed = {};
 
   int get _max => (widget.node['max_items'] as num?)?.toInt() ?? 0;
   int get _min => (widget.node['min_items'] as num?)?.toInt() ?? 0;
 
   void _emit() => widget.onChanged(_items);
 
-  void _add() {
+  void _add([Map<String, dynamic>? block]) {
     setState(() {
       final item = <String, dynamic>{};
-      for (final f in _fields) {
+      if (block != null) item['type'] = '${block['name']}';
+      for (final f in block == null ? _fields : _fieldsIn(block['children'])) {
         if (f['default'] != null) item['${f['name']}'] = f['default'];
         if (f['type'] == 'toggle') {
           item.putIfAbsent('${f['name']}', () => false);
@@ -93,6 +140,18 @@ class _RepeaterEditorState extends State<RepeaterEditor> {
       }
       _items = [..._items, item];
       _ids.add(_nextId++);
+    });
+    _emit();
+  }
+
+  void _duplicate(int i) {
+    setState(() {
+      _errors = {}; // row numbers change
+      final copy = Map<String, dynamic>.from(
+        jsonDecode(jsonEncode(_items[i])) as Map,
+      );
+      _items = [..._items]..insert(i + 1, copy);
+      _ids.insert(i + 1, _nextId++);
     });
     _emit();
   }
@@ -147,10 +206,11 @@ class _RepeaterEditorState extends State<RepeaterEditor> {
       },
       builder: (state) => InputDecorator(
         decoration: InputDecoration(
-            labelText: marked ? '$label *' : label,
-            errorText: state.errorText ?? _errors[''],
-            errorMaxLines: 3,
-            enabled: widget.enabled),
+          labelText: marked ? '$label *' : label,
+          errorText: state.errorText ?? _errors[''],
+          errorMaxLines: 3,
+          enabled: widget.enabled,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -161,59 +221,200 @@ class _RepeaterEditorState extends State<RepeaterEditor> {
                 padding: const EdgeInsets.fromLTRB(12, 4, 4, 12),
                 decoration: BoxDecoration(
                   border: Border.all(
-                      color: _rowHasError(i)
-                          ? theme.colorScheme.error
-                          : theme.dividerColor),
+                    color: _rowHasError(i)
+                        ? theme.colorScheme.error
+                        : theme.dividerColor,
+                  ),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Column(children: [
-                  Row(children: [
-                    Text('${i + 1}', style: theme.textTheme.labelMedium),
-                    const Spacer(),
-                    if (widget.enabled) ...[
-                      IconButton(
-                          tooltip: tr('Move up'),
-                          onPressed: i == 0 ? null : () => _move(i, -1),
-                          icon: const Icon(Icons.arrow_upward, size: 18)),
-                      IconButton(
-                          tooltip: tr('Move down'),
-                          onPressed:
-                              i == _items.length - 1 ? null : () => _move(i, 1),
-                          icon: const Icon(Icons.arrow_downward, size: 18)),
-                      IconButton(
-                          key: Key('$_name-remove-$i'),
-                          tooltip: tr('Remove'),
-                          onPressed: () => _remove(i),
-                          icon: Icon(Icons.delete_outline,
-                              size: 18, color: theme.colorScheme.error)),
-                    ],
-                  ]),
-                  for (final f in _fields)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: widget.fileEditor != null &&
-                              const {'file', 'image'}.contains(f['type'])
-                          ? KeyedSubtree(
-                              key: Key('$_name.${_ids[i]}.${f['name']}'),
-                              child: widget.fileEditor!(
-                                  // field keys inside rows: <repeater>.<i>.<name>
-                                  {...f, 'key_prefix': '$_name.$i.'},
-                                  _items[i]['${f['name']}'],
-                                  widget.enabled && f['disabled'] != true,
-                                  (v) => _set(i, '${f['name']}', v)),
-                            )
-                          : _ItemField(
-                              key: Key('$_name.$i.${f['name']}'),
-                              field: f,
-                              value: _items[i]['${f['name']}'],
-                              errorText: _errors['$i.${f['name']}'],
-                              enabled: widget.enabled && f['disabled'] != true,
-                              onChanged: (v) => _set(i, '${f['name']}', v),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        if (_isBuilder) ...[
+                          Icon(
+                            adminIcon(
+                              _blockOf(_items[i])?['icon'] as String?,
+                              fallback: Icons.view_agenda_outlined,
                             ),
+                            size: 18,
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              _blockOf(_items[i]) == null
+                                  ? tr('Unknown block ({type})',
+                                      {'type': '${_items[i]['type']}'})
+                                  : '${_blockOf(_items[i])!['label'] ?? humanize('${_items[i]['type']}')}',
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelLarge,
+                            ),
+                          ),
+                        ] else
+                          Text('${i + 1}', style: theme.textTheme.labelMedium),
+                        const Spacer(),
+                        IconButton(
+                          key: Key('$_name-collapse-$i'),
+                          tooltip: _collapsed.contains(_ids[i])
+                              ? tr('Expand')
+                              : tr('Collapse'),
+                          onPressed: () => setState(
+                            () => _collapsed.contains(_ids[i])
+                                ? _collapsed.remove(_ids[i])
+                                : _collapsed.add(_ids[i]),
+                          ),
+                          icon: Icon(
+                            _collapsed.contains(_ids[i])
+                                ? Icons.expand_more
+                                : Icons.expand_less,
+                            size: 18,
+                          ),
+                        ),
+                        if (widget.enabled) ...[
+                          if (_isBuilder &&
+                              _blockOf(_items[i]) != null &&
+                              _canAdd(_blockOf(_items[i])!) &&
+                              (_max == 0 || _items.length < _max))
+                            IconButton(
+                              key: Key('$_name-duplicate-$i'),
+                              tooltip: tr('Duplicate'),
+                              onPressed: () => _duplicate(i),
+                              icon: const Icon(Icons.copy_outlined, size: 18),
+                            ),
+                          IconButton(
+                            tooltip: tr('Move up'),
+                            onPressed: i == 0 ? null : () => _move(i, -1),
+                            icon: const Icon(Icons.arrow_upward, size: 18),
+                          ),
+                          IconButton(
+                            tooltip: tr('Move down'),
+                            onPressed: i == _items.length - 1
+                                ? null
+                                : () => _move(i, 1),
+                            icon: const Icon(Icons.arrow_downward, size: 18),
+                          ),
+                          IconButton(
+                            key: Key('$_name-remove-$i'),
+                            tooltip: tr('Remove'),
+                            onPressed: () => _remove(i),
+                            icon: Icon(
+                              Icons.delete_outline,
+                              size: 18,
+                              color: theme.colorScheme.error,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
-                ]),
+                    if (!_collapsed.contains(_ids[i]))
+                      for (final f in _fieldsFor(i))
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: f['type'] == 'repeater_list'
+                              ? RepeaterEditor(
+                                  key: Key('$_name.${_ids[i]}.${f['name']}'),
+                                  node: f,
+                                  items: (_items[i]['${f['name']}'] is List
+                                          ? _items[i]['${f['name']}'] as List
+                                          : const [])
+                                      .whereType<Map>()
+                                      .map(
+                                        (m) => Map<String, dynamic>.from(m),
+                                      )
+                                      .toList(),
+                                  enabled:
+                                      widget.enabled && f['disabled'] != true,
+                                  errors: {
+                                    for (final e in _errors.entries)
+                                      if (e.key == '$i.${f['name']}' ||
+                                          e.key.startsWith('$i.${f['name']}.'))
+                                        e.key
+                                            .substring('$i.${f['name']}'.length)
+                                            .replaceFirst('.', ''): e.value,
+                                  },
+                                  onChanged: (v) => _set(i, '${f['name']}', v),
+                                )
+                              : widget.fileEditor != null &&
+                                      const {'file', 'image'}
+                                          .contains(f['type'])
+                                  ? KeyedSubtree(
+                                      key:
+                                          Key('$_name.${_ids[i]}.${f['name']}'),
+                                      child: widget.fileEditor!(
+                                        // field keys inside rows: <repeater>.<i>.<name>
+                                        {...f, 'key_prefix': '$_name.$i.'},
+                                        _items[i]['${f['name']}'],
+                                        widget.enabled && f['disabled'] != true,
+                                        (v) => _set(i, '${f['name']}', v),
+                                      ),
+                                    )
+                                  : _ItemField(
+                                      key: Key('$_name.$i.${f['name']}'),
+                                      field: f,
+                                      value: _items[i]['${f['name']}'],
+                                      errorText: _errors['$i.${f['name']}'],
+                                      enabled: widget.enabled &&
+                                          f['disabled'] != true,
+                                      onChanged: (v) =>
+                                          _set(i, '${f['name']}', v),
+                                    ),
+                        ),
+                  ],
+                ),
               ),
-            if (widget.enabled && (_max == 0 || _items.length < _max))
+            if (widget.enabled &&
+                (_max == 0 || _items.length < _max) &&
+                _isBuilder &&
+                _blocks.any(_canAdd))
+              Align(
+                alignment: Alignment.centerLeft,
+                child: PopupMenuButton<Map<String, dynamic>>(
+                  key: Key('$_name-add'),
+                  tooltip: tr('Add block'),
+                  onSelected: (b) {
+                    _add(b);
+                    state.didChange(_items);
+                  },
+                  itemBuilder: (_) => [
+                    for (final b in _blocks)
+                      if (_canAdd(b))
+                        PopupMenuItem(
+                          key: Key('$_name-add-${b['name']}'),
+                          value: b,
+                          child: Row(
+                            children: [
+                              Icon(
+                                adminIcon(
+                                  b['icon'] as String?,
+                                  fallback: Icons.view_agenda_outlined,
+                                ),
+                                size: 18,
+                              ),
+                              const SizedBox(width: 8),
+                              Text('${b['label'] ?? humanize('${b['name']}')}'),
+                            ],
+                          ),
+                        ),
+                  ],
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.add, color: theme.colorScheme.primary),
+                        const SizedBox(width: 6),
+                        Text(
+                          '${widget.node['add_label'] ?? tr('Add block')}',
+                          style: TextStyle(color: theme.colorScheme.primary),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              )
+            else if (widget.enabled &&
+                !_isBuilder &&
+                (_max == 0 || _items.length < _max))
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(
@@ -223,7 +424,7 @@ class _RepeaterEditorState extends State<RepeaterEditor> {
                     state.didChange(_items);
                   },
                   icon: const Icon(Icons.add),
-                  label: Text(tr('Add item')),
+                  label: Text('${widget.node['add_label'] ?? tr('Add item')}'),
                 ),
               ),
           ],
@@ -259,10 +460,11 @@ class _ItemField extends StatelessWidget {
     final label = '${field['label'] ?? humanize(name)}';
     final required = field['required'] == true;
     final decoration = InputDecoration(
-        labelText: required ? '$label *' : label,
-        enabled: enabled,
-        errorText: errorText,
-        errorMaxLines: 3);
+      labelText: required ? '$label *' : label,
+      enabled: enabled,
+      errorText: errorText,
+      errorMaxLines: 3,
+    );
 
     switch (type) {
       case 'toggle':
@@ -272,8 +474,10 @@ class _ItemField extends StatelessWidget {
           title: Text(required ? '$label *' : label),
           subtitle: errorText == null
               ? null
-              : Text(errorText!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error)),
+              : Text(
+                  errorText!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
           contentPadding: EdgeInsets.zero,
           dense: true,
         );
@@ -292,8 +496,9 @@ class _ItemField extends StatelessWidget {
             items: [
               for (final o in options)
                 DropdownMenuItem(
-                    value: '${o['value']}',
-                    child: Text('${o['label'] ?? o['value']}')),
+                  value: '${o['value']}',
+                  child: Text('${o['label'] ?? o['value']}'),
+                ),
             ],
             onChanged: enabled ? onChanged : null,
             validator: (v) => required && (v == null || v.isEmpty)
@@ -380,57 +585,65 @@ class _KeyValueEditorState extends State<KeyValueEditor> {
     return InputDecorator(
       key: Key('field-$name'),
       decoration: InputDecoration(labelText: label, enabled: widget.enabled),
-      child: Column(children: [
-        for (var i = 0; i < _rows.length; i++)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Row(children: [
-              Expanded(
-                child: TextField(
-                  key: Key('$name-key-$i'),
-                  controller: _rows[i].$1,
-                  enabled: widget.enabled,
-                  decoration: InputDecoration(labelText: keyLabel),
-                  onChanged: (_) => _emit(),
-                ),
+      child: Column(
+        children: [
+          for (var i = 0; i < _rows.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      key: Key('$name-key-$i'),
+                      controller: _rows[i].$1,
+                      enabled: widget.enabled,
+                      decoration: InputDecoration(labelText: keyLabel),
+                      onChanged: (_) => _emit(),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      key: Key('$name-value-$i'),
+                      controller: _rows[i].$2,
+                      enabled: widget.enabled,
+                      decoration: InputDecoration(labelText: valueLabel),
+                      onChanged: (_) => _emit(),
+                    ),
+                  ),
+                  if (widget.enabled)
+                    IconButton(
+                      tooltip: tr('Remove'),
+                      onPressed: () {
+                        setState(() {
+                          final (k, v) = _rows.removeAt(i);
+                          k.dispose();
+                          v.dispose();
+                        });
+                        _emit();
+                      },
+                      icon: const Icon(Icons.close, size: 18),
+                    ),
+                ],
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: TextField(
-                  key: Key('$name-value-$i'),
-                  controller: _rows[i].$2,
-                  enabled: widget.enabled,
-                  decoration: InputDecoration(labelText: valueLabel),
-                  onChanged: (_) => _emit(),
-                ),
-              ),
-              if (widget.enabled)
-                IconButton(
-                  tooltip: tr('Remove'),
-                  onPressed: () {
-                    setState(() {
-                      final (k, v) = _rows.removeAt(i);
-                      k.dispose();
-                      v.dispose();
-                    });
-                    _emit();
-                  },
-                  icon: const Icon(Icons.close, size: 18),
-                ),
-            ]),
-          ),
-        if (widget.enabled)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              key: Key('$name-add'),
-              onPressed: () => setState(() => _rows
-                  .add((TextEditingController(), TextEditingController()))),
-              icon: const Icon(Icons.add),
-              label: Text(tr('Add row')),
             ),
-          ),
-      ]),
+          if (widget.enabled)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                key: Key('$name-add'),
+                onPressed: () => setState(
+                  () => _rows.add((
+                    TextEditingController(),
+                    TextEditingController(),
+                  )),
+                ),
+                icon: const Icon(Icons.add),
+                label: Text(tr('Add row')),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -466,20 +679,24 @@ class _FormStepsState extends State<FormSteps> {
       children: [
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
-          child: Row(children: [
-            for (var i = 0; i < widget.labels.length; i++)
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: ChoiceChip(
-                  key: Key('step-$i'),
-                  label: Text(widget.wizard
-                      ? '${i + 1}. ${widget.labels[i]}'
-                      : widget.labels[i]),
-                  selected: i == _index,
-                  onSelected: (_) => setState(() => _index = i),
+          child: Row(
+            children: [
+              for (var i = 0; i < widget.labels.length; i++)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    key: Key('step-$i'),
+                    label: Text(
+                      widget.wizard
+                          ? '${i + 1}. ${widget.labels[i]}'
+                          : widget.labels[i],
+                    ),
+                    selected: i == _index,
+                    onSelected: (_) => setState(() => _index = i),
+                  ),
                 ),
-              ),
-          ]),
+            ],
+          ),
         ),
         const SizedBox(height: 14),
         IndexedStack(
@@ -496,26 +713,31 @@ class _FormStepsState extends State<FormSteps> {
         if (widget.wizard && widget.children.length > 1)
           Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: Row(children: [
-              if (_index > 0)
-                TextButton(
-                  key: const Key('step-back'),
-                  onPressed: () => setState(() => _index--),
-                  child: Text(tr('Back')),
+            child: Row(
+              children: [
+                if (_index > 0)
+                  TextButton(
+                    key: const Key('step-back'),
+                    onPressed: () => setState(() => _index--),
+                    child: Text(tr('Back')),
+                  ),
+                const Spacer(),
+                Text(
+                  tr('Step {n} of {total}', {
+                    'n': _index + 1,
+                    'total': widget.children.length,
+                  }),
+                  style: theme.textTheme.bodySmall,
                 ),
-              const Spacer(),
-              Text(
-                  tr('Step {n} of {total}',
-                      {'n': _index + 1, 'total': widget.children.length}),
-                  style: theme.textTheme.bodySmall),
-              const SizedBox(width: 12),
-              if (_index < last)
-                FilledButton.tonal(
-                  key: const Key('step-next'),
-                  onPressed: () => setState(() => _index++),
-                  child: Text(tr('Next')),
-                ),
-            ]),
+                const SizedBox(width: 12),
+                if (_index < last)
+                  FilledButton.tonal(
+                    key: const Key('step-next'),
+                    onPressed: () => setState(() => _index++),
+                    child: Text(tr('Next')),
+                  ),
+              ],
+            ),
           ),
       ],
     );

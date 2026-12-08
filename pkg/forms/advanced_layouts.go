@@ -491,6 +491,9 @@ type RepeaterComponent struct {
 	addActionLabel string
 	itemLabel      string
 	itemLabelFunc  func(item map[string]any, index int) string
+	// builder: each item picks one of blocks by its "type" key.
+	builder bool
+	blocks  []*BuilderBlock
 }
 
 func Repeater(name string) *RepeaterComponent {
@@ -590,8 +593,28 @@ func (r *RepeaterComponent) ItemLabelCallback(fn func(item map[string]any, index
 	return r
 }
 
+// GetSchema returns the fields of the rows. For a Builder it is every
+// block's fields together (the first block wins when two blocks share a
+// field name), which upload handling and field lookups walk; use SchemaFor
+// for the fields of one row.
 func (r *RepeaterComponent) GetSchema() []Component {
-	return r.schema
+	if !r.builder {
+		return r.schema
+	}
+	seen := map[string]bool{}
+	var out []Component
+	for _, b := range r.blocks {
+		for _, c := range b.schema {
+			if n := c.GetName(); n != "" {
+				if seen[n] {
+					continue
+				}
+				seen[n] = true
+			}
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 var (
@@ -606,6 +629,9 @@ func scopeFieldNames(content, parentName, indexStr string) string {
 }
 
 func (r *RepeaterComponent) Render(ctx context.Context, state map[string]any, errors map[string]string) string {
+	if r.builder {
+		return r.renderBuilder(ctx, state, errors)
+	}
 	// Extract existing items from state
 	var items []map[string]any
 	if raw, exists := state[r.name]; exists && raw != nil {

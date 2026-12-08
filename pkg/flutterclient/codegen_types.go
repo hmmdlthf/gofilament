@@ -288,6 +288,13 @@ func (r *typeRegistry) inputClass(name, doc string, nodes []forms.Node) *dartCla
 				}
 				seen[n.Name] = true
 				c.fields = append(c.fields, dartField{key: n.Name, name: members.unique(camel(n.Name)), typ: formFieldType(n), nullable: true, doc: fieldDoc(n)})
+			case n.Kind == "repeater" && n.Type == "builder" && n.Name != "":
+				// rows differ per block: keep them as maps (with "type")
+				if seen[n.Name] {
+					continue
+				}
+				seen[n.Name] = true
+				c.fields = append(c.fields, dartField{key: n.Name, name: members.unique(camel(n.Name)), typ: dartList(dartMapT), nullable: true, doc: fieldDoc(n)})
 			case n.Kind == "repeater" && n.Name != "":
 				if seen[n.Name] {
 					continue

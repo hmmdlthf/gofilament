@@ -33,7 +33,8 @@ type OptionLabelFunc func(ctx context.Context, value string) string
 // build their widgets from a tree of nodes.
 type Node struct {
 	// Kind is "field" for inputs or the container kind: section, grid, tabs,
-	// tab, fieldset, split, wizard, step, repeater.
+	// tab, fieldset, split, wizard, step, repeater (Type "builder" for a
+	// Builder), block.
 	Kind string `json:"kind"`
 	// Type is the input type of a field: text, email, password, number, tel,
 	// url, textarea, select, toggle, date, datetime, time, file, image, tags,
@@ -119,6 +120,11 @@ type Node struct {
 	MinItems    int    `json:"min_items,omitempty"`
 	MaxItems    int    `json:"max_items,omitempty"`
 	Children    []Node `json:"children,omitempty"`
+	// AddLabel is the add button's text of a repeater or builder.
+	AddLabel string `json:"add_label,omitempty"`
+	// Blocks are a builder's block types (Type "builder"): each row has a
+	// "type" naming one, and that block's Children are the row's fields.
+	Blocks []Node `json:"blocks,omitempty"`
 }
 
 // Describe converts a component tree into its JSON description. Dynamic
@@ -295,7 +301,15 @@ func describe(ctx context.Context, c Component) (Node, bool) {
 		n := baseNode(&f.BaseField, "")
 		n.Kind = "repeater"
 		n.MinItems, n.MaxItems, n.Columns, n.Collapsible = f.minItems, f.maxItems, f.gridColumns, f.collapsible
-		n.Children = Describe(ctx, f.schema)
+		n.Children = Describe(ctx, f.GetSchema())
+		n.AddLabel = f.addActionLabel
+		if f.builder {
+			n.Type = "builder"
+			for _, b := range f.blocks {
+				n.Blocks = append(n.Blocks, Node{Kind: "block", Name: b.name, Label: b.displayLabel(),
+					Icon: b.icon, MaxItems: b.maxItems, Children: Describe(ctx, b.schema)})
+			}
+		}
 		return n, true
 	}
 	return Node{}, false
@@ -347,7 +361,7 @@ func findField(ctx context.Context, components []Component, name string) Compone
 			if f.name == name {
 				return c
 			}
-			children = f.schema
+			children = f.GetSchema()
 		default:
 			if c.GetName() == name {
 				return c
