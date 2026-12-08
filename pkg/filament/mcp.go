@@ -302,6 +302,9 @@ func (p *Panel) buildMCP() {
 			}
 			return p.aiToolAllowed(fctx, c, t)
 		},
+		Refusal: func(ctx context.Context, c *mcp.Caller, t *mcp.Tool) string {
+			return p.aiRefusal(callerCtx(c), c, t)
+		},
 		Enabled: func(ctx context.Context, c *mcp.Caller) error {
 			if o.Enabled == nil {
 				return nil

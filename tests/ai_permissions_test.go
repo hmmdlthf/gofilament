@@ -61,14 +61,17 @@ func TestAIPermissionsOnRoles(t *testing.T) {
 	if got := strings.Join(e.tools(bob), ","); got != "me,search" {
 		t.Fatalf("bob without AI read: %s", got)
 	}
-	if out := e.call(bob, "items_list", nil); !out.Result.IsError {
-		t.Fatalf("items_list allowed: %s", out.text())
+	if out := e.call(bob, "items_list", nil); !out.Result.IsError || !strings.Contains(out.text(), `may not read "items"`) {
+		t.Fatalf("items_list without AI read: %s", out.text())
 	}
 
 	// AI change is off by default, also for an owner with "*".
 	e.saveRole(filament.RoleDef{Name: "owner", Label: "Owner", Permissions: []string{"*"}})
 	if got := strings.Join(e.tools(alice), ","); strings.Contains(got, "items_restock") {
 		t.Fatalf("AI change on by default: %s", got)
+	}
+	if out := e.call(alice, "items_restock", map[string]any{"id": "1"}); !out.Result.IsError || !strings.Contains(out.text(), "AI change is off") {
+		t.Fatalf("items_restock without AI change: %s", out.text())
 	}
 	e.saveRole(filament.RoleDef{Name: "owner", Label: "Owner", Permissions: []string{"*"}, AI: &filament.AIAccess{ChangeOn: []string{"items.update"}}})
 	if got := strings.Join(e.tools(alice), ","); !strings.Contains(got, "items_restock") {
@@ -82,6 +85,9 @@ func TestAIPermissionsOnRoles(t *testing.T) {
 	}
 	if me := e.call(bob, "me", nil).text(); !strings.Contains(me, "switched off") {
 		t.Fatalf("me without AI: %s", me)
+	}
+	if out := e.call(bob, "items_list", nil); !out.Result.IsError || !strings.Contains(out.text(), "AI is switched off for this user's role") {
+		t.Fatalf("items_list with No AI: %s", out.text())
 	}
 	// ...and the consent page says so instead of offering areas.
 	consent := e.connectConsent("bob")
@@ -146,6 +152,9 @@ func TestAIAreasWorkspaceAndConnection(t *testing.T) {
 	if got := strings.Join(e.tools(alice), ","); strings.Contains(got, "items_list") {
 		t.Fatalf("unticked area still listed: %s", got)
 	}
+	if out := e.call(alice, "items_list", nil); !out.Result.IsError || !strings.Contains(out.text(), "not ticked for this connection") {
+		t.Fatalf("items_list in an unticked area: %s", out.text())
+	}
 	if st, _ := e.panelAPI("bob", "PUT", "/app/api/mcp/connections/"+id, map[string]any{"areas_off": []string{}}); st != 404 {
 		t.Fatalf("another user changed the connection: %d", st)
 	}
@@ -161,6 +170,9 @@ func TestAIAreasWorkspaceAndConnection(t *testing.T) {
 	}
 	if got := strings.Join(e.tools(alice), ","); strings.Contains(got, "items_list") || strings.Contains(got, "items_get") {
 		t.Fatalf("blocked area listed: %s", got)
+	}
+	if out := e.call(alice, "items_list", nil); !out.Result.IsError || !strings.Contains(out.text(), "switched off for General in this workspace") {
+		t.Fatalf("items_list in a blocked area: %s", out.text())
 	}
 	if out := e.call(alice, "search", map[string]any{"query": "item"}); strings.Contains(out.text(), "acme item") {
 		t.Fatalf("search reached a blocked area: %s", out.text())

@@ -1,6 +1,7 @@
 package filament
 
 import (
+	"fmt"
 	"slices"
 	"sort"
 	"strings"
@@ -219,6 +220,54 @@ func (p *Panel) aiToolAllowed(ctx *Context, c *mcp.Caller, t *mcp.Tool) bool {
 	}
 	// the user's normal permission, also for AIPermissionUser apps
 	return p.mcpAbility(ctx, t.Ability)
+}
+
+// aiRefusal says why aiToolAllowed refused t, naming the switch the user
+// (or an admin) can change; "" when no AI switch is the cause.
+func (p *Panel) aiRefusal(ctx *Context, c *mcp.Caller, t *mcp.Tool) string {
+	if ctx == nil {
+		return ""
+	}
+	if area := toolArea(t); area != "" {
+		label := area
+		if p.mcp != nil {
+			if a, ok := p.mcp.areas[area]; ok && a.Label != "" {
+				label = a.Label
+			}
+		}
+		if slices.Contains(oauth.AreasOff(c), area) {
+			return fmt.Sprintf("%s is not ticked for this connection; the user can tick it under Connected apps (AI apps) in the panel", label)
+		}
+		if p.areaBlocked(ctx, area) {
+			return fmt.Sprintf("AI apps are switched off for %s in this workspace's settings", label)
+		}
+	}
+	if !p.AIEnabled(ctx) {
+		return "AI is switched off for this user's role here; an admin can turn it on on the role"
+	}
+	if p.mcp != nil && p.mcp.clientTools[t.Name] {
+		return ""
+	}
+	if p.mcp != nil && p.mcp.o.Authorize != nil && !p.mcp.o.Authorize(ctx, t) {
+		return ""
+	}
+	if !p.mcpAbility(ctx, t.Ability) {
+		return "" // the user may not do it in the panel either
+	}
+	if !t.Annotations.ReadOnly && !p.AIAllowed(ctx, t.Ability, true) {
+		return fmt.Sprintf("AI apps may not change data for %q with this user's role (AI change is off); an admin can switch on \"AI: change\" for it on the role", aiPermLabel(t.Ability))
+	}
+	if !p.AIAllowed(ctx, t.Ability, false) {
+		return fmt.Sprintf("AI apps may not read %q with this user's role (AI read is off); an admin can switch it on on the role", aiPermLabel(t.Ability))
+	}
+	return ""
+}
+
+// aiPermLabel names a permission's subject ("workspace_settings.update" ->
+// "workspace settings").
+func aiPermLabel(perm string) string {
+	subject, _, _ := strings.Cut(perm, ".")
+	return strings.NewReplacer("_", " ", "-", " ").Replace(subject)
 }
 
 // aiAreasFor lists the areas the user's AI could use (layers 1–3), for
