@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v1.71.0] - 2026-12-08
+
 ### Added
 - **`Resource.ContentGrid(minCardWidth)`**: list a resource as a grid of cards on every screen size (picture from the first image column on top, title, two more columns, row actions). Schema JSON `content_grid`; Flutter grid view (two cards per row on phones).
 
