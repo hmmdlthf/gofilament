@@ -690,6 +690,32 @@ Other available layout containers include:
 - `forms.Fieldset(legend).Schema(...)`
 - `forms.Split(leftCol, rightCol)`
 
+#### Builder (typed blocks)
+
+`forms.Builder(name)` is a list where each row is one of several block types, each with its own fields (like Filament's Builder). Use it for page sections, content blocks or any list whose rows differ:
+
+```go
+forms.Builder("homepage_sections").
+    Label("Homepage sections").
+    AddActionLabel("Add section").
+    Blocks(
+        forms.Block("hero").Label("Hero").Icon("photo").MaxItems(1).Schema(
+            forms.TextInput("heading").Required().MaxLength(80),
+            forms.ImageUpload("image").Directory("sections"),
+        ),
+        forms.Block("faq").Label("FAQ").Icon("question-mark-circle").Schema(
+            forms.TextInput("heading"),
+            forms.Repeater("items").Schema(forms.TextInput("q").Required(), forms.Textarea("a")),
+        ),
+    )
+```
+
+- Rows are stored in order as objects with the block's name under `"type"` next to its fields: `[{"type":"hero","heading":"Hi","image":"…"}, {"type":"faq","items":[…]}]`.
+- Validation runs each row against its own block's fields (errors like `homepage_sections.2.heading`); `Block(...).MaxItems(n)` limits rows of one block, `MinItems` / `MaxItems` on the Builder limit the whole list.
+- Rows whose block the form no longer declares are kept unchanged on save, so removing a block type never loses data.
+- A Builder is a Repeater underneath: `Collapsible`, `Reorderable`, `Deletable`, `AddActionLabel` apply, uploads inside blocks work, and lists (Repeaters) may sit inside a block. Give fields the same name in two blocks only when they are the same kind of field.
+- The schema JSON describes it as `kind: "repeater"`, `type: "builder"` with `blocks` (one `kind: "block"` node per type, its fields as `children`). The Flutter client shows an Add menu of blocks, block labels and icons, reorder, duplicate, collapse and remove.
+
 ### Input Fields Reference
 
 | Constructor | Methods | Description |

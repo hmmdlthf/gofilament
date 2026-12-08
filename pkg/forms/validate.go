@@ -433,16 +433,36 @@ func (v *validator) repeater(f *RepeaterComponent, data, out map[string]any, pre
 		return
 	}
 	clean := make([]any, 0, len(items))
+	perBlock := map[string]int{}
 	for i, it := range items {
 		m, ok := it.(map[string]any)
 		if !ok {
 			v.fail(fmt.Sprintf("%s.%d", key, i), b.displayName()+" items must be objects.")
 			continue
 		}
+		schema := f.schema
+		if f.builder {
+			typ, _ := m[BuilderTypeKey].(string)
+			blk := f.block(typ)
+			if blk == nil {
+				// a block this form no longer offers: keep it as it is
+				clean = append(clean, m)
+				continue
+			}
+			perBlock[typ]++
+			if blk.maxItems > 0 && perBlock[typ] > blk.maxItems {
+				v.fail(fmt.Sprintf("%s.%d", key, i), fmt.Sprintf("%s may have at most %d %s.", b.displayName(), blk.maxItems, blk.displayLabel()))
+				continue
+			}
+			schema = blk.schema
+		}
 		// every item is a new entry: its required fields must be filled
 		item := validator{ctx: v.ctx, creating: true, errors: v.errors}
 		cm := map[string]any{}
-		item.walk(f.schema, m, cm, fmt.Sprintf("%s.%d.", key, i))
+		item.walk(schema, m, cm, fmt.Sprintf("%s.%d.", key, i))
+		if f.builder {
+			cm[BuilderTypeKey] = m[BuilderTypeKey]
+		}
 		clean = append(clean, cm)
 	}
 	out[b.name] = clean

@@ -147,7 +147,7 @@ func findFieldInComponents(components []Component, name string) Component {
 		}
 		// Search in repeaters
 		if r, ok := c.(*RepeaterComponent); ok {
-			if match := findFieldInComponents(r.schema, name); match != nil {
+			if match := findFieldInComponents(r.GetSchema(), name); match != nil {
 				return match
 			}
 		}
@@ -188,7 +188,7 @@ func hasUploadsInComponents(components []Component) bool {
 			}
 		}
 		if r, ok := c.(*RepeaterComponent); ok {
-			if hasUploadsInComponents(r.schema) {
+			if hasUploadsInComponents(r.GetSchema()) {
 				return true
 			}
 		}
