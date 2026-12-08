@@ -1970,6 +1970,11 @@ name its permission (`Tool.Ability`), or `Panel.MCP` refuses to start. Resource 
 columns away from AI apps. `search` only returns records the AI may read. Panels with no permission system
 allow AI changes only with `MCPOptions.AllowAIChanges`.
 
+A refused call tells the AI app which switch refused it, and who can change it. For example: "General is not
+ticked for this connection", "AI apps are switched off for General in this workspace's settings", "AI is switched
+off for this user's role" or "AI apps may not change data for "items" … (AI change is off)". When it is the user's
+normal permission that refuses the call, the AI app gets the plain "you do not have permission" message.
+
 ### Short URL (`Alias`)
 
 `MCPOptions{Alias: "/mcp"}` lets a host's main panel answer at `https://<host>/mcp` too. Several panels can
