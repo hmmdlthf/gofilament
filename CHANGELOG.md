@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+---
+
+## [v1.76.0] - 2026-12-11
+
 ### Added
 - **Sign-in codes.** With `Accounts.Codes` (a golaravel `verify.Broker`), `FindByContact` and `SignInUser`, people can sign in with a one-time code sent by email, SMS or WhatsApp. The API endpoints are `/api/login/code` and `/login/code/verify`. On the web there are `/login/code` pages and an emailed link that asks before signing in. `CreateFromContact` turns on sign-up by code. Unknown addresses get the same reply as known ones, and a code that proves an email address marks it verified.
 - **Social sign-in.** `Accounts.Social` and `SocialUser` add "Continue with …" buttons: a browser flow at `<panel>/auth/<name>`, and ID tokens from native apps at `POST /api/login/social`. A `*PublicError` from `SocialUser` explains a refusal to the person.
