@@ -92,17 +92,24 @@ const imageLinksKey = '_images';
 /// A file stored for a file field: the field value, a link to show or
 /// download it, and its display name.
 class StoredFile {
-  const StoredFile({required this.value, required this.name, this.url});
+  const StoredFile(
+      {required this.value, required this.name, this.url, this.thumb});
 
   factory StoredFile.fromJson(Map m) => StoredFile(
         value: '${m['value']}',
         name: '${m['name'] ?? '${m['value']}'.split('/').last}',
         url: m['url'] == null || '${m['url']}'.isEmpty ? null : '${m['url']}',
+        thumb: m['thumb'] == null || '${m['thumb']}'.isEmpty
+            ? null
+            : '${m['thumb']}',
       );
 
   final String value;
   final String name;
   final String? url;
+
+  /// A small size of an image, for previews (fields with sizes).
+  final String? thumb;
 }
 
 /// Reports upload progress: bytes sent and the total.

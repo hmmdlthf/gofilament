@@ -2,6 +2,7 @@ package forms
 
 import (
 	"fmt"
+	"github.com/golaravel/golaravel/pkg/imaging"
 	"html"
 	"strings"
 
@@ -704,6 +705,9 @@ type FileUploadField struct {
 	resizeMode      string
 	cropAspectRatio string
 	cropAspectFloat float64
+	sizes           imaging.Sizes
+	allowURL        bool
+	directoryUsing  func(ctx context.Context) string
 }
 
 func FileUpload(name string) *FileUploadField {

@@ -18,6 +18,7 @@ import (
 	"time"
 
 	gcontext "github.com/golaravel/golaravel/pkg/context"
+	"github.com/golaravel/golaravel/pkg/imaging"
 	"github.com/golaravel/golaravel/pkg/middleware"
 	"github.com/golaravel/golaravel/pkg/router"
 	"github.com/golaravel/golaravel/pkg/storage"
@@ -156,10 +157,7 @@ func stageUpload(scope string, field *forms.FileUploadField, f *storage.Uploaded
 		return "", "", storage.ErrDiskNotFound
 	}
 	key := randomName()
-	if ext := f.Extension(); ext != "" {
-		key += "." + ext
-	}
-	dst := tmpPath(scope, field.GetName(), key)
+	ext := f.Extension()
 
 	rd, err := f.Open()
 	if err != nil {
@@ -172,11 +170,55 @@ func stageUpload(scope string, field *forms.FileUploadField, f *storage.Uploaded
 	} else if _, err := rd.Seek(0, io.SeekStart); err != nil {
 		return "", "", err
 	}
+
+	// fields with sizes: the file must really be an image (or an allowed
+	// SVG); its sizes are made now, beside it in the temporary area
+	var rendered []imaging.Rendered
+	if sizes := field.GetSizes(); len(sizes) > 0 {
+		data, err := io.ReadAll(io.LimitReader(body, maxUploadBytes+1))
+		if err != nil {
+			return "", "", err
+		}
+		body = bytes.NewReader(data)
+		if f.MimeType() == "image/svg+xml" || (imaging.Sniff(data) == "" && strings.EqualFold(ext, "svg")) {
+			ext = "svg" // accepted by the field's types (CheckUpload); no sizes
+		} else {
+			img, err := imaging.DecodeBytes(data, imaging.Limits{MaxBytes: maxUploadBytes})
+			if err != nil {
+				msg := field.GetLabelOrName() + " must be a JPEG, PNG, GIF or WebP image."
+				if errors.Is(err, imaging.ErrTooLarge) {
+					msg = field.GetLabelOrName() + ": the image is too large (at most 50 megapixels)."
+				}
+				return "", "", &forms.ValidationError{Errors: map[string]string{field.GetName(): msg}}
+			}
+			ext = img.Format.Ext() // the real format, whatever the name said
+			if rendered, err = imaging.Render(img, sizes, 0); err != nil {
+				return "", "", err
+			}
+		}
+	}
+	if ext != "" {
+		key += "." + ext
+	}
+	dst := tmpPath(scope, field.GetName(), key)
 	if err := d.PutReader(dst, body); err != nil {
 		return "", "", err
 	}
+	preview := ""
+	for i, r := range rendered {
+		p := storage.ImageSizePath(dst, r.Size.Name)
+		if err := d.Put(p, r.Data); err != nil {
+			_ = storage.DeleteImage(disk, dst, field.GetSizes())
+			return "", "", err
+		}
+		if i == min(1, len(rendered)-1) { // "small" when there is one
+			preview, _ = storage.DisplayURL(p, time.Hour, disk)
+		}
+	}
 	go pruneTemporaryUploads(disk)
-	preview, _ := storage.DisplayURL(dst, time.Hour, disk)
+	if preview == "" {
+		preview, _ = storage.DisplayURL(dst, time.Hour, disk)
+	}
 	return tmpToken + key + "/" + url.PathEscape(f.ClientOriginalName()), preview, nil
 }
 

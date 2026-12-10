@@ -2,13 +2,13 @@ module github.com/golaravel/gofilament
 
 go 1.26.0
 
-replace github.com/golaravel/golaravel => github.com/hmmdlthf/golaravel v1.34.0
+replace github.com/golaravel/golaravel => github.com/hmmdlthf/golaravel v1.35.0
 
 require (
 	entgo.io/ent v0.14.3
 	github.com/a-h/templ v0.3.1100
 	github.com/goccy/go-json v0.12.0
-	github.com/golaravel/golaravel v1.34.0
+	github.com/golaravel/golaravel v1.35.0
 	github.com/mattn/go-sqlite3 v1.14.52
 )
 
@@ -18,6 +18,8 @@ require (
 	github.com/apparentlymart/go-textseg/v13 v13.0.0 // indirect
 	github.com/apparentlymart/go-textseg/v15 v15.0.0 // indirect
 	github.com/bmatcuk/doublestar v1.3.4 // indirect
+	github.com/ebitengine/purego v0.10.1 // indirect
+	github.com/gen2brain/webp v0.6.4 // indirect
 	github.com/go-openapi/inflect v0.19.0 // indirect
 	github.com/google/go-cmp v0.7.0 // indirect
 	github.com/google/uuid v1.3.0 // indirect
@@ -28,6 +30,7 @@ require (
 	github.com/zclconf/go-cty v1.14.4 // indirect
 	github.com/zclconf/go-cty-yaml v1.1.0 // indirect
 	golang.org/x/crypto v0.58.0 // indirect
-	golang.org/x/sys v0.49.0 // indirect
-	golang.org/x/text v0.43.0 // indirect
+	golang.org/x/image v0.49.0 // indirect
+	golang.org/x/sys v0.51.0 // indirect
+	golang.org/x/text v0.45.0 // indirect
 )

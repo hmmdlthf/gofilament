@@ -1,11 +1,14 @@
 package filament
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"path"
 	"strings"
 
+	"github.com/golaravel/golaravel/pkg/imaging"
 	"github.com/golaravel/golaravel/pkg/storage"
 
 	"github.com/golaravel/gofilament/pkg/forms"
@@ -21,7 +24,10 @@ type fileCommit struct {
 }
 
 type fileMove struct{ disk, from, to string }
-type fileRef struct{ disk, path string }
+type fileRef struct {
+	disk, path string
+	sizes      imaging.Sizes // an image's sizes, deleted with it
+}
 
 // finish completes the file work after the record handler ran: on
 // success removed files are deleted, otherwise moved files go back to the
@@ -39,10 +45,18 @@ func (fc *fileCommit) finish(saved bool) {
 		return
 	}
 	for _, r := range fc.removed {
-		if d := storage.Disk(r.disk); d != nil {
-			if err := d.Delete(r.path); err != nil {
-				slog.Warn("filament: could not delete a replaced file", "disk", r.disk, "path", r.path, "error", err)
-			}
+		d := storage.Disk(r.disk)
+		if d == nil {
+			continue
+		}
+		var err error
+		if len(r.sizes) > 0 {
+			err = storage.DeleteImage(r.disk, r.path, r.sizes)
+		} else {
+			err = d.Delete(r.path)
+		}
+		if err != nil {
+			slog.Warn("filament: could not delete a replaced file", "disk", r.disk, "path", r.path, "error", err)
 		}
 	}
 }
@@ -71,8 +85,13 @@ func valueList(v any) []string {
 }
 
 // finalPath is where a pending upload is stored for good.
-func finalPath(field *forms.FileUploadField, u pendingUpload) string {
-	dir := strings.Trim(field.GetDirectory(), "/")
+func finalPath(ctx *Context, field *forms.FileUploadField, u pendingUpload) string {
+	var gctx context.Context
+	if ctx != nil {
+		withSelf(ctx) // so filament.FromContext works in DirectoryUsing
+		gctx = ctx.GoContext()
+	}
+	dir := strings.Trim(path.Clean("/"+field.DirectoryFor(gctx)), "/")
 	var name string
 	switch {
 	case field.StoredFileName(u.original) != "":
@@ -248,15 +267,26 @@ func (fr *fileResolver) field(f *forms.FileUploadField, oldRows []map[string]any
 					failed = true
 					break
 				}
-				to := finalPath(f, u)
+				to := finalPath(fr.ctx, f, u)
 				if err := d.Move(from, to); err != nil {
 					fr.errs[key] = f.GetLabelOrName() + ": the file could not be stored."
 					failed = true
 					break
 				}
 				fr.fc.moved = append(fr.fc.moved, fileMove{disk: disk, from: from, to: to})
+				// the image's sizes go with it
+				for _, sz := range f.GetSizes() {
+					sf, st := storage.ImageSizePath(from, sz.Name), storage.ImageSizePath(to, sz.Name)
+					if d.Exists(sf) && d.Move(sf, st) == nil {
+						fr.fc.moved = append(fr.fc.moved, fileMove{disk: disk, from: sf, to: st})
+					}
+				}
 				added = append(added, to)
 				names[to] = u.original
+				continue
+			}
+			if !known[v] && f.AllowsURL() && isWebLink(v) {
+				kept = append(kept, v) // a pasted link, stored as it is
 				continue
 			}
 			if !known[v] {
@@ -318,9 +348,18 @@ func (fr *fileResolver) field(f *forms.FileUploadField, oldRows []map[string]any
 	}
 	for _, v := range oldVals {
 		if !inField[v] && !isURL(v) {
-			fr.fc.removed = append(fr.fc.removed, fileRef{disk: disk, path: v})
+			fr.fc.removed = append(fr.fc.removed, fileRef{disk: disk, path: v, sizes: f.GetSizes()})
 		}
 	}
+}
+
+// isWebLink: an http(s) link a user may paste into an AllowURL field.
+func isWebLink(v string) bool {
+	if len(v) > 2048 || strings.ContainsAny(v, " \t\r\n\"'<>") {
+		return false
+	}
+	u, err := url.Parse(v)
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
 }
 
 func isURL(v string) bool {
@@ -347,12 +386,30 @@ type FileInfo struct {
 	Value string `json:"value"`
 	URL   string `json:"url,omitempty"`
 	Name  string `json:"name"`
+	// Thumb is a small size of an image (fields with Sizes), for previews.
+	Thumb string `json:"thumb,omitempty"`
 }
 
 // FileURL returns a URL for a stored file of a disk: the value itself
 // when it already is a URL, a plain URL on a public disk and a signed,
 // short-lived one (tables.StorageURLTTL) on a private disk.
 func FileURL(disk, value string) string { return tables.StorageURL(disk, value) }
+
+// ImageURL returns a URL for size of a stored image (fields with Sizes):
+// the size's file when it was made, else the original; a value that is a
+// URL is returned as it is.
+func ImageURL(disk, value, size string) string { return tables.StorageImageURL(disk, value, size) }
+
+// previewSize is the size shown in form previews: "small" when the field
+// has it, else its first size.
+func previewSize(sizes imaging.Sizes) string {
+	for _, s := range sizes {
+		if s.Name == "small" {
+			return s.Name
+		}
+	}
+	return sizes[0].Name
+}
 
 // RecordFiles returns the stored files of each file field of the
 // resource form for a record, keyed by field name; fields inside
@@ -394,7 +451,13 @@ func collectFiles(ctx *Context, comps []forms.Component, rows []map[string]any, 
 				if n == "" {
 					n = path.Base(v)
 				}
-				list = append(list, FileInfo{Value: v, URL: FileURL(f.GetDisk(), v), Name: n})
+				info := FileInfo{Value: v, URL: FileURL(f.GetDisk(), v), Name: n}
+				if sz := f.GetSizes(); len(sz) > 0 && !isURL(v) {
+					if t := ImageURL(f.GetDisk(), v, previewSize(sz)); t != info.URL {
+						info.Thumb = t
+					}
+				}
+				list = append(list, info)
 			}
 		}
 		if len(list) > 0 {

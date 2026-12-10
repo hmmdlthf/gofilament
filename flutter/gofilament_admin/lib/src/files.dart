@@ -105,11 +105,12 @@ typedef FileUploader = Future<Map<String, dynamic>> Function(
 
 /// One file of a file field: stored, uploading or failed.
 class _Entry {
-  _Entry({this.value, required this.name, this.url, this.bytes});
+  _Entry({this.value, required this.name, this.url, this.thumb, this.bytes});
 
   String? value; // the field value once uploaded
   String name;
   String? url;
+  String? thumb; // a small size of an image, for previews
   Uint8List? bytes; // local bytes while uploading (image preview, retry)
   double? progress; // 0..1 while uploading
   String? error;
@@ -221,7 +222,9 @@ class _FileFieldEditorState extends State<FileFieldEditor> {
 
   _Entry _stored(String v) {
     for (final f in widget.files) {
-      if (f.value == v) return _Entry(value: v, name: f.name, url: f.url);
+      if (f.value == v) {
+        return _Entry(value: v, name: f.name, url: f.url, thumb: f.thumb);
+      }
     }
     final isLink = v.startsWith('http://') ||
         v.startsWith('https://') ||
@@ -411,7 +414,7 @@ class _FileFieldEditorState extends State<FileFieldEditor> {
   }
 
   Future<void> _preview(_Entry e) async {
-    final img = _thumb(e, fit: BoxFit.contain);
+    final img = _thumb(e, fit: BoxFit.contain, full: true);
     if (img == null) return _open(e);
     await showDialog<void>(
       context: context,
@@ -449,17 +452,37 @@ class _FileFieldEditorState extends State<FileFieldEditor> {
   }
 
   /// The picture of an image entry: local bytes or the stored link.
-  Widget? _thumb(_Entry e, {BoxFit fit = BoxFit.cover}) {
+  Widget? _thumb(_Entry e, {BoxFit fit = BoxFit.cover, bool full = false}) {
     if (!_image && !_isImageName(e.name)) return null;
     Widget broken(BuildContext _, Object __, StackTrace? ___) =>
         const Center(child: Icon(Icons.broken_image_outlined));
     if (e.bytes != null) {
       return Image.memory(e.bytes!, fit: fit, errorBuilder: broken);
     }
-    if (e.url != null) {
-      return Image.network(e.url!, fit: fit, errorBuilder: broken);
+    final link = full ? (e.url ?? e.thumb) : (e.thumb ?? e.url);
+    if (link != null) {
+      return Image.network(link, fit: fit, errorBuilder: broken);
     }
     return null;
+  }
+
+  bool get _allowURL => n['allow_url'] == true;
+
+  /// Asks for a link to a file hosted elsewhere (AllowURL fields).
+  Future<void> _pasteLink() async {
+    final link = await showDialog<String>(
+        context: context, builder: (_) => _LinkDialog(name: _name));
+    if (link == null || !mounted) return;
+    setState(() {
+      if (!_multiple) _entries.clear();
+      _entries.add(_Entry(
+          value: link,
+          name: Uri.parse(link)
+              .pathSegments
+              .lastWhere((s) => s.isNotEmpty, orElse: () => link),
+          url: link));
+    });
+    _emit();
   }
 
   String? _validate() {
@@ -589,6 +612,13 @@ class _FileFieldEditorState extends State<FileFieldEditor> {
                 onPressed: _camera,
                 icon: const Icon(Icons.photo_camera_outlined, size: 18),
                 label: Text(tr('Camera')),
+              ),
+            if (_allowURL)
+              OutlinedButton.icon(
+                key: Key('$_name-link'),
+                onPressed: _pasteLink,
+                icon: const Icon(Icons.link, size: 18),
+                label: Text(tr('Paste link')),
               ),
           ],
         ),
@@ -723,6 +753,15 @@ class _FileFieldEditorState extends State<FileFieldEditor> {
                   icon: Icons.photo_camera_outlined,
                   label: tr('Camera'),
                   onTap: _camera,
+                ),
+              if (_allowURL)
+                _addTile(
+                  context,
+                  key: Key('$_name-link'),
+                  size: tile,
+                  icon: Icons.link,
+                  label: tr('Paste link'),
+                  onTap: _pasteLink,
                 ),
             ],
           ]),
@@ -1002,5 +1041,61 @@ class _RoundIcon extends StatelessWidget {
             ),
           ),
         ),
+      );
+}
+
+/// Asks for an http(s) link (file fields that allow links).
+class _LinkDialog extends StatefulWidget {
+  const _LinkDialog({required this.name});
+
+  final String name;
+
+  @override
+  State<_LinkDialog> createState() => _LinkDialogState();
+}
+
+class _LinkDialogState extends State<_LinkDialog> {
+  final _ctl = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _ctl.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final v = _ctl.text.trim();
+    final u = Uri.tryParse(v);
+    if (u == null ||
+        !(u.scheme == 'http' || u.scheme == 'https') ||
+        u.host.isEmpty ||
+        v.contains(' ')) {
+      setState(() => _error = tr('Enter a link starting with https://'));
+      return;
+    }
+    Navigator.of(context).pop(v);
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: Text(tr('Paste a link')),
+        content: TextField(
+          key: Key('${widget.name}-link-input'),
+          controller: _ctl,
+          autofocus: true,
+          keyboardType: TextInputType.url,
+          decoration: InputDecoration(hintText: 'https://', errorText: _error),
+          onSubmitted: (_) => _submit(),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(tr('Cancel'))),
+          FilledButton(
+              key: Key('${widget.name}-link-ok'),
+              onPressed: _submit,
+              child: Text(tr('Use link'))),
+        ],
       );
 }

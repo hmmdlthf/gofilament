@@ -554,6 +554,7 @@ type ImageColumnDef[T any] struct {
 	isCircular bool
 	size       string
 	disk       string
+	imageSize  string
 }
 
 func ImageColumn[T any](name string) *ImageColumnDef[T] {
@@ -615,13 +616,21 @@ func (c *ImageColumnDef[T]) GetDisk() string {
 	return c.disk
 }
 
+// ImageSize shows a stored size of the image ("thumb") instead of the
+// original, for images uploaded with sizes (forms FileUpload Sizes); the
+// original when that size wasn't made.
+func (c *ImageColumnDef[T]) ImageSize(name string) *ImageColumnDef[T] {
+	c.imageSize = name
+	return c
+}
+
 // ImageURL returns the URL to show for a record's value ("" when empty).
 // Multiple values (a gallery) show the first.
 func (c *ImageColumnDef[T]) ImageURL(record T, rawValue any) string {
 	if c.valueFunc != nil {
 		rawValue = c.valueFunc(record)
 	}
-	return StorageURL(c.GetDisk(), firstValue(rawValue))
+	return StorageImageURL(c.GetDisk(), firstValue(rawValue), c.imageSize)
 }
 
 func firstValue(v any) string {
@@ -659,6 +668,22 @@ func StorageURL(disk, value string) string {
 		return ""
 	}
 	return u
+}
+
+// StorageImageURL is StorageURL for size of an image stored with its sizes
+// (golaravel storage.PutImage, forms Sizes): the size's file when it
+// exists, else the original.
+func StorageImageURL(disk, value, size string) string {
+	if size == "" || value == "" || strings.HasPrefix(value, "http://") || strings.HasPrefix(value, "https://") ||
+		strings.HasPrefix(value, "/") || strings.HasPrefix(value, "data:") {
+		return StorageURL(disk, value)
+	}
+	if d := storage.Disk(disk); d != nil {
+		if p := storage.ImageSizePath(value, size); d.Exists(p) {
+			return StorageURL(disk, p)
+		}
+	}
+	return StorageURL(disk, value)
 }
 
 func (c *ImageColumnDef[T]) RenderCell(record T, rawValue any) string {

@@ -735,7 +735,7 @@ forms.Builder("homepage_sections").
 | `forms.DateTimePicker(name)` | `.Format("2006-01-02 15:04:05")` | Date and time picker |
 | `forms.TimePicker(name)` | `.Format("15:04")` | Time selection |
 | `forms.FileUpload(name)` | `.Disk("s3")`, `.Directory("path")`, `.Visibility("private")`, `.Multiple()`, `.MaxFiles(n)`, `.AcceptedFileTypes(...)`, `.MaxSize(kb)` and more (see [File uploads](#file-uploads)) | Secure file upload |
-| `forms.ImageUpload(name)` | Same as FileUpload, plus `.Avatar()`, `.ImageCropAspectRatio("16:9")`, `.ImageResizeTargetWidth(px)` | Image upload |
+| `forms.ImageUpload(name)` | Same as FileUpload, plus `.Avatar()`, `.ImageCropAspectRatio("16:9")`, `.ImageResizeTargetWidth(px)`, `.Sizes(...)` | Image upload |
 | `forms.RichEditor(name)` | `.ToolbarButtons(...)` | WYSIWYG HTML rich text editor |
 | `forms.MarkdownEditor(name)` | `.PreviewMode()` | Markdown editor with split preview |
 | `forms.TagsInput(name)` | `.Separator(",")`, `.Suggestions(...)` | Tag list input |
@@ -786,6 +786,7 @@ forms.FileUpload("attachments").Visibility("private").Directory("contracts").
 |---|---|
 | `Disk(name)` / `Visibility("private" \| "public")` | Where files go. `private` uses the `local` disk, so files are reachable only through signed links that expire. |
 | `Directory(dir)` | The folder inside the disk. |
+| `DirectoryUsing(func(ctx) string)` | The folder chosen per request, such as a tenant's own folder (`filament.FromContext(ctx)` gives the panel context). `""` falls back to `Directory`. |
 | `MaxSize(kb)` / `MinSize(kb)` | Size limits, checked on upload. |
 | `Multiple()`, `MaxFiles(n)`, `MinFiles(n)` | Several files per field. |
 | `AcceptedFileTypes(...)` | MIME types (`application/pdf`), wildcards (`image/*`) or extensions (`.csv`), checked against the file's content. |
@@ -794,7 +795,23 @@ forms.FileUpload("attachments").Visibility("private").Directory("contracts").
 | `AppendFiles()`, `Reorderable()` | New files go last; users can reorder. |
 | `Downloadable()`, `Openable()` | Buttons for stored files. |
 | `ImageCropAspectRatio(r)`, `ImageResizeTargetWidth/Height(px)`, `ImageResizeMode("contain" \| "cover" \| "force")` | Crop and shrink PNG, JPEG and still GIF images. Other formats are stored as sent. Images are never enlarged. |
+| `Sizes(imaging.DefaultSizes)` | Also save each image in smaller WebP sizes beside the original (`<name>@thumb.webp`, golaravel `storage.PutImage`). See **Image sizes** below. |
+| `AllowURL()` | Users may paste an `http(s)` link instead of uploading; the link is stored as the value. |
 | `KeepReplacedFiles()` | Don't delete removed files. |
+
+**Image sizes:**
+
+```go
+forms.ImageUpload("photo").Directory("products").Sizes(imaging.DefaultSizes).AllowURL()
+tables.ImageColumn[*Product]("photo").ImageSize("thumb")
+```
+
+- The sizes are made when the file is uploaded (`imaging.DefaultSizes`: 160, 480, 960 and 1600 px wide; `imaging.IconSizes`: 64, 192 and 512 px squares). Sizes wider than the image are skipped. They move with the image when the record is saved and are deleted with it.
+- With sizes set, a file must really be a JPEG, PNG, GIF or WebP image. It is stored with the extension of its real format. An SVG is also accepted when the field's types allow it (`ImageUpload` does); it gets no sizes.
+- Phone photos are turned upright, and the sizes carry no metadata.
+- The field's value is still the original's path. `filament.ImageURL(disk, value, "small")` and `tables.ImageColumn(...).ImageSize("thumb")` give a size's URL, falling back to the original.
+- The record's `files` carry a `thumb` link, which the Flutter client uses for previews.
+- After changing the sizes, call golaravel `storage.RebuildImageSizes(disk, path, sizes)` for each stored image.
 
 **Links to files:**
 

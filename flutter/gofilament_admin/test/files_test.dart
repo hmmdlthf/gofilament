@@ -151,6 +151,63 @@ void main() {
     ]);
   });
 
+  testWidgets('image fields preview the small size and take pasted links',
+      (tester) async {
+    final panel = FakePanel()
+      ..items.first['banner'] = 'banners/abc.jpg'
+      ..formFiles = {
+        'banner': [
+          {
+            'value': 'banners/abc.jpg',
+            'name': 'abc.jpg',
+            'url': '/storage/public/banners/abc.jpg',
+            'thumb': '/storage/public/banners/abc@small.webp',
+          }
+        ]
+      }
+      ..extraFormFields = [
+        {
+          'kind': 'field',
+          'type': 'image',
+          'name': 'banner',
+          'label': 'Banner',
+          'allow_url': true,
+        },
+        {'kind': 'field', 'type': 'image', 'name': 'logo', 'label': 'Logo'},
+      ];
+    await openEdit(tester, panel);
+    bool shows(String url) => find
+        .byWidgetPredicate((w) =>
+            w is Image &&
+            w.image is NetworkImage &&
+            (w.image as NetworkImage).url == url)
+        .evaluate()
+        .isNotEmpty;
+    expect(shows('/storage/public/banners/abc@small.webp'), isTrue);
+    expect(shows('/storage/public/banners/abc.jpg'), isFalse);
+    // only fields that allow links offer them
+    expect(find.byKey(const Key('logo-link')), findsNothing);
+
+    await tester.ensureVisible(find.byKey(const Key('banner-link')));
+    await tester.tap(find.byKey(const Key('banner-link')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const Key('banner-link-input')), 'javascript:alert(1)');
+    await tester.tap(find.byKey(const Key('banner-link-ok')));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter a link starting with https://'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('banner-link-input')),
+        'https://cdn.example.com/hero.jpg');
+    await tester.tap(find.byKey(const Key('banner-link-ok')));
+    await tester.pumpAndSettle();
+    expect(shows('https://cdn.example.com/hero.jpg'), isTrue);
+
+    await tester.ensureVisible(find.byKey(const Key('form-save')));
+    await tester.tap(find.byKey(const Key('form-save')));
+    await tester.pumpAndSettle();
+    expect(panel.items.first['banner'], 'https://cdn.example.com/hero.jpg');
+  });
+
   testWidgets('uploads can be cancelled, and failed ones retried',
       (tester) async {
     final panel = FakePanel()
