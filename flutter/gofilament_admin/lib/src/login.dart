@@ -4,6 +4,7 @@ import 'i18n.dart';
 
 import 'api.dart';
 import 'controller.dart';
+import 'sign_in_options.dart';
 import 'theme.dart';
 
 /// Brand mark: the brand logo when there is one, otherwise its initials.
@@ -318,62 +319,73 @@ class _LoginScreenState extends State<LoginScreen> {
                     child: Text(tr('Back to sign in')),
                   ),
                 ] else ...[
-                  TextFormField(
-                    key: const Key('login-username'),
-                    controller: _username,
-                    autofillHints: const [AutofillHints.username],
-                    textInputAction: TextInputAction.next,
-                    decoration: InputDecoration(
-                        labelText: tr('Username or email'),
-                        prefixIcon: Icon(Icons.person_outline)),
-                    validator: (v) => (v == null || v.trim().isEmpty)
-                        ? tr('Enter your username or email')
-                        : null,
+                  SignInOptions(
+                    admin: admin,
+                    busy: _busy,
+                    onChallenge: (c) => setState(() {
+                      _challenge = c;
+                      _code.clear();
+                      _error = null;
+                    }),
                   ),
-                  const SizedBox(height: 14),
-                  TextFormField(
-                    key: const Key('login-password'),
-                    controller: _password,
-                    obscureText: _obscure,
-                    autofillHints: const [AutofillHints.password],
-                    onFieldSubmitted: (_) => _submit(),
-                    decoration: InputDecoration(
-                      labelText: tr('Password'),
-                      prefixIcon: const Icon(Icons.lock_outline),
-                      suffixIcon: IconButton(
-                        tooltip: _obscure
-                            ? tr('Show password')
-                            : tr('Hide password'),
-                        icon: Icon(_obscure
-                            ? Icons.visibility_outlined
-                            : Icons.visibility_off_outlined),
-                        onPressed: () => setState(() => _obscure = !_obscure),
-                      ),
+                  if (admin.passwordSignIn) ...[
+                    TextFormField(
+                      key: const Key('login-username'),
+                      controller: _username,
+                      autofillHints: const [AutofillHints.username],
+                      textInputAction: TextInputAction.next,
+                      decoration: InputDecoration(
+                          labelText: tr('Username or email'),
+                          prefixIcon: Icon(Icons.person_outline)),
+                      validator: (v) => (v == null || v.trim().isEmpty)
+                          ? tr('Enter your username or email')
+                          : null,
                     ),
-                    validator: (v) => (v == null || v.isEmpty)
-                        ? tr('Enter your password')
-                        : null,
-                  ),
-                  const SizedBox(height: 6),
-                  CheckboxListTile(
-                    value: _remember,
-                    onChanged: (v) => setState(() => _remember = v ?? false),
-                    title: Text(tr('Keep me signed in')),
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    controlAffinity: ListTileControlAffinity.leading,
-                  ),
-                  const SizedBox(height: 10),
-                  FilledButton(
-                    key: const Key('login-submit'),
-                    onPressed: _busy ? null : _submit,
-                    child: _busy
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2))
-                        : Text(tr('Sign in')),
-                  ),
+                    const SizedBox(height: 14),
+                    TextFormField(
+                      key: const Key('login-password'),
+                      controller: _password,
+                      obscureText: _obscure,
+                      autofillHints: const [AutofillHints.password],
+                      onFieldSubmitted: (_) => _submit(),
+                      decoration: InputDecoration(
+                        labelText: tr('Password'),
+                        prefixIcon: const Icon(Icons.lock_outline),
+                        suffixIcon: IconButton(
+                          tooltip: _obscure
+                              ? tr('Show password')
+                              : tr('Hide password'),
+                          icon: Icon(_obscure
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined),
+                          onPressed: () => setState(() => _obscure = !_obscure),
+                        ),
+                      ),
+                      validator: (v) => (v == null || v.isEmpty)
+                          ? tr('Enter your password')
+                          : null,
+                    ),
+                    const SizedBox(height: 6),
+                    CheckboxListTile(
+                      value: _remember,
+                      onChanged: (v) => setState(() => _remember = v ?? false),
+                      title: Text(tr('Keep me signed in')),
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      controlAffinity: ListTileControlAffinity.leading,
+                    ),
+                    const SizedBox(height: 10),
+                    FilledButton(
+                      key: const Key('login-submit'),
+                      onPressed: _busy ? null : _submit,
+                      child: _busy
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2))
+                          : Text(tr('Sign in')),
+                    ),
+                  ],
                   for (final (i, demo) in [
                     if (widget.demoLogin != null) widget.demoLogin!,
                     ...widget.demoLogins,

@@ -5,6 +5,7 @@ import 'i18n.dart';
 import 'account_hub.dart';
 import 'api.dart';
 import 'controller.dart';
+import 'sign_in_options.dart';
 import 'links.dart';
 
 /// The signed-in user's account: profile, password, two-factor sign-in and
@@ -452,72 +453,34 @@ class VerifyEmailScreen extends StatefulWidget {
 }
 
 class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
-  bool _busy = false;
-  String? _message;
-
-  Future<void> _resend() async {
-    setState(() => _busy = true);
-    try {
-      final verified = await widget.admin.api.resendVerification();
-      if (verified) {
-        await widget.admin.refresh();
-        return;
-      }
-      _message = tr('A new verification link was sent to your email address.');
-    } on ApiException catch (e) {
-      _message = e.message;
-    } catch (_) {
-      _message = tr('Could not reach the server.');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
       body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: Card(
-            margin: const EdgeInsets.all(20),
-            child: Padding(
-              padding: const EdgeInsets.all(28),
-              child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(tr('Verify your email'),
-                        style: theme.textTheme.titleLarge
-                            ?.copyWith(fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 12),
-                    Text(tr(
-                        'Before you continue, open the link we emailed you to verify your address.')),
-                    if (_message != null) ...[
+        child: SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Card(
+              margin: const EdgeInsets.all(20),
+              child: Padding(
+                padding: const EdgeInsets.all(28),
+                child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(tr('Verify your email'),
+                          style: theme.textTheme.titleLarge
+                              ?.copyWith(fontWeight: FontWeight.w700)),
                       const SizedBox(height: 12),
-                      Text(_message!,
-                          key: const Key('verify-message'),
-                          style: TextStyle(color: theme.colorScheme.primary)),
-                    ],
-                    const SizedBox(height: 20),
-                    FilledButton(
-                      key: const Key('verify-continue'),
-                      onPressed: _busy ? null : widget.admin.refresh,
-                      child: Text(tr('I have verified it')),
-                    ),
-                    const SizedBox(height: 8),
-                    OutlinedButton(
-                      key: const Key('verify-resend'),
-                      onPressed: _busy ? null : _resend,
-                      child: Text(tr('Send the link again')),
-                    ),
-                    TextButton(
-                      key: const Key('verify-logout'),
-                      onPressed: widget.admin.logout,
-                      child: Text(tr('Sign out')),
-                    ),
-                  ]),
+                      VerifyEmailForm(admin: widget.admin),
+                      TextButton(
+                        key: const Key('verify-logout'),
+                        onPressed: widget.admin.logout,
+                        child: Text(tr('Sign out')),
+                      ),
+                    ]),
+              ),
             ),
           ),
         ),

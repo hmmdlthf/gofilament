@@ -15,6 +15,7 @@ import (
 
 	"github.com/golaravel/gofilament/pkg/forms"
 	"github.com/golaravel/golaravel/pkg/auth"
+	"github.com/golaravel/golaravel/pkg/auth/verify"
 	gcontext "github.com/golaravel/golaravel/pkg/context"
 	"github.com/golaravel/golaravel/pkg/hash"
 	"github.com/golaravel/golaravel/pkg/router"
@@ -44,7 +45,11 @@ func (p *Panel) registrationAvailable() bool {
 
 func (p *Panel) verificationAvailable() bool {
 	a := p.accounts
-	return a != nil && a.EmailVerified != nil && a.MarkEmailVerified != nil && a.SendVerificationLink != nil && a.Profile != nil
+	if a == nil || a.Verification == VerifyOff {
+		return false
+	}
+	return a.EmailVerified != nil && a.MarkEmailVerified != nil && a.Profile != nil &&
+		(a.SendVerificationLink != nil || p.verificationByCode())
 }
 
 func (p *Panel) verificationBroker() *auth.EmailVerificationBroker {
@@ -92,6 +97,14 @@ func (p *Panel) sendVerification(c *gcontext.Context, ctx *Context, user auth.Au
 	_, email, err := p.accounts.Profile(ctx, user)
 	if err != nil || email == "" {
 		return fmt.Errorf("filament: no email address for %s", user.GetAuthIdentifier())
+	}
+	if p.verificationByCode() {
+		_, err := p.accounts.Codes.Start(c.Request.Context(), verify.Request{
+			Purpose: verify.VerifyContact, Channel: verify.Email, Address: email,
+			Subject: user.GetAuthIdentifier(), Data: p.codeData(ctx),
+			LinkURL: p.absoluteURL(c, p.path+"/email/verify/confirm"),
+		})
+		return err
 	}
 	ttl := p.accounts.VerificationTTL
 	if ttl <= 0 {
@@ -226,9 +239,38 @@ func (p *Panel) verifyLink(ctx *Context, id, hashHex, expiresRaw, signature stri
 	return true
 }
 
+// verifyCodeLink checks a link from a verification email sent through
+// Accounts.Codes.
+func (p *Panel) verifyCodeLink(ctx *Context, token string) bool {
+	if !p.verificationByCode() || token == "" {
+		return false
+	}
+	res, err := p.accounts.Codes.CheckLink(ctx.Request.Context(), token)
+	if err != nil || res.Purpose != verify.VerifyContact || res.Subject == "" {
+		return false
+	}
+	user, err := p.userByID(ctx, res.Subject)
+	if err != nil || user == nil {
+		return false
+	}
+	if _, email, err := p.accounts.Profile(ctx, user); err != nil || !res.Matches(email) {
+		return false
+	}
+	if p.emailUnverified(ctx, user) {
+		return p.accounts.MarkEmailVerified(ctx, user) == nil
+	}
+	return true
+}
+
 func (p *Panel) handleVerifyConfirm(c *gcontext.Context) error {
 	ctx := NewContext(c, p)
-	if !p.verifyLink(ctx, c.Query("id"), c.Query("hash"), c.Query("expires"), c.Query("signature")) {
+	ok := false
+	if tok := c.Query("token"); tok != "" {
+		ok = p.verifyCodeLink(ctx, tok)
+	} else {
+		ok = p.verifyLink(ctx, c.Query("id"), c.Query("hash"), c.Query("expires"), c.Query("signature"))
+	}
+	if !ok {
 		return p.renderCardPage(ctx, http.StatusForbidden, "Verify your email", "",
 			alertHTML("err", "This verification link is invalid or has expired. Sign in to ask for a new one.")+
 				fmt.Sprintf(`<p style="text-align: center; font-size: 0.8125rem;"><a href="%s/login">Sign in</a></p>`, p.path), false)
@@ -258,8 +300,29 @@ func (p *Panel) renderVerifyNotice(ctx *Context, status int, sent bool) error {
 	msg := ""
 	if sent {
 		msg = "A new verification link was sent to your email address."
+		if p.verificationByCode() {
+			msg = "A new code was sent to your email address."
+		}
 	}
-	body := alertHTML("ok", msg) + fmt.Sprintf(`<p style="font-size: 0.875rem; margin-bottom: 1rem;">Before you continue, open the link we emailed you to verify your address.</p>
+	return p.renderVerifyPage(ctx, status, alertHTML("ok", msg))
+}
+
+func (p *Panel) renderVerifyNoticeMsg(ctx *Context, status int, errMsg string) error {
+	return p.renderVerifyPage(ctx, status, alertHTML("err", errMsg))
+}
+
+func (p *Panel) renderVerifyPage(ctx *Context, status int, alert string) error {
+	if p.verificationByCode() {
+		body := alert + fmt.Sprintf(`<p style="font-size: 0.875rem; margin-bottom: 1rem;">Enter the code we emailed you, or open the link in the email, to verify your address.</p>
+<form method="POST" action="%s/email/verify">%s%s<button type="submit" class="btn btn-primary" style="width: 100%%;">Verify</button></form>
+<form method="POST" action="%s/email/verification-notification" style="margin-top: 0.5rem;">%s<button type="submit" class="btn btn-secondary" style="width: 100%%;">Send a new code</button></form>
+<p style="text-align: center; margin-top: 1rem; font-size: 0.8125rem;"><a href="%s/logout">Sign out</a></p>`,
+			p.path, p.csrfHiddenInput(ctx.Context, ""),
+			p.field("code", "Code", "text", "", `required inputmode="numeric" autocomplete="one-time-code" autofocus`),
+			p.path, p.csrfHiddenInput(ctx.Context, ""), html.EscapeString(p.path))
+		return p.renderCardPage(ctx, status, "Verify your email", "", body, false)
+	}
+	body := alert + fmt.Sprintf(`<p style="font-size: 0.875rem; margin-bottom: 1rem;">Before you continue, open the link we emailed you to verify your address.</p>
 <form method="POST" action="%s/email/verification-notification">%s<button type="submit" class="btn btn-primary" style="width: 100%%;">Send the link again</button></form>
 <p style="text-align: center; margin-top: 1rem; font-size: 0.8125rem;"><a href="%s/logout">Sign out</a></p>`,
 		p.path, p.csrfHiddenInput(ctx.Context, ""), html.EscapeString(p.path))

@@ -5,12 +5,14 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/golaravel/golaravel/pkg/auth"
+	"github.com/golaravel/golaravel/pkg/auth/verify"
 	"github.com/golaravel/golaravel/pkg/cache"
 	gcontext "github.com/golaravel/golaravel/pkg/context"
 	"github.com/golaravel/golaravel/pkg/hash"
@@ -191,6 +193,7 @@ func (p *Panel) mountAccountAPIRoutes(r *router.Router, prefix string, preflight
 		return
 	}
 	p.mountRegistrationAPIRoutes(r, prefix, preflight)
+	p.mountSignInAPIRoutes(r, prefix, preflight)
 	for _, path := range []string{"/account", "/account/password", "/account/two-factor/enable", "/account/two-factor/confirm",
 		"/account/two-factor/disable", "/account/two-factor/recovery-codes", "/forgot-password"} {
 		r.OPTIONS(prefix+path, preflight)
@@ -459,6 +462,12 @@ func (p *Panel) mountRegistrationAPIRoutes(r *router.Router, prefix string, pref
 				return c.JSON(http.StatusOK, map[string]any{"email_verified": true})
 			}
 			if err := p.sendVerification(c, ctx, user); err != nil {
+				var te *verify.ThrottleError
+				if errors.As(err, &te) {
+					setRetryAfter(c, time.Until(te.RetryAt))
+					return c.JSON(statusTooManyRequests, map[string]any{"error": throttleMessage(time.Until(te.RetryAt)),
+						"retry_at": te.RetryAt.Format(time.RFC3339)})
+				}
 				return apiFail(c, http.StatusInternalServerError, "The link could not be sent.")
 			}
 			return c.JSON(http.StatusOK, map[string]any{"email_verified": false, "message": "A new verification link was sent to your email address."})

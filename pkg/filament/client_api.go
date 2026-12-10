@@ -37,6 +37,26 @@ type Brand struct {
 	SupportEmail  string `json:"support_email,omitempty"`
 	SupportPhone  string `json:"support_phone,omitempty"`
 	HidePoweredBy bool   `json:"hide_powered_by,omitempty"`
+
+	// Theme tokens, so a panel can look like the site it belongs to (a
+	// customer panel next to a storefront). Empty means the client default.
+	//
+	// Style is a preset name the client maps to shapes and spacing
+	// ("modern", "boutique", "minimal", "bold").
+	Style string `json:"style,omitempty"`
+	// Radius is the corner radius of cards and controls, in pixels.
+	Radius *int `json:"radius,omitempty"`
+	// BackgroundColor / SurfaceColor / TextColor are hex colours for the
+	// page, cards and body text in light mode.
+	BackgroundColor string `json:"background_color,omitempty"`
+	SurfaceColor    string `json:"surface_color,omitempty"`
+	TextColor       string `json:"text_color,omitempty"`
+	// HeadingFont is the font family for titles (FontFamily for body text).
+	HeadingFont string `json:"heading_font,omitempty"`
+	// ButtonShape is "pill", "rounded" or "square".
+	ButtonShape string `json:"button_shape,omitempty"`
+	// Density is "comfortable" (default) or "compact".
+	Density string `json:"density,omitempty"`
 }
 
 // BrandResolver returns the brand for a request. Return nil to use the panel's
@@ -269,6 +289,11 @@ func (p *Panel) decorateSchema(ctx *Context, schema map[string]any) {
 		}
 	}
 	schema["resource_meta"] = meta
+	if layout, nav := p.layoutPayload(ctx); nav != nil {
+		schema["layout"], schema["storefront"] = layout, nav
+	} else {
+		schema["layout"] = layout
+	}
 	schema["client_pages"] = p.clientPages(ctx)
 	if p.currencyResolver != nil {
 		schema["currency"] = p.currencyResolver(ctx)
@@ -312,7 +337,10 @@ func (p *Panel) registerClientRoutes(r *router.Router) {
 		p.setCorsHeaders(c)
 		ctx := NewContext(c, p)
 		brand := p.ResolveBrand(ctx)
+		layout, storefront := p.layoutPayload(ctx)
 		return c.JSON(http.StatusOK, map[string]any{
+			"layout":     layout,
+			"storefront": storefront,
 			"id":         p.id,
 			"path":       p.path,
 			"brand":      brand,
@@ -329,6 +357,7 @@ func (p *Panel) registerClientRoutes(r *router.Router) {
 				"registration":   p.hasRegistration,
 				"password_reset": p.hasPasswordReset,
 				"accounts":       p.apiAccountsFeatures(),
+				"sign_in":        p.signInOptions(ctx),
 			},
 			"locale":            ctx.Locale(),
 			"direction":         ctx.Direction(),
@@ -675,4 +704,64 @@ func formatScalar(v any) string {
 	}
 	b, _ := json.Marshal(v)
 	return string(b)
+}
+
+// Layouts a client can draw a panel in.
+const (
+	// LayoutAdmin is the default: sidebar navigation and a top bar.
+	LayoutAdmin = "admin"
+	// LayoutStorefront draws the panel like a shop: a header with the logo,
+	// search, cart and account, the site's own links, bottom navigation on
+	// phones and a footer. For customer panels next to a storefront.
+	LayoutStorefront = "storefront"
+)
+
+// NavLink is a link to a page outside the panel (or inside it).
+type NavLink struct {
+	Label string `json:"label"`
+	URL   string `json:"url"`
+	Icon  string `json:"icon,omitempty"`
+}
+
+// StorefrontNav is what the storefront layout shows around the panel.
+// URLs are usually on the sibling site ("/shop/cart").
+type StorefrontNav struct {
+	HomeURL   string `json:"home_url,omitempty"`
+	SearchURL string `json:"search_url,omitempty"` // the query goes in ?q=
+	CartURL   string `json:"cart_url,omitempty"`
+	CartCount int    `json:"cart_count,omitempty"`
+	// Links are the header links (categories, collections).
+	Links []NavLink `json:"links,omitempty"`
+	// FooterLinks and FooterText fill the footer (policies, contact).
+	FooterLinks []NavLink `json:"footer_links,omitempty"`
+	FooterText  string    `json:"footer_text,omitempty"`
+	// Announcement is a line above the header ("Free delivery over …").
+	Announcement string `json:"announcement,omitempty"`
+}
+
+// Layout sets how clients draw the panel: LayoutAdmin (default) or
+// LayoutStorefront.
+func (p *Panel) Layout(name string) *Panel {
+	p.layout = name
+	return p
+}
+
+// StorefrontUsing supplies the storefront layout's links per request (the
+// signed-in user's cart count, the shop's categories).
+func (p *Panel) StorefrontUsing(fn func(ctx *Context) *StorefrontNav) *Panel {
+	p.storefrontNav = fn
+	return p
+}
+
+func (p *Panel) layoutPayload(ctx *Context) (string, *StorefrontNav) {
+	if p.layout != LayoutStorefront {
+		return LayoutAdmin, nil
+	}
+	nav := &StorefrontNav{}
+	if p.storefrontNav != nil {
+		if n := p.storefrontNav(ctx); n != nil {
+			nav = n
+		}
+	}
+	return LayoutStorefront, nav
 }

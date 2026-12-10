@@ -1168,6 +1168,66 @@ panel.Registration().Accounts(filament.Accounts{
   `EmailVerified` runs on every request, and existing users must count as
   verified, so mark them before you turn this on.
 
+**Sign-in codes, social sign-in and verification codes** (golaravel
+`pkg/auth/verify` and `pkg/auth/oauth`):
+
+```go
+codes := verify.New(verify.Options{Secret: os.Getenv("APP_KEY"), Store: verify.CacheStore(cache)}).
+    Sender(verify.Email, verify.MailSender{Driver: mailer, From: "shop@example.com"}).
+    Sender(verify.SMS, verify.SMSSender{Driver: sms})
+
+panel.Accounts(filament.Accounts{
+    // ...
+    Verification:      filament.VerifySoft, // or VerifyRequired (default), VerifyOff
+    Codes:             codes,
+    FindByContact:     func(ctx *filament.Context, ch verify.Channel, address string) (auth.Authenticatable, error) { ... },
+    CreateFromContact: func(ctx *filament.Context, ch verify.Channel, address, name string) (auth.Authenticatable, error) { ... }, // optional: sign-up by code
+    SignInUser:        func(ctx *filament.Context, u auth.Authenticatable) (string, error) { ... }, // a token
+    Social: func(ctx *filament.Context) []filament.SocialProvider {
+        return []filament.SocialProvider{{Name: "google", Web: google,
+            IDToken: func(c context.Context, tok, nonce string) (*oauth.User, error) {
+                return google.UserFromIDToken(c, tok, nonce) // native apps
+            }}}
+    },
+    SocialUser: func(ctx *filament.Context, p *oauth.User) (auth.Authenticatable, error) {
+        // link by email only when p.EmailVerified; return a *filament.PublicError to explain a refusal
+    },
+}).ShareSession("/").Layout(filament.LayoutStorefront)
+```
+
+- **Codes.** With an `Email` sender, verification emails carry a 6-digit code
+  as well as a link (`SendVerificationLink` is then optional). The user types it
+  at `POST /api/email/verify {code}` or on the web verify page.
+- **Code sign-in.** `POST /api/login/code {channel, address}` sends a code on
+  `email`, `sms` or `whatsapp`. It answers the same way whether or not the
+  address has an account. `POST /api/login/code/verify {channel, address, code,
+  name?}` signs in and may ask for the two-factor step. Emails also carry a
+  link to `<panel>/login/link`: opening it asks before signing in, because mail
+  scanners open links. A code that proves an email address marks it verified.
+- **Social sign-in.** `<panel>/auth/<name>` runs the browser flow; the callback
+  is `<panel>/auth/<name>/callback` (GET, or POST for Apple). Native apps send
+  the SDK's ID token to `POST /api/login/social {provider, id_token, nonce}`.
+  The web login page shows a button for each provider.
+- **Verification policy.** `VerifyRequired` holds an unverified user at the
+  verify screen. `VerifySoft` lets them in; the Flutter app shows a banner, and
+  your code checks `EmailVerified` before anything sensitive.
+- **Shared session.** `ShareSession("/")` scopes the session cookie to the whole
+  host, so a storefront beside the panel can see who is signed in through
+  `panel.UserFromRequest(c)`, and link with `panel.LoginURL("/shop/checkout")`.
+  The Flutter web client signs this cookie in (`POST /api/session`) and picks it
+  up (`POST /api/session/token`), both same-origin only. Signing out on either
+  side signs out of both.
+- **return_to.** Login, link and social sign-in go back to `?return_to=` when it
+  is a local path. Other sites, `//host` and backslash paths are ignored.
+- **Looks.** `Brand` has theme tokens: `Style`, `Radius`, `BackgroundColor`,
+  `SurfaceColor`, `TextColor`, `HeadingFont`, `ButtonShape` and `Density`. The
+  Flutter theme uses them. `Layout(filament.LayoutStorefront)` draws the panel
+  like a shop: a header with the site's links, search and cart, tabs (bottom
+  navigation on phones) and a footer. `StorefrontUsing(func(ctx)
+  *filament.StorefrontNav)` supplies the links per request.
+- `GET /api/boot` lists all of this under `auth.sign_in`, with `layout` and
+  `storefront`.
+
 ### 🗄️ Keeping runtime state in your database (`pkg/sqlstore`)
 
 By default (without `Sessions`, see above) web-engine sessions, database

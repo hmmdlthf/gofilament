@@ -79,10 +79,12 @@ class _GoFilamentAdminState extends State<GoFilamentAdmin> {
   final _themes = <Object, ThemeData>{};
 
   ThemeData _theme(Brightness brightness, AdminFormFactor formFactor) {
-    final key = (_admin.palette, _admin.fontFamily, brightness, formFactor);
+    final style = AdminBrandStyle.fromBrand(_admin.brand);
+    final key =
+        (_admin.palette, _admin.fontFamily, style, brightness, formFactor);
     if (_themes.length > 12) _themes.clear();
     return _themes[key] ??= buildAdminTheme(_admin.palette, brightness,
-        fontFamily: _admin.fontFamily, formFactor: formFactor);
+        fontFamily: _admin.fontFamily, formFactor: formFactor, style: style);
   }
 
   @override
