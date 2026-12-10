@@ -237,7 +237,7 @@ func (p *Panel) startWebSession(c *gcontext.Context, user auth.Authenticatable, 
 			p.webSessions.put(value, webSession{user: user, expires: time.Now().Add(d)})
 		}
 	}
-	p.setPanelCookie(c, p.SessionCookieName(), value, d)
+	p.setSessionCookie(c, value, d)
 	return nil
 }
 
@@ -253,7 +253,7 @@ func (p *Panel) endWebSession(c *gcontext.Context) {
 		}
 		p.webSessions.delete(val)
 	}
-	p.setPanelCookie(c, p.SessionCookieName(), "", -1)
+	p.setSessionCookie(c, "", -1)
 }
 
 // handleWebLogin processes POST <panel>/login of the web engine.
@@ -299,7 +299,7 @@ func (p *Panel) handleWebLogin(c *gcontext.Context) error {
 	if err := p.startWebSession(c, user, token, d); err != nil {
 		return p.renderLoginScreen(ctx, http.StatusServiceUnavailable, "Sign-in is unavailable right now. Please try again.", identifier)
 	}
-	return c.Redirect(http.StatusSeeOther, p.path)
+	return c.Redirect(http.StatusSeeOther, p.afterSignIn(c))
 }
 
 // crossOriginProtection returns the panel's Fetch-Metadata / Origin based

@@ -54,6 +54,7 @@ const Map<String, dynamic> panelSchema = <String, dynamic>{
   },
   'id': 'admin',
   'is_rtl': false,
+  'layout': 'admin',
   'locale': 'en',
   'locale_flags': <String, dynamic>{
     'ar': '🇸🇦',

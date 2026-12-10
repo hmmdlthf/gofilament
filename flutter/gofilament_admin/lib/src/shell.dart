@@ -11,13 +11,15 @@ import 'icons.dart';
 import 'login.dart';
 import 'notifications.dart';
 import 'responsive.dart';
+import 'sign_in_options.dart';
+import 'storefront_layout.dart';
 import 'tenant_switcher.dart';
 import 'resource_list.dart';
 import 'theme.dart';
 import 'workflow_map.dart';
 
-class _NavEntry {
-  _NavEntry(this.id, this.label, this.icon, this.group);
+class NavEntry {
+  NavEntry(this.id, this.label, this.icon, this.group);
 
   final String id;
   final String label;
@@ -172,12 +174,12 @@ class _AdminShellState extends State<AdminShell> {
   AdminController get admin => widget.admin;
 
   /// Navigation entries grouped in the order the server lists its groups.
-  Map<String, List<_NavEntry>> _groups() {
-    final entries = <_NavEntry>[];
+  Map<String, List<NavEntry>> _groups() {
+    final entries = <NavEntry>[];
     final maps = [...admin.workflowMaps]..sort((a, b) =>
         ((a['sort'] as num?) ?? 0).compareTo((b['sort'] as num?) ?? 0));
     for (final m in maps) {
-      entries.add(_NavEntry(
+      entries.add(NavEntry(
           'map:${m['id']}',
           '${m['label'] ?? ''}',
           adminIcon(m['icon'] as String?,
@@ -187,10 +189,10 @@ class _AdminShellState extends State<AdminShell> {
     for (final page in admin.pages) {
       if (!admin.canOpenPage(page)) continue;
       entries
-          .add(_NavEntry('page:${page.id}', page.label, page.icon, page.group));
+          .add(NavEntry('page:${page.id}', page.label, page.icon, page.group));
     }
     for (final r in admin.resources) {
-      entries.add(_NavEntry(
+      entries.add(NavEntry(
         'resource:${r['slug']}',
         '${r['plural_model_name'] ?? r['model_name'] ?? r['slug']}',
         adminIcon(r['icon'] as String?),
@@ -211,7 +213,7 @@ class _AdminShellState extends State<AdminShell> {
       if (!order.contains(e.group)) order.add(e.group);
     }
 
-    final grouped = <String, List<_NavEntry>>{};
+    final grouped = <String, List<NavEntry>>{};
     for (final name in order) {
       final items = entries.where((e) => e.group == name).toList();
       if (items.isNotEmpty) grouped[name] = items;
@@ -303,6 +305,20 @@ class _AdminShellState extends State<AdminShell> {
           onSelect: (id) => _go(id, closeDrawer: !wide),
         );
     final sidebar = sidebarFor(compact: false);
+    if (admin.layout == 'storefront') {
+      return StorefrontLayout(
+        admin: admin,
+        entries: [
+          NavEntry(
+              _dashboard, tr('Overview'), Icons.space_dashboard_outlined, ''),
+          for (final g in _groups().values) ...g
+        ],
+        current: _current,
+        onSelect: _go,
+        title: _title(),
+        child: _body(),
+      );
+    }
 
     return Scaffold(
       drawer: wide ? null : Drawer(width: 288, child: SafeArea(child: sidebar)),
@@ -323,6 +339,7 @@ class _AdminShellState extends State<AdminShell> {
             Expanded(
               child: Column(children: [
                 DelegationBanner(admin: admin),
+                VerifyEmailBanner(admin: admin),
                 _TopBar(
                     admin: admin,
                     title: _title(),
@@ -351,7 +368,7 @@ class _Sidebar extends StatelessWidget {
       this.compact = false});
 
   final AdminController admin;
-  final Map<String, List<_NavEntry>> groups;
+  final Map<String, List<NavEntry>> groups;
   final String current;
   final ValueChanged<String> onSelect;
 
@@ -365,7 +382,7 @@ class _Sidebar extends StatelessWidget {
     final children = <Widget>[
       _item(
           context,
-          _NavEntry(
+          NavEntry(
               'dashboard', 'Dashboard', Icons.space_dashboard_outlined, '')),
     ];
     groups.forEach((name, items) {
@@ -409,7 +426,7 @@ class _Sidebar extends StatelessWidget {
     final children = <Widget>[
       _railItem(
           context,
-          _NavEntry(
+          NavEntry(
               'dashboard', 'Dashboard', Icons.space_dashboard_outlined, '')),
     ];
     groups.forEach((name, items) {
@@ -434,7 +451,7 @@ class _Sidebar extends StatelessWidget {
     ]);
   }
 
-  Widget _railItem(BuildContext context, _NavEntry e) {
+  Widget _railItem(BuildContext context, NavEntry e) {
     final theme = Theme.of(context);
     final palette = AdminPalette.of(context);
     final selected = e.id == current;
@@ -470,7 +487,7 @@ class _Sidebar extends StatelessWidget {
     );
   }
 
-  Widget _item(BuildContext context, _NavEntry e) {
+  Widget _item(BuildContext context, NavEntry e) {
     final theme = Theme.of(context);
     final palette = AdminPalette.of(context);
     final selected = e.id == current;

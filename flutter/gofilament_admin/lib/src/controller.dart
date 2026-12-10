@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'api.dart';
@@ -277,6 +278,11 @@ class AdminController extends ChangeNotifier {
         await _loadSchema();
         return;
       }
+      if (sharesSession && await api.adoptSession()) {
+        // signed in outside the app (social, email link, the storefront)
+        await _loadSchema();
+        return;
+      }
       stage = AdminStage.signedOut;
     } on ApiException catch (e) {
       error = e.message;
@@ -294,6 +300,7 @@ class AdminController extends ChangeNotifier {
       schema = await api.schema();
       _applyTheme(schema);
       stage = AdminStage.signedIn;
+      if (verificationPolicy == 'soft') unawaited(_checkEmailVerified());
     } on ApiException catch (e) {
       if (e.isUnauthorized) {
         stage = AdminStage.signedOut;
@@ -324,6 +331,137 @@ class AdminController extends ChangeNotifier {
     if (forced == 'light') themeMode = ThemeMode.light;
   }
 
+  /// How clients draw the panel: 'admin' (sidebar) or 'storefront' (a
+  /// shop header, bottom navigation on phones and a footer).
+  String get layout => '${schema['layout'] ?? boot['layout'] ?? 'admin'}';
+
+  /// The storefront layout's links (home_url, search_url, cart_url,
+  /// cart_count, links, footer_links, footer_text, announcement).
+  Map<String, dynamic> get storefront {
+    final s = schema['storefront'] ?? boot['storefront'];
+    return s is Map ? Map<String, dynamic>.from(s) : const {};
+  }
+
+  /// How the server signs people in: password, code (channels), social
+  /// providers, the verification policy and whether the browser session is
+  /// shared with the site around the panel.
+  Map<String, dynamic> get signInOptions {
+    final a = boot['auth'];
+    final f = a is Map ? a['sign_in'] : null;
+    return f is Map ? Map<String, dynamic>.from(f) : const {};
+  }
+
+  /// Whether the panel takes passwords (false: codes or social only).
+  bool get passwordSignIn => signInOptions['password'] != false;
+
+  /// The channels a sign-in code can be sent on ('email', 'sms',
+  /// 'whatsapp'); empty when code sign-in is off.
+  List<String> get codeChannels {
+    if (signInOptions['code'] != true) return const [];
+    final c = signInOptions['channels'];
+    return c is List ? [for (final v in c) '$v'] : const [];
+  }
+
+  /// Whether a code sign-in can create an account.
+  bool get codeSignUp => signInOptions['code_signup'] == true;
+
+  /// The social sign-in providers ({name, label, url, web, native}).
+  List<Map<String, dynamic>> get socialProviders {
+    final s = signInOptions['social'];
+    return s is List
+        ? [
+            for (final p in s)
+              if (p is Map) Map<String, dynamic>.from(p)
+          ]
+        : const [];
+  }
+
+  /// 'required', 'soft' or 'off'.
+  String get verificationPolicy =>
+      '${signInOptions['verification'] ?? 'required'}';
+
+  /// Whether verification emails carry a code to type in.
+  bool get verifyByCode => signInOptions['verify_code'] == true;
+
+  bool get sharesSession => signInOptions['share_session'] == true;
+
+  /// False while a soft-verification user has not verified their email
+  /// (the shell shows a banner).
+  bool emailVerified = true;
+
+  Future<void> _checkEmailVerified() async {
+    try {
+      final me = await api.me();
+      final v = me['email_verified'] != false;
+      if (v != emailVerified) {
+        emailVerified = v;
+        notifyListeners();
+      }
+    } catch (_) {}
+  }
+
+  /// Verifies the email address with a code; refreshes the panel.
+  Future<void> verifyEmailCode(String code) async {
+    await api.verifyEmailCode(code);
+    emailVerified = true;
+    await _loadSchema();
+  }
+
+  /// The local path the app was opened to come back to after signing in
+  /// (`?return_to=/shop/checkout`), or null.
+  String? get returnTo {
+    final v = Uri.base.queryParameters['return_to'] ?? '';
+    if (!v.startsWith('/') || v.startsWith('//') || v.contains('\\')) {
+      return null;
+    }
+    return v;
+  }
+
+  /// After any sign-in: share the browser session and go back where the
+  /// person came from.
+  Future<void> _signedIn() async {
+    if (sharesSession) await api.shareSession();
+    await _loadSchema();
+    final back = returnTo;
+    if (stage == AdminStage.signedIn && back != null) {
+      await leaveTo(back);
+    }
+  }
+
+  /// Sends a sign-in code; returns the server's reply (masked, retry_at).
+  Future<Map<String, dynamic>> sendSignInCode(String channel, String address) =>
+      api.sendSignInCode(channel, address);
+
+  /// Signs in with a code. Returns a two-factor challenge id or null.
+  Future<String?> loginWithCode(String channel, String address, String code,
+      {String? name}) async {
+    final challenge =
+        await api.loginWithCode(channel, address, code, name: name);
+    if (challenge != null) return challenge;
+    await _signedIn();
+    return null;
+  }
+
+  /// Signs in with an ID token from a native Google/Apple SDK.
+  Future<String?> loginWithIdToken(String provider, String idToken,
+      {String? nonce}) async {
+    final challenge =
+        await api.loginWithIdToken(provider, idToken, nonce: nonce);
+    if (challenge != null) return challenge;
+    await _signedIn();
+    return null;
+  }
+
+  /// Starts a social sign-in in the browser (web: the whole page goes to
+  /// the provider and comes back signed in).
+  Future<void> socialSignIn(Map<String, dynamic> provider) async {
+    var url = '${provider['url'] ?? ''}';
+    if (url.isEmpty) return;
+    final back = returnTo;
+    if (back != null) url += '?return_to=${Uri.encodeQueryComponent(back)}';
+    await leaveTo(url);
+  }
+
   /// Signs in. Throws [ApiException] with a message for the login form.
   /// Returns a challenge id when a two-factor code is needed next
   /// ([loginTwoFactor]).
@@ -331,7 +469,7 @@ class AdminController extends ChangeNotifier {
       {bool remember = false}) async {
     final challenge = await api.login(username, password, remember: remember);
     if (challenge != null) return challenge;
-    await _loadSchema();
+    await _signedIn();
     return null;
   }
 
@@ -339,13 +477,13 @@ class AdminController extends ChangeNotifier {
   Future<void> register(
       String name, String email, String password, String confirmation) async {
     await api.register(name, email, password, confirmation);
-    await _loadSchema();
+    await _signedIn();
   }
 
   /// Finishes a two-factor sign-in.
   Future<void> loginTwoFactor(String challenge, String code) async {
     await api.loginTwoFactor(challenge, code);
-    await _loadSchema();
+    await _signedIn();
   }
 
   /// The panel's language and text direction (from the server).
@@ -422,6 +560,7 @@ class AdminController extends ChangeNotifier {
   Future<void> logout() async {
     if (api.isDelegated) return endDelegation();
     await api.logout();
+    emailVerified = true;
     schema = const {};
     stage = AdminStage.signedOut;
     notifyListeners();

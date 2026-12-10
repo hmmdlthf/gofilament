@@ -228,6 +228,9 @@ func (p *Panel) RegisterAPIRoutes(r *router.Router) {
 	// Panel Auth Logout Endpoint
 	r.POST(apiPrefix+"/logout", func(c *gcontext.Context) error {
 		p.setCorsHeaders(c)
+		if fromSamePage(c) && cookieValue(c, p.SessionCookieName()) != "" {
+			p.endWebSession(c) // the browser session shared with a sibling site
+		}
 		return c.JSON(http.StatusOK, map[string]string{"status": "logged_out"})
 	})
 

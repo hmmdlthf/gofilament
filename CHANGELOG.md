@@ -9,6 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Sign-in codes.** With `Accounts.Codes` (a golaravel `verify.Broker`), `FindByContact` and `SignInUser`, people can sign in with a one-time code sent by email, SMS or WhatsApp. The API endpoints are `/api/login/code` and `/login/code/verify`. On the web there are `/login/code` pages and an emailed link that asks before signing in. `CreateFromContact` turns on sign-up by code. Unknown addresses get the same reply as known ones, and a code that proves an email address marks it verified.
+- **Social sign-in.** `Accounts.Social` and `SocialUser` add "Continue with …" buttons: a browser flow at `<panel>/auth/<name>`, and ID tokens from native apps at `POST /api/login/social`. A `*PublicError` from `SocialUser` explains a refusal to the person.
+- **Verification codes and policy.** With an email sender on `Codes`, verification emails carry a code, entered at `POST /api/email/verify` or on the web verify page. `Accounts.Verification` is `VerifyRequired` (default), `VerifySoft` (let the user in and show a banner) or `VerifyOff`.
+- **Shared session.** `Panel.ShareSession("/")` lets a sibling site see the signed-in user with `Panel.UserFromRequest`. The Flutter web client signs the session cookie in and out (`/api/session`, same-origin only), and `Panel.LoginURL(returnTo)` links to sign-in.
+- **return_to.** Web login, sign-in links and social sign-in go back to a local `return_to` path.
+- **Theme tokens and storefront layout.** `Brand` gained `Style`, `Radius`, `BackgroundColor`, `SurfaceColor`, `TextColor`, `HeadingFont`, `ButtonShape` and `Density`, and the Flutter theme uses them. `Panel.Layout(filament.LayoutStorefront)` with `StorefrontUsing` draws the panel like a shop: header links, search, cart badge, tabs or bottom navigation, and a footer.
+- **Flutter.** A code sign-in screen, social buttons, code entry on the verify screen, a soft-verification banner, the session hand-over on web, return_to, `AdminBrandStyle` and `StorefrontLayout`.
+
+### Changed
+- golaravel v1.37.0.
+- A wrong verification code on a signed-in endpoint answers 422, not 401, so clients don't treat it as a lost session.
+
 ## [v1.75.0] - 2026-12-10
 
 ### Changed

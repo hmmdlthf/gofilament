@@ -113,17 +113,98 @@ TextTheme _sizedText(TextTheme t, AdminFormFactor f) {
   );
 }
 
+/// Shape and surface tokens from the panel's brand (filament.Brand), so a
+/// panel can look like the site it belongs to. Null fields keep the
+/// defaults.
+@immutable
+class AdminBrandStyle {
+  const AdminBrandStyle(
+      {this.radius,
+      this.buttonShape,
+      this.background,
+      this.surface,
+      this.text,
+      this.headingFont,
+      this.compact = false});
+
+  /// Reads brand['radius'], ['button_shape'], ['background_color'],
+  /// ['surface_color'], ['text_color'], ['heading_font'] and ['density'].
+  factory AdminBrandStyle.fromBrand(Map<String, dynamic> brand) {
+    final r = brand['radius'];
+    return AdminBrandStyle(
+      radius: r is num ? r.toDouble().clamp(0, 32).toDouble() : null,
+      buttonShape: _str(brand['button_shape']),
+      background: _hex(brand['background_color']),
+      surface: _hex(brand['surface_color']),
+      text: _hex(brand['text_color']),
+      headingFont: _str(brand['heading_font']),
+      compact: brand['density'] == 'compact',
+    );
+  }
+
+  final double? radius;
+
+  /// 'pill', 'rounded' or 'square'.
+  final String? buttonShape;
+  final Color? background;
+  final Color? surface;
+  final Color? text;
+  final String? headingFont;
+  final bool compact;
+
+  static String? _str(Object? v) => v is String && v.isNotEmpty ? v : null;
+
+  static Color? _hex(Object? v) {
+    if (v is! String) return null;
+    var h = v.trim().replaceFirst('#', '');
+    if (h.length == 3) h = h.split('').map((c) => '$c$c').join();
+    if (h.length != 6) return null;
+    final n = int.tryParse(h, radix: 16);
+    return n == null ? null : Color(0xFF000000 | n);
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is AdminBrandStyle &&
+      other.radius == radius &&
+      other.buttonShape == buttonShape &&
+      other.background == background &&
+      other.surface == surface &&
+      other.text == text &&
+      other.headingFont == headingFont &&
+      other.compact == compact;
+
+  @override
+  int get hashCode => Object.hash(
+      radius, buttonShape, background, surface, text, headingFont, compact);
+}
+
 /// Builds the Material theme from the panel palettes, sized for
-/// [formFactor] (see [AdminSizes]).
+/// [formFactor] (see [AdminSizes]). [style] applies the brand's shape and
+/// surface tokens (light mode colours only; dark mode keeps the palette's).
 ThemeData buildAdminTheme(AdminPalette palette, Brightness brightness,
     {String? fontFamily,
-    AdminFormFactor formFactor = AdminFormFactor.desktop}) {
+    AdminFormFactor formFactor = AdminFormFactor.desktop,
+    AdminBrandStyle style = const AdminBrandStyle()}) {
   final sizes = AdminSizes.forFormFactor(formFactor);
   final font = (fontFamily == null || fontFamily.isEmpty) ? null : fontFamily;
-  final baseText = _sizedText(
+  var baseText = _sizedText(
       ThemeData(useMaterial3: true, brightness: brightness, fontFamily: font)
           .textTheme,
       formFactor);
+  final heading = style.headingFont;
+  if (heading != null) {
+    TextStyle? h(TextStyle? t) => t?.copyWith(fontFamily: heading);
+    baseText = baseText.copyWith(
+      displayLarge: h(baseText.displayLarge),
+      displayMedium: h(baseText.displayMedium),
+      displaySmall: h(baseText.displaySmall),
+      headlineLarge: h(baseText.headlineLarge),
+      headlineMedium: h(baseText.headlineMedium),
+      headlineSmall: h(baseText.headlineSmall),
+      titleLarge: h(baseText.titleLarge),
+    );
+  }
   // vertical padding that makes a single-line field sizes.controlHeight tall
   final fieldFont = _fontSizes[formFactor]![0];
   final fieldPad = ((sizes.controlHeight - fieldFont * 1.45) / 2)
@@ -133,12 +214,16 @@ ThemeData buildAdminTheme(AdminPalette palette, Brightness brightness,
   final primary = palette.color('primary', dark ? 500 : 600);
   final accent = palette.color('accent', dark ? 500 : 600);
 
-  final background =
-      dark ? palette.color('gray', 950) : palette.color('gray', 50);
-  final surface = dark ? palette.color('gray', 900) : Colors.white;
+  final background = dark
+      ? palette.color('gray', 950)
+      : (style.background ?? palette.color('gray', 50));
+  final surface =
+      dark ? palette.color('gray', 900) : (style.surface ?? Colors.white);
   final outline =
       dark ? palette.color('gray', 700) : palette.color('gray', 200);
-  final text = dark ? palette.color('gray', 50) : palette.color('gray', 900);
+  final text = dark
+      ? palette.color('gray', 50)
+      : (style.text ?? palette.color('gray', 900));
   final muted = dark ? palette.color('gray', 400) : palette.color('gray', 500);
 
   final scheme = ColorScheme.fromSeed(
@@ -165,14 +250,22 @@ ThemeData buildAdminTheme(AdminPalette palette, Brightness brightness,
         dark ? palette.color('gray', 700) : palette.color('gray', 200),
   );
 
-  final radius = BorderRadius.circular(sizes.radius);
+  final r = style.radius ?? sizes.radius;
+  final radius = BorderRadius.circular(r);
+  final buttonRadius = switch (style.buttonShape) {
+    'pill' => BorderRadius.circular(999),
+    'square' => BorderRadius.zero,
+    _ => radius,
+  };
+  final cardRadius = BorderRadius.circular(style.radius ?? 14);
   return ThemeData(
     useMaterial3: true,
     brightness: brightness,
     colorScheme: scheme,
     fontFamily: font,
     textTheme: baseText,
-    visualDensity: VisualDensity.standard,
+    visualDensity:
+        style.compact ? VisualDensity.compact : VisualDensity.standard,
     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
     scaffoldBackgroundColor: background,
     dividerColor: outline,
@@ -220,8 +313,7 @@ ThemeData buildAdminTheme(AdminPalette palette, Brightness brightness,
       margin: EdgeInsets.zero,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: outline)),
+          borderRadius: cardRadius, side: BorderSide(color: outline)),
     ),
     inputDecorationTheme: InputDecorationTheme(
       isDense: true,
@@ -246,7 +338,7 @@ ThemeData buildAdminTheme(AdminPalette palette, Brightness brightness,
         minimumSize: Size(0, sizes.controlHeight),
         padding: const EdgeInsets.symmetric(horizontal: 16),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        shape: RoundedRectangleBorder(borderRadius: radius),
+        shape: RoundedRectangleBorder(borderRadius: buttonRadius),
         textStyle: baseText.labelLarge?.copyWith(fontWeight: FontWeight.w600),
       ),
     ),
@@ -255,7 +347,7 @@ ThemeData buildAdminTheme(AdminPalette palette, Brightness brightness,
         minimumSize: Size(0, sizes.controlHeight),
         padding: const EdgeInsets.symmetric(horizontal: 16),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        shape: RoundedRectangleBorder(borderRadius: radius),
+        shape: RoundedRectangleBorder(borderRadius: buttonRadius),
         side: BorderSide(color: outline),
         textStyle: baseText.labelLarge?.copyWith(fontWeight: FontWeight.w600),
       ),
@@ -264,7 +356,7 @@ ThemeData buildAdminTheme(AdminPalette palette, Brightness brightness,
       style: TextButton.styleFrom(
         minimumSize: Size(0, sizes.controlHeight),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        shape: RoundedRectangleBorder(borderRadius: radius),
+        shape: RoundedRectangleBorder(borderRadius: buttonRadius),
       ),
     ),
     dialogTheme: DialogThemeData(

@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/golaravel/golaravel/pkg/auth"
+	"github.com/golaravel/golaravel/pkg/auth/oauth"
+	"github.com/golaravel/golaravel/pkg/auth/verify"
 	"github.com/golaravel/golaravel/pkg/cache"
 	gcontext "github.com/golaravel/golaravel/pkg/context"
 	"github.com/golaravel/golaravel/pkg/hash"
@@ -91,6 +93,34 @@ type Accounts struct {
 	VerificationSecret string
 	// VerificationTTL is how long a verification link works (default 60 minutes).
 	VerificationTTL time.Duration
+	// Verification says what an unverified user may do (default
+	// VerifyRequired: only the "verify your email" screen).
+	Verification VerificationPolicy
+
+	// Codes sends one-time codes and links (golaravel pkg/auth/verify).
+	// With an Email sender, verification emails carry a code as well as
+	// the link (SendVerificationLink is then optional), and with
+	// FindByContact and SignInUser people can sign in with a code instead
+	// of a password, on every channel the broker has a sender for.
+	Codes *verify.Broker
+	// FindByContact finds the account for an email address (verify.Email)
+	// or phone number (verify.SMS, verify.WhatsApp, E.164).
+	FindByContact func(ctx *Context, ch verify.Channel, address string) (auth.Authenticatable, error)
+	// CreateFromContact, when set, creates an account for an address that
+	// proved itself with a code but has none (sign-up without a password).
+	CreateFromContact func(ctx *Context, ch verify.Channel, address, name string) (auth.Authenticatable, error)
+	// SignInUser issues the bearer token for a user who proved who they are
+	// without a password (a code, a link, a social account). ctx carries
+	// "token_duration" like AuthValidator's.
+	SignInUser func(ctx *Context, user auth.Authenticatable) (string, error)
+
+	// Social lists the "Continue with …" providers for the request (built
+	// per request so each host can have its own redirect URL).
+	Social func(ctx *Context) []SocialProvider
+	// SocialUser finds or creates the account for a provider profile. Link
+	// to an existing account by email only when profile.EmailVerified;
+	// return a *PublicError to show the person why sign-in was refused.
+	SocialUser func(ctx *Context, profile *oauth.User) (auth.Authenticatable, error)
 }
 
 // Accounts configures the profile, password and two-factor screens.

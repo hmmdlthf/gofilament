@@ -154,6 +154,9 @@ type Panel struct {
 	sessionUsers                    UserLoader
 	sessionManager                  *session.Manager
 	accounts                        *Accounts
+	sharedSessionPath               string
+	layout                          string
+	storefrontNav                   func(ctx *Context) *StorefrontNav
 	resetBroker                     *auth.PasswordResetBroker
 	totp                            *auth.TOTPManager
 	bearerGuard                     auth.GuardFunc
@@ -966,7 +969,7 @@ func (p *Panel) AuthorizeAccess(c *gcontext.Context) (*Context, error) {
 	}
 	delegate := DelegationOf(ctx) != nil
 
-	if u := ctx.User(); u != nil && !delegate && !p.verificationExempt(reqPath) && p.emailUnverified(ctx, u) {
+	if u := ctx.User(); u != nil && !delegate && !p.verificationExempt(reqPath) && p.mustVerify(ctx, u) {
 		if p.isAPIRequest(c) {
 			p.setCorsHeaders(c)
 			return ctx, denied(c.JSON(http.StatusForbidden, map[string]any{"error": "Verify your email address to continue.", "email_unverified": true}))
@@ -1372,7 +1375,7 @@ func (p *Panel) Mount(r *router.Router) {
 		r.GET(p.path+"/login", func(c *gcontext.Context) error {
 			ctx := p.resolveUser(c)
 			if ctx.User() != nil {
-				return c.Redirect(http.StatusSeeOther, p.path)
+				return c.Redirect(http.StatusSeeOther, p.afterSignIn(c))
 			}
 			return p.renderLoginScreen(ctx, http.StatusOK, "", "")
 		})
@@ -1382,6 +1385,9 @@ func (p *Panel) Mount(r *router.Router) {
 		p.mountAccountRoutes(r)
 		p.mountImpersonationRoutes(r)
 		p.mountRegistrationRoutes(r)
+		if p.accounts != nil {
+			p.mountSignInWebRoutes(r)
+		}
 		logout := func(c *gcontext.Context) error {
 			if !p.checkCrossOrigin(c) {
 				return c.String(http.StatusForbidden, "403 Forbidden: cross-origin request refused")
@@ -1989,8 +1995,9 @@ func (p *Panel) renderLoginScreen(ctx *Context, status int, errMsg, identifier s
       <p style="font-size: 0.875rem; color: var(--gray-500); margin-top: 0.25rem;">Sign in to your administration panel</p>
     </div>
     %s
+    %s
     <form method="POST" action="%s/login">
-      %s
+      %s%s
       <div class="form-group">
         <label class="form-label" for="email">Email address</label>
         <input type="email" id="email" name="email" required placeholder="admin@example.com" value="%s" class="form-control" />
@@ -2011,7 +2018,7 @@ func (p *Panel) renderLoginScreen(ctx *Context, status int, errMsg, identifier s
   </div>
   %s
 </body>
-</html>`, ctx.Locale(), ctx.Direction(), p.brandHTML(ctx), p.path, p.path, p.RenderHeadHTML(ctx), p.brandHTML(ctx), errHTML, p.path, p.csrfHiddenInput(ctx.Context, ""), html.EscapeString(identifier), forgot, register, p.RenderBodyEndHTML(ctx))
+</html>`, ctx.Locale(), ctx.Direction(), p.brandHTML(ctx), p.path, p.path, p.RenderHeadHTML(ctx), p.brandHTML(ctx), errHTML, p.socialButtonsHTML(ctx), p.path, p.csrfHiddenInput(ctx.Context, ""), returnToInput(ctx.Context), html.EscapeString(identifier), forgot, register, p.RenderBodyEndHTML(ctx))
 
 	return ctx.HTML(status, page)
 }

@@ -186,6 +186,24 @@ class FakePanel {
   bool emailUnverified = false;
   int verificationMails = 0;
 
+  /// Sent as auth.sign_in in boot (code channels, social, verification
+  /// policy); empty = password only.
+  Map<String, dynamic> signInOptions = {};
+
+  /// Merged into the brand (theme tokens).
+  Map<String, dynamic> brandExtra = {};
+
+  /// Sign-in codes the fake "sent": address -> channel. The code is always
+  /// "424242".
+  final Map<String, String> codesSent = {};
+
+  /// Verification codes accepted at /email/verify ("777777").
+  int emailCodeChecks = 0;
+
+  /// Sent as layout and storefront in boot and schema.
+  String? layout;
+  Map<String, dynamic>? storefront;
+
   /// Versioned items: the form sends 'version' and PUT refuses a stale
   /// '_version' with 409 (edit-conflict tests).
   int? itemVersion;
@@ -243,7 +261,7 @@ class FakePanel {
 
     if (path == '/boot') {
       return _json({
-        'brand': brand,
+        'brand': {...brand, ...brandExtra},
         'brand_name': brand['name'],
         'theme': {'colors': colors},
         if (req.headers['Accept-Language'] == 'de')
@@ -260,6 +278,44 @@ class FakePanel {
         'auth': {
           'login': true,
           if (accountFeatures.isNotEmpty) 'accounts': accountFeatures,
+          if (signInOptions.isNotEmpty) 'sign_in': signInOptions,
+        },
+        if (layout != null) 'layout': layout,
+        if (storefront != null) 'storefront': storefront,
+      });
+    }
+    if (path == '/login/code') {
+      final body = json.decode(req.body) as Map;
+      final address = '${body['address']}';
+      if (!address.contains('@') && !address.startsWith('+')) {
+        return _json({
+          'error':
+              'Enter a valid email address or a phone number with its country code (+94…).'
+        }, 422);
+      }
+      codesSent[address] = '${body['channel']}';
+      return _json({
+        'status': 'code_sent',
+        'channel': body['channel'],
+        'masked': '${address[0]}•••',
+        'expires_at': '2030-01-01T00:10:00Z',
+        'retry_at': '2000-01-01T00:00:00Z',
+      });
+    }
+    if (path == '/login/code/verify') {
+      final body = json.decode(req.body) as Map;
+      if (body['code'] != '424242' || !codesSent.containsKey(body['address'])) {
+        return _json({'error': 'The code is not valid or has expired.'}, 401);
+      }
+      if (twoFactorLogin) {
+        return _json({'two_factor': true, 'challenge': 'ch-1'});
+      }
+      return _json({
+        'token': 'token-1',
+        'user': {
+          'id': '7',
+          'login': body['address'],
+          'name': body['name'] ?? 'Coded'
         }
       });
     }
@@ -337,7 +393,24 @@ class FakePanel {
       verificationMails++;
       return _json({'email_verified': !emailUnverified});
     }
-    if (path == '/schema' && emailUnverified) {
+    if (path == '/email/verify') {
+      emailCodeChecks++;
+      if ((json.decode(req.body) as Map)['code'] != '777777') {
+        return _json({'error': 'The code is not valid or has expired.'}, 422);
+      }
+      emailUnverified = false;
+      return _json({'email_verified': true});
+    }
+    if (path == '/me') {
+      return _json({
+        'id': '1',
+        'name': 'Olivia Owner',
+        'email_verified': !emailUnverified
+      });
+    }
+    if (path == '/schema' &&
+        emailUnverified &&
+        signInOptions['verification'] != 'soft') {
       return _json({
         'error': 'Verify your email address to continue.',
         'email_unverified': true
@@ -876,9 +949,11 @@ class FakePanel {
         'client_pages': [
           for (final id in clientPages) {'id': id, 'label': id}
         ],
-        'brand': brand,
+        'brand': {...brand, ...brandExtra},
         'brand_name': brand['name'],
         'theme': {'colors': colors},
+        if (layout != null) 'layout': layout,
+        if (storefront != null) 'storefront': storefront,
         'navigation': [
           {'name': 'Catalogue', 'items': []},
         ],

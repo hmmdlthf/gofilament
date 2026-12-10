@@ -370,6 +370,82 @@ class AdminApi {
     return data['email_verified'] == true;
   }
 
+  /// Verifies the signed-in user's email with the code from the
+  /// verification email.
+  Future<void> verifyEmailCode(String code) async {
+    await _send('POST', '/email/verify', {'code': code.trim()});
+  }
+
+  /// Sends a sign-in code to an email address or phone number on
+  /// [channel] ('email', 'sms', 'whatsapp'). The reply has masked,
+  /// expires_at and retry_at.
+  Future<Map<String, dynamic>> sendSignInCode(
+          String channel, String address) async =>
+      _map(await _send(
+          'POST', '/login/code', {'channel': channel, 'address': address}));
+
+  /// Signs in with a code from [sendSignInCode]. [name] names a new
+  /// account when the server signs up unknown addresses. Returns a
+  /// two-factor challenge id, or null when signed in.
+  Future<String?> loginWithCode(String channel, String address, String code,
+      {String? name, bool remember = true}) async {
+    final data = _map(await _send('POST', '/login/code/verify', {
+      'channel': channel,
+      'address': address,
+      'code': code.trim(),
+      if (name != null && name.isNotEmpty) 'name': name,
+      'remember': remember,
+    }));
+    return _finishLogin(data);
+  }
+
+  /// Signs in with an ID token from a native Google or Apple SDK.
+  Future<String?> loginWithIdToken(String provider, String idToken,
+      {String? nonce, bool remember = true}) async {
+    final data = _map(await _send('POST', '/login/social', {
+      'provider': provider,
+      'id_token': idToken,
+      if (nonce != null) 'nonce': nonce,
+      'remember': remember,
+    }));
+    return _finishLogin(data);
+  }
+
+  Future<String?> _finishLogin(Map<String, dynamic> data) async {
+    if (data['two_factor'] == true) {
+      final challenge = '${data['challenge'] ?? ''}';
+      if (challenge.isEmpty) {
+        throw ApiException(500, tr('The server did not return a challenge'));
+      }
+      return challenge;
+    }
+    await _storeSession(data);
+    return null;
+  }
+
+  /// Web only: signs the browser session shared with the site around the
+  /// panel (Panel.ShareSession) in with the current token. Best effort.
+  Future<void> shareSession({bool remember = true}) async {
+    if (!kIsWeb || token == null || token!.isEmpty) return;
+    try {
+      await _send('POST', '/session', {'remember': remember});
+    } catch (_) {}
+  }
+
+  /// Web only: picks up a browser session started outside the app (a
+  /// social or link sign-in, the storefront). Returns true when signed in.
+  Future<bool> adoptSession() async {
+    if (!kIsWeb) return false;
+    try {
+      final data = _map(await _send('POST', '/session/token'));
+      if (data['token'] == null) return false;
+      await _storeSession(data);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Asks for a password reset link; returns the server's message.
   Future<String> forgotPassword(String email) async {
     final data =
