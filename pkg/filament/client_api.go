@@ -51,8 +51,17 @@ type Brand struct {
 	BackgroundColor string `json:"background_color,omitempty"`
 	SurfaceColor    string `json:"surface_color,omitempty"`
 	TextColor       string `json:"text_color,omitempty"`
+	// DarkBackgroundColor / DarkSurfaceColor / DarkTextColor are the same
+	// in dark mode.
+	DarkBackgroundColor string `json:"dark_background_color,omitempty"`
+	DarkSurfaceColor    string `json:"dark_surface_color,omitempty"`
+	DarkTextColor       string `json:"dark_text_color,omitempty"`
 	// HeadingFont is the font family for titles (FontFamily for body text).
 	HeadingFont string `json:"heading_font,omitempty"`
+	// HeadingFontURL is a TrueType or OpenType file (absolute, or a path on
+	// the panel's host) the Flutter client loads as HeadingFont: web apps
+	// can't use the device's own fonts.
+	HeadingFontURL string `json:"heading_font_url,omitempty"`
 	// ButtonShape is "pill", "rounded" or "square".
 	ButtonShape string `json:"button_shape,omitempty"`
 	// Density is "comfortable" (default) or "compact".

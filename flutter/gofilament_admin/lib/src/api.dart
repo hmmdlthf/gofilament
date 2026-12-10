@@ -446,6 +446,18 @@ class AdminApi {
     }
   }
 
+  /// Fetches a file (a font) by URL: absolute, or a path on the panel's
+  /// host. Returns null when it can't be loaded.
+  Future<Uint8List?> fetchBytes(String url) async {
+    try {
+      final uri = Uri.parse(baseUrl).resolve(url);
+      final res = await _http.get(uri);
+      return res.statusCode == 200 ? res.bodyBytes : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Asks for a password reset link; returns the server's message.
   Future<String> forgotPassword(String email) async {
     final data =
