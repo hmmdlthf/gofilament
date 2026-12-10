@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Dark-mode brand colours.** `Brand.DarkBackgroundColor`, `DarkSurfaceColor` and `DarkTextColor` set the page, card and text colours in dark mode, so a panel can match its site's dark mode too.
+- **Heading font file.** `Brand.HeadingFontURL` names a TrueType or OpenType file that the Flutter client loads as `HeadingFont`. Web apps can't use the device's own fonts.
+
 ---
 
 ## [v1.76.0] - 2026-12-11

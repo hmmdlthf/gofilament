@@ -183,4 +183,27 @@ void main() {
     expect(find.byKey(const Key('storefront-bottom-nav')), findsOneWidget);
     expect(find.byKey(const Key('storefront-footer')), findsNothing);
   });
+
+  testWidgets('brand dark colours and heading font file', (tester) async {
+    final panel = FakePanel()
+      ..brandExtra = {
+        'theme_mode': 'dark',
+        'dark_background_color': '#0d0f12',
+        'dark_surface_color': '#15181d',
+        'dark_text_color': '#f2f4f7',
+        'heading_font': 'Shop Serif',
+        'heading_font_url': '/shop/assets/serif.ttf',
+      };
+    await _boot(tester, panel);
+    await signIn(tester);
+    final ctx = tester.element(find.byType(AdminShell));
+    final theme = Theme.of(ctx);
+    expect(theme.brightness, Brightness.dark);
+    expect(theme.scaffoldBackgroundColor, const Color(0xFF0D0F12));
+    expect(theme.colorScheme.surface, const Color(0xFF15181D));
+    expect(theme.colorScheme.onSurface, const Color(0xFFF2F4F7));
+    expect(theme.textTheme.headlineSmall?.fontFamily, 'Shop Serif');
+    expect(panel.requests.where((r) => r.url.path == '/shop/assets/serif.ttf'),
+        hasLength(1));
+  });
 }

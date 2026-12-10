@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'api.dart';
 import 'download_stub.dart' if (dart.library.js_interop) 'download_web.dart'
@@ -326,6 +327,7 @@ class AdminController extends ChangeNotifier {
     if (theme is Map && theme['colors'] is Map) {
       palette = AdminPalette.fromJson(theme['colors']);
     }
+    unawaited(_loadHeadingFont());
     final forced = brand['theme_mode'];
     if (forced == 'dark') themeMode = ThemeMode.dark;
     if (forced == 'light') themeMode = ThemeMode.light;
@@ -460,6 +462,27 @@ class AdminController extends ChangeNotifier {
     final back = returnTo;
     if (back != null) url += '?return_to=${Uri.encodeQueryComponent(back)}';
     await leaveTo(url);
+  }
+
+  final Set<String> _loadedFonts = {};
+
+  /// Loads the brand's heading font file (brand heading_font_url) under
+  /// its family name (heading_font), once: web apps can't use the device's
+  /// fonts, so a font the theme names must be loaded.
+  Future<void> _loadHeadingFont() async {
+    final family = '${brand['heading_font'] ?? ''}';
+    final url = '${brand['heading_font_url'] ?? ''}';
+    if (family.isEmpty || url.isEmpty || !_loadedFonts.add('$family|$url')) {
+      return;
+    }
+    final bytes = await api.fetchBytes(url);
+    if (bytes == null) return; // not again: a missing file stays missing
+    try {
+      await (FontLoader(family)
+            ..addFont(Future.value(ByteData.sublistView(bytes))))
+          .load();
+      notifyListeners();
+    } catch (_) {}
   }
 
   /// Signs in. Throws [ApiException] with a message for the login form.

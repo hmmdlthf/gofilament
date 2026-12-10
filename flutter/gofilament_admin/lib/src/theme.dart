@@ -125,10 +125,14 @@ class AdminBrandStyle {
       this.surface,
       this.text,
       this.headingFont,
+      this.darkBackground,
+      this.darkSurface,
+      this.darkText,
       this.compact = false});
 
   /// Reads brand['radius'], ['button_shape'], ['background_color'],
-  /// ['surface_color'], ['text_color'], ['heading_font'] and ['density'].
+  /// ['surface_color'], ['text_color'], their dark_ variants,
+  /// ['heading_font'] and ['density'].
   factory AdminBrandStyle.fromBrand(Map<String, dynamic> brand) {
     final r = brand['radius'];
     return AdminBrandStyle(
@@ -138,6 +142,9 @@ class AdminBrandStyle {
       surface: _hex(brand['surface_color']),
       text: _hex(brand['text_color']),
       headingFont: _str(brand['heading_font']),
+      darkBackground: _hex(brand['dark_background_color']),
+      darkSurface: _hex(brand['dark_surface_color']),
+      darkText: _hex(brand['dark_text_color']),
       compact: brand['density'] == 'compact',
     );
   }
@@ -150,6 +157,11 @@ class AdminBrandStyle {
   final Color? surface;
   final Color? text;
   final String? headingFont;
+
+  /// Dark-mode page, card and body text colours.
+  final Color? darkBackground;
+  final Color? darkSurface;
+  final Color? darkText;
   final bool compact;
 
   static String? _str(Object? v) => v is String && v.isNotEmpty ? v : null;
@@ -172,16 +184,19 @@ class AdminBrandStyle {
       other.surface == surface &&
       other.text == text &&
       other.headingFont == headingFont &&
+      other.darkBackground == darkBackground &&
+      other.darkSurface == darkSurface &&
+      other.darkText == darkText &&
       other.compact == compact;
 
   @override
-  int get hashCode => Object.hash(
-      radius, buttonShape, background, surface, text, headingFont, compact);
+  int get hashCode => Object.hash(radius, buttonShape, background, surface,
+      text, headingFont, darkBackground, darkSurface, darkText, compact);
 }
 
 /// Builds the Material theme from the panel palettes, sized for
 /// [formFactor] (see [AdminSizes]). [style] applies the brand's shape and
-/// surface tokens (light mode colours only; dark mode keeps the palette's).
+/// surface tokens (dark mode uses the dark_ colours when the brand has them).
 ThemeData buildAdminTheme(AdminPalette palette, Brightness brightness,
     {String? fontFamily,
     AdminFormFactor formFactor = AdminFormFactor.desktop,
@@ -215,14 +230,15 @@ ThemeData buildAdminTheme(AdminPalette palette, Brightness brightness,
   final accent = palette.color('accent', dark ? 500 : 600);
 
   final background = dark
-      ? palette.color('gray', 950)
+      ? (style.darkBackground ?? palette.color('gray', 950))
       : (style.background ?? palette.color('gray', 50));
-  final surface =
-      dark ? palette.color('gray', 900) : (style.surface ?? Colors.white);
+  final surface = dark
+      ? (style.darkSurface ?? palette.color('gray', 900))
+      : (style.surface ?? Colors.white);
   final outline =
       dark ? palette.color('gray', 700) : palette.color('gray', 200);
   final text = dark
-      ? palette.color('gray', 50)
+      ? (style.darkText ?? palette.color('gray', 50))
       : (style.text ?? palette.color('gray', 900));
   final muted = dark ? palette.color('gray', 400) : palette.color('gray', 500);
 
