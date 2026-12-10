@@ -344,7 +344,7 @@ func (p *Panel) RegisterAPIRoutes(r *router.Router) {
 			item := res.NavigationItem(ctx)
 			if item != nil && gateAllows(ctx, res) {
 				var relsDTO []relationMetaDTO
-				for _, rel := range res.GetRelations() {
+				for _, rel := range relationsFor(ctx, res) {
 					relsDTO = append(relsDTO, relationMetaDTO{
 						Relationship: rel.Relationship(),
 						Title:        rel.Title(),
@@ -1720,7 +1720,7 @@ func (p *Panel) registerResourceAPI(res ResourceInterface, apiPrefix string, r *
 				return c.JSON(http.StatusNotFound, map[string]string{"error": "Record not found"})
 			}
 			var relationsMeta []map[string]any
-			for _, rel := range res.GetRelations() {
+			for _, rel := range relationsFor(ctx, res) {
 				relationsMeta = append(relationsMeta, rel.GetAPISchema())
 			}
 			out := map[string]any{
@@ -1895,7 +1895,7 @@ func (p *Panel) registerResourceAPI(res ResourceInterface, apiPrefix string, r *
 		// header actions change the parent: only for users who may edit it
 		canEditParent := p.authorizeRelation(ctx, res, c.Param("id"), true) == nil
 		var relationsMeta []map[string]any
-		for _, rel := range res.GetRelations() {
+		for _, rel := range relationsFor(ctx, res) {
 			meta := rel.GetAPISchema()
 			// header actions depend on the user and the parent record
 			if ha, ok := rel.(relationHeaderActions); ok && canEditParent {
@@ -1924,7 +1924,7 @@ func (p *Panel) registerResourceAPI(res ResourceInterface, apiPrefix string, r *
 				return err
 			}
 			parentID := c.Param("id")
-			if err := p.authorizeRelation(ctx, res, parentID, false); err != nil {
+			if err := p.authorizeRelationTab(ctx, res, relManager, parentID, false); err != nil {
 				return p.apiErrorStatus(c, err, http.StatusNotFound)
 			}
 			search := ctx.Query("search")
@@ -1973,7 +1973,7 @@ func (p *Panel) registerResourceAPI(res ResourceInterface, apiPrefix string, r *
 				return err
 			}
 			parentID := c.Param("id")
-			if err := p.authorizeRelation(ctx, res, parentID, true); err != nil {
+			if err := p.authorizeRelationTab(ctx, res, relManager, parentID, true); err != nil {
 				return p.apiErrorStatus(c, err, http.StatusNotFound)
 			}
 			payload := parseRequestData(c)
@@ -1996,7 +1996,7 @@ func (p *Panel) registerResourceAPI(res ResourceInterface, apiPrefix string, r *
 			}
 			parentID := c.Param("id")
 			childID := c.Param("child_id")
-			if err := p.authorizeRelation(ctx, res, parentID, true); err != nil {
+			if err := p.authorizeRelationTab(ctx, res, relManager, parentID, true); err != nil {
 				return p.apiErrorStatus(c, err, http.StatusNotFound)
 			}
 			payload := parseRequestData(c)
@@ -2021,7 +2021,7 @@ func (p *Panel) registerResourceAPI(res ResourceInterface, apiPrefix string, r *
 			}
 			parentID := c.Param("id")
 			childID := c.Param("child_id")
-			if err := p.authorizeRelation(ctx, res, parentID, true); err != nil {
+			if err := p.authorizeRelationTab(ctx, res, relManager, parentID, true); err != nil {
 				return p.apiErrorStatus(c, err, http.StatusNotFound)
 			}
 
@@ -2046,7 +2046,7 @@ func (p *Panel) registerResourceAPI(res ResourceInterface, apiPrefix string, r *
 					return err
 				}
 				parentID := c.Param("id")
-				if err := p.authorizeRelation(ctx, res, parentID, true); err != nil {
+				if err := p.authorizeRelationTab(ctx, res, relManager, parentID, true); err != nil {
 					return p.apiErrorStatus(c, err, http.StatusNotFound)
 				}
 				message, err := ha.InvokeHeaderAction(ctx, parentID, c.Param("action"))
@@ -2067,7 +2067,7 @@ func (p *Panel) registerResourceAPI(res ResourceInterface, apiPrefix string, r *
 					return err
 				}
 				parentID := c.Param("id")
-				if err := p.authorizeRelation(ctx, res, parentID, true); err != nil {
+				if err := p.authorizeRelationTab(ctx, res, relManager, parentID, true); err != nil {
 					return p.apiErrorStatus(c, err, http.StatusNotFound)
 				}
 				payload, err := ra.DescribeRowActionForm(ctx, parentID, c.Param("child_id"), c.Param("action"))
@@ -2083,7 +2083,7 @@ func (p *Panel) registerResourceAPI(res ResourceInterface, apiPrefix string, r *
 					return err
 				}
 				parentID := c.Param("id")
-				if err := p.authorizeRelation(ctx, res, parentID, true); err != nil {
+				if err := p.authorizeRelationTab(ctx, res, relManager, parentID, true); err != nil {
 					return p.apiErrorStatus(c, err, http.StatusNotFound)
 				}
 				message, err := ra.InvokeRowAction(ctx, parentID, c.Param("child_id"), c.Param("action"), parseRequestData(c))

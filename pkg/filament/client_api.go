@@ -473,6 +473,15 @@ func (p *Panel) registerClientRoutes(r *router.Router) {
 
 // authorizeRelation checks that the user may see (or, for writes, edit) the
 // parent record before any of its related rows are read or changed.
+// authorizeRelationTab is authorizeRelation for one relation manager: a
+// manager whose feature gate is shut is not there (404).
+func (p *Panel) authorizeRelationTab(ctx *Context, res ResourceInterface, rel RelationManager, parentID string, write bool) error {
+	if !gateAllows(ctx, rel) {
+		return errRelationGated
+	}
+	return p.authorizeRelation(ctx, res, parentID, write)
+}
+
 func (p *Panel) authorizeRelation(ctx *Context, res ResourceInterface, parentID string, write bool) error {
 	guard, ok := res.(interface {
 		RecordAbilities(ctx *Context, id string) (any, map[string]bool, error)
@@ -540,7 +549,7 @@ func (p *Panel) registerRelationClientRoutes(r *router.Router, res ResourceInter
 			}
 			parentID := c.Param("id")
 			childID := c.Query("child_id")
-			if err := p.authorizeRelation(ctx, res, parentID, childID == ""); err != nil {
+			if err := p.authorizeRelationTab(ctx, res, rel, parentID, childID == ""); err != nil {
 				return p.apiErrorStatus(c, err, http.StatusNotFound)
 			}
 			withRelationParent(ctx, parentID)
@@ -612,7 +621,7 @@ func (p *Panel) registerRelationClientRoutes(r *router.Router, res ResourceInter
 			if err != nil {
 				return err
 			}
-			if err := p.authorizeRelation(ctx, res, c.Param("id"), false); err != nil {
+			if err := p.authorizeRelationTab(ctx, res, rel, c.Param("id"), false); err != nil {
 				return p.apiErrorStatus(c, err, http.StatusNotFound)
 			}
 			withRelationParent(ctx, c.Param("id"))
@@ -631,7 +640,7 @@ func (p *Panel) registerRelationClientRoutes(r *router.Router, res ResourceInter
 			if err != nil {
 				return err
 			}
-			if err := p.authorizeRelation(ctx, res, c.Param("id"), false); err != nil {
+			if err := p.authorizeRelationTab(ctx, res, rel, c.Param("id"), false); err != nil {
 				return p.apiErrorStatus(c, err, http.StatusNotFound)
 			}
 			withRelationParent(ctx, c.Param("id"))

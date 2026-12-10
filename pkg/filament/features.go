@@ -114,6 +114,23 @@ type FeatureGated interface {
 	FeatureGate() Condition
 }
 
+// relationsFor returns the relation managers of res the request may see:
+// those whose feature gate (RequiresFeature) holds.
+func relationsFor(ctx *Context, res interface{ GetRelations() []RelationManager }) []RelationManager {
+	all := res.GetRelations()
+	out := make([]RelationManager, 0, len(all))
+	for _, rel := range all {
+		if gateAllows(ctx, rel) {
+			out = append(out, rel)
+		}
+	}
+	return out
+}
+
+// errRelationGated answers a request to a relation manager whose feature
+// gate is shut: it is not there.
+var errRelationGated = &endpointError{status: http.StatusNotFound, msg: "Not found"}
+
 // gateAllows applies v's feature gate, when it has one.
 func gateAllows(ctx *Context, v any) bool {
 	g, ok := v.(FeatureGated)

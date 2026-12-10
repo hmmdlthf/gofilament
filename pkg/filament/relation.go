@@ -41,6 +41,7 @@ type BaseRelationManager[T any] struct {
 	tableBuilder         func(t *tables.Table[T]) *tables.Table[T]
 	formBuilder          func(f *forms.Form) *forms.Form
 	idExtractor          func(record T) string
+	featureGate          Condition
 
 	onList   func(ctx *Context, parentID string, search, sort, dir string, page, perPage int) ([]T, int, error)
 	onCreate func(ctx *Context, parentID string, data map[string]any) error
@@ -702,3 +703,20 @@ func (rm *BaseRelationManager[T]) InvokeRowAction(ctx *Context, parentID, childI
 	}
 	return msg, nil
 }
+
+// RequiresFeature shows the relation manager only while cond holds for the
+// request's tenant, as BaseResource.RequiresFeature does for a resource:
+//
+//	filament.NewRelationManager[*Recipe]("recipe", "Recipe").
+//		RequiresFeature(filament.FeatureEnabled(appfeatures.Recipes))
+//
+// While it does not, the tab is left out of the API schema, the record's
+// relations and the web edit page, and every request under its URL (list,
+// create, edit, delete, attach, detach, header actions, form) gets 404.
+func (rm *BaseRelationManager[T]) RequiresFeature(cond Condition) *BaseRelationManager[T] {
+	rm.featureGate = cond
+	return rm
+}
+
+// FeatureGate returns the condition set with RequiresFeature (nil if none).
+func (rm *BaseRelationManager[T]) FeatureGate() Condition { return rm.featureGate }
