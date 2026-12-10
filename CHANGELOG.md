@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- **`BaseRelationManager.RequiresFeature(cond)`**: a relation tab shown only while a feature condition holds for the request's tenant, as resources, pages, widgets, columns and fields already can. While it does not, the tab is left out of the schema, the record's relations and the web edit page, and every request to it answers 404. ([docs](./DOCUMENTATION.md#feature-gates))
+- **`BaseRelationManager.RequiresFeature(cond)`**: a relation tab shown only while a feature condition holds for the request's tenant, as resources, pages, widgets, columns and fields already can. While it does not, the tab is left out of the schema, the record's relations and the web edit page, and every request to it answers 404. ([docs](./DOCUMENTATION.md#conditions))
 
 ## [v1.71.0] - 2026-12-08
 
