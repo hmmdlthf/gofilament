@@ -622,6 +622,28 @@ var (
 	idAttrRegex   = regexp.MustCompile(`id="([^"\[\]]+)"`)
 )
 
+// rowErrors picks the errors of row i of the list name ("items.0.name") and
+// keys them by the row's own field names ("name"), so the row's fields show
+// them. ok reports whether the row has any.
+func rowErrors(errors map[string]string, name string, i int) (out map[string]string, ok bool) {
+	prefix := fmt.Sprintf("%s.%d.", name, i)
+	for k, v := range errors {
+		if rest, found := strings.CutPrefix(k, prefix); found {
+			if out == nil {
+				out = map[string]string{}
+			}
+			out[rest] = v
+		}
+	}
+	if e := errors[fmt.Sprintf("%s.%d", name, i)]; e != "" {
+		ok = true
+	}
+	return out, ok || len(out) > 0
+}
+
+// rowErrorBox is the red border of a row with errors.
+const rowErrorBox = "border-color: #ef4444; box-shadow: 0 0 0 1px #ef4444;"
+
 func scopeFieldNames(content, parentName, indexStr string) string {
 	res := nameAttrRegex.ReplaceAllString(content, fmt.Sprintf(`name="%s[%s][$1]"`, parentName, indexStr))
 	res = idAttrRegex.ReplaceAllString(res, fmt.Sprintf(`id="%s_%s_$1"`, parentName, indexStr))
@@ -667,12 +689,17 @@ func (r *RepeaterComponent) Render(ctx context.Context, state map[string]any, er
 	// Render existing items
 	var rowsHTML strings.Builder
 	for i, itemData := range items {
+		rowErrs, hasErr := rowErrors(errors, r.name, i)
 		var rowBody strings.Builder
 		for _, comp := range r.schema {
 			if !gateAllows(ctx, comp) {
 				continue
 			}
-			rowBody.WriteString(comp.Render(ctx, itemData, errors))
+			rowBody.WriteString(comp.Render(ctx, itemData, rowErrs))
+		}
+		rowStyle, rowMsg := "", r.rowError(errors, i)
+		if hasErr {
+			rowStyle = rowErrorBox
 		}
 
 		scopedBody := scopeFieldNames(rowBody.String(), r.name, fmt.Sprintf("%d", i))
@@ -707,7 +734,7 @@ func (r *RepeaterComponent) Render(ctx context.Context, state map[string]any, er
 		}
 
 		rowsHTML.WriteString(fmt.Sprintf(`
-<div class="repeater-item-row" x-data="{ collapsed: %v }" style="border: 1px solid var(--gray-200); border-radius: 0.5rem; padding: 1.25rem; background-color: var(--gray-50); margin-bottom: 0.75rem; position: relative; box-shadow: 0 1px 2px rgba(0,0,0,0.02);">
+<div class="repeater-item-row" x-data="{ collapsed: %v }" style="border: 1px solid var(--gray-200); border-radius: 0.5rem; padding: 1.25rem; background-color: var(--gray-50); margin-bottom: 0.75rem; position: relative; box-shadow: 0 1px 2px rgba(0,0,0,0.02);`+rowStyle+`">
   <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; border-bottom: 1px solid var(--gray-200); padding-bottom: 0.5rem;">
     <div style="display: flex; align-items: center;">
       %s
@@ -720,7 +747,7 @@ func (r *RepeaterComponent) Render(ctx context.Context, state map[string]any, er
   </div>
   <div class="repeater-item-body" %s %s>
     %s
-  </div>
+  </div>`+rowMsg+`
 </div>`, r.collapsed, collapseButton, html.EscapeString(itemTitle), reorderControls, deleteButton, collapseDirective, gridStyle, scopedBody))
 	}
 
@@ -801,19 +828,37 @@ func (r *RepeaterComponent) Render(ctx context.Context, state map[string]any, er
 	return fmt.Sprintf(`
 <div id="%s" class="form-group repeater-wrapper" x-data="{ count: %d, min: %d, max: %d }">
   <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
-    <label class="form-label" style="margin-bottom: 0; font-weight: 600;">%s</label>
+    <label class="form-label" style="margin-bottom: 0; font-weight: 600;">%s%s</label>
     %s
   </div>
   <div id="%s" class="repeater-list">
     %s
-  </div>
+  </div>%s
   <template id="%s">%s</template>
 </div>`,
 		repeaterID, initialCount, r.minItems, r.maxItems,
-		html.EscapeString(r.formatLabel()),
+		html.EscapeString(r.formatLabel()), r.requiredMark(),
 		addButtonHTML,
 		listID,
 		rowsHTML.String(),
+		r.ownError(errors),
 		tmplID, tmplRow,
 	)
+}
+
+// requiredMark is the red * of a required list; MinItems(1+) makes it
+// required too.
+func (r *RepeaterComponent) requiredMark() string {
+	if r.required || r.minItems > 0 {
+		return ` <span style="color:#ef4444;">*</span>`
+	}
+	return ""
+}
+
+// ownError is the list's own error ("add at least one item").
+func (r *RepeaterComponent) ownError(errors map[string]string) string {
+	if e := errors[r.name]; e != "" {
+		return fmt.Sprintf(`<p class="form-error">%s</p>`, html.EscapeString(e))
+	}
+	return ""
 }

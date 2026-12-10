@@ -126,7 +126,7 @@ func (r *RepeaterComponent) renderBuilder(ctx context.Context, state map[string]
 	if addLabel == "" {
 		addLabel = "+ Add block"
 	}
-	row := func(blk *BuilderBlock, data map[string]any, idx string, errs map[string]string) string {
+	row := func(blk *BuilderBlock, data map[string]any, idx string, errs map[string]string, hasErr bool, rowMsg string) string {
 		var body strings.Builder
 		for _, comp := range blk.schema {
 			if !gateAllows(ctx, comp) {
@@ -145,8 +145,12 @@ func (r *RepeaterComponent) renderBuilder(ctx context.Context, state map[string]
 		if r.deletable {
 			controls += `<button type="button" onclick="this.closest('.builder-item-row').remove();">&times; Remove</button>`
 		}
-		return fmt.Sprintf(`<div class="builder-item-row repeater-item-row" data-block="%s"><div class="builder-item-head"><strong>%s</strong><span>%s</span></div>%s<div class="builder-item-body">%s</div></div>`,
-			html.EscapeString(blk.name), html.EscapeString(blk.displayLabel()), controls, hidden, scoped)
+		style := ""
+		if hasErr {
+			style = ` style="` + rowErrorBox + `"`
+		}
+		return fmt.Sprintf(`<div class="builder-item-row repeater-item-row" data-block="%s"%s><div class="builder-item-head"><strong>%s</strong><span>%s</span></div>%s<div class="builder-item-body">%s</div>%s</div>`,
+			html.EscapeString(blk.name), style, html.EscapeString(blk.displayLabel()), controls, hidden, scoped, rowMsg)
 	}
 	var rows strings.Builder
 	for i, it := range items {
@@ -155,11 +159,12 @@ func (r *RepeaterComponent) renderBuilder(ctx context.Context, state map[string]
 		if blk == nil {
 			continue
 		}
-		rows.WriteString(row(blk, it, fmt.Sprintf("%d", i), errors))
+		errs, hasErr := rowErrors(errors, r.name, i)
+		rows.WriteString(row(blk, it, fmt.Sprintf("%d", i), errs, hasErr, r.rowError(errors, i)))
 	}
 	var templates, menu strings.Builder
 	for _, blk := range r.blocks {
-		fmt.Fprintf(&templates, `<template data-block="%s">%s</template>`, html.EscapeString(blk.name), row(blk, map[string]any{}, "__INDEX__", nil))
+		fmt.Fprintf(&templates, `<template data-block="%s">%s</template>`, html.EscapeString(blk.name), row(blk, map[string]any{}, "__INDEX__", nil, false, ""))
 		fmt.Fprintf(&menu, `<option value="%s">%s</option>`, html.EscapeString(blk.name), html.EscapeString(blk.displayLabel()))
 	}
 	add := ""
@@ -167,10 +172,15 @@ func (r *RepeaterComponent) renderBuilder(ctx context.Context, state map[string]
 		add = fmt.Sprintf(`<div class="builder-add"><select aria-label="Block type">%s</select><button type="button" onclick="const w=this.closest('.builder-field');const t=w.querySelector('template[data-block=&quot;'+this.previousElementSibling.value+'&quot;]');const i=Date.now();w.querySelector('.builder-rows').insertAdjacentHTML('beforeend',t.innerHTML.replaceAll('__INDEX__',i));">%s</button></div>`,
 			menu.String(), html.EscapeString(addLabel))
 	}
-	errHTML := ""
-	if e := errors[r.name]; e != "" {
-		errHTML = `<p class="field-error">` + html.EscapeString(e) + `</p>`
+	errHTML := r.ownError(errors)
+	return fmt.Sprintf(`<div class="builder-field" data-field="%s"><label>%s%s</label><div class="builder-rows">%s</div>%s%s%s</div>`,
+		html.EscapeString(r.name), html.EscapeString(r.BaseField.formatLabel()), r.requiredMark(), rows.String(), templates.String(), add, errHTML)
+}
+
+// rowError is row i's own error ("items must be objects").
+func (r *RepeaterComponent) rowError(errors map[string]string, i int) string {
+	if e := errors[fmt.Sprintf("%s.%d", r.name, i)]; e != "" {
+		return fmt.Sprintf(`<p class="form-error">%s</p>`, html.EscapeString(e))
 	}
-	return fmt.Sprintf(`<div class="builder-field" data-field="%s"><label>%s</label><div class="builder-rows">%s</div>%s%s%s</div>`,
-		html.EscapeString(r.name), html.EscapeString(r.BaseField.formatLabel()), rows.String(), templates.String(), add, errHTML)
+	return ""
 }

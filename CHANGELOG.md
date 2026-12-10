@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Web forms: a repeater's or builder's row errors from the server (`items.0.name`) now show under that row's field, and the row is outlined in red. Before, only the message at the top of the form said something was wrong. The list's own error ("add at least one") shows under the list, and a required list (`Required()` or `MinItems(1+)`) gets a red `*` like other fields. The Flutter app already did this.
+
 ## [v1.72.0] - 2026-12-10
 
 ### Added
