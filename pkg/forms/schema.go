@@ -103,6 +103,8 @@ type Node struct {
 	ImageResizeHeight int    `json:"image_resize_height,omitempty"`
 	// Private is true when files are only reachable through signed links.
 	Private bool `json:"private,omitempty"`
+	// AllowURL lets users paste a link instead of uploading a file.
+	AllowURL bool `json:"allow_url,omitempty"`
 
 	// misc field settings
 	Language   string   `json:"language,omitempty"`
@@ -226,6 +228,7 @@ func describe(ctx context.Context, c Component) (Node, bool) {
 		n.Avatar, n.CropAspectRatio = f.isAvatar, f.cropAspectRatio
 		n.ImageResizeWidth, n.ImageResizeHeight = f.resizeWidth, f.resizeHeight
 		n.Private = storage.Visibility(f.disk) != storage.VisibilityPublic
+		n.AllowURL = f.allowURL
 		return n, true
 	case *TagsInputField:
 		n := baseNode(&f.BaseField, "tags")

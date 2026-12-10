@@ -2,6 +2,7 @@ package tests
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/golaravel/golaravel/pkg/auth"
 	"github.com/golaravel/golaravel/pkg/golaravel"
+	"github.com/golaravel/golaravel/pkg/imaging"
 	"github.com/golaravel/golaravel/pkg/storage"
 	gltest "github.com/golaravel/golaravel/pkg/testing"
 
@@ -28,6 +30,7 @@ type mediaItem struct {
 	Title    string            `json:"title"`
 	Photo    string            `json:"photo"`
 	Cover    string            `json:"cover"`
+	Banner   string            `json:"banner"`
 	Docs     []string          `json:"docs"`
 	DocNames map[string]string `json:"doc_names"`
 }
@@ -62,6 +65,9 @@ func (s *mediaStore) apply(it *mediaItem, data map[string]any) {
 	if v, ok := data["cover"]; ok {
 		it.Cover = fmt.Sprint(v)
 	}
+	if v, ok := data["banner"]; ok {
+		it.Banner = fmt.Sprint(v)
+	}
 	if v, ok := data["docs"]; ok {
 		it.Docs = strList(v)
 	}
@@ -85,6 +91,13 @@ func newMediaApp(t *testing.T) (*golaravel.Engine, *mediaStore, *gltest.FakeDisk
 			forms.ImageUpload("photo").Disk("media").Directory("photos"),
 			forms.ImageUpload("cover").Disk("media").Directory("covers").
 				ImageResizeTargetWidth(20).ImageCropAspectRatio("1:1"),
+			forms.ImageUpload("banner").Disk("media").Directory("banners").Sizes(imaging.DefaultSizes).AllowURL().
+				DirectoryUsing(func(ctx context.Context) string {
+					if fc := filament.FromContext(ctx); fc != nil && fc.User() != nil {
+						return "u/x/../banners" // the signed-in user's folder; ".." is cleaned away
+					}
+					return ""
+				}),
 			forms.FileUpload("docs").Disk("vault").Directory("docs").Multiple().
 				AcceptedFileTypes("application/pdf").StoreFileNamesIn("doc_names").AppendFiles(),
 		)

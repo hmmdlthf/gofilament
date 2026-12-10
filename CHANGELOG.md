@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Image sizes on upload fields:** `forms.FileUpload/ImageUpload(...).Sizes(imaging.DefaultSizes)` saves each image in smaller WebP sizes beside the original. The sizes are made at upload, moved with the image on save, and deleted when the image is replaced or removed.
+  - With sizes set, files must really be images (or an allowed SVG) and are stored under their real format's extension.
+  - `filament.ImageURL(disk, value, size)`, `tables.StorageImageURL` and `tables.ImageColumn(...).ImageSize("thumb")` give a size's URL.
+  - Record `files` carry a `thumb` link, which the Flutter client uses for previews.
+- **`DirectoryUsing(fn)`** on file fields: the folder of saved files chosen per request (a tenant's own folder).
+- **`AllowURL()`** on file fields: users may paste an `http(s)` link instead of uploading. The Flutter client offers a "Paste link" button, and the server accepts only well-formed web links.
+
 ## [v1.73.0] - 2026-12-10
 
 ### Fixed

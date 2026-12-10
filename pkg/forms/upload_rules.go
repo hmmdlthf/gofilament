@@ -3,6 +3,7 @@ package forms
 import (
 	"context"
 	"fmt"
+	"github.com/golaravel/golaravel/pkg/imaging"
 	"mime"
 	"path/filepath"
 	"strings"
@@ -300,3 +301,46 @@ func HasFileFields(ctx context.Context, components []Component) bool {
 
 // GetLabelOrName returns the field's label, or its name when it has none.
 func (f *FileUploadField) GetLabelOrName() string { return f.displayName() }
+
+// Sizes saves every image uploaded to the field in these sizes too, as WebP
+// files beside the original ("<name>@thumb.webp"; golaravel
+// storage.ImageSizePath): made when the file is uploaded, moved with it when
+// the record is saved and deleted with it. imaging.DefaultSizes suit
+// photos, imaging.IconSizes square icons. With sizes set, a file must be a
+// JPEG, PNG, GIF or WebP image, or an SVG when the accepted types allow it
+// (SVGs get no sizes). The field's value stays the original's path.
+func (f *FileUploadField) Sizes(sizes imaging.Sizes) *FileUploadField {
+	f.sizes = sizes
+	return f
+}
+
+// GetSizes returns the sizes set with Sizes.
+func (f *FileUploadField) GetSizes() imaging.Sizes { return f.sizes }
+
+// AllowURL lets users paste a link (http or https) instead of uploading a
+// file; the link is stored as the value and shown as it is.
+func (f *FileUploadField) AllowURL(enabled ...bool) *FileUploadField {
+	f.allowURL = len(enabled) == 0 || enabled[0]
+	return f
+}
+
+// AllowsURL reports whether AllowURL is on.
+func (f *FileUploadField) AllowsURL() bool { return f.allowURL }
+
+// DirectoryUsing chooses the folder of each saved file from the request
+// (a tenant's own folder, say), instead of the fixed Directory. ctx is the
+// request's context; return "" to use Directory.
+func (f *FileUploadField) DirectoryUsing(fn func(ctx context.Context) string) *FileUploadField {
+	f.directoryUsing = fn
+	return f
+}
+
+// DirectoryFor is the folder files of this request are saved in.
+func (f *FileUploadField) DirectoryFor(ctx context.Context) string {
+	if f.directoryUsing != nil && ctx != nil {
+		if d := f.directoryUsing(ctx); d != "" {
+			return d
+		}
+	}
+	return f.directory
+}
