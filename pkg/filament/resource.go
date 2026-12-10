@@ -1346,6 +1346,9 @@ func (r *BaseResource[T]) RegisterRoutes(p *Panel, router *router.Router) {
 			if err != nil {
 				return err
 			}
+			if !gateAllows(ctx, relManager) {
+				return ctx.String(http.StatusNotFound, "404 Not Found")
+			}
 			parentID := c.Param("id")
 			_ = ctx.Request.ParseForm()
 			data := make(map[string]any)
@@ -1367,6 +1370,9 @@ func (r *BaseResource[T]) RegisterRoutes(p *Panel, router *router.Router) {
 			ctx, err := p.AuthorizeAccess(c)
 			if err != nil {
 				return err
+			}
+			if !gateAllows(ctx, relManager) {
+				return ctx.String(http.StatusNotFound, "404 Not Found")
 			}
 			parentID := c.Param("id")
 			childID := c.Param("child_id")
@@ -1394,6 +1400,9 @@ func (r *BaseResource[T]) RegisterRoutes(p *Panel, router *router.Router) {
 			ctx, err := p.AuthorizeAccess(c)
 			if err != nil {
 				return err
+			}
+			if !gateAllows(ctx, relManager) {
+				return ctx.String(http.StatusNotFound, "404 Not Found")
 			}
 			parentID := c.Param("id")
 			childID := c.Param("child_id")
@@ -1721,23 +1730,24 @@ func (r *BaseResource[T]) handleEditView(ctx *Context, basePath, id string) erro
 }
 
 func (r *BaseResource[T]) renderRelations(ctx *Context, basePath, id string) string {
-	if len(r.relations) == 0 {
+	rels := relationsFor(ctx, r)
+	if len(rels) == 0 {
 		return ""
 	}
 
-	if len(r.relations) == 1 {
+	if len(rels) == 1 {
 		return fmt.Sprintf(`
 <div class="filament-relations-section" style="margin-top: 2rem;">
   %s
-</div>`, r.relations[0].Render(ctx, basePath, id))
+</div>`, rels[0].Render(ctx, basePath, id))
 	}
 
-	firstRel := r.relations[0].Relationship()
+	firstRel := rels[0].Relationship()
 	var tabButtons strings.Builder
 	var tabPanes strings.Builder
 
 	tabButtons.WriteString(`<div class="filament-tab-bar" style="display: flex; gap: 0.5rem; border-bottom: 2px solid var(--gray-200); margin-bottom: 1.5rem; padding-bottom: 0.5rem;">`)
-	for _, rel := range r.relations {
+	for _, rel := range rels {
 		relSlug := rel.Relationship()
 		title := rel.Title()
 		tabButtons.WriteString(fmt.Sprintf(`

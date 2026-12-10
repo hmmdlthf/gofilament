@@ -1841,6 +1841,7 @@ Every gated item uses a method named `RequiresFeature(cond)` (`VisibleWhen` alre
 | Item | Effect when the condition fails |
 |---|---|
 | `BaseResource.RequiresFeature` | left out of navigation, `/api/schema` (`resources`, `resource_meta`, `navigation`) and global search; every web and API URL under the resource answers **404**; create-option forms for it are refused |
+| `BaseRelationManager.RequiresFeature` | the tab is left out of the schema's `resource_meta`, the record's `relations`, `GET …/:id/relations` and the web edit page; every request under `…/:id/relations/<rel>` (list, create, edit, delete, attach, detach, header actions, form) answers **404** |
 | `FlutterPageDef.RequiresFeature`, custom pages implementing `FeatureGated` | left out of navigation and `client_pages`; URLs under the page answer 404 |
 | `NavigationItem{Feature: cond}` (returned by a custom page or resource) | item hidden |
 | `widgets.BaseWidget.RequiresFeature` (and every widget type) | widget hidden, its data endpoint answers 404 |
