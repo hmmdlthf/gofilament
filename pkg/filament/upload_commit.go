@@ -474,3 +474,69 @@ func collectFiles(ctx *Context, comps []forms.Component, rows []map[string]any, 
 		}
 	}
 }
+
+// recordFiles is the file work of deleting a record: every stored file in
+// its form's file fields (repeaters too), deleted once the record is gone.
+// Links and KeepReplacedFiles fields are left alone. nil when the panel
+// handles uploads itself or the form has no file fields.
+func recordFiles(ctx *Context, comps []forms.Component, record any) *fileCommit {
+	if ctx == nil || (ctx.Panel() != nil && ctx.Panel().uploadHandler != nil) {
+		return nil
+	}
+	if !forms.HasFileFields(ctx.GoContext(), comps) {
+		return nil
+	}
+	fc := &fileCommit{}
+	var walk func(comps []forms.Component, rows []map[string]any)
+	walk = func(comps []forms.Component, rows []map[string]any) {
+		files, reps := forms.FileScope(ctx.GoContext(), comps)
+		for _, f := range files {
+			if f.KeepsReplacedFiles() {
+				continue
+			}
+			for _, m := range rows {
+				for _, v := range valueList(m[f.GetName()]) {
+					if !isURL(v) && !strings.HasPrefix(v, "tmp:") {
+						fc.removed = append(fc.removed, fileRef{disk: f.GetDisk(), path: v, sizes: f.GetSizes()})
+					}
+				}
+			}
+		}
+		for _, rep := range reps {
+			var child []map[string]any
+			for _, m := range rows {
+				child = append(child, rowMaps(m[rep.GetName()])...)
+			}
+			if len(child) > 0 {
+				walk(rep.GetSchema(), child)
+			}
+		}
+	}
+	walk(comps, []map[string]any{recordToMap(record)})
+	if len(fc.removed) == 0 {
+		return nil
+	}
+	return fc
+}
+
+// filesToDelete loads a record about to be deleted for good and returns
+// its file work (nil for a soft delete, which keeps the files).
+func (r *BaseResource[T]) filesToDelete(ctx *Context, id string, soft bool) *fileCommit {
+	if soft || r.onFind == nil || !forms.HasFileFields(ctx.GoContext(), r.formComponents()) {
+		return nil
+	}
+	rec, err := r.onFind(ctx, id)
+	if err != nil {
+		return nil // e.g. a trashed record the finder hides: images:prune-style sweeps catch these
+	}
+	return recordFiles(ctx, r.formComponents(), rec)
+}
+
+// fileCommits finishes several deletes' file work at once.
+type fileCommits []*fileCommit
+
+func (fcs fileCommits) finish(saved bool) {
+	for _, fc := range fcs {
+		fc.finish(saved)
+	}
+}

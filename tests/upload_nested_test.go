@@ -96,6 +96,12 @@ func newAlbumApp(t *testing.T) (*golaravel.Engine, *albumStore, *gltest.FakeDisk
 			defer st.mu.Unlock()
 			fill(st.notes[childID], data)
 			return nil
+		}).
+		OnDelete(func(ctx *filament.Context, parentID, childID string) error {
+			st.mu.Lock()
+			defer st.mu.Unlock()
+			delete(st.notes, childID)
+			return nil
 		})
 
 	res := filament.NewResource[*album]("albums")
@@ -231,4 +237,11 @@ func TestFilesInRelationManagers(t *testing.T) {
 		t.Fatalf("update: %d %v", code, out)
 	}
 	disk.AssertMissing(oldPath).AssertExists(st.notes["1"].Attachment)
+
+	// deleting the related record deletes its file
+	last := st.notes["1"].Attachment
+	if code, out := relDo(t, app, "DELETE", base+"/1", "good", nil); code >= 300 {
+		t.Fatalf("delete: %d %v", code, out)
+	}
+	disk.AssertMissing(last)
 }

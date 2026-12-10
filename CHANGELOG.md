@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Deleting a record deletes its files.** Deleting a record for good deletes its file fields' files, with their image sizes. This covers single, bulk, API and force deletes and relation managers. Soft deletes, failed deletes, links and `KeepReplacedFiles()` fields keep theirs.
+
 ## [v1.74.0] - 2026-12-10
 
 ### Added
