@@ -778,6 +778,7 @@ forms.FileUpload("attachments").Visibility("private").Directory("contracts").
    - Any other value must already be on the record, so a client can't point a field at some other file.
    - If your handler fails, the files go back to the temporary area and the form can be sent again.
 3. **Clean up.** Once the save succeeds, files that were removed from the field, or replaced, are deleted. `KeepReplacedFiles()` keeps them.
+4. **Deleting the record.** Deleting a record for good also deletes the files in its form's file fields, with their image sizes. This covers single, bulk, API and force deletes and relation managers. A soft delete keeps the files so a restore brings them back, and a failed delete keeps them too. Links and `KeepReplacedFiles()` fields are left alone. Files a database cascade removes never pass through a form: sweep those with golaravel's `images:prune`.
 4. **Unsaved uploads** older than 24 hours (`filament.TemporaryUploadsTTL`) are pruned from local disks. On S3 and other disks, add a lifecycle rule for `tmp-uploads/`.
 
 **Field options:**
@@ -797,7 +798,7 @@ forms.FileUpload("attachments").Visibility("private").Directory("contracts").
 | `ImageCropAspectRatio(r)`, `ImageResizeTargetWidth/Height(px)`, `ImageResizeMode("contain" \| "cover" \| "force")` | Crop and shrink PNG, JPEG and still GIF images. Other formats are stored as sent. Images are never enlarged. |
 | `Sizes(imaging.DefaultSizes)` | Also save each image in smaller WebP sizes beside the original (`<name>@thumb.webp`, golaravel `storage.PutImage`). See **Image sizes** below. |
 | `AllowURL()` | Users may paste an `http(s)` link instead of uploading; the link is stored as the value. |
-| `KeepReplacedFiles()` | Don't delete removed files. |
+| `KeepReplacedFiles()` | Don't delete removed files, or a deleted record's files. |
 
 **Image sizes:**
 

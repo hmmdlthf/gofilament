@@ -290,7 +290,16 @@ func (rm *BaseRelationManager[T]) HandleDelete(ctx *Context, parentID, childID s
 	if rm.onDelete == nil {
 		return ErrRelationDeleteUnavailable
 	}
-	return rm.onDelete(ctx, parentID, childID)
+	// the related record's files go with it
+	var files *fileCommit
+	if rm.onFind != nil && forms.HasFileFields(ctx.GoContext(), rm.formComponents()) {
+		if rec, err := rm.onFind(ctx, parentID, childID); err == nil {
+			files = recordFiles(ctx, rm.formComponents(), rec)
+		}
+	}
+	err := rm.onDelete(ctx, parentID, childID)
+	files.finish(err == nil)
+	return err
 }
 
 // RowMeta returns per-row data for the related records of a list: the

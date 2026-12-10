@@ -39,6 +39,7 @@ type mediaStore struct {
 	mu       sync.Mutex
 	items    map[string]*mediaItem
 	failNext bool
+	res      *filament.BaseResource[*mediaItem]
 }
 
 func strList(v any) []string {
@@ -147,6 +148,31 @@ func newMediaApp(t *testing.T) (*golaravel.Engine, *mediaStore, *gltest.FakeDisk
 		store.apply(store.items[id], data)
 		return nil
 	})
+
+	del := func(id string) error {
+		if store.failNext {
+			store.failNext = false
+			return errors.New("database is down")
+		}
+		delete(store.items, id)
+		return nil
+	}
+	res.OnDelete(func(ctx *filament.Context, id string) error {
+		store.mu.Lock()
+		defer store.mu.Unlock()
+		return del(id)
+	})
+	res.OnDeleteBulk(func(ctx *filament.Context, ids []string) error {
+		store.mu.Lock()
+		defer store.mu.Unlock()
+		for _, id := range ids {
+			if err := del(id); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	store.res = res
 
 	p := filament.NewPanel("media").Path("/admin").Engine(filament.EngineFlutter).Flutter(t.TempDir()).
 		TokenValidator(func(ctx *filament.Context, token string) (auth.Authenticatable, error) {

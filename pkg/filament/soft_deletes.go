@@ -85,11 +85,20 @@ func (r *BaseResource[T]) InvokeForceDelete(ctx *Context, ids ...string) error {
 		}
 	}
 	if len(ids) > 1 && r.onForceDeleteBulk != nil {
-		return r.onForceDeleteBulk(ctx, ids)
+		var files fileCommits
+		for _, id := range ids {
+			files = append(files, r.filesToDelete(ctx, id, false))
+		}
+		err := r.onForceDeleteBulk(ctx, ids)
+		files.finish(err == nil)
+		return err
 	}
 	var errs []error
 	for _, id := range ids {
-		if err := r.onForceDelete(ctx, id); err != nil {
+		files := r.filesToDelete(ctx, id, false)
+		err := r.onForceDelete(ctx, id)
+		files.finish(err == nil)
+		if err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", id, err))
 		}
 	}

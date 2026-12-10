@@ -1844,7 +1844,10 @@ func (r *BaseResource[T]) handleDelete(ctx *Context, basePath, id string) error 
 	}
 
 	if r.onDelete != nil {
-		if err := r.onDelete(ctx, id); err != nil {
+		files := r.filesToDelete(ctx, id, r.softDeletes)
+		err := r.onDelete(ctx, id)
+		files.finish(err == nil)
+		if err != nil {
 			return ctx.String(http.StatusInternalServerError, "Delete error: %v", err)
 		}
 	}
@@ -2486,7 +2489,11 @@ func (r *BaseResource[T]) InvokeDelete(ctx *Context, id string) error {
 	if err := r.refuseTrashed(ctx, id); err != nil {
 		return err
 	}
-	return r.onDelete(ctx, id)
+	// a record deleted for good takes its files along (soft deletes keep them)
+	files := r.filesToDelete(ctx, id, r.softDeletes)
+	err := r.onDelete(ctx, id)
+	files.finish(err == nil)
+	return err
 }
 
 func (r *BaseResource[T]) handleReorder(ctx *Context, basePath string) error {
@@ -2671,7 +2678,13 @@ func (r *BaseResource[T]) InvokeDeleteBulk(ctx *Context, ids []string) error {
 			}
 		}
 	}
-	return r.onDeleteBulk(ctx, ids)
+	var files fileCommits
+	for _, id := range ids {
+		files = append(files, r.filesToDelete(ctx, id, r.softDeletes))
+	}
+	err := r.onDeleteBulk(ctx, ids)
+	files.finish(err == nil)
+	return err
 }
 
 // csvSafeCell stops spreadsheet formula injection: a cell starting with

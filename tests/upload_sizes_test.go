@@ -126,3 +126,57 @@ func TestTransparentImagesKeepTransparencyInTheirSizes(t *testing.T) {
 	}
 	t.Fatal("no thumb made")
 }
+
+// Deleting a record for good deletes its files and their sizes; a failed
+// delete, a soft delete and pasted links keep theirs.
+func TestDeletingARecordDeletesItsFiles(t *testing.T) {
+	app, store, media, _ := newMediaApp(t)
+	create := func(title string) string {
+		val, _, status := stageBanner(t, app, gltest.FakeImage(title+".jpg", 900, 600))
+		if status != http.StatusCreated {
+			t.Fatalf("stage: %d", status)
+		}
+		code, out := relDo(t, app, "POST", "/admin/api/resources/media", "good", map[string]any{"title": title, "banner": val})
+		if code >= 300 {
+			t.Fatalf("create: %d %v", code, out)
+		}
+		for id, it := range store.items {
+			if it.Title == title {
+				return id
+			}
+		}
+		t.Fatal("not created")
+		return ""
+	}
+	a, b, c := create("a"), create("b"), create("c")
+	bannerA, bannerB, bannerC := store.items[a].Banner, store.items[b].Banner, store.items[c].Banner
+
+	// a failed delete keeps the files
+	store.failNext = true
+	if code, _ := relDo(t, app, "DELETE", "/admin/api/resources/media/"+a, "good", nil); code < 400 {
+		t.Fatalf("failing delete: %d", code)
+	}
+	media.AssertExists(bannerA).AssertExists(storage.ImageSizePath(bannerA, "thumb"))
+
+	if code, out := relDo(t, app, "DELETE", "/admin/api/resources/media/"+a, "good", nil); code >= 300 {
+		t.Fatalf("delete: %d %v", code, out)
+	}
+	media.AssertMissing(bannerA).AssertMissing(storage.ImageSizePath(bannerA, "thumb")).AssertMissing(storage.ImageSizePath(bannerA, "medium"))
+	media.AssertExists(bannerB)
+
+	// a soft delete keeps them
+	store.res.SoftDeletes()
+	if code, _ := relDo(t, app, "DELETE", "/admin/api/resources/media/"+b, "good", nil); code >= 300 {
+		t.Fatalf("soft delete: %d", code)
+	}
+	media.AssertExists(bannerB).AssertExists(storage.ImageSizePath(bannerB, "small"))
+	store.res.SoftDeletes(false)
+
+	// bulk delete; a pasted link is left alone
+	store.items[b] = &mediaItem{ID: b, Title: "b", Banner: "https://cdn.example.test/b.jpg"}
+	if code, out := relDo(t, app, "POST", "/admin/api/resources/media/bulk", "good", map[string]any{"bulk_action": "delete_bulk", "ids": []string{b, c}}); code >= 300 {
+		t.Fatalf("bulk delete: %d %v", code, out)
+	}
+	media.AssertMissing(bannerC).AssertMissing(storage.ImageSizePath(bannerC, "small"))
+	media.AssertExists(bannerB) // b's upload was no longer on the record: images:prune's job
+}
