@@ -100,6 +100,7 @@ type Panel struct {
 	tenantConfig                    *TenantConfig
 	hasLogin                        bool
 	hasRegistration                 bool
+	registrationUsing               func(*Context) bool
 	hasPasswordReset                bool
 	hasProfile                      bool
 	requiresAuth                    bool
@@ -1019,6 +1020,16 @@ func (p *Panel) Login(enabled ...bool) *Panel {
 // Registration enables self-registration screen.
 func (p *Panel) Registration(enabled ...bool) *Panel {
 	p.hasRegistration = len(enabled) == 0 || enabled[0]
+	return p
+}
+
+// RegistrationUsing enables self-registration and decides per request
+// whether sign-up is open (e.g. a tenant setting). When open returns false
+// the sign-up page and API answer 404, and the login screens and the
+// client's account features don't offer it. Signing in is unaffected.
+func (p *Panel) RegistrationUsing(open func(ctx *Context) bool) *Panel {
+	p.hasRegistration = true
+	p.registrationUsing = open
 	return p
 }
 
@@ -1972,7 +1983,7 @@ func (p *Panel) renderLoginScreen(ctx *Context, status int, errMsg, identifier s
 		errHTML = alertHTML("ok", loginNotice(ctx.Context))
 	}
 	register := ""
-	if p.registrationAvailable() {
+	if p.registrationOpen(ctx) {
 		register = fmt.Sprintf(`<p style="text-align: center; margin-top: 1rem; font-size: 0.8125rem;">No account yet? <a href="%s/register">Create one</a></p>`, p.path)
 	}
 	forgot := ""

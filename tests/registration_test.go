@@ -135,3 +135,61 @@ func TestNoRegistrationWithoutCallback(t *testing.T) {
 		t.Fatal("sign-up link without a Register callback")
 	}
 }
+
+func TestRegistrationUsingClosesSignUp(t *testing.T) {
+	open := false
+	a := newAccountAppWith(t, func(a *accountApp, acc *filament.Accounts) {
+		acc.Register = func(ctx *filament.Context, name, email, h string) (auth.Authenticatable, error) {
+			a.users[email] = &account{name: name, email: email, pwHash: h}
+			return &filament.PanelUser{ID: email, Login: email}, nil
+		}
+		a.panelHook = func(p *filament.Panel) {
+			p.RegistrationUsing(func(ctx *filament.Context) bool { return open })
+		}
+	})
+	w := newWebClient(t, a.handler)
+	body := map[string]any{"name": "Cy", "email": "cy@example.com", "password": "long-password", "password_confirmation": "long-password"}
+	features := func() (bool, bool) {
+		_, boot := a.api("GET", "/boot", "", nil)
+		au := boot["auth"].(map[string]any)
+		return au["registration"] == true, au["accounts"].(map[string]any)["registration"] == true
+	}
+
+	// closed: no link, no page, no form post, no API, not in the boot features
+	if strings.Contains(w.do("GET", "/admin/login", nil).Body.String(), "/admin/register") {
+		t.Fatal("sign-up link while closed")
+	}
+	if rec := w.do("GET", "/admin/register", nil); rec.Code != http.StatusNotFound {
+		t.Fatalf("register page while closed: %d", rec.Code)
+	}
+	if rec := w.do("POST", "/admin/register", url.Values{"name": {"Cy"}, "email": {"cy@example.com"}}); rec.Code != http.StatusNotFound {
+		t.Fatalf("register post while closed: %d", rec.Code)
+	}
+	if code, _ := a.api("POST", "/register", "", body); code != http.StatusNotFound {
+		t.Fatalf("register API while closed: %d", code)
+	}
+	if reg, feat := features(); reg || feat {
+		t.Fatalf("boot offers sign-up while closed: %v %v", reg, feat)
+	}
+	if a.users["cy@example.com"] != nil {
+		t.Fatal("account created while closed")
+	}
+
+	// open: the same requests work
+	open = true
+	if !strings.Contains(w.do("GET", "/admin/login", nil).Body.String(), "/admin/register") {
+		t.Fatal("no sign-up link while open")
+	}
+	if rec := w.do("GET", "/admin/register", nil); rec.Code != 200 {
+		t.Fatalf("register page while open: %d", rec.Code)
+	}
+	if reg, feat := features(); !reg || !feat {
+		t.Fatalf("boot hides sign-up while open: %v %v", reg, feat)
+	}
+	if code, out := a.api("POST", "/register", "", body); code != 200 && code != 201 {
+		t.Fatalf("register API while open: %d %v", code, out)
+	}
+	if a.users["cy@example.com"] == nil {
+		t.Fatal("no account after sign-up")
+	}
+}
