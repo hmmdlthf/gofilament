@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **`Panel.URLUsing`** picks the origin for email links (password reset, verification, sign-in links) per request, for a panel served on several hosts, such as one per shop. It returns an origin, or "" for the `URL` / `APP_URL` default. Values that aren't absolute http(s) URLs are ignored.
+
 ---
 
 ## [v1.77.0] - 2026-12-11

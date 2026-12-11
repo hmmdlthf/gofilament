@@ -69,7 +69,8 @@ type Panel struct {
 	flutterFS                       fs.FS
 	accountNavPlacement             AccountNavPlacement
 	brandName                       string
-	publicURL                       string // Panel.URL: origin for links in emails
+	publicURL                       string                // Panel.URL: origin for links in emails
+	publicURLFn                     func(*Context) string // Panel.URLUsing
 	brandLogo                       string
 	favicon                         string
 	homeURL                         string

@@ -314,6 +314,22 @@ func TestResetLinkUsesConfiguredURL(t *testing.T) {
 	if u := resetLink(t, func(p *filament.Panel) { p.URL("https://admin.example.org") }); u.Scheme != "https" || u.Host != "admin.example.org" || u.Path != "/admin/reset-password" {
 		t.Fatalf("Panel.URL link: %s", u)
 	}
+	// URLUsing picks the origin per request, over URL; "" falls back to it.
+	perShop := func(origin string) func(p *filament.Panel) {
+		return func(p *filament.Panel) {
+			// no throttle: this test asks for several links for one address
+			p.URL("https://admin.example.org").LoginThrottle(0, 0).URLUsing(func(*filament.Context) string { return origin })
+		}
+	}
+	if u := resetLink(t, perShop("https://shop.example.com/ignored/path")); u.Host != "shop.example.com" || u.Path != "/admin/reset-password" {
+		t.Fatalf("URLUsing link: %s", u)
+	}
+	if u := resetLink(t, perShop("")); u.Host != "admin.example.org" {
+		t.Fatalf("URLUsing empty: %s", u)
+	}
+	if u := resetLink(t, perShop("javascript:alert(1)")); u.Host != "admin.example.org" {
+		t.Fatalf("URLUsing bad origin: %s", u)
+	}
 	t.Setenv("APP_URL", "https://app.example.net/")
 	if u := resetLink(t, nil); u.Scheme != "https" || u.Host != "app.example.net" || u.Path != "/admin/reset-password" {
 		t.Fatalf("APP_URL link: %s", u)
