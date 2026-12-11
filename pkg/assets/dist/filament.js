@@ -453,6 +453,80 @@
   });
   document.addEventListener('DOMContentLoaded', function() { Filament.conditions.apply(); });
 
+  // Reports kit (pkg/reports): one tooltip for every chart mark, the
+  // chart/table switch, rows and columns that are links, filters that submit
+  // on change.
+  (function() {
+    var tipEl = null;
+    function showTip(el, x, y) {
+      var raw = el.getAttribute('data-tip');
+      if (!raw) return;
+      var data;
+      try { data = JSON.parse(raw); } catch (e) { return; }
+      if (!tipEl) { tipEl = document.createElement('div'); tipEl.className = 'rp-tip'; document.body.appendChild(tipEl); }
+      tipEl.textContent = '';
+      var title = document.createElement('div');
+      title.className = 'rp-tip-title';
+      title.textContent = data.t || '';
+      tipEl.appendChild(title);
+      (data.r || []).forEach(function(r) {
+        var row = document.createElement('div'); row.className = 'rp-tip-row';
+        var key = document.createElement('i'); key.className = 'rp-tip-key'; key.style.setProperty('--c', r.c);
+        var name = document.createElement('span'); name.textContent = r.n;
+        var val = document.createElement('b'); val.textContent = r.v;
+        row.appendChild(key); row.appendChild(name); row.appendChild(val);
+        tipEl.appendChild(row);
+      });
+      tipEl.style.display = 'block';
+      var w = tipEl.offsetWidth, h = tipEl.offsetHeight;
+      var left = x + 14, top = y + 14;
+      if (left + w > window.innerWidth - 8) left = x - w - 14;
+      if (top + h > window.innerHeight - 8) top = y - h - 14;
+      tipEl.style.left = Math.max(8, left) + 'px';
+      tipEl.style.top = Math.max(8, top) + 'px';
+    }
+    function hideTip() { if (tipEl) tipEl.style.display = 'none'; }
+    document.addEventListener('pointermove', function(e) {
+      var el = e.target.closest ? e.target.closest('.rp-hit') : null;
+      if (el) showTip(el, e.clientX, e.clientY); else hideTip();
+    });
+    document.addEventListener('focusin', function(e) {
+      var el = e.target.closest ? e.target.closest('.rp-hit') : null;
+      if (!el) { hideTip(); return; }
+      var r = el.getBoundingClientRect();
+      showTip(el, r.left + r.width / 2, r.top + r.height / 2);
+    });
+    document.addEventListener('scroll', hideTip, true);
+    function go(el, e) {
+      var href = el.getAttribute('data-href');
+      if (!href) return;
+      if (e.target.closest('a, button, input, select')) return;
+      window.location.href = href;
+    }
+    document.addEventListener('click', function(e) {
+      if (!e.target.closest) return;
+      var t = e.target.closest('[data-rp-toggle]');
+      if (t) {
+        var fig = t.closest('.rp-chart');
+        if (fig) {
+          var on = fig.classList.toggle('rp-show-table');
+          t.setAttribute('aria-pressed', on ? 'true' : 'false');
+          t.textContent = on ? 'Chart' : 'Table';
+        }
+        return;
+      }
+      var el = e.target.closest('[data-href]');
+      if (el) go(el, e);
+    });
+    document.addEventListener('keydown', function(e) {
+      if (e.key !== 'Enter' || !e.target.matches || !e.target.matches('[data-href]')) return;
+      window.location.href = e.target.getAttribute('data-href');
+    });
+    document.addEventListener('change', function(e) {
+      if (e.target.matches && e.target.matches('[data-rp-submit]') && e.target.form) e.target.form.submit();
+    });
+  })();
+
   // Initialize theme on load
   document.addEventListener('DOMContentLoaded', () => {
     window.Filament.theme.init();

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **`pkg/reports`: a kit for analytics pages.** Stat tiles with deltas and sparklines; bar, stacked-bar, line and mixed charts drawn on the server as SVG (no chart library to load, so they work offline and print as they look); waterfall, funnel, ranked bar list, segmented bar and meter; a timeline strip of lanes, spans and single-day marks; a GET filter row whose state lives in the address; report tables with whole-row links, tones and a totals row; badges, callouts, tabs and key-value lists. Every chart has a legend when it has two or more series, one tooltip that lists every series, keyboard focus, and a table view of the same numbers. The colours are a fixed categorical order checked for colour-blind separation in light and dark mode. Styles and the hover script ship in `filament.css` / `filament.js`, with a print stylesheet that drops the navigation.
 - **`filament.NewPage`** builds a panel page of your own (a report, a tool, a settings screen) at `<panel>/<slug>`, shown inside the panel layout. `Content` sets the body; `Get` and `Post` add routes below it; `Group`, `Icon`, `Sort`, `HiddenFromNavigation`, `CanAccess`, `Permission` and `RequiresFeature` place and guard it. Every route runs the panel's access checks first, and `Post` routes check the CSRF token.
 - **`Panel.RenderPage`** writes any HTML inside the panel layout, and **`Panel.CSRFField`** returns the hidden token input for a form.
 

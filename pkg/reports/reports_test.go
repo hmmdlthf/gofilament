@@ -1,0 +1,92 @@
+package reports
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestCompact(t *testing.T) {
+	for in, want := range map[float64]string{0: "0", 1284: "1,284", 12900: "12.9K", 4.2e6: "4.2M", 3.14e9: "3.14B", -2.5e6: "-2.5M", 260.5e6: "260.5M"} {
+		if got := Compact(in); got != want {
+			t.Errorf("Compact(%v) = %q, want %q", in, got, want)
+		}
+	}
+	if got := Number(-1234567.4); got != "-1,234,567" {
+		t.Errorf("Number = %q", got)
+	}
+	if got := Percent(0.584); got != "58.4%" {
+		t.Errorf("Percent = %q", got)
+	}
+}
+
+func TestNiceScale(t *testing.T) {
+	min, max, step := niceScale(0, 389e6, 4)
+	if min != 0 || max != 400e6 || step != 100e6 {
+		t.Errorf("niceScale = %v %v %v", min, max, step)
+	}
+	if min, _, _ := niceScale(-30, 90, 4); min > -30 {
+		t.Errorf("scale does not cover the negative values: min %v", min)
+	}
+}
+
+func TestChartEscapesAndHasTableView(t *testing.T) {
+	out := NewBarChart(`Revenue <script>`).Labels("Jan", `<b>Feb</b>`).
+		Add(Series{Name: `A & "B"`, Values: []float64{1, 2}}, Series{Name: "C", Values: []float64{3, 4}, Line: true}).
+		Links("/a", "").Render()
+	for _, bad := range []string{"<script>", "<b>Feb"} {
+		if strings.Contains(out, bad) {
+			t.Errorf("chart wrote %q unescaped", bad)
+		}
+	}
+	for _, want := range []string{`class="rp-legend"`, `class="rp-tableview"`, `data-href="/a"`, `data-rp-toggle`, `A &amp; &#34;B&#34;`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("chart is missing %q", want)
+		}
+	}
+	if one := NewLineChart("One").Labels("a", "b").Add(Series{Name: "Only", Values: []float64{1, 2}}).Render(); strings.Contains(one, `class="rp-legend"`) {
+		t.Error("a single series needs no legend")
+	}
+	if empty := NewBarChart("Empty").Render(); !strings.Contains(empty, "Nothing to show") {
+		t.Error("an empty chart should say so")
+	}
+}
+
+func TestStackedBarsAddUp(t *testing.T) {
+	// The scale must cover the stack, not just the largest single value.
+	out := NewBarChart("S").Labels("x").Stacked().Add(Series{Name: "a", Values: []float64{60}}, Series{Name: "b", Values: []float64{70}}).Render()
+	if !strings.Contains(out, ">150<") && !strings.Contains(out, ">200<") {
+		t.Errorf("axis does not reach the stack total of 130:\n%s", out)
+	}
+}
+
+func TestTableRowsAndTotals(t *testing.T) {
+	out := NewTable(Col{Title: "Name"}, Col{Title: "Amount", Num: true}).
+		Add(Row{Cells: []any{"<i>x</i>", HTML("<b>1</b>")}, Href: "/r/1", Tone: "warn"}).Total("Total", "1").Render()
+	for _, want := range []string{"&lt;i&gt;x", "<b>1</b>", `data-href="/r/1"`, "rp-tone-warn", "<tfoot>", `class="rp-num"`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("table is missing %q", want)
+		}
+	}
+	if empty := NewTable(Col{Title: "A"}).Empty("No rows").Render(); !strings.Contains(empty, "No rows") {
+		t.Error("empty table should show its message")
+	}
+}
+
+func TestFiltersKeepState(t *testing.T) {
+	out := NewFilters("/admin/revenue").Select("campus", "Campus", "2", Option{"", "All"}, Option{"2", "Kandy"}).Keep("period", "2026-11").Render()
+	for _, want := range []string{`method="get"`, `action="/admin/revenue"`, `<option value="2" selected>Kandy`, `name="period" value="2026-11"`, "data-rp-submit"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("filters are missing %q", want)
+		}
+	}
+	if got := WithQuery("/x", map[string][]string{"a": {"1"}}, "b", "2", "a", ""); got != "/x?b=2" {
+		t.Errorf("WithQuery = %q", got)
+	}
+}
+
+func TestWaterfallRunsATotal(t *testing.T) {
+	out := Waterfall("W", "", Compact, Step{Label: "Open", Value: 100, Total: true}, Step{Label: "Less", Value: -30}, Step{Label: "Close", Value: 70, Total: true})
+	if !strings.Contains(out, "var(--rp-down)") || !strings.Contains(out, "var(--rp-total)") {
+		t.Error("waterfall should colour totals and decreases apart")
+	}
+}
