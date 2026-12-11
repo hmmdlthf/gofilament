@@ -557,6 +557,11 @@ func (p *Panel) sendResetLink(c *gcontext.Context, ctx *Context, email string) {
 // controls: a forged Host would send a real reset token to another site.
 func (p *Panel) absoluteURL(c *gcontext.Context, path string) string {
 	base := p.publicURL
+	if p.publicURLFn != nil {
+		if o := originOf(p.publicURLFn(NewContext(c, p))); o != "" {
+			base = o
+		}
+	}
 	if base == "" {
 		base = strings.TrimRight(os.Getenv("APP_URL"), "/")
 	}
@@ -591,6 +596,25 @@ func (p *Panel) URL(origin string) *Panel {
 	}
 	p.publicURL = u.Scheme + "://" + u.Host
 	return p
+}
+
+// URLUsing sets the origin for links in emails per request, for a panel
+// served on several hosts (one per workspace or store). fn returns an
+// origin like "https://shop.example.com", or "" for the URL / APP_URL
+// default. Return only hosts you trust: never the raw Host header unless
+// your routing already rejects unknown hosts.
+func (p *Panel) URLUsing(fn func(ctx *Context) string) *Panel {
+	p.publicURLFn = fn
+	return p
+}
+
+// originOf returns scheme://host of an absolute http(s) URL, or "".
+func originOf(raw string) string {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return ""
+	}
+	return u.Scheme + "://" + u.Host
 }
 
 func (p *Panel) handleResetPassword(c *gcontext.Context) error {
