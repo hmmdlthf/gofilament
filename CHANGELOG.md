@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+---
+
+## [v1.79.0] - 2026-12-11
+
 ### Added
 - **`Panel.RegistrationUsing`** turns sign-up on and decides per request whether it is open, such as from a tenant setting. When it is closed, the sign-up page, form and API answer 404, and the login screen and the app's boot features (`auth.registration`, `auth.accounts.registration`) don't offer it. Signing in is unaffected.
 
