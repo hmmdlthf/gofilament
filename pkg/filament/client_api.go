@@ -363,9 +363,9 @@ func (p *Panel) registerClientRoutes(r *router.Router) {
 			"auth": map[string]any{
 				"required":       p.requiresAuth,
 				"login":          p.hasLogin,
-				"registration":   p.hasRegistration,
+				"registration":   p.hasRegistration && (p.registrationUsing == nil || p.registrationUsing(ctx)),
 				"password_reset": p.hasPasswordReset,
-				"accounts":       p.apiAccountsFeatures(),
+				"accounts":       p.apiAccountsFeatures(ctx),
 				"sign_in":        p.signInOptions(ctx),
 			},
 			"locale":            ctx.Locale(),

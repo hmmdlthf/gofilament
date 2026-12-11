@@ -50,7 +50,7 @@ func hashKey(s string) string {
 }
 
 // apiAccountsFeatures describes which account screens the API offers.
-func (p *Panel) apiAccountsFeatures() map[string]bool {
+func (p *Panel) apiAccountsFeatures(ctx *Context) map[string]bool {
 	return map[string]bool{
 		"profile":            p.accounts != nil && p.accounts.Profile != nil,
 		"update_profile":     p.accounts != nil && p.accounts.UpdateProfile != nil,
@@ -58,7 +58,7 @@ func (p *Panel) apiAccountsFeatures() map[string]bool {
 		"password_reset":     p.canResetPassword(),
 		"two_factor":         p.twoFactorAvailable(),
 		"recovery_codes":     p.recoveryCodesAvailable(),
-		"registration":       p.registrationAvailable(),
+		"registration":       p.registrationOpen(ctx),
 		"email_verification": p.verificationAvailable(),
 	}
 }
@@ -168,7 +168,7 @@ func apiFail(c *gcontext.Context, status int, msg string) error {
 func (p *Panel) apiAccountState(ctx *Context, user auth.Authenticatable) map[string]any {
 	out := map[string]any{
 		"id":       user.GetAuthIdentifier(),
-		"features": p.apiAccountsFeatures(),
+		"features": p.apiAccountsFeatures(ctx),
 	}
 	if p.accounts.Profile != nil {
 		if name, email, err := p.accounts.Profile(ctx, user); err == nil {

@@ -43,6 +43,15 @@ func (p *Panel) registrationAvailable() bool {
 	return p.hasRegistration && p.accounts != nil && p.accounts.Register != nil
 }
 
+// registrationOpen reports whether sign-up is offered on this request
+// (RegistrationUsing).
+func (p *Panel) registrationOpen(ctx *Context) bool {
+	if !p.registrationAvailable() {
+		return false
+	}
+	return p.registrationUsing == nil || ctx == nil || p.registrationUsing(ctx)
+}
+
 func (p *Panel) verificationAvailable() bool {
 	a := p.accounts
 	if a == nil || a.Verification == VerifyOff {
@@ -117,7 +126,11 @@ func (p *Panel) sendVerification(c *gcontext.Context, ctx *Context, user auth.Au
 func (p *Panel) mountRegistrationRoutes(r *router.Router) {
 	if p.registrationAvailable() {
 		r.GET(p.path+"/register", func(c *gcontext.Context) error {
-			return p.renderRegister(NewContext(c, p), http.StatusOK, "", nil)
+			ctx := NewContext(c, p)
+			if !p.registrationOpen(ctx) {
+				return c.String(http.StatusNotFound, "Not Found")
+			}
+			return p.renderRegister(ctx, http.StatusOK, "", nil)
 		})
 		r.POST(p.path+"/register", p.handleRegister)
 	}
@@ -131,6 +144,9 @@ func (p *Panel) mountRegistrationRoutes(r *router.Router) {
 // register validates the form and creates the user. It returns the user, or
 // a message and the field it belongs to.
 func (p *Panel) register(c *gcontext.Context, ctx *Context, name, email, pw, confirm string) (auth.Authenticatable, string, string, int) {
+	if !p.registrationOpen(ctx) {
+		return nil, "Sign-up is closed.", "", http.StatusNotFound
+	}
 	email = strings.ToLower(strings.TrimSpace(email))
 	name = strings.TrimSpace(name)
 	switch {
@@ -173,6 +189,9 @@ func (p *Panel) register(c *gcontext.Context, ctx *Context, name, email, pw, con
 
 func (p *Panel) handleRegister(c *gcontext.Context) error {
 	ctx := NewContext(c, p)
+	if !p.registrationOpen(ctx) {
+		return c.String(http.StatusNotFound, "Not Found")
+	}
 	old := map[string]string{"name": c.FormValue("name"), "email": c.FormValue("email")}
 	if !p.formGuard(c) {
 		return p.renderRegister(ctx, http.StatusForbidden, "Your session expired. Please try again.", old)
