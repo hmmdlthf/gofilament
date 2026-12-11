@@ -317,7 +317,8 @@ func TestResetLinkUsesConfiguredURL(t *testing.T) {
 	// URLUsing picks the origin per request, over URL; "" falls back to it.
 	perShop := func(origin string) func(p *filament.Panel) {
 		return func(p *filament.Panel) {
-			p.URL("https://admin.example.org").URLUsing(func(*filament.Context) string { return origin })
+			// no throttle: this test asks for several links for one address
+			p.URL("https://admin.example.org").LoginThrottle(0, 0).URLUsing(func(*filament.Context) string { return origin })
 		}
 	}
 	if u := resetLink(t, perShop("https://shop.example.com/ignored/path")); u.Host != "shop.example.com" || u.Path != "/admin/reset-password" {
