@@ -53,8 +53,9 @@ func TestArtisanFilamentGenerators(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Expected page file %s to exist: %v", pageFile, err)
 	}
-	if !strings.Contains(string(pageContent), `type SettingsPage struct`) {
-		t.Errorf("Expected SettingsPage struct in generated file")
+	if !strings.Contains(string(pageContent), `func NewSettingsPage() *filament.Page`) ||
+		!strings.Contains(string(pageContent), `filament.NewPage("settings", "Settings")`) {
+		t.Errorf("Expected a filament.NewPage constructor in generated file:\n%s", pageContent)
 	}
 
 	// 4. make:filament-widget

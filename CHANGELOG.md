@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **`filament.NewPage`** builds a panel page of your own (a report, a tool, a settings screen) at `<panel>/<slug>`, shown inside the panel layout. `Content` sets the body; `Get` and `Post` add routes below it; `Group`, `Icon`, `Sort`, `HiddenFromNavigation`, `CanAccess`, `Permission` and `RequiresFeature` place and guard it. Every route runs the panel's access checks first, and `Post` routes check the CSRF token.
+- **`Panel.RenderPage`** writes any HTML inside the panel layout, and **`Panel.CSRFField`** returns the hidden token input for a form.
+
+### Changed
+- `artisan make:filament-page` now generates a `filament.NewPage`. The page it generated before used `filament.NewContext`, which doesn't sign anyone in, so that page was open to visitors who weren't signed in. **If you have pages made by the old generator, call `panel.AuthorizeAccess(c)` in their routes or move them to `filament.NewPage`.**
+
+### Fixed
+- A sidebar link is now marked active only on its own address and the ones below it. `/admin/revenue` used to light up on `/admin/revenue-bridge` too.
+
 ---
 
 ## [v1.79.0] - 2026-12-11
