@@ -90,3 +90,31 @@ func TestWaterfallRunsATotal(t *testing.T) {
 		t.Error("waterfall should colour totals and decreases apart")
 	}
 }
+
+func TestTableExport(t *testing.T) {
+	tb := NewTable(Col{Title: "Programme"}, Col{Title: "Earned", Num: true}).
+		Add(Row{Cells: []any{HTML(`<a href="/x">BSc &amp; MSc</a>`), "1,234,567"}}, Row{Cells: []any{"Law", "–"}}).
+		Total("Total", "−1,200.50")
+	h, rows := tb.Records()
+	if len(h) != 2 || len(rows) != 3 {
+		t.Fatalf("records: %v %v", h, rows)
+	}
+	if rows[0][0] != "BSc & MSc" || rows[0][1] != "1234567" || rows[1][1] != "" || rows[2][1] != "-1200.50" {
+		t.Fatalf("cells: %v", rows)
+	}
+	if !strings.Contains(string(tb.CSV()), "Law,") {
+		t.Fatal("csv has no rows")
+	}
+	book, err := tb.XLSX("Revenue by programme, a name that is far too long")
+	if err != nil || len(book) < 4 || string(book[:2]) != "PK" {
+		t.Fatalf("xlsx: %v", err)
+	}
+}
+
+func TestTableWrapColumn(t *testing.T) {
+	out := NewTable(Col{Title: "Receipt"}, Col{Title: "Note", Wrap: true}, Col{Title: "Amount", Num: true}).Compact().
+		AddRow("R-1", "a long note", "100").Render()
+	if !strings.Contains(out, `<td class="rp-wrap">a long note</td>`) || !strings.Contains(out, `<td class="rp-num">100</td>`) {
+		t.Fatalf("wrap column not marked: %s", out)
+	}
+}

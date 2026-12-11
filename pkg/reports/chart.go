@@ -21,6 +21,10 @@ type Series struct {
 	Dashed bool
 	// Muted draws the series in gray: context for the series that matter.
 	Muted bool
+	// Step, 1 to 5, colours the series as a step of one hue, light to dark:
+	// for series that are in an order (age bands, tiers), where the colour
+	// should show the order. It replaces Slot.
+	Step int
 }
 
 // Chart is a bar or line chart over a list of labels (months, programmes).
@@ -107,6 +111,9 @@ func slotOf(s Series, i int) int {
 func colorOf(s Series, i int) string {
 	if s.Muted {
 		return "var(--rp-muted)"
+	}
+	if s.Step >= 1 && s.Step <= 5 {
+		return fmt.Sprintf("var(--rp-o%d)", s.Step)
 	}
 	return fmt.Sprintf("var(--rp-s%d)", slotOf(s, i))
 }

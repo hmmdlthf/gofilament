@@ -178,6 +178,9 @@ type Col struct {
 	// Num right-aligns the column and sets its figures in equal widths.
 	Num  bool
 	Hint string
+	// Wrap lets the column's text run onto more lines in a compact table,
+	// whose cells otherwise stay on one line: for notes and descriptions.
+	Wrap bool
 }
 
 // Row is a table row. A cell is a string (escaped) or HTML (written as is).
@@ -278,6 +281,8 @@ func (t *Table) Render() string {
 			num := ""
 			if i < len(t.cols) && t.cols[i].Num {
 				num = ` class="rp-num"`
+			} else if i < len(t.cols) && t.cols[i].Wrap {
+				num = ` class="rp-wrap"`
 			}
 			content := cell(c)
 			if i == 0 && r.Href != "" {
@@ -357,6 +362,7 @@ type Part struct {
 	Value float64
 	Slot  int    // categorical slot 1 to 8; 0 takes the position
 	Tone  string // "good", "warn", "serious", "bad" or "muted": a status colour in place of a slot
+	Step  int    // 1 to 5: a step of one hue, for parts that are in an order
 }
 
 func partColor(p Part, i int) string {
@@ -371,6 +377,9 @@ func partColor(p Part, i int) string {
 		return "var(--rp-bad)"
 	case "muted":
 		return "var(--rp-muted)"
+	}
+	if p.Step >= 1 && p.Step <= 5 {
+		return fmt.Sprintf("var(--rp-o%d)", p.Step)
 	}
 	if p.Slot >= 1 && p.Slot <= 8 {
 		return fmt.Sprintf("var(--rp-s%d)", p.Slot)

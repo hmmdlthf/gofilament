@@ -814,6 +814,9 @@ func (p *Panel) renderUserMenuHTML(ctx *Context) string {
 	name := "Administrator"
 	if u := ctx.User(); u != nil {
 		name = u.GetAuthIdentifier()
+		if n, _ := userLabel(u); n != "" {
+			name = n // the user's own name, when it has GetName
+		}
 		if p.accounts != nil && p.accounts.Profile != nil {
 			if n, _, err := p.accounts.Profile(ctx, u); err == nil && n != "" {
 				name = n

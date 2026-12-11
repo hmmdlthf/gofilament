@@ -1,6 +1,7 @@
 package filament
 
 import (
+	"errors"
 	"fmt"
 	"html"
 	"net/http"
@@ -32,6 +33,11 @@ type PageHandler func(ctx *Context) error
 
 // PageContent returns the HTML of a Page's body.
 type PageContent func(ctx *Context) (string, error)
+
+// ErrResponded is what a PageContent returns when it has written the
+// response itself, such as a file download asked for with ?export=: the
+// page layout is then not written after it.
+var ErrResponded = errors.New("filament: the page wrote its own response")
 
 type pageRoute struct {
 	method, sub string
@@ -200,7 +206,9 @@ func (pg *Page) RegisterRoutes(p *Panel, r *router.Router) {
 		body := ""
 		if pg.content != nil {
 			var err error
-			if body, err = pg.content(ctx); err != nil {
+			if body, err = pg.content(ctx); errors.Is(err, ErrResponded) {
+				return nil
+			} else if err != nil {
 				return err
 			}
 		}
