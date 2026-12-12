@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - `artisan make:filament-page` now generates a `filament.NewPage`. The page it generated before used `filament.NewContext`, which doesn't sign anyone in, so that page was open to visitors who weren't signed in. **If you have pages made by the old generator, call `panel.AuthorizeAccess(c)` in their routes or move them to `filament.NewPage`.**
 - The top bar shows the signed-in user's name when the user model has one, and falls back to the identifier.
+- Requires GoLaravel v1.38.0.
 
 ### Fixed
 - A sidebar link is now marked active only on its own address and the ones below it. `/admin/revenue` used to light up on `/admin/revenue-bridge` too.
