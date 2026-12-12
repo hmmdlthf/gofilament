@@ -10,11 +10,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **`pkg/reports`: a kit for analytics pages.** Stat tiles with deltas and sparklines; bar, stacked-bar, line and mixed charts drawn on the server as SVG (no chart library to load, so they work offline and print as they look); waterfall, funnel, ranked bar list, segmented bar and meter; a timeline strip of lanes, spans and single-day marks; a GET filter row whose state lives in the address; report tables with whole-row links, tones and a totals row; badges, callouts, tabs and key-value lists. Every chart has a legend when it has two or more series, one tooltip that lists every series, keyboard focus, and a table view of the same numbers. The colours are a fixed categorical order checked for colour-blind separation in light and dark mode. Styles and the hover script ship in `filament.css` / `filament.js`, with a print stylesheet that drops the navigation.
 - **`filament.NewPage`** builds a panel page of your own (a report, a tool, a settings screen) at `<panel>/<slug>`, shown inside the panel layout. `Content` sets the body; `Get` and `Post` add routes below it; `Group`, `Icon`, `Sort`, `HiddenFromNavigation`, `CanAccess`, `Permission` and `RequiresFeature` place and guard it. Every route runs the panel's access checks first, and `Post` routes check the CSRF token.
 - **`Panel.RenderPage`** writes any HTML inside the panel layout, and **`Panel.CSRFField`** returns the hidden token input for a form.
+- **Report tables download.** `Table.XLSX(sheet)` and `Table.CSV()` give the table as a spreadsheet, with markup stripped and figures written as numbers; `Table.Records()` returns the same headers and rows.
+- **`pkg/xlsx`**: `xlsx.Build(sheet, headers, rows)` writes a one-sheet workbook with no dependency. The resource exporter now uses it.
+- **`filament.ErrResponded`**: a page's `Content` returns it after writing its own response, such as a file download, so the page isn't rendered over it.
+- **`reports.Col.Wrap`** lets one column of a compact table run onto more lines (notes, descriptions) while the rest stay on one line.
+- **`reports.Series.Step` and `reports.Part.Step`** colour a series from a five-step ramp of one hue, for ordered categories such as age bands.
+- Styles for a settings form of labelled choices (`.rp-rules`, `.rp-rule`).
 
 ### Changed
 - `artisan make:filament-page` now generates a `filament.NewPage`. The page it generated before used `filament.NewContext`, which doesn't sign anyone in, so that page was open to visitors who weren't signed in. **If you have pages made by the old generator, call `panel.AuthorizeAccess(c)` in their routes or move them to `filament.NewPage`.**
+- The top bar shows the signed-in user's name when the user model has one, and falls back to the identifier.
+- Requires GoLaravel v1.38.0.
 
 ### Fixed
 - A sidebar link is now marked active only on its own address and the ones below it. `/admin/revenue` used to light up on `/admin/revenue-bridge` too.
