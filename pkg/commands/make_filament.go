@@ -267,45 +267,19 @@ func MakeFilamentPageCommand() *artisan.Command {
 			content := fmt.Sprintf(`package pages
 
 import (
-	"fmt"
-	"net/http"
-
 	"github.com/golaravel/gofilament/pkg/filament"
-	gcontext "github.com/golaravel/golaravel/pkg/context"
-	"github.com/golaravel/golaravel/pkg/router"
 )
 
-type %sPage struct {
-	slug  string
-	title string
+// New%sPage is served at <panel>/%s. Register it with panel.Page(...).
+// filament.NewPage runs the panel's access checks before your code.
+func New%sPage() *filament.Page {
+	return filament.NewPage("%s", "%s").
+		Icon("heroicon-document-text").
+		Content(func(ctx *filament.Context) (string, error) {
+			return `+"`"+`<div class="filament-card">Hello from %s.</div>`+"`"+`, nil
+		})
 }
-
-func New%sPage() *%sPage {
-	return &%sPage{
-		slug:  "%s",
-		title: "%s",
-	}
-}
-
-func (p *%sPage) ID() string    { return p.slug }
-func (p *%sPage) Title() string { return p.title }
-func (p *%sPage) Slug() string  { return p.slug }
-
-func (p *%sPage) NavigationItem(ctx *filament.Context) *filament.NavigationItem {
-	return &filament.NavigationItem{
-		Label: p.title,
-		Icon:  "heroicon-document-text",
-	}
-}
-
-func (p *%sPage) RegisterRoutes(panel *filament.Panel, r *router.Router) {
-	path := fmt.Sprintf("%%s/%%s", panel.GetPath(), p.slug)
-	r.GET(path, func(c *gcontext.Context) error {
-		ctx := filament.NewContext(c, panel)
-		return c.HTML(http.StatusOK, fmt.Sprintf("<h1>%%s</h1>", p.title))
-	})
-}
-`, title, title, title, title, slug, title, title, title, title, title, title)
+`, title, slug, title, slug, title, title)
 
 			if err := os.WriteFile(filePath, []byte(content), 0644); err != nil {
 				return err

@@ -1099,6 +1099,13 @@ func (p *Panel) CustomDashboard(fn func(ctx *Context) error) *Panel {
 	return p
 }
 
+// navPathActive reports whether current is url or a path below it, so that
+// /admin/revenue is not active while /admin/revenue-bridge is open.
+func navPathActive(current, url string) bool {
+	url = strings.TrimRight(url, "/")
+	return url != "" && (current == url || strings.HasPrefix(current, url+"/"))
+}
+
 // BuildNavigation constructs the grouped navigation structure for this panel.
 func (p *Panel) BuildNavigation(ctx *Context) []NavigationGroup {
 	var allItems []*NavigationItem
@@ -1133,7 +1140,7 @@ func (p *Panel) BuildNavigation(ctx *Context) []NavigationGroup {
 				if item.URL == "" {
 					item.URL = fmt.Sprintf("%s/%s", basePrefix, res.Slug())
 				}
-				item.Active = strings.HasPrefix(currentPath, item.URL)
+				item.Active = navPathActive(currentPath, item.URL)
 				allItems = append(allItems, item)
 			}
 		}
@@ -1150,7 +1157,7 @@ func (p *Panel) BuildNavigation(ctx *Context) []NavigationGroup {
 				if item.URL == "" {
 					item.URL = fmt.Sprintf("%s/%s", basePrefix, pg.Slug())
 				}
-				item.Active = strings.HasPrefix(currentPath, item.URL)
+				item.Active = navPathActive(currentPath, item.URL)
 				allItems = append(allItems, item)
 			}
 		}
