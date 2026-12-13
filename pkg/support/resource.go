@@ -28,6 +28,18 @@ type SupportResourceConfig struct {
 	TenantScoping             bool
 	SuperAdminPanelID         string
 	AllowEscalateToSuperAdmin bool
+	Provider                  Provider        // set by WithProvider
+	SpeechProcessor           SpeechProcessor // set by WithSpeechProcessor
+}
+
+// configure sets the provider and the speech processor on svc, when given.
+func (cfg *SupportResourceConfig) configure(svc *Service) {
+	if cfg.Provider != nil {
+		svc.SetProvider(cfg.Provider)
+	}
+	if cfg.SpeechProcessor != nil {
+		svc.SetSpeechProcessor(cfg.SpeechProcessor)
+	}
 }
 
 // WithStore sets the ticket repository store.
@@ -59,6 +71,28 @@ func WithSuperAdminPanelID(id string) SupportResourceOption {
 	}
 }
 
+// WithProvider sets the AI provider that answers chat messages.
+//
+// It is set on the default service (GetDefaultService), which the panel's
+// chat routes use, and on the resource's own service. The default service is
+// shared by the whole process, so the last resource built with this option
+// decides. Without a provider every message is handed to a person.
+func WithProvider(p Provider) SupportResourceOption {
+	return func(cfg *SupportResourceConfig) {
+		cfg.Provider = p
+	}
+}
+
+// WithSpeechProcessor sets the speech processor that transcribes voice
+// requests. Like WithProvider, it is set on the default service and on the
+// resource's own service. Without one a voice request fails with
+// ErrVoiceNotConfigured.
+func WithSpeechProcessor(sp SpeechProcessor) SupportResourceOption {
+	return func(cfg *SupportResourceConfig) {
+		cfg.SpeechProcessor = sp
+	}
+}
+
 // NewSupportResource creates a pre-configured Filament resource for managing support tickets,
 // live agent chats, and multilingual voice feature requests across Super Admin, Tenant, and standard panels.
 func NewSupportResource(opts ...SupportResourceOption) *filament.BaseResource[*Ticket] {
@@ -72,7 +106,12 @@ func NewSupportResource(opts ...SupportResourceOption) *filament.BaseResource[*T
 		opt(cfg)
 	}
 
+	// The resource's row actions use this service. The panel's chat routes
+	// use the default service, so a provider and a speech processor given
+	// here are set on both.
 	service := NewService(cfg.Store)
+	cfg.configure(service)
+	cfg.configure(GetDefaultService())
 
 	res := filament.NewResource[*Ticket]("support-tickets")
 	res.ModelName("Support & Feature Request").
