@@ -1379,6 +1379,49 @@ Updated and significantly enhanced in release **v1.26.0**, `pkg/support` deliver
 - **`LanguageCookieName`**: `"golaravel_support_lang"`, persisting customer language across sessions.
 - **`ScopeSuperAdmin` vs `ScopeTenantAdmin`**: Configures whether the panel views all tickets globally or scopes to tenant records with upstream escalation.
 
+### AI Provider & Speech Processor (required since GoLaravel v1.39.0)
+
+The chat's replies come from an AI provider, and voice requests are transcribed by a speech processor. Neither has a default: the keyword replies and sample transcriptions of earlier versions are gone. Set both when you build the support resource:
+
+```go
+import (
+    "log"
+    "os"
+
+    "github.com/golaravel/gofilament/pkg/support"
+    "github.com/golaravel/golaravel/pkg/ai/anthropic"
+)
+
+claude, err := anthropic.New(anthropic.Config{APIKey: os.Getenv("ANTHROPIC_API_KEY")})
+if err != nil {
+    log.Fatal(err)
+}
+// Any OpenAI-compatible transcription endpoint.
+speech, err := support.NewHTTPSpeechProcessor(support.HTTPSpeechConfig{
+    URL:    "https://api.openai.com/v1/audio/transcriptions",
+    APIKey: os.Getenv("OPENAI_API_KEY"),
+    Model:  "whisper-1",
+})
+if err != nil {
+    log.Fatal(err)
+}
+
+panel.Resource(support.NewSupportResource(
+    support.WithProvider(claude),
+    support.WithSpeechProcessor(speech),
+))
+```
+
+- **Where they are set.** The panel's chat routes (`/api/support/...`) use the default service, `support.GetDefaultService()`. The resource has a service of its own for its row actions (escalate, resolve). `WithProvider` and `WithSpeechProcessor` set both. The default service is shared by the whole process, so with several panels you need the options on one resource only; if several resources pass them, the last one built decides.
+- **Without the resource**, set them on the default service yourself: `support.GetDefaultService().SetProvider(claude)` and `.SetSpeechProcessor(speech)`. A provider registered with GoLaravel's `ai.Register` is also used when the service has none of its own.
+- **Without a provider**, every message is handed to a person: the ticket goes to live mode with status `escalated`, the user gets a system notice, and `auto_escalated` is `true` in the API response.
+- **Without a speech processor**, a voice request fails with an error that wraps `support.ErrVoiceNotConfigured` (test it with `errors.Is`) and opens no ticket. `POST /api/support/voice-feature` answers `500` with `speech processing failed: support: voice is not set up`.
+- **Your own drivers.** `support.Provider` is one method, `Complete(ctx, ai.Request) (*ai.Response, error)`. `support.SpeechProcessor` is one method, `ProcessVoice(ctx, audioBytes, mimeType, hintLang) (originalText, englishText, detectedLang, err)`.
+- **Failures.** A failed provider call shows the user a system notice, never invented text. To log such failures, listen for `*support.ErrorEvent` with `support.GetDefaultService().OnEvent(...)`.
+- **In tests**, use GoLaravel's `ai.NewFake(&ai.Response{Text: "..."})` as the provider and a stub `SpeechProcessor`.
+
+The assistant hands a chat to a person, records a bug or records a feature request by calling tools; it no longer looks for keywords in the message. Token budgets, the product description given to the assistant and storing recordings on a disk are set on the service (`SetBudget`, `SetAbout`, `SetDisk`); see GoLaravel's `docs/support-chat.md` and `docs/ai.md`.
+
 ### Panel Configuration & Hierarchy
 
 ```go
@@ -1424,10 +1467,12 @@ ticket, aiReply, err := service.SubmitVoiceFeatureRequest(ctx, support.VoiceFeat
     PanelID:         "admin",
 })
 
+// Needs a speech processor; without one err wraps support.ErrVoiceNotConfigured.
 // ticket.Voice.AudioData contains the original preserved audio
-// ticket.Voice.TranslatedEnglish contains the English translation for engineers
-// ticket.Feasibility contains "simple" or "complex"
-// aiReply.Content contains localized AI feedback explaining acceptance or review
+// ticket.Voice.OriginalText contains the transcript
+// ticket.Voice.TranslatedEnglish contains the English text, when the speech processor returns one
+// ticket.Feasibility is set when the assistant records the request ("simple", "complex" or "existing_feature")
+// aiReply.Content contains the assistant's reply in the user's language
 ```
 
 ### Support REST API Endpoints

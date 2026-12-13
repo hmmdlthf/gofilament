@@ -9,6 +9,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **`support.WithProvider` and `support.WithSpeechProcessor`**: options of `support.NewSupportResource` that set the AI provider and the speech processor of the support chat. They are set on the default service, which the panel's chat routes use, and on the resource's own service.
+- `pkg/support` re-exports `Provider` (GoLaravel's `ai.Provider`), `NewHTTPSpeechProcessor`, `HTTPSpeechConfig`, `HTTPSpeechProcessor`, `NewDefaultSpeechProcessor`, `ErrorEvent`, `ErrVoiceNotConfigured` and `ErrEmptyTranscript`.
+
+### Changed
+- Requires GoLaravel v1.39.0.
+- **The support chat now needs an AI provider and a speech processor.** GoLaravel v1.39.0 replaced the keyword replies and sample voice transcriptions with a real AI chat, and neither has a default. **If you use the support chat, set both:**
+  ```go
+  claude, _ := anthropic.New(anthropic.Config{APIKey: os.Getenv("ANTHROPIC_API_KEY")})
+  speech, _ := support.NewHTTPSpeechProcessor(support.HTTPSpeechConfig{
+      URL: "https://api.openai.com/v1/audio/transcriptions", APIKey: os.Getenv("OPENAI_API_KEY"), Model: "whisper-1",
+  })
+  panel.Resource(support.NewSupportResource(
+      support.WithProvider(claude),
+      support.WithSpeechProcessor(speech),
+  ))
+  ```
+  - Without a provider, every message is handed to a person: the ticket goes to live mode and the user gets a system notice.
+  - Without a speech processor, a voice request fails with an error that wraps `support.ErrVoiceNotConfigured`, and `POST /api/support/voice-feature` answers `500`.
+  - The assistant hands off, records bugs and records feature requests by calling tools, not by keywords in the message. Tests that expected the old canned replies need `ai.NewFake` and a stub speech processor.
+  - See "AI Provider & Speech Processor" in `DOCUMENTATION.md`, and GoLaravel's changelog for the other behaviour changes in its `pkg/support`.
+
 ---
 
 ## [v1.87.0] - 2026-12-14
