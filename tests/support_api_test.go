@@ -2,6 +2,7 @@ package tests
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -11,6 +12,8 @@ import (
 	"testing"
 
 	"github.com/golaravel/gofilament/pkg/filament"
+	"github.com/golaravel/gofilament/pkg/support"
+	"github.com/golaravel/golaravel/pkg/ai"
 	"github.com/golaravel/golaravel/pkg/auth"
 	"github.com/golaravel/golaravel/pkg/golaravel"
 )
@@ -33,6 +36,33 @@ func newSupportApp(t *testing.T) http.Handler {
 		t.Fatal(err)
 	}
 	return app
+}
+
+// heardSpeech is a speech processor that always hears the same sentence.
+type heardSpeech string
+
+func (h heardSpeech) ProcessVoice(_ context.Context, _ []byte, _ string, hintLang string) (string, string, string, error) {
+	return string(h), "", hintLang, nil
+}
+
+// useSupportAI gives the panel's chat routes a provider and a speech
+// processor for one test. The routes use the process-wide default service,
+// which other tests in this package share, so the test gets a service of its
+// own (on the same default store the routes read from) and the previous one
+// is put back afterwards.
+func useSupportAI(t *testing.T, replies ...*ai.Response) *ai.Fake {
+	t.Helper()
+	prev := support.GetDefaultService()
+	fake := ai.NewFake(replies...)
+	svc := support.NewService(support.GetDefaultStore())
+	support.SetDefaultService(svc)
+	t.Cleanup(func() { support.SetDefaultService(prev) })
+	// Configured the way an application does it: through the resource options.
+	support.NewSupportResource(
+		support.WithProvider(fake),
+		support.WithSpeechProcessor(heardSpeech("please add a dark mode")),
+	)
+	return fake
 }
 
 func supportCall(t *testing.T, app http.Handler, method, path, token string, body any) (int, map[string]any, http.Header) {
@@ -117,12 +147,16 @@ func TestSupportTicketsBelongToTheirOwner(t *testing.T) {
 
 func TestSupportVoiceAudioIsPrivateAndServedAsAudio(t *testing.T) {
 	app := newSupportApp(t)
+	useSupportAI(t, &ai.Response{Text: "Noted for the product team."})
 	html := base64.StdEncoding.EncodeToString([]byte("<script>alert(1)</script>"))
 	code, out, _ := supportCall(t, app, "POST", "/support/voice-feature", "alice", map[string]any{
 		"audio_base64": html, "mime_type": "text/html", "ticket_id": "TKT-chosen-by-client",
 	})
 	if code != 200 {
 		t.Fatalf("voice request: %d %v", code, out)
+	}
+	if reply, _ := out["ai_reply"].(map[string]any); reply["content"] != "Noted for the product team." {
+		t.Fatalf("voice reply must come from the provider: %v", out["ai_reply"])
 	}
 	id := ticketOf(out)["id"].(string)
 	if id == "TKT-chosen-by-client" || !strings.HasPrefix(id, "TKT-") {
@@ -134,5 +168,41 @@ func TestSupportVoiceAudioIsPrivateAndServedAsAudio(t *testing.T) {
 	code, _, hdr := supportCall(t, app, "GET", "/support/audio/"+id, "alice", nil)
 	if code != 200 || hdr.Get("Content-Type") == "text/html" || hdr.Get("X-Content-Type-Options") != "nosniff" {
 		t.Fatalf("owner audio: %d type=%q", code, hdr.Get("Content-Type"))
+	}
+}
+
+func TestSupportVoiceWithoutASpeechProcessorIsRefused(t *testing.T) {
+	app := newSupportApp(t)
+	prev := support.GetDefaultService()
+	support.SetDefaultService(support.NewService(support.GetDefaultStore()))
+	t.Cleanup(func() { support.SetDefaultService(prev) })
+
+	audio := base64.StdEncoding.EncodeToString([]byte{1, 2, 3})
+	code, out, _ := supportCall(t, app, "POST", "/support/voice-feature", "alice", map[string]any{
+		"audio_base64": audio, "mime_type": "audio/webm",
+	})
+	msg, _ := out["error"].(string)
+	if code != 500 || !strings.Contains(msg, "voice is not set up") {
+		t.Fatalf("voice with no speech processor: %d %v", code, out)
+	}
+}
+
+func TestSupportMessageIsAnsweredByTheProvider(t *testing.T) {
+	app := newSupportApp(t)
+	fake := useSupportAI(t, &ai.Response{Text: "Open Billing, then Invoices."})
+
+	code, out, _ := supportCall(t, app, "POST", "/support/message", "alice", map[string]any{"content": "where are my invoices?"})
+	if code != 200 {
+		t.Fatalf("message: %d %v", code, out)
+	}
+	reply, _ := out["ai_message"].(map[string]any)
+	if reply["sender_type"] != "ai" || reply["content"] != "Open Billing, then Invoices." {
+		t.Fatalf("reply must come from the provider: %v", out["ai_message"])
+	}
+	if out["auto_escalated"] != false || ticketOf(out)["mode"] != "ai" {
+		t.Fatalf("an answered ticket must stay with the AI: %v", out)
+	}
+	if n := len(fake.Requests()); n != 1 {
+		t.Fatalf("expected 1 provider call, got %d", n)
 	}
 }

@@ -1,18 +1,46 @@
 package support_test
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/support"
+	"github.com/golaravel/golaravel/pkg/ai"
 )
+
+// stubSpeech is a speech processor that "hears" a fixed sentence and reports
+// the hinted language back. It records the audio it was given.
+type stubSpeech struct {
+	text, english string
+	heard         [][]byte
+}
+
+func (s *stubSpeech) ProcessVoice(_ context.Context, audio []byte, _ string, hintLang string) (string, string, string, error) {
+	s.heard = append(s.heard, audio)
+	return s.text, s.english, hintLang, nil
+}
+
+// toolCall scripts the assistant calling one tool.
+func toolCall(name string, args map[string]any) *ai.Response {
+	return &ai.Response{ToolCalls: []ai.ToolCall{{ID: "call-" + name, Name: name, Args: args}}}
+}
 
 func TestSupportService_AIAndLiveChat(t *testing.T) {
 	ctx := context.Background()
 	store := support.NewMemorySupportStore()
 	svc := support.NewService(store)
+	fake := ai.NewFake(
+		// Message 1: a plain answer.
+		&ai.Response{Text: "Open Settings, then Team, then Invite."},
+		// Message 2: the assistant hands the chat to a person, then says so.
+		toolCall("hand_to_human", map[string]any{"reason": "user asked for a person"}),
+		&ai.Response{Text: "I have asked a colleague to join this chat."},
+	)
+	svc.SetProvider(fake)
 
 	// Test 1: Send user message in AI mode
 	userMsg, aiMsg, err := svc.SendUserMessage(ctx, "TKT-001", "user_1", "Fatima Al-Mansoor", "How do I invite team members?", "en")
@@ -25,6 +53,9 @@ func TestSupportService_AIAndLiveChat(t *testing.T) {
 	if aiMsg.SenderType != "ai" {
 		t.Errorf("expected sender type 'ai', got %s", aiMsg.SenderType)
 	}
+	if aiMsg.Content != "Open Settings, then Team, then Invite." {
+		t.Errorf("expected the provider's answer, got %q", aiMsg.Content)
+	}
 
 	// Verify ticket status and mode
 	tk, err := store.GetTicket(ctx, "TKT-001")
@@ -35,22 +66,28 @@ func TestSupportService_AIAndLiveChat(t *testing.T) {
 		t.Errorf("expected mode %s, got %s", support.ModeAI, tk.Mode)
 	}
 
-	// Test 2: Auto-escalation trigger in content
-	userMsg2, sysMsg2, err := svc.SendUserMessage(ctx, "TKT-001", "user_1", "Fatima Al-Mansoor", "This is broken, please connect me to a human representative", "en")
+	// Test 2: The assistant hands the chat to a person (the hand_to_human tool)
+	userMsg2, reply2, err := svc.SendUserMessage(ctx, "TKT-001", "user_1", "Fatima Al-Mansoor", "This is broken, please connect me to a human representative", "en")
 	if err != nil {
 		t.Fatalf("failed sending message: %v", err)
 	}
-	if userMsg2 == nil || sysMsg2 == nil {
-		t.Fatal("expected user message and system escalation response")
+	if userMsg2 == nil || reply2 == nil {
+		t.Fatal("expected user message and a reply about the hand-off")
+	}
+	if reply2.SenderType != "ai" || reply2.Content != "I have asked a colleague to join this chat." {
+		t.Errorf("expected the assistant's hand-off reply, got %s %q", reply2.SenderType, reply2.Content)
 	}
 
 	// Verify mode switched to live
 	tkEscalated, _ := store.GetTicket(ctx, "TKT-001")
 	if tkEscalated.Mode != support.ModeLive {
-		t.Errorf("expected mode to be %s after auto-escalation, got %s", support.ModeLive, tkEscalated.Mode)
+		t.Errorf("expected mode to be %s after the hand-off, got %s", support.ModeLive, tkEscalated.Mode)
 	}
 	if tkEscalated.Status != support.StatusEscalated {
 		t.Errorf("expected status %s, got %s", support.StatusEscalated, tkEscalated.Status)
+	}
+	if tkEscalated.EscalatedReason != "user asked for a person" {
+		t.Errorf("expected the assistant's reason on the ticket, got %q", tkEscalated.EscalatedReason)
 	}
 
 	// Test 3: Subsequent messages in live mode do not produce bot replies
@@ -63,6 +100,9 @@ func TestSupportService_AIAndLiveChat(t *testing.T) {
 	}
 	if aiMsg3 != nil {
 		t.Errorf("expected nil AI message in Live mode, got %v", aiMsg3)
+	}
+	if n := len(fake.Requests()); n != 3 {
+		t.Errorf("expected 3 provider calls (none in Live mode), got %d", n)
 	}
 
 	// Test 4: Agent reply resolves/progresses ticket
@@ -84,10 +124,63 @@ func TestSupportService_AIAndLiveChat(t *testing.T) {
 	}
 }
 
+// With no AI provider, a message is handed to a person and the user gets a
+// system notice instead of an invented answer.
+func TestSupportService_NoProviderHandsOffToAPerson(t *testing.T) {
+	ctx := context.Background()
+	store := support.NewMemorySupportStore()
+	svc := support.NewService(store)
+
+	userMsg, notice, err := svc.SendUserMessage(ctx, "TKT-NOAI", "user_1", "Fatima Al-Mansoor", "How do I invite team members?", "en")
+	if err != nil {
+		t.Fatalf("failed to send message: %v", err)
+	}
+	if userMsg == nil || notice == nil {
+		t.Fatal("expected the user message and a notice")
+	}
+	if notice.SenderType != "system" {
+		t.Errorf("expected a system notice, got sender type %s", notice.SenderType)
+	}
+	tk, _ := store.GetTicket(ctx, "TKT-NOAI")
+	if tk.Mode != support.ModeLive || tk.Status != support.StatusEscalated {
+		t.Errorf("expected a live, escalated ticket, got mode %s status %s", tk.Mode, tk.Status)
+	}
+}
+
+// With no speech processor, a voice request fails with ErrVoiceNotConfigured
+// and leaves no ticket behind.
+func TestSupportService_VoiceNeedsASpeechProcessor(t *testing.T) {
+	ctx := context.Background()
+	store := support.NewMemorySupportStore()
+	svc := support.NewService(store)
+
+	_, _, err := svc.SubmitVoiceFeatureRequest(ctx, support.VoiceFeatureRequest{
+		TicketID: "TKT-NOVOICE", AudioBytes: []byte{1, 2, 3}, MimeType: "audio/webm", Language: "en",
+	})
+	if !errors.Is(err, support.ErrVoiceNotConfigured) {
+		t.Fatalf("expected ErrVoiceNotConfigured, got %v", err)
+	}
+	if tk, _ := store.GetTicket(ctx, "TKT-NOVOICE"); tk != nil {
+		t.Errorf("a failed voice request left a ticket: %+v", tk)
+	}
+}
+
 func TestSupportService_VoiceFeatureRequestsMultilingual(t *testing.T) {
 	ctx := context.Background()
 	store := support.NewMemorySupportStore()
 	svc := support.NewService(store)
+	speech := &stubSpeech{text: "I would like a dark mode", english: "I would like a dark mode"}
+	svc.SetSpeechProcessor(speech)
+	svc.SetProvider(ai.NewFake(
+		// Sinhala: the assistant records the request, then answers.
+		toolCall("request_feature", map[string]any{
+			"summary": "Dark mode", "details": "The user wants a dark colour scheme.", "size": "large",
+		}),
+		&ai.Response{Text: "Recorded for the product team."},
+		// Arabic and Tamil: a plain answer each.
+		&ai.Response{Text: "Reply for the Arabic request."},
+		&ai.Response{Text: "Reply for the Tamil request."},
+	))
 
 	dummyAudio := []byte{0x1A, 0x45, 0xDF, 0xA3, 0x01, 0x02, 0x03, 0x04} // simulated webm bytes
 
@@ -113,14 +206,29 @@ func TestSupportService_VoiceFeatureRequestsMultilingual(t *testing.T) {
 	if tkSinhala.Voice == nil {
 		t.Fatal("expected preserved voice recording on ticket")
 	}
-	if len(tkSinhala.Voice.AudioData) == 0 {
-		t.Error("expected original audio bytes to be preserved")
+	if !bytes.Equal(tkSinhala.Voice.AudioData, dummyAudio) {
+		t.Errorf("expected original audio bytes to be preserved, got %v", tkSinhala.Voice.AudioData)
+	}
+	if len(speech.heard) != 1 || !bytes.Equal(speech.heard[0], dummyAudio) {
+		t.Errorf("expected the speech processor to get the audio, got %v", speech.heard)
+	}
+	if tkSinhala.Voice.OriginalText != "I would like a dark mode" {
+		t.Errorf("expected the transcript on the recording, got %q", tkSinhala.Voice.OriginalText)
 	}
 	if tkSinhala.Voice.AudioBase64 == "" {
 		t.Error("expected base64 audio representation for browser player")
 	}
 	if tkSinhala.Category != support.CategoryFeatureRequest {
 		t.Errorf("expected category %s, got %s", support.CategoryFeatureRequest, tkSinhala.Category)
+	}
+	if tkSinhala.Language != "si" {
+		t.Errorf("expected language 'si', got %s", tkSinhala.Language)
+	}
+	if tkSinhala.Feasibility != support.FeasibilityComplex {
+		t.Errorf("expected feasibility %s for a large request, got %s", support.FeasibilityComplex, tkSinhala.Feasibility)
+	}
+	if aiReplySi.SenderType != "ai" || aiReplySi.Content != "Recorded for the product team." {
+		t.Errorf("expected the assistant's reply, got %s %q", aiReplySi.SenderType, aiReplySi.Content)
 	}
 
 	// Test 2: Feature request in Arabic (ar)
@@ -142,8 +250,8 @@ func TestSupportService_VoiceFeatureRequestsMultilingual(t *testing.T) {
 	if tkArabic.Language != "ar" {
 		t.Errorf("expected language 'ar', got %s", tkArabic.Language)
 	}
-	if aiReplyAr == nil || aiReplyAr.Content == "" {
-		t.Error("expected non-empty localized Arabic AI reply")
+	if aiReplyAr == nil || aiReplyAr.Content != "Reply for the Arabic request." {
+		t.Errorf("expected the provider's reply to the Arabic request, got %+v", aiReplyAr)
 	}
 
 	// Test 3: Feature request in Tamil (ta)
@@ -164,8 +272,8 @@ func TestSupportService_VoiceFeatureRequestsMultilingual(t *testing.T) {
 	if tkTamil.Language != "ta" {
 		t.Errorf("expected language 'ta', got %s", tkTamil.Language)
 	}
-	if aiReplyTa == nil || aiReplyTa.Content == "" {
-		t.Error("expected non-empty localized Tamil AI reply")
+	if aiReplyTa == nil || aiReplyTa.Content != "Reply for the Tamil request." {
+		t.Errorf("expected the provider's reply to the Tamil request, got %+v", aiReplyTa)
 	}
 }
 
