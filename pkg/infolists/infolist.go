@@ -73,6 +73,12 @@ func (i *Infolist) Schema(entries ...Entry) *Infolist {
 	return i
 }
 
+// Append adds entries after the ones already in the schema.
+func (i *Infolist) Append(entries ...Entry) *Infolist {
+	i.schema = append(i.schema, entries...)
+	return i
+}
+
 func (i *Infolist) SetRecord(rec any) *Infolist {
 	i.record = rec
 	return i

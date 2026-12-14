@@ -679,6 +679,41 @@ func (r *BaseResource[T]) Infolist(fn func(infolist *infolists.Infolist) *infoli
 	return r
 }
 
+// ExtendTable adds to the resource's table instead of replacing it: fn
+// gets the table the current builder made (an empty one when there is
+// none) and returns it, for example with Table.AppendActions. Later
+// Table calls replace both.
+func (r *BaseResource[T]) ExtendTable(fn func(table *tables.Table[T]) *tables.Table[T]) *BaseResource[T] {
+	prev := r.tableBuilder
+	r.tableBuilder = func(t *tables.Table[T]) *tables.Table[T] {
+		if prev != nil {
+			t = prev(t)
+		}
+		if t == nil {
+			t = tables.New[T]()
+		}
+		return fn(t)
+	}
+	return r
+}
+
+// ExtendInfolist adds to the resource's infolist instead of replacing it:
+// fn gets the infolist the current builder made and returns it, for
+// example with Infolist.Append. Later Infolist calls replace both.
+func (r *BaseResource[T]) ExtendInfolist(fn func(infolist *infolists.Infolist) *infolists.Infolist) *BaseResource[T] {
+	prev := r.infolistBuilder
+	r.infolistBuilder = func(il *infolists.Infolist) *infolists.Infolist {
+		if prev != nil {
+			il = prev(il)
+		}
+		if il == nil {
+			il = infolists.New()
+		}
+		return fn(il)
+	}
+	return r
+}
+
 func (r *BaseResource[T]) RecordID(fn func(record T) string) *BaseResource[T] {
 	r.idExtractor = fn
 	return r

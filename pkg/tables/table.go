@@ -449,6 +449,13 @@ func (t *Table[T]) Actions(actions ...*TableAction[T]) *Table[T] {
 	return t
 }
 
+// AppendActions adds row-level actions after the ones already registered.
+func (t *Table[T]) AppendActions(actions ...*TableAction[T]) *Table[T] {
+	t.actions = append(t.actions, actions...)
+	t.markGates()
+	return t
+}
+
 // BulkActions registers multi-record actions.
 func (t *Table[T]) BulkActions(actions ...*BulkActionDef) *Table[T] {
 	t.bulkActions = actions
