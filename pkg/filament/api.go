@@ -1391,6 +1391,11 @@ func (p *Panel) registerResourceAPI(res ResourceInterface, apiPrefix string, r *
 					out["row_meta"] = meta
 				}
 			}
+			if lp, ok := res.(interface{ ListPoll() string }); ok {
+				if poll := lp.ListPoll(); poll != "" {
+					out["poll"] = poll
+				}
+			}
 			return c.JSON(http.StatusOK, out)
 		}
 

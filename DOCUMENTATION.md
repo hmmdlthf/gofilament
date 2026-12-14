@@ -1018,6 +1018,18 @@ res.FacetCounts(func(ctx *filament.Context, column, search string, filters map[s
 })
 ```
 
+### Polling
+
+`Poll` refreshes a list on an interval, like widgets' `PollingInterval`, so a queue stays current without reloading:
+
+```go
+res.Table(func(t *tables.Table[*Ticket]) *tables.Table[*Ticket] {
+    return t.Columns(/* ... */).Poll("10s") // also "1m" or "500ms" (at least once a second)
+})
+```
+
+The web list fetches the page again at the URL it is shown at, so the tab, search, sort, filters and page are kept, and swaps only the table (`hx-get`, `hx-trigger="every 10s"`, `hx-select=".filament-table-wrapper"`). A round is skipped while the browser tab is hidden, a row is ticked for a bulk action or the focus is in the table. The client API list answer carries `"poll": "10s"` (also in the table meta); it is left out when the table does not poll.
+
 ### Table Actions & Bulk Operations
 
 ```go

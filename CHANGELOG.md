@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **`infolists.AudioEntry` and `tables.AudioColumn`**: play a recording (URL or `data:` URI, with its MIME type from `Source`) on the view page or in a list cell. The support resource's voice recordings use them.
 - **`infolists.TimelineEntry`**: a record's events (`infolists.TimelineItem`: time, title, body, color) as a vertical timeline, newest first, with "Nothing yet" when there are none.
+- **`Table.Poll(interval)`**: a list refreshes itself every interval. The web list swaps only the table and keeps its tab, search, sort, filters and page; the client API list answer (and table meta) carries `"poll"`.
 - **`support.WithProvider` and `support.WithSpeechProcessor`**: options of `support.NewSupportResource` that set the AI provider and the speech processor of the support chat. They are set on the default service, which the panel's chat routes use, and on the resource's own service.
 - `pkg/support` re-exports `Provider` (GoLaravel's `ai.Provider`), `NewHTTPSpeechProcessor`, `HTTPSpeechConfig`, `HTTPSpeechProcessor`, `NewDefaultSpeechProcessor`, `ErrorEvent`, `ErrVoiceNotConfigured` and `ErrEmptyTranscript`.
 

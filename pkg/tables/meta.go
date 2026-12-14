@@ -51,12 +51,14 @@ type TableMeta struct {
 	Reorderable   bool        `json:"reorderable,omitempty"`
 	// TotalsOnly: show only the all-results summary row (Table.TotalsOnly).
 	TotalsOnly bool `json:"totals_only,omitempty"`
+	// Poll: refresh the list this often (Table.Poll), e.g. "10s".
+	Poll string `json:"poll,omitempty"`
 }
 
 // Meta describes the table's actions.
 func (t *Table[T]) Meta() TableMeta {
 	t.applyGates()
-	m := TableMeta{Actions: []ActionDTO{}, BulkActions: []ActionDTO{}, HeaderActions: []ActionDTO{}, Reorderable: t.IsReorderable(), TotalsOnly: t.totalsOnly}
+	m := TableMeta{Actions: []ActionDTO{}, BulkActions: []ActionDTO{}, HeaderActions: []ActionDTO{}, Reorderable: t.IsReorderable(), TotalsOnly: t.totalsOnly, Poll: t.poll}
 	for _, a := range t.GetActions() {
 		m.Actions = append(m.Actions, a.ToDTO())
 	}

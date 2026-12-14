@@ -895,6 +895,14 @@ func (r *BaseResource[T]) GetGroups() ([]string, string) {
 	return tbl.GetGroups(), tbl.GetDefaultGroup()
 }
 
+// ListPoll returns how often the list refreshes (Table.Poll; "" for never).
+func (r *BaseResource[T]) ListPoll() string {
+	if r.tableBuilder == nil {
+		return ""
+	}
+	return r.tableBuilder(tables.New[T]()).GetPoll()
+}
+
 // IsAdvancedSearchEnabled reports whether advanced search is active on this resource.
 func (r *BaseResource[T]) IsAdvancedSearchEnabled() bool {
 	return len(r.GetAdvancedSearchableColumns()) > 0
@@ -1504,6 +1512,14 @@ func (r *BaseResource[T]) handleList(ctx *Context, basePath string) error {
 
 	tbl.SetData(records, total, page, perPage, search, sortCol, sortDir, filters)
 	tbl.SetGroup(group)
+	if tbl.GetPoll() != "" {
+		// polling fetches the list as it is shown now (tab, search, page...)
+		pollURL := basePath
+		if q := ctx.Request.URL.RawQuery; q != "" {
+			pollURL += "?" + q
+		}
+		tbl.CurrentURL(pollURL)
+	}
 	r.applyWebFacets(ctx, tbl, search, filters)
 	if totals := r.totals(ctx, search, filters); totals != nil {
 		tbl.SetTotals(totals)
