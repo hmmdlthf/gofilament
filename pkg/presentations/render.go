@@ -47,6 +47,12 @@ type RenderOptions struct {
 	// AssetBase is the URL the deck's assets/ files are served at; default
 	// "assets/" (relative to the deck's own address, as Mount serves them).
 	AssetBase string
+	// URL is the deck's absolute address (no query). It makes the page
+	// carry a canonical link, og:url and an absolute og:image; without it
+	// those are left out.
+	URL string
+	// Robots is the robots meta directive; empty sends no tag.
+	Robots string
 }
 
 var refRe = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
@@ -74,6 +80,12 @@ type view struct {
 	JS      template.JS
 	Vars    template.CSS
 	Ref     string
+	// Head: the icon, canonical and link-preview data.
+	Icon     template.URL
+	URL      string
+	ImageURL string
+	Robots   string
+	HasURL   bool
 }
 
 type slideView struct {
@@ -136,6 +148,17 @@ func Render(d *Deck, o RenderOptions) ([]byte, error) {
 	if v.Theme.Mode == "" {
 		v.Theme.Mode = "dark"
 	}
+	v.URL, v.Robots, v.HasURL = o.URL, o.Robots, o.URL != ""
+	if img := d.Image; img != "" {
+		switch {
+		case strings.HasPrefix(img, "https://"), strings.HasPrefix(img, "http://"):
+			v.ImageURL = img
+		case o.URL != "" && !strings.Contains(img, ".."):
+			v.ImageURL = o.URL + "/assets/" + strings.TrimPrefix(img, "/")
+		}
+	}
+	v.Icon = template.URL("data:image/svg+xml," + url.PathEscape(fmt.Sprintf(
+		`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="%s"/><circle cx="32" cy="32" r="12" fill="#fff"/></svg>`, v.Theme.Brand)))
 	v.Theme.Logo = assetURL(v.Theme.Logo, o.AssetBase)
 	v.Vars = template.CSS(fmt.Sprintf("--brand:%s;--accent:%s", v.Theme.Brand, v.Theme.Accent))
 	for i, s := range d.Slides {

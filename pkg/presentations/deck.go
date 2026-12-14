@@ -35,6 +35,9 @@ type Deck struct {
 	// Language is the page's language code; default "en".
 	Language string `json:"language,omitempty"`
 	Theme    Theme  `json:"theme,omitempty"`
+	// Image is the picture link previews show (og:image): a file in the
+	// deck's assets folder, or an absolute https URL. 1200x630 works best.
+	Image string `json:"image,omitempty"`
 	// Contact is who to talk to; the cta slide shows it.
 	Contact *Contact `json:"contact,omitempty"`
 	Slides  []Slide  `json:"slides"`

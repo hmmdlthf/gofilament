@@ -280,9 +280,26 @@ func (p *Panel) RenderHeadHTML(ctx *Context) string {
 		sb.WriteString("\n")
 	}
 
-	// 2. Favicon of the request's brand
-	if fav := p.BrandFor(ctx).FaviconURL; fav != "" {
-		sb.WriteString(fmt.Sprintf("  <link rel=\"icon\" href=\"%s\">\n", html.EscapeString(fav)))
+	// 2. Favicon of the request's brand, else the built-in icon, plus the
+	// description, robots and sharing tags every page head should carry.
+	fav := p.BrandFor(ctx).FaviconURL
+	if fav == "" {
+		fav = p.path + "/assets/favicon.svg"
+	}
+	sb.WriteString(fmt.Sprintf("  <link rel=\"icon\" href=\"%s\">\n", html.EscapeString(fav)))
+	if d := p.metaDescription; d != "" {
+		sb.WriteString(fmt.Sprintf("  <meta name=\"description\" content=\"%s\">\n  <meta property=\"og:description\" content=\"%s\">\n", html.EscapeString(d), html.EscapeString(d)))
+	}
+	if name := p.GetBrandName(); name != "" {
+		sb.WriteString(fmt.Sprintf("  <meta property=\"og:site_name\" content=\"%s\">\n", html.EscapeString(name)))
+	}
+	sb.WriteString("  <meta property=\"og:type\" content=\"website\">\n")
+	switch r := p.robots; r {
+	case "-":
+	case "":
+		sb.WriteString("  <meta name=\"robots\" content=\"noindex, nofollow\">\n")
+	default:
+		sb.WriteString(fmt.Sprintf("  <meta name=\"robots\" content=\"%s\">\n", html.EscapeString(r)))
 	}
 
 	// 3. Google Fonts

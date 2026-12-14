@@ -272,3 +272,51 @@ func TestLinks(t *testing.T) {
 }
 
 func ptr(f float64) *float64 { return &f }
+
+func TestHeadCarriesIconCanonicalAndPreview(t *testing.T) {
+	lib := loadTestdata(t)
+	d, _ := lib.Deck("every-slide")
+	d.Image = "preview.png"
+	page, err := Render(d, RenderOptions{URL: "https://decks.example/p/every-slide", Robots: "noindex"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`<link rel="canonical" href="https://decks.example/p/every-slide">`,
+		`<meta property="og:url" content="https://decks.example/p/every-slide">`,
+		`<meta property="og:image" content="https://decks.example/p/every-slide/assets/preview.png">`,
+		`<meta name="twitter:card" content="summary_large_image">`,
+		`<meta name="robots" content="noindex">`,
+		`<link rel="icon" type="image/svg+xml" href="data:image/svg&#43;xml,`,
+	} {
+		if !strings.Contains(string(page), want) {
+			t.Errorf("head is missing %s", want)
+		}
+	}
+	// Without an address nothing absolute can be promised.
+	page, _ = Render(d, RenderOptions{})
+	for _, bad := range []string{"canonical", "og:url", "og:image", `name="robots"`} {
+		if strings.Contains(string(page), bad) {
+			t.Errorf("head has %s without a URL", bad)
+		}
+	}
+}
+
+func TestHandlerKeepsUnlistedDecksOutOfSearch(t *testing.T) {
+	lib := loadTestdata(t)
+	get := func(o Options) string {
+		w := httptest.NewRecorder()
+		r := httptest.NewRequest(http.MethodGet, "/p/every-slide", nil)
+		r.Host = "decks.example"
+		r.Header.Set("X-Forwarded-Proto", "https")
+		Handler(lib, "/p", o).ServeHTTP(w, r)
+		return w.Body.String()
+	}
+	body := get(Options{})
+	if !strings.Contains(body, `<meta name="robots" content="noindex">`) || !strings.Contains(body, `href="https://decks.example/p/every-slide"`) {
+		t.Error("an unlisted deck should be noindex with an https canonical")
+	}
+	if strings.Contains(get(Options{Index: true}), `name="robots"`) {
+		t.Error("a listed deck should not be noindex")
+	}
+}

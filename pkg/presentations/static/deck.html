@@ -7,6 +7,16 @@
 {{with .Description}}<meta name="description" content="{{.}}">
 <meta property="og:description" content="{{.}}">{{end}}
 <meta property="og:title" content="{{.Title}}">
+<meta property="og:type" content="website">
+{{with .Theme.Name}}<meta property="og:site_name" content="{{.}}">
+{{end}}{{if .HasURL}}<link rel="canonical" href="{{.URL}}">
+<meta property="og:url" content="{{.URL}}">
+{{end}}{{with .ImageURL}}<meta property="og:image" content="{{.}}">
+<meta name="twitter:image" content="{{.}}">
+{{end}}<meta name="twitter:card" content="{{if .ImageURL}}summary_large_image{{else}}summary{{end}}">
+<meta name="twitter:title" content="{{.Title}}">
+{{with .Robots}}<meta name="robots" content="{{.}}">
+{{end}}<link rel="icon" type="image/svg+xml" href="{{.Icon}}">
 <meta name="theme-color" content="{{.Theme.Brand}}">
 <style>{{.CSS}}</style>
 </head>

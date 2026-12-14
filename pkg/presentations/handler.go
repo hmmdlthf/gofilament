@@ -20,6 +20,10 @@ type Options struct {
 	Index bool
 	// IndexTitle heads the list; default "Presentations".
 	IndexTitle string
+	// Robots is the robots meta directive of every deck page. Default:
+	// "noindex" when Index is off (decks are only meant to be found by
+	// their link), nothing when it is on. "-" sends no tag.
+	Robots string
 	// RefParam is the query parameter that carries a referral code into the
 	// deck's action links; default "ref".
 	RefParam string
@@ -81,7 +85,10 @@ func Handler(lib *Library, prefix string, o Options) http.Handler {
 			http.Redirect(w, r, u.String(), http.StatusMovedPermanently)
 			return
 		}
-		ro := RenderOptions{RefParam: o.RefParam, AssetBase: slug + "/assets/"}
+		ro := RenderOptions{RefParam: o.RefParam, AssetBase: slug + "/assets/", URL: pageURL(r), Robots: o.Robots}
+		if ro.Robots == "" && !o.Index {
+			ro.Robots = "noindex"
+		}
 		if ref := r.URL.Query().Get(o.RefParam); ValidRef(ref) {
 			ro.Ref = ref
 		}
@@ -157,4 +164,18 @@ func Mount(r *router.Router, prefix string, lib *Library, o Options) {
 	}
 	r.GET(strings.TrimRight(p, "/")+"/:slug", serve)
 	r.GET(strings.TrimRight(p, "/")+"/:slug/assets/*file", serve)
+}
+
+// pageURL is the absolute address of this request without its query, for the
+// canonical link and link previews. It follows X-Forwarded-Proto when a proxy
+// terminates TLS.
+func pageURL(r *http.Request) string {
+	scheme := "http"
+	if r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https") {
+		scheme = "https"
+	}
+	if r.Host == "" {
+		return ""
+	}
+	return scheme + "://" + r.Host + strings.TrimRight(r.URL.Path, "/")
 }
