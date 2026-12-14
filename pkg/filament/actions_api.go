@@ -208,25 +208,36 @@ func (r *BaseResource[T]) DescribeActionForm(ctx *Context, id, name string) (map
 	}, nil
 }
 
-// InvokeAction runs a row action on a record.
+// InvokeAction runs a row action on a record and returns the message to
+// show: the action's ActionNotice for this run, else its SuccessMessage.
 func (r *BaseResource[T]) InvokeAction(ctx *Context, id, name string, data map[string]any) (string, error) {
+	msg, _, err := r.invokeAction(ctx, id, name, data)
+	return msg, err
+}
+
+// invokeAction runs InvokeAction; noticed reports that the message is the
+// Handle's ActionNotice.
+func (r *BaseResource[T]) invokeAction(ctx *Context, id, name string, data map[string]any) (msg string, noticed bool, err error) {
 	record, action, err := r.findForAction(ctx, id, name)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	if comps := action.FormComponents(); comps != nil {
 		if data, err = forms.Validate(ctx.GoContext(), comps, data, true); err != nil {
-			return "", err
+			return "", false, err
 		}
 	}
 	if err := action.Run(ctx.GoContext(), record, data); err != nil {
-		return "", err
+		if notice, ok := actionNotice(err); ok {
+			return notice, true, nil
+		}
+		return "", false, err
 	}
-	msg := action.GetSuccessMessage()
+	msg = action.GetSuccessMessage()
 	if msg == "" {
 		msg = action.GetLabel() + " done"
 	}
-	return msg, nil
+	return msg, false, nil
 }
 
 // findHeaderAction returns a runnable header action of the table.

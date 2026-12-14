@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"html"
 	"net/http"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -37,16 +38,23 @@ const maxNoticeBytes = 1024
 
 func (p *Panel) noticeCookieName() string { return p.cookiePrefix() + "_notice" }
 
-// flashNotice keeps a warning notice for the next panel page this browser
+// Notice kinds: a warning (an action lost a race) or info (an action's
+// message for its run).
+const (
+	noticeWarning = "w"
+	noticeInfo    = "i"
+)
+
+// flashNotice keeps a notice of kind for the next panel page this browser
 // opens (after a redirect). The text is shown escaped.
-func (p *Panel) flashNotice(c *gcontext.Context, message string) {
+func (p *Panel) flashNotice(c *gcontext.Context, kind, message string) {
 	if len(message) > maxNoticeBytes {
 		message = message[:maxNoticeBytes]
 		for !utf8.ValidString(message) {
 			message = message[:len(message)-1]
 		}
 	}
-	p.setPanelCookie(c, p.noticeCookieName(), base64.RawURLEncoding.EncodeToString([]byte(message)), time.Minute)
+	p.setPanelCookie(c, p.noticeCookieName(), kind+"."+base64.RawURLEncoding.EncodeToString([]byte(message)), time.Minute)
 }
 
 // pollHeader marks the background fetches of a polling table (filament.js).
@@ -64,9 +72,14 @@ func (p *Panel) takeNoticeHTML(ctx *Context) string {
 		return ""
 	}
 	p.setPanelCookie(ctx.Context, p.noticeCookieName(), "", -1)
-	msg, err := base64.RawURLEncoding.DecodeString(raw)
+	kind, encoded, _ := strings.Cut(raw, ".")
+	msg, err := base64.RawURLEncoding.DecodeString(encoded)
 	if err != nil || len(msg) == 0 || !utf8.Valid(msg) {
 		return ""
+	}
+	if kind == noticeInfo {
+		return fmt.Sprintf(`<div class="filament-alert filament-alert-info" role="status" style="margin-bottom: 1rem; padding: 0.75rem; border-radius: 0.5rem; background: #eff6ff; color: #1e40af; font-size: 0.875rem;">%s</div>`,
+			html.EscapeString(string(msg)))
 	}
 	return fmt.Sprintf(`<div class="filament-alert filament-alert-warning" role="status" style="margin-bottom: 1rem; padding: 0.75rem; border-radius: 0.5rem; background: #fffbeb; color: #92400e; font-size: 0.875rem;">%s</div>`,
 		html.EscapeString(string(msg)))

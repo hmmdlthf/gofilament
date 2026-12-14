@@ -83,17 +83,22 @@ func (r *BaseResource[T]) handleActionRun(ctx *Context, basePath, id, name strin
 	_ = ctx.Request.ParseMultipartForm(32 << 20)
 	data := forms.ParseFormData(ctx.Request.PostForm)
 	delete(data, CSRFFormField)
-	if _, err := r.InvokeAction(ctx, id, name, data); err != nil {
+	message, noticed, err := r.invokeAction(ctx, id, name, data)
+	if err != nil {
 		var conflict *ActionConflictError
 		if errors.As(err, &conflict) {
 			// someone else got there first: back to the list, with a notice
-			ctx.Panel().flashNotice(ctx.Context, conflict.Message)
+			ctx.Panel().flashNotice(ctx.Context, noticeWarning, conflict.Message)
 			return ctx.Redirect(http.StatusSeeOther, basePath)
 		}
 		if errors.Is(err, ErrActionUnavailable) || errors.Is(err, ErrForbidden) {
 			return r.actionPageError(ctx, err)
 		}
 		return r.handleActionPage(ctx, basePath, id, name, http.StatusUnprocessableEntity, err.Error(), data)
+	}
+	if noticed {
+		// the action's message for this run: shown once on the list
+		ctx.Panel().flashNotice(ctx.Context, noticeInfo, message)
 	}
 	return ctx.Redirect(http.StatusSeeOther, basePath)
 }

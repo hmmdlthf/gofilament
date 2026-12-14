@@ -704,6 +704,9 @@ func (rm *BaseRelationManager[T]) InvokeRowAction(ctx *Context, parentID, childI
 		}
 	}
 	if err := action.Run(ctx.GoContext(), rec, data); err != nil {
+		if notice, ok := actionNotice(err); ok {
+			return notice, nil
+		}
 		return "", err
 	}
 	msg := action.GetSuccessMessage()

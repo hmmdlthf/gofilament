@@ -1094,6 +1094,23 @@ tables.Action[*Item]("take").Label("Take").RequiresConfirmation().
 
 The web panel then goes back to the list (`303`) and shows the message there once, as a notice (a polling table's background refresh neither shows nor uses it up), rather than re-showing the action's page with an error. The client API answers `409` with `{"message": "...", "error": "..."}`. Check for it with `errors.As(err, &conflict)` where `conflict` is a `*filament.ActionConflictError`; any other error keeps its usual answer (`422` with the action's page on the web).
 
+### A message for this run
+
+An action's static `SuccessMessage` can't say how a particular run went. When it ran (whatever it did is kept) and has something to tell the user, its `Handle` returns `filament.ActionNotice(message)` (it may be wrapped):
+
+```go
+tables.Action[*Agent]("reassign_all").Label("Reassign all").SuccessMessage("Moved all open work").
+    Handle(func(ctx context.Context, a *Agent, data map[string]any) error {
+        moved, total := moveAll(ctx, a, data["to"])
+        if moved < total {
+            return filament.ActionNotice(fmt.Sprintf("Moved %d of %d; %d couldn't move.", moved, total, total-moved))
+        }
+        return nil
+    })
+```
+
+It is a success, not an error. The web panel goes back to the list (`303`) as after any success and shows the message there once, as an info notice (a polling table's background refresh neither shows nor uses it up). The client API answers `200` with `{"success": true, "message": "..."}`, the message in place of the `SuccessMessage`. It works for row actions, header actions and relation row actions. The type is `*filament.ActionNoticeError`.
+
 ### Header actions on the list
 
 Table header actions with a `Handle` runner are buttons above the list (beside *New* and *Import*) that run on the list rather than on a row, e.g. "Generate all barcodes". They take the same options as row actions: `RequiresConfirmation`, `ModalHeading` / `ModalDescription`, a `Form` for input, `Authorize` (called with a zero record), `SuccessMessage`, and gates. The record argument is the zero value.
