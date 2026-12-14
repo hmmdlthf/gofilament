@@ -73,6 +73,8 @@ type Panel struct {
 	publicURLFn                     func(*Context) string // Panel.URLUsing
 	brandLogo                       string
 	favicon                         string
+	metaDescription                 string
+	robots                          string
 	homeURL                         string
 	colors                          map[string]colors.Palette
 	fontFamily                      string
@@ -495,6 +497,21 @@ func (p *Panel) BrandLogo(logo string) *Panel {
 // Favicon sets the panel favicon icon path.
 func (p *Panel) Favicon(fav string) *Panel {
 	p.favicon = fav
+	return p
+}
+
+// MetaDescription sets the description search engines and link previews show
+// for the panel's pages (<meta name="description">, og:description).
+func (p *Panel) MetaDescription(d string) *Panel {
+	p.metaDescription = d
+	return p
+}
+
+// Robots sets the robots meta directive of every panel page. The default,
+// "noindex, nofollow", keeps a sign-in-gated panel out of search results; pass
+// "index, follow" for a panel that has public pages, or "-" to send no tag.
+func (p *Panel) Robots(directive string) *Panel {
+	p.robots = directive
 	return p
 }
 
