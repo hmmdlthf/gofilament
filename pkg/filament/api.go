@@ -397,13 +397,9 @@ func (p *Panel) RegisterAPIRoutes(r *router.Router) {
 					groups, defaultGroup = g.GetGroups()
 				}
 				tabsEnabled := p.IsTabsEnabled() || res.IsTabsEnabled()
-				var tabsDTO []*ResourceTab = res.GetTabs()
-				if len(tabsDTO) == 0 && tabsEnabled {
-					tabsDTO = []*ResourceTab{
-						{Key: "all", Label: "All"},
-						{Key: "active", Label: "Active", Query: map[string]string{"status": "active"}},
-						{Key: "inactive", Label: "Inactive", Query: map[string]string{"status": "inactive"}},
-					}
+				tabsDTO := res.GetTabs()
+				if tabsEnabled {
+					tabsDTO = resourceTabs(p, res)
 				}
 				listMode := string(res.GetListMode())
 				if listMode == "" {

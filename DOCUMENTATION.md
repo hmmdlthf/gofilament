@@ -593,6 +593,18 @@ res.
     )
 ```
 
+On the web panel the list shows the tabs as a bar above the table. Each tab links to `?tab=<key>`, keeping the search, sort and filters and going back to page 1; the active tab is marked (`aria-current="page"`), the first one when no `tab` is given, and a `TabBadge` text shows beside its label. The active tab's `Query` entries reach `OnList` as filters, exactly as the client sends them to the API list (`filter_<key>=<value>`), so `OnList` reads a tab one way on both:
+
+```go
+res.Tabs(
+    filament.Tab("Open").KeyName("open").QueryParam("state", "open"),
+    filament.Tab("Done").KeyName("done").QueryParam("state", "done"),
+)
+// OnList: filters["state"] is "open" or "done" on the web (?tab=done) and through the API (?filter_state=done).
+```
+
+A polling table keeps `tab=` when it refreshes.
+
 ### Pagination & Infinite Scroll
 
 ```go

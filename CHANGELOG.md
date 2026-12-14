@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Resource tabs on the web panel**: a resource's `Tabs(...)` (or `EnableTabs`) now shows as a tab bar above the web list. Links set `?tab=<key>` and keep search, sort and filters; the active tab (the first by default) is marked, its `TabBadge` shown, and its `Query` reaches `OnList` as filters, the same as from the client API.
 - **`infolists.AudioEntry` and `tables.AudioColumn`**: play a recording (URL or `data:` URI, with its MIME type from `Source`) on the view page or in a list cell. The support resource's view page plays voice recordings with `AudioEntry`.
 - **`infolists.TimelineEntry`**: a record's events (`infolists.TimelineItem`: time, title, body, color) as a vertical timeline, newest first, with "Nothing yet" when there are none.
 - **`Table.Poll(interval)`**: a list refreshes itself every interval. The web list swaps only the table and keeps its tab, search, sort, filters and page; the client API list answer (and table meta) carries `"poll"`.

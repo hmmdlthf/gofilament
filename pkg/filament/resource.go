@@ -1496,6 +1496,11 @@ func (r *BaseResource[T]) handleList(ctx *Context, basePath string) error {
 		filters["_advanced_search"] = adv
 	}
 
+	// the active tab's Query reaches OnList as filters, as from the client
+	tabs := resourceTabs(ctx.Panel(), r)
+	tab := activeTab(tabs, ctx.Query("tab"))
+	applyTabQuery(tab, filters)
+
 	// While grouped, rows are sorted by the group column so a group is
 	// never split across the page.
 	group := tbl.ResolveGroup(ctx.Query("group"))
@@ -1541,9 +1546,9 @@ func (r *BaseResource[T]) handleList(ctx *Context, basePath string) error {
     <p class="filament-description">Manage all %s in your database.</p>
   </div>%s
 </div>
-%s%s`,
+%s%s%s`,
 		r.pluralModelName, strings.ToLower(r.pluralModelName), r.boardLink(basePath),
-		savedViewsMenu(ctx, r, basePath), tbl.Render(basePath),
+		savedViewsMenu(ctx, r, basePath), renderTabBar(basePath, ctx.Request.URL.Query(), tabs, tab), tbl.Render(basePath),
 	)
 
 	return r.renderPage(ctx, r.pluralModelName, content)
