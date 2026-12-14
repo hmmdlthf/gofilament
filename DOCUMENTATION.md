@@ -1142,7 +1142,7 @@ res.Infolist(func(info *infolists.Infolist) *infolists.Infolist {
 })
 ```
 
-Available entries: `TextEntry`, `BadgeEntry`, `IconEntry`, `ImageEntry`, `RepeatableEntry`, `AudioEntry`.
+Available entries: `TextEntry`, `BadgeEntry`, `IconEntry`, `ImageEntry`, `RepeatableEntry`, `AudioEntry`, `TimelineEntry`.
 
 ### Audio entry and audio column
 
@@ -1160,6 +1160,23 @@ tables.AudioColumn[*Call]("recording").Label("Voice note").
 ```
 
 The player is `<audio controls preload="none">`, so nothing is downloaded until it is played. The URL and type are escaped. When the source is empty nothing is shown. Prefer a URL to a `data:` URI in a list: a `data:` URI puts the whole recording into the page.
+
+### Timeline entry
+
+`infolists.TimelineEntry` shows a record's events as a vertical timeline, newest first, whatever order they come in:
+
+```go
+infolists.TimelineEntry("history").Label("History").
+    Items(func(record any) []infolists.TimelineItem {
+        t := record.(*Ticket)
+        return []infolists.TimelineItem{
+            {At: t.CreatedAt, Title: "Opened", Body: t.Subject, Color: "gray"},
+            {At: t.AssignedAt, Title: "Assigned", Body: "To " + t.AgentName, Color: "info"},
+        }
+    })
+```
+
+Without `Items` it reads a `[]infolists.TimelineItem` from the field of the same name. Each item shows its title, its time as `2006-01-02 15:04` and its body; all text is escaped. `Color` is `success`, `danger`, `warning`, `info`, `primary`, `gray` (the default) or a `#hex` color. With no items the entry says "Nothing yet". (For an audit trail of a resource's changes, use `activitylog.TimelineEntry` below.)
 
 ---
 

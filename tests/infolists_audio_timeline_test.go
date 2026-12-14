@@ -3,6 +3,7 @@ package tests
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/golaravel/gofilament/pkg/infolists"
 	"github.com/golaravel/gofilament/pkg/tables"
@@ -48,5 +49,39 @@ func TestAudioEntryAndColumn(t *testing.T) {
 	}
 	if column.FormatLabel() != "Voice note" {
 		t.Errorf("column label: %q", column.FormatLabel())
+	}
+}
+
+func TestTimelineEntry(t *testing.T) {
+	at := func(h int) time.Time { return time.Date(2026, 12, 14, h, 30, 0, 0, time.UTC) }
+	items := []infolists.TimelineItem{
+		{At: at(9), Title: "Opened", Body: "By <i>the customer</i>", Color: "gray"},
+		{At: at(11), Title: "<b>Resolved</b>", Color: "success"},
+		{At: at(10), Title: "Assigned", Body: "To Kamal"},
+	}
+	entry := infolists.TimelineEntry("history").Label("History").Items(func(record any) []infolists.TimelineItem {
+		return items
+	})
+	out := entry.Render(nil)
+
+	resolved := strings.Index(out, "&lt;b&gt;Resolved&lt;/b&gt;")
+	assigned := strings.Index(out, "Assigned")
+	opened := strings.Index(out, "Opened")
+	if resolved < 0 || assigned < 0 || opened < 0 || !(resolved < assigned && assigned < opened) {
+		t.Fatalf("items should be newest first (resolved %d, assigned %d, opened %d):\n%s", resolved, assigned, opened, out)
+	}
+	if strings.Contains(out, "<b>") || strings.Contains(out, "<i>") {
+		t.Errorf("titles and bodies must be escaped:\n%s", out)
+	}
+	if !strings.Contains(out, "2026-12-14 11:30") || !strings.Contains(out, "History") {
+		t.Errorf("time or label missing:\n%s", out)
+	}
+	if items[0].Title != "Opened" {
+		t.Errorf("rendering must not reorder the caller's items")
+	}
+
+	empty := infolists.TimelineEntry("history").Items(func(record any) []infolists.TimelineItem { return nil }).Render(nil)
+	if !strings.Contains(empty, "Nothing yet") {
+		t.Errorf("no items should say so:\n%s", empty)
 	}
 }
