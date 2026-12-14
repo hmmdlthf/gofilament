@@ -826,6 +826,84 @@
     document.querySelectorAll('.refined-details[open]').forEach(function(d) { if (!d.contains(e.target)) d.removeAttribute('open'); });
   });
 
+  // Date range presets: choosing one fills the from/to boxes of its filter
+  // (in the browser's calendar) and submits.
+  document.addEventListener('change', function(e) {
+    var sel = e.target.closest && e.target.closest('[data-range-preset]');
+    if (!sel || !sel.value) return;
+    var box = sel.closest('.range-filter');
+    var ins = box.querySelectorAll('input[type=date]');
+    var now = new Date(), y = now.getFullYear(), m = now.getMonth(), d = now.getDate();
+    function iso(t) { return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); }
+    var from = '', to = '';
+    switch (sel.value) {
+      case 'today': from = to = iso(now); break;
+      case '7d': from = iso(new Date(y, m, d - 6)); to = iso(now); break;
+      case '30d': from = iso(new Date(y, m, d - 29)); to = iso(now); break;
+      case 'month': from = iso(new Date(y, m, 1)); to = iso(new Date(y, m + 1, 0)); break;
+      case 'lastmonth': from = iso(new Date(y, m - 1, 1)); to = iso(new Date(y, m, 0)); break;
+      case 'quarter': var q = Math.floor(m / 3) * 3; from = iso(new Date(y, q, 1)); to = iso(new Date(y, q + 3, 0)); break;
+      case 'year': from = y + '-01-01'; to = y + '-12-31'; break;
+    }
+    ins[0].value = from; ins[1].value = to;
+    sel.value = '';
+    sel.form.submit();
+  });
+
+  // Table polish: a Compact/Comfortable row toggle and draggable column
+  // edges (double-click an edge to reset). Both are remembered per browser;
+  // widths per page. Run on load and after a boosted navigation.
+  function initTables() {
+    var compact = false;
+    try { compact = localStorage.getItem('filament_density') === 'compact'; } catch (e) {}
+    document.querySelectorAll('.filament-table-root').forEach(function(root) {
+      root.classList.toggle('filament-compact', compact);
+      var btn = root.querySelector('[data-density-toggle]');
+      if (btn) {
+        btn.textContent = compact ? 'Comfortable' : 'Compact';
+        btn.setAttribute('aria-pressed', compact ? 'true' : 'false');
+      }
+      var table = root.querySelector('table.filament-table');
+      if (!table || table.__resizable) return;
+      table.__resizable = true;
+      var key = 'filament_widths_' + location.pathname, saved = {};
+      try { saved = JSON.parse(localStorage.getItem(key) || '{}'); } catch (e) {}
+      table.querySelectorAll('thead th[data-col]').forEach(function(th) {
+        var col = th.getAttribute('data-col');
+        if (saved[col]) th.style.width = th.style.minWidth = saved[col] + 'px';
+        var h = document.createElement('span');
+        h.className = 'col-resize';
+        h.setAttribute('aria-hidden', 'true');
+        th.appendChild(h);
+        function store(w) {
+          if (w) saved[col] = w; else delete saved[col];
+          try { localStorage.setItem(key, JSON.stringify(saved)); } catch (e) {}
+        }
+        h.addEventListener('dblclick', function() { th.style.width = th.style.minWidth = ''; store(0); });
+        h.addEventListener('pointerdown', function(e) {
+          e.preventDefault();
+          var x0 = e.clientX, w0 = th.offsetWidth;
+          h.setPointerCapture(e.pointerId);
+          function move(ev) { var w = Math.max(48, Math.round(w0 + ev.clientX - x0)); th.style.width = th.style.minWidth = w + 'px'; }
+          function up(ev) {
+            h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up);
+            store(th.offsetWidth);
+          }
+          h.addEventListener('pointermove', move); h.addEventListener('pointerup', up);
+        });
+      });
+    });
+  }
+  document.addEventListener('click', function(e) {
+    var b = e.target.closest && e.target.closest('[data-density-toggle]');
+    if (!b) return;
+    var next = !document.querySelector('.filament-table-root.filament-compact');
+    try { localStorage.setItem('filament_density', next ? 'compact' : 'comfortable'); } catch (err) {}
+    initTables();
+  });
+  document.addEventListener('DOMContentLoaded', initTables);
+  document.addEventListener('filament:navigate', initTables);
+
   // Initialize theme on load
   document.addEventListener('DOMContentLoaded', () => {
     window.Filament.theme.init();

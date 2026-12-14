@@ -705,6 +705,8 @@ func (t *Table[T]) Render(basePath string) string {
 	// Right toolbar controls: Column Toggler & Header Actions
 	sb.WriteString(`<div style="display: flex; gap: 0.5rem; align-items: center;">`)
 
+	sb.WriteString(`<button type="button" class="btn btn-secondary btn-sm" data-density-toggle title="Compact or comfortable rows" aria-pressed="false">Compact</button>`)
+
 	// Column Toggler Popover
 	if t.toggleable {
 		sb.WriteString(`<div class="filament-dropdown-wrapper" style="position: relative;" x-data="{ open: false }">`)
