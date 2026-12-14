@@ -26,8 +26,9 @@ type WorkRow struct {
 	Title, Subtitle, Link string
 }
 
-// The My work tabs, chosen with the "tab" query parameter (or the "tab"
-// filter, filter_tab, on the web list). Mine is the default.
+// The My work tabs. Each tab's Query sets the "tab" filter: the web list
+// applies it for ?tab=<key>, the client sends it as filter_tab. Mine is the
+// default.
 const (
 	tabMine    = "mine"
 	tabWaiting = "waiting"
@@ -80,10 +81,6 @@ func (d *Desk) myWork(p *filament.Panel) *filament.BaseResource[*WorkRow] {
 				tables.TextColumn[*WorkRow]("since").Label("Waiting since / assigned at").
 					Value(func(r *WorkRow) any { return sinceLabel(r.Assignment) }),
 			).
-			Filters(
-				tables.SelectFilter("tab").Label("Show").
-					Options(map[string]string{tabMine: "Mine", tabWaiting: "Waiting"}),
-			).
 			Actions(
 				tables.Action[*WorkRow]("take").Label("Take").Color("primary").
 					RequiresConfirmation().SuccessMessage("It's yours").
@@ -122,13 +119,9 @@ func (d *Desk) myWork(p *filament.Panel) *filament.BaseResource[*WorkRow] {
 		if err := d.Reconcile(c, []string{me}); err != nil {
 			log.Printf("desk: reconcile for %s before listing their work: %v", me, err)
 		}
-		tab := filters["tab"]
-		if tab == "" {
-			tab = ctx.Query("tab")
-		}
 		var list []*Assignment
 		var err error
-		if tab == tabWaiting {
+		if filters["tab"] == tabWaiting {
 			if pools := d.myPools(ctx); len(pools) > 0 {
 				list, err = d.cfg.Store.Assignments(c, AssignmentFilter{Pools: pools, Waiting: true})
 			}

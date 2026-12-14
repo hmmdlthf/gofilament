@@ -216,7 +216,7 @@ func TestMyWorkTabs(t *testing.T) {
 		}
 	}
 
-	waiting := ana.do("GET", "/admin/desk-work?filter_tab=waiting", nil).Body.String()
+	waiting := ana.do("GET", "/admin/desk-work?tab=waiting", nil).Body.String()
 	takeLink := fmt.Sprintf(`href="/admin/desk-work/%s/actions/take"`, r.ticket["tk2"])
 	if !strings.Contains(waiting, "Invoice is wrong") || !strings.Contains(waiting, takeLink) || !strings.Contains(waiting, "waiting since ") {
 		t.Errorf("Waiting should list tk2 with Take:\n%s", waiting)
@@ -227,18 +227,24 @@ func TestMyWorkTabs(t *testing.T) {
 		}
 	}
 
-	// The API serves the same tabs, chosen with ?tab=.
+	if !strings.Contains(waiting, `href="/admin/desk-work?tab=mine" class="filament-resource-tab">Mine</a>`) ||
+		!strings.Contains(waiting, `class="filament-resource-tab active" aria-current="page">Waiting</a>`) {
+		t.Errorf("Waiting should show the tab bar with Waiting active:\n%s", waiting)
+	}
+
+	// The API serves the same tabs: the client sends a tab's Query as
+	// filters (filter_tab=waiting).
 	if got := r.apiTitles(t, "ana", ""); !slices.Equal(got, []string{"Printer on fire"}) {
 		t.Errorf("API Mine for ana = %v", got)
 	}
-	if got := r.apiTitles(t, "ana", "?tab=waiting"); !slices.Equal(got, []string{"Invoice is wrong"}) {
+	if got := r.apiTitles(t, "ana", "?filter_tab=waiting"); !slices.Equal(got, []string{"Invoice is wrong"}) {
 		t.Errorf("API Waiting for ana = %v", got)
 	}
-	if got := r.apiTitles(t, "cy", "?tab=waiting"); !slices.Equal(got, []string{"Other tenant problem"}) {
+	if got := r.apiTitles(t, "cy", "?filter_tab=waiting"); !slices.Equal(got, []string{"Other tenant problem"}) {
 		t.Errorf("API Waiting for cy = %v", got)
 	}
 	// An approver's waiting work is their stage's.
-	if got := r.apiTitles(t, "fin", "?tab=waiting"); !slices.Equal(got, []string{"Request REQ-1"}) {
+	if got := r.apiTitles(t, "fin", "?filter_tab=waiting"); !slices.Equal(got, []string{"Request REQ-1"}) {
 		t.Errorf("API Waiting for fin = %v", got)
 	}
 	if got := r.apiTitles(t, "fin", ""); len(got) != 0 {
@@ -383,8 +389,8 @@ func TestMyWorkBadge(t *testing.T) {
 
 func TestMyWorkPolls(t *testing.T) {
 	r := newDeskRig(t)
-	page := r.login(t, "ana").do("GET", "/admin/desk-work?filter_tab=waiting", nil).Body.String()
-	if !strings.Contains(page, `hx-trigger="every 15s"`) || !strings.Contains(page, `hx-get="/admin/desk-work?filter_tab=waiting"`) {
+	page := r.login(t, "ana").do("GET", "/admin/desk-work?tab=waiting", nil).Body.String()
+	if !strings.Contains(page, `hx-trigger="every 15s"`) || !strings.Contains(page, `hx-get="/admin/desk-work?tab=waiting"`) {
 		t.Errorf("My work should poll every 15s, keeping the tab:\n%s", page)
 	}
 	if code, out := relDo(t, r.app, "GET", "/admin/api/resources/desk-work", "tok-ana", nil); code != http.StatusOK || out["poll"] != "15s" {
