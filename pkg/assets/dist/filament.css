@@ -1765,3 +1765,10 @@ a.rp-bar-row:hover, a.rp-funnel-row:hover { background: var(--rp-wash); }
 .dark .refined-option:hover { background: var(--gray-800); }
 .refined-count { font-size: 0.7rem; opacity: 0.8; }
 .refined-actions { display: flex; gap: 0.5rem; }
+
+.filament-table-root.filament-compact .filament-table th,
+.filament-table-root.filament-compact .filament-table td { padding-top: 0.25rem; padding-bottom: 0.25rem; font-size: 0.8125rem; }
+.filament-table thead th { position: relative; }
+.col-resize { position: absolute; top: 0; right: 0; bottom: 0; width: 0.5rem; cursor: col-resize; touch-action: none; }
+.col-resize:hover, .col-resize:active { background: var(--primary-200, rgba(99,102,241,.25)); }
+.range-presets { min-width: 7.5rem; }
