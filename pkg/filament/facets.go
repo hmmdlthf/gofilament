@@ -99,3 +99,26 @@ func addFacetValue(counts map[string]int, v any) {
 		}
 	}
 }
+
+// applyWebFacets gives the refined filters of the web list their live
+// counts (the same ones the API sends as "facets"). A filter whose column
+// could not be counted keeps the counts it was built with.
+func (r *BaseResource[T]) applyWebFacets(ctx *Context, tbl *tables.Table[T], search string, filters map[string]string) {
+	hasRefined := false
+	for _, f := range tbl.GetFilters() {
+		hasRefined = hasRefined || f.GetType() == tables.FilterTypeRefined
+	}
+	if !hasRefined {
+		return
+	}
+	facets := r.ListFacets(ctx, search, filters)
+	for _, f := range tbl.GetFilters() {
+		rf, ok := f.(*tables.RefinedFilterDef)
+		if !ok {
+			continue
+		}
+		if counts, ok := facets[rf.GetColumn()]; ok {
+			rf.ApplyFacets(counts, filters[rf.GetName()])
+		}
+	}
+}
