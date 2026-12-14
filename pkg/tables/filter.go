@@ -304,6 +304,46 @@ func (f *RefinedFilterDef) Counts(counts map[string]int) *RefinedFilterDef {
 	return f
 }
 
+// ApplyFacets sets the live counts of the filter's values (what choosing
+// each one would add). Listed options keep their order and show 0 when
+// absent from counts; values the filter does not list are added after them,
+// most frequent first, and so are chosen values that no longer match
+// anything, so they can still be unticked.
+func (f *RefinedFilterDef) ApplyFacets(counts map[string]int, chosen string) {
+	opts := make(map[string]string, len(f.options))
+	for k, v := range f.options {
+		opts[k] = v
+	}
+	order := append([]string(nil), f.order...)
+	var extra []string
+	for v := range counts {
+		if _, ok := opts[v]; !ok {
+			opts[v] = v
+			extra = append(extra, v)
+		}
+	}
+	for _, v := range strings.Split(chosen, ",") {
+		if v = strings.TrimSpace(v); v != "" {
+			if _, ok := opts[v]; !ok {
+				opts[v] = v
+				extra = append(extra, v)
+			}
+		}
+	}
+	sort.SliceStable(extra, func(i, j int) bool {
+		if counts[extra[i]] != counts[extra[j]] {
+			return counts[extra[i]] > counts[extra[j]]
+		}
+		return extra[i] < extra[j]
+	})
+	f.options = opts
+	f.order = append(order, extra...)
+	f.counts = make(map[string]int, len(f.order))
+	for _, k := range f.order {
+		f.counts[k] = counts[k]
+	}
+}
+
 func (f *RefinedFilterDef) GetLabel() string {
 	if f.label != "" {
 		return f.label

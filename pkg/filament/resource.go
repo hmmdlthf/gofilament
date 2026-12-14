@@ -1499,6 +1499,7 @@ func (r *BaseResource[T]) handleList(ctx *Context, basePath string) error {
 
 	tbl.SetData(records, total, page, perPage, search, sortCol, sortDir, filters)
 	tbl.SetGroup(group)
+	r.applyWebFacets(ctx, tbl, search, filters)
 	if totals := r.totals(ctx, search, filters); totals != nil {
 		tbl.SetTotals(totals)
 	}

@@ -8,6 +8,7 @@ import (
 
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/tables"
+	"github.com/golaravel/golaravel/pkg/auth"
 	"github.com/golaravel/golaravel/pkg/golaravel"
 )
 
@@ -116,5 +117,40 @@ func TestSidebarModes(t *testing.T) {
 	p.SidebarCollapsibleOnDesktop(false)
 	if got := p.SidebarModes(); len(got) != 1 {
 		t.Fatalf("not collapsible: %v", got)
+	}
+}
+
+func TestWebListShowsLiveFacetCounts(t *testing.T) {
+	p := filament.NewPanel("admin").Path("/admin").
+		TokenValidator(func(ctx *filament.Context, token string) (auth.Authenticatable, error) {
+			return &filament.PanelUser{ID: token, Login: token}, nil
+		}).
+		Resource(shirtResource())
+	app := golaravel.New()
+	if err := p.Register(app); err != nil {
+		t.Fatal(err)
+	}
+	get := func(path string) string {
+		req := httptest.NewRequest("GET", "http://example.com"+path, nil)
+		req.Header.Set("Authorization", "Bearer ann")
+		rec := httptest.NewRecorder()
+		app.ServeHTTP(rec, req)
+		return rec.Body.String()
+	}
+	page := get("/admin/shirts?filter_size=M")
+	// colour counts follow the size filter: M has one red, one blue, one green
+	for _, want := range []string{`value="red"`, `value="blue"`, `value="green"`} {
+		if !strings.Contains(page, want) {
+			t.Errorf("missing %s", want)
+		}
+	}
+	if got := strings.Count(page, `refined-count">1<`); got < 3 {
+		t.Errorf("colour counts: %d badges of 1", got)
+	}
+	// "size" lists no options: its values come from the data
+	for _, want := range []string{`name="filter_size" value="S"`, `name="filter_size" value="L"`, `name="filter_size" value="M" checked`} {
+		if !strings.Contains(page, want) {
+			t.Errorf("size option missing: %s", want)
+		}
 	}
 }
