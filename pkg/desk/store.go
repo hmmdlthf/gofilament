@@ -31,7 +31,9 @@ type AssignmentFilter struct {
 // Records go in and come out as copies. CreateAssignment and AddLog fill an
 // empty ID ("asg-…", "log-…"). CreateAssignment starts Rev at 1;
 // UpdateAssignment saves only when the stored Rev equals rev, and then sets
-// both the stored and the passed a.Rev to rev+1.
+// both the stored and the passed a.Rev to rev+1. Work has at most one open
+// assignment: a create or an update that would open a second one for the
+// same (Kind, RefID) is refused with ErrConflict.
 type Store interface {
 	Agent(ctx context.Context, userID string) (*Agent, error) // ErrNotFound
 	SaveAgent(ctx context.Context, a *Agent) error
@@ -39,7 +41,7 @@ type Store interface {
 	OpenFor(ctx context.Context, kind WorkKind, refID string) (*Assignment, error) // ErrNotFound
 	Assignment(ctx context.Context, id string) (*Assignment, error)                // ErrNotFound
 	CreateAssignment(ctx context.Context, a *Assignment) error                     // ErrConflict when a.Open and (Kind, RefID) already has an open assignment
-	UpdateAssignment(ctx context.Context, a *Assignment, rev int) error            // ErrConflict when Rev moved; bumps Rev
+	UpdateAssignment(ctx context.Context, a *Assignment, rev int) error            // ErrConflict when Rev moved or it would reopen work open elsewhere; bumps Rev
 	Assignments(ctx context.Context, f AssignmentFilter) ([]*Assignment, error)    // WaitingSince oldest first
 	OpenCounts(ctx context.Context, userIDs []string) (map[string]int, error)      // open, assigned work per user
 	AddLog(ctx context.Context, e *LogEntry) error

@@ -123,6 +123,13 @@ func (s *MemoryStore) UpdateAssignment(_ context.Context, a *Assignment, rev int
 	if cur.Rev != rev {
 		return ErrConflict
 	}
+	if a.Open {
+		for _, o := range s.assignments {
+			if o.ID != a.ID && o.Open && o.Kind == a.Kind && o.RefID == a.RefID {
+				return ErrConflict
+			}
+		}
+	}
 	a.Rev = rev + 1
 	c := *a
 	s.assignments[a.ID] = &c
