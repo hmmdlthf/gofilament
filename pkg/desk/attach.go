@@ -30,6 +30,10 @@ var screens = []func(d *Desk, p *filament.Panel) filament.ResourceInterface{
 // Call it once, before p.Register. Guide events are not subscribed here:
 // guide.Config.OnEvent is fixed when the app builds its Guide, so the app
 // passes Desk.GuideEvent as that func (or calls it from its own).
+//
+// Attach leaves the panel's support ticket resource alone. To show
+// assignment and walks on it, the app builds it with the desk's
+// extension: support.NewSupportResource(..., support.WithExtension(d.Extension())).
 func Attach(ctx context.Context, p *filament.Panel, d *Desk) {
 	for _, build := range screens {
 		if res := build(d, p); res != nil {

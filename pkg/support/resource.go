@@ -29,8 +29,9 @@ type SupportResourceConfig struct {
 	TenantScoping             bool
 	SuperAdminPanelID         string
 	AllowEscalateToSuperAdmin bool
-	Provider                  Provider        // set by WithProvider
-	SpeechProcessor           SpeechProcessor // set by WithSpeechProcessor
+	Provider                  Provider                                    // set by WithProvider
+	SpeechProcessor           SpeechProcessor                             // set by WithSpeechProcessor
+	Extensions                []func(res *filament.BaseResource[*Ticket]) // set by WithExtension
 }
 
 // configure sets the provider and the speech processor on svc, when given.
@@ -91,6 +92,20 @@ func WithProvider(p Provider) SupportResourceOption {
 func WithSpeechProcessor(sp SpeechProcessor) SupportResourceOption {
 	return func(cfg *SupportResourceConfig) {
 		cfg.SpeechProcessor = sp
+	}
+}
+
+// WithExtension changes the finished resource: fn runs after
+// NewSupportResource has built it, in the order the options were given. Use
+// res.ExtendTable and res.ExtendInfolist to add row actions and infolist
+// entries; Table and Infolist would replace the support resource's own.
+// The agent desk adds its assignment entries and actions this way
+// (desk.Desk.Extension).
+func WithExtension(fn func(res *filament.BaseResource[*Ticket])) SupportResourceOption {
+	return func(cfg *SupportResourceConfig) {
+		if fn != nil {
+			cfg.Extensions = append(cfg.Extensions, fn)
+		}
 	}
 }
 
@@ -490,6 +505,9 @@ func NewSupportResource(opts ...SupportResourceOption) *filament.BaseResource[*T
 		)
 	})
 
+	for _, extend := range cfg.Extensions {
+		extend(res)
+	}
 	return res
 }
 

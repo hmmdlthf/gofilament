@@ -1220,6 +1220,21 @@ infolists.TimelineEntry("history").Label("History").
 
 Without `Items` it reads a `[]infolists.TimelineItem` from the field of the same name. Each item shows its title, its time as `2006-01-02 15:04` and its body; all text is escaped. `Color` is `success`, `danger`, `warning`, `info`, `primary`, `gray` (the default) or a `#hex` color. With no items the entry says "Nothing yet". (For an audit trail of a resource's changes, use `activitylog.TimelineEntry` below.)
 
+### Extending a resource you did not build
+
+`Table` and `Infolist` replace a resource's builder. To add to a resource built elsewhere (a package's ready-made resource), use `ExtendTable` and `ExtendInfolist`: the function gets what the current builder made and adds to it.
+
+```go
+res.ExtendTable(func(t *tables.Table[*Ticket]) *tables.Table[*Ticket] {
+    return t.AppendActions(tables.Action[*Ticket]("flag").Label("Flag").Handle(flag))
+})
+res.ExtendInfolist(func(il *infolists.Infolist) *infolists.Infolist {
+    return il.Append(infolists.TextEntry("owner").Label("Owner"))
+})
+```
+
+`Table.AppendActions` and `Infolist.Append` add after what is already there. A later `Table` or `Infolist` call replaces the builder and its extensions.
+
 ---
 
 ## 10. Dashboard Studio & Widgets (`pkg/widgets`)
@@ -1497,6 +1512,17 @@ panel.Resource(support.NewSupportResource(
 - **In tests**, use GoLaravel's `ai.NewFake(&ai.Response{Text: "..."})` as the provider and a stub `SpeechProcessor`.
 
 The assistant hands a chat to a person, records a bug or records a feature request by calling tools; it no longer looks for keywords in the message. Token budgets, the product description given to the assistant and storing recordings on a disk are set on the service (`SetBudget`, `SetAbout`, `SetDisk`); see GoLaravel's `docs/support-chat.md` and `docs/ai.md`.
+
+### Extending the support resource
+
+`support.WithExtension(fn)` runs `fn` on the finished resource, after everything `NewSupportResource` set up, in the order the options were given. Add row actions and view entries with `res.ExtendTable` and `res.ExtendInfolist` (see "Extending a resource you did not build"); `res.Table` or `res.Infolist` would replace the support resource's own. The agent desk adds its "Assigned to" entry, assignment history, walks and the Hand over / Reassign actions this way:
+
+```go
+panel.Resource(support.NewSupportResource(
+    support.WithProvider(claude),
+    support.WithExtension(d.Extension()), // d is a *desk.Desk
+))
+```
 
 ### Panel Configuration & Hierarchy
 
