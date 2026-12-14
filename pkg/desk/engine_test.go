@@ -607,3 +607,55 @@ func TestSetStatusChecksLanguages(t *testing.T) {
 		t.Fatal("negative cap: want an error")
 	}
 }
+
+func TestArriveSamePoolAndStepKeepsAssignment(t *testing.T) {
+	r := newRig(t)
+	r.hook.set(financePool, "u1", "u2")
+	r.agent(t, "u1", true, 0)
+	r.agent(t, "u2", true, 0)
+	first := r.arrive(t, WorkItem, "it1", StepApprove, financePool, "")
+
+	// The same event again, later: nothing moves, nothing is logged.
+	r.clock.advance(time.Minute)
+	again := r.arrive(t, WorkItem, "it1", StepApprove, financePool, "")
+	if again.ID != first.ID || again.AgentID != first.AgentID || again.Rev != first.Rev {
+		t.Fatalf("replayed arrival = %+v, want the same assignment %+v unchanged", again, first)
+	}
+	stored := r.get(t, first.ID)
+	if !stored.Open || stored.Rev != first.Rev || !stored.AssignedAt.Equal(start) {
+		t.Fatalf("stored after replay = %+v", stored)
+	}
+	if got := r.actions(t, first.ID); !slices.Equal(got, []string{ActionAssigned}) {
+		t.Fatalf("log after replay = %v", got)
+	}
+
+	// Another step in the same pool is new work.
+	price := r.arrive(t, WorkItem, "it1", StepPrice, financePool, "")
+	if price.ID == first.ID || r.get(t, first.ID).Open {
+		t.Fatalf("price step reused or kept the approve step open: %+v", price)
+	}
+}
+
+func TestRetryPrefersSpeakerAfterWait(t *testing.T) {
+	r := newRig(t)
+	r.hook.set(tenantPool, "ta", "none")
+	r.agent(t, "ta", true, 1, "ta")
+	r.agent(t, "none", true, 0)
+	r.arrive(t, WorkTicket, "tk0", StepChat, tenantPool, "ta") // fills ta's cap
+
+	a := r.arrive(t, WorkTicket, "tk1", StepChat, tenantPool, "ta")
+	if a.AgentID != "" {
+		t.Fatalf("tk1 went to %q, want waiting", a.AgentID)
+	}
+
+	// The speaker gets room without Fill running (a cap raised elsewhere).
+	r.agent(t, "ta", true, 2, "ta")
+	r.clock.advance(3 * time.Minute)
+	if err := r.d.retryWaiting(r.ctx); err != nil {
+		t.Fatal(err)
+	}
+	// "none" holds less, but speakers come first even after the wait.
+	if got := r.get(t, a.ID).AgentID; got != "ta" {
+		t.Fatalf("after the wait tk1 went to %q, want the speaker ta", got)
+	}
+}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"slices"
 	"sync"
 	"time"
@@ -80,9 +81,16 @@ func New(cfg Config) (*Desk, error) {
 	return &Desk{cfg: cfg}, nil
 }
 
-// Arrive puts new work into a pool. Any open assignment for the same
-// (kind, refID) is closed first, so work that moves (a conversation handed
-// up to the super admin panel) is assigned in its new pool.
+// Arrive puts new work into a pool. Work already open in the same pool at
+// the same step is returned unchanged, so a replayed or repeated event
+// changes nothing. Any other open assignment for the same (kind, refID) is
+// closed first, so work that moves (a conversation handed up to the super
+// admin panel, an item approved on to the next stage) is assigned in its
+// new pool.
+//
+// Before it counts load, Arrive brings the pool members' own assignments in
+// step with their work (see Reconcile); an error there is logged, not
+// returned.
 //
 // Conversations pick with the ticket's language and keep it on the
 // assignment; queue work ignores language. When nobody qualifies the
@@ -90,12 +98,21 @@ func New(cfg Config) (*Desk, error) {
 // the item at that stage, and a reopened conversation its last agent, when
 // Pick would accept them.
 func (d *Desk) Arrive(ctx context.Context, kind WorkKind, refID string, step Step, pool Pool, language string) (*Assignment, error) {
+	if err := d.reconcilePool(ctx, pool); err != nil {
+		log.Printf("desk: reconcile before assigning %s %s: %v", kind, refID, err)
+	}
+	return d.arriveNow(ctx, kind, refID, step, pool, language, false)
+}
+
+// arriveNow is Arrive without the reconcile first. reopen logs the new
+// assignment as reopened.
+func (d *Desk) arriveNow(ctx context.Context, kind WorkKind, refID string, step Step, pool Pool, language string, reopen bool) (*Assignment, error) {
 	language = support.NormalizeLanguage(language)
 	if kind != WorkTicket {
 		language = ""
 	}
 	unlock := d.locks.lock(workKey(kind, refID))
-	a, freed, err := d.arrive(ctx, kind, refID, step, pool, language)
+	a, freed, err := d.arrive(ctx, kind, refID, step, pool, language, reopen)
 	unlock()
 	if err != nil {
 		return nil, err
@@ -110,11 +127,13 @@ func (d *Desk) Arrive(ctx context.Context, kind WorkKind, refID string, step Ste
 
 // arrive runs under the work's lock. It returns the new assignment and the
 // agent freed by closing the previous one, if any.
-func (d *Desk) arrive(ctx context.Context, kind WorkKind, refID string, step Step, pool Pool, language string) (*Assignment, string, error) {
+func (d *Desk) arrive(ctx context.Context, kind WorkKind, refID string, step Step, pool Pool, language string, reopen bool) (*Assignment, string, error) {
 	st := d.cfg.Store
 	hadOpen, freed := false, ""
 	prev, err := st.OpenFor(ctx, kind, refID)
 	switch {
+	case err == nil && prev.Pool == pool && prev.Step == step:
+		return prev, "", nil
 	case err == nil:
 		hadOpen, freed = true, prev.AgentID
 		if err := d.closeLocked(ctx, prev, "moved to "+pool.Key()); err != nil {
@@ -142,6 +161,11 @@ func (d *Desk) arrive(ctx context.Context, kind WorkKind, refID string, step Ste
 	}
 	if err := st.CreateAssignment(ctx, a); err != nil {
 		return nil, freed, err
+	}
+	if reopen {
+		if err := st.AddLog(ctx, &LogEntry{AssignmentID: a.ID, Action: ActionReopened, By: byDesk, Note: "open again", At: now}); err != nil {
+			return a, freed, err
+		}
 	}
 	if pick != "" {
 		if err := d.logAndTouch(ctx, a, ActionAssigned, "", byDesk, "", Member{UserID: pick}); err != nil {
@@ -192,9 +216,19 @@ func (d *Desk) preferred(ctx context.Context, a *Assignment, cands []Candidate, 
 // and gives the freed agent their next work (Fill). Work with nothing open
 // is left alone.
 func (d *Desk) Close(ctx context.Context, kind WorkKind, refID, reason string) error {
+	return d.closeIf(ctx, kind, refID, reason, func(*Assignment) bool { return true })
+}
+
+// closeIf is Close for an open assignment that match accepts, checked under
+// the work's lock.
+func (d *Desk) closeIf(ctx context.Context, kind WorkKind, refID, reason string, match func(*Assignment) bool) error {
 	unlock := d.locks.lock(workKey(kind, refID))
 	a, err := d.cfg.Store.OpenFor(ctx, kind, refID)
 	if err == nil {
+		if !match(a) {
+			unlock()
+			return nil
+		}
 		err = d.closeLocked(ctx, a, reason)
 	}
 	unlock()
@@ -369,8 +403,9 @@ func (d *Desk) offer(ctx context.Context, assignmentID string, m Member) error {
 }
 
 // retryWaiting tries every waiting assignment again, oldest first, among
-// its pool's members now. Once a conversation has waited LanguageWait, it
-// is open to members who do not speak its language. The sweep calls it.
+// its pool's members now. Speakers of a conversation's language always come
+// first; once it has waited LanguageWait and no speaker qualifies, it is
+// open to members who do not speak it. The sweep calls it.
 func (d *Desk) retryWaiting(ctx context.Context) error {
 	waiting, err := d.cfg.Store.Assignments(ctx, AssignmentFilter{Waiting: true})
 	if err != nil {
@@ -398,7 +433,10 @@ func (d *Desk) retry(ctx context.Context, assignmentID string) error {
 	if err != nil {
 		return err
 	}
-	pick := Pick(cands, d.language(a))
+	pick := Pick(cands, a.Language)
+	if pick == "" && a.Language != "" && d.language(a) == "" {
+		pick = Pick(cands, "")
+	}
 	if pick == "" {
 		return nil
 	}
