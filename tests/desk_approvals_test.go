@@ -592,3 +592,56 @@ func TestOtherStageNotFound(t *testing.T) {
 		t.Fatalf("state = %s, want pending", st)
 	}
 }
+
+func TestQuoteFree(t *testing.T) {
+	r := newApprRig(t, true)
+	id := r.ingest(t, "Dark mode", "dark please", nil)
+	r.toDeveloper(t, id)
+
+	// Free with an amount: the amount is refused, not dropped.
+	code, out := r.act(t, "dev", id, "quote", map[string]any{"amount": "50", "free": true})
+	if errs, _ := out["errors"].(map[string]any); code != http.StatusUnprocessableEntity || errs["amount"] != "Leave the amount empty for a free feature." {
+		t.Fatalf("free with an amount: %d %v", code, out)
+	}
+	// Not free and no amount: the amount is asked for.
+	code, out = r.act(t, "dev", id, "quote", map[string]any{"amount": "", "free": false})
+	if errs, _ := out["errors"].(map[string]any); code != http.StatusUnprocessableEntity || errs["amount"] != "Enter an amount above zero, like 500 or 12.50." {
+		t.Fatalf("no amount, not free: %d %v", code, out)
+	}
+	if st := r.item(t, id).State; st != requests.StateWithDeveloper {
+		t.Fatalf("state after refused quotes = %s", st)
+	}
+	// Free, amount empty: accepted with no quote.
+	if code, out := r.act(t, "dev", id, "quote", map[string]any{"free": true}); code != http.StatusOK {
+		t.Fatalf("free quote: %d %v", code, out)
+	}
+	if it := r.item(t, id); it.State != requests.StateAccepted || it.Quote != nil {
+		t.Fatalf("item after free quote = %s %v", it.State, it.Quote)
+	}
+}
+
+func TestDeclinePrice(t *testing.T) {
+	r := newApprRig(t, true)
+	id := r.ingest(t, "Dark mode", "dark please", nil)
+	r.toDeveloper(t, id)
+	if err := r.q.SetQuote(r.ctx, apprUsers["dev"], id, 5000, false); err != nil {
+		t.Fatal(err)
+	}
+	if code, out := r.act(t, "sup", id, "decline", nil); code != http.StatusOK {
+		t.Fatalf("decline: %d %v", code, out)
+	}
+	decs, err := r.qs.Decisions(r.ctx, id)
+	if err != nil || len(decs) != 1 || decs[0].Choice != "decline" || decs[0].Stage != apprSuper {
+		t.Fatalf("decisions = %+v, %v", decs, err)
+	}
+	if a := r.open(t, id); a != nil && a.Step == desk.StepPrice {
+		t.Fatalf("price work still open after the decline: %+v", a)
+	}
+	if got := r.listIDs(t, "sup", "?filter_tab=price"); len(got) != 0 {
+		t.Errorf("sup Price after declining = %v", got)
+	}
+	// Deciding again is not possible.
+	if code, out := r.act(t, "sup", id, "decline", nil); code == http.StatusOK {
+		t.Fatalf("declined twice: %d %v", code, out)
+	}
+}

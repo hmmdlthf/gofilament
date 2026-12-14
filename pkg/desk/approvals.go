@@ -218,7 +218,7 @@ func (d *Desk) approvalActions() []*tables.TableAction[*ApprovalRow] {
 			Form(func(f *forms.Form) *forms.Form {
 				return f.Schema(
 					forms.TextInput("amount").Label("Amount").Placeholder("500.00").
-						HelperText("Leave empty for a free feature."),
+						HelperText("Turn on Free for a free feature."),
 					forms.Toggle("free").Label("Free"),
 				)
 			}).
@@ -360,10 +360,14 @@ func invalidMessage(err error) string {
 	return strings.ToUpper(msg[:1]) + msg[1:] + "."
 }
 
-// quote runs the quote action: a free quote, or an amount in major units.
+// quote runs the quote action: free (the Free toggle on, the amount left
+// empty), or an amount in major units.
 func (d *Desk) quote(ctx context.Context, r *ApprovalRow, data map[string]any) error {
 	free := truthy(data["free"])
 	var amount int64
+	if free && strings.TrimSpace(fmt.Sprint(valueOr(data["amount"]))) != "" {
+		return &forms.ValidationError{Errors: map[string]string{"amount": "Leave the amount empty for a free feature."}}
+	}
 	if !free {
 		var err error
 		if amount, err = parseMinor(data["amount"]); err != nil {
@@ -377,6 +381,14 @@ func (d *Desk) quote(ctx context.Context, r *ApprovalRow, data map[string]any) e
 		d.reconcileMe(ctx)
 	}
 	return err
+}
+
+// valueOr is v, or "" when v is nil.
+func valueOr(v any) any {
+	if v == nil {
+		return ""
+	}
+	return v
 }
 
 // decidePrice runs pass_on, pay or decline at the user's stage.
