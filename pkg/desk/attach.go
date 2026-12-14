@@ -16,13 +16,20 @@ const navGroup = "Desk"
 var screens = []func(d *Desk, p *filament.Panel) (res filament.ResourceInterface, ok bool){
 	func(d *Desk, p *filament.Panel) (filament.ResourceInterface, bool) { return d.myWork(p), true },
 	func(d *Desk, _ *filament.Panel) (filament.ResourceInterface, bool) { return d.team(), true },
+	func(d *Desk, _ *filament.Panel) (filament.ResourceInterface, bool) {
+		if d.cfg.Queue == nil {
+			return nil, false
+		}
+		return d.approvals(), true
+	},
 }
 
 // Attach puts the desk on a web panel and starts it:
 //
 //   - it registers the desk screens with p.Resources, in the "Desk"
 //     navigation group (My work, slug "desk-work"; Team, slug "desk-team",
-//     for leads; each screen shows only to the users it is for);
+//     for leads; Approvals, slug "desk-approvals", for approvers when
+//     Config.Queue is set; each screen shows only to the users it is for);
 //   - it subscribes the desk to the support service's and, when
 //     Config.Queue is set, the queue's events (Desk.Attach);
 //   - it starts Desk.Run with ctx, so the desk reconciles on start and

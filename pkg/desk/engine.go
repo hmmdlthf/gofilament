@@ -35,6 +35,7 @@ type Config struct {
 	Hook         Hook
 	Support      *support.Service
 	Queue        *requests.Queue // nil = no queue screens
+	QueueStore   requests.Store  // Queue's store, read only to find a source's recording; nil = no recordings on the approval view
 	Guide        guide.Store     // nil = no walks view
 	Approver     func(ctx *filament.Context) *requests.Approver
 	LanguageWait time.Duration // default 2m
