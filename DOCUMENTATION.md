@@ -1080,7 +1080,7 @@ tables.Action[*Item]("take").Label("Take").RequiresConfirmation().
     })
 ```
 
-The web panel then goes back to the list (`303`) and shows the message there once, as a notice, rather than re-showing the action's page with an error. The client API answers `409` with `{"message": "...", "error": "..."}`. Check for it with `errors.As(err, &conflict)` where `conflict` is a `*filament.ActionConflictError`; any other error keeps its usual answer (`422` with the action's page on the web).
+The web panel then goes back to the list (`303`) and shows the message there once, as a notice (a polling table's background refresh neither shows nor uses it up), rather than re-showing the action's page with an error. The client API answers `409` with `{"message": "...", "error": "..."}`. Check for it with `errors.As(err, &conflict)` where `conflict` is a `*filament.ActionConflictError`; any other error keeps its usual answer (`422` with the action's page on the web).
 
 ### Header actions on the list
 

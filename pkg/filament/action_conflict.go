@@ -49,9 +49,16 @@ func (p *Panel) flashNotice(c *gcontext.Context, message string) {
 	p.setPanelCookie(c, p.noticeCookieName(), base64.RawURLEncoding.EncodeToString([]byte(message)), time.Minute)
 }
 
+// pollHeader marks the background fetches of a polling table (filament.js).
+const pollHeader = "X-Filament-Poll"
+
 // takeNoticeHTML returns the notice kept by flashNotice, once, as an alert
-// ("" when there is none).
+// ("" when there is none). A polling fetch neither shows nor uses it up:
+// only its table is kept, so the user would never see it.
 func (p *Panel) takeNoticeHTML(ctx *Context) string {
+	if ctx.Request != nil && ctx.Request.Header.Get(pollHeader) != "" {
+		return ""
+	}
 	raw := cookieValue(ctx.Context, p.noticeCookieName())
 	if raw == "" {
 		return ""

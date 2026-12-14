@@ -208,10 +208,20 @@ func NewSupportResource(opts ...SupportResourceOption) *filament.BaseResource[*T
 					}
 					return fmt.Sprintf("%s %s", flag, name)
 				}),
-			// Audio Player Column: if ticket has voice recording, provides inline audio player
-			tables.AudioColumn[*Ticket]("voice_audio").
+			// Voice recording summary; the view page plays the recording
+			// (a player here would put every recording into the list page).
+			tables.TextColumn[*Ticket]("voice_audio").
 				Label("Voice Recording").
-				Source(func(tk *Ticket) (string, string) { return voiceSource(tk.Voice) }),
+				Value(func(tk *Ticket) any {
+					if tk.Voice == nil {
+						return "—"
+					}
+					dur := fmt.Sprintf("%.1fs", tk.Voice.DurationSeconds)
+					if tk.Voice.AudioBase64 != "" {
+						return fmt.Sprintf(`🎙️ Voice (%s) • Transcribed`, dur)
+					}
+					return fmt.Sprintf(`🎙️ Voice (%s)`, dur)
+				}),
 			// Feasibility column for feature requests
 			tables.BadgeColumn[*Ticket]("feasibility").
 				Label("AI Feasibility").

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
@@ -63,6 +64,10 @@ func TestActionConflictNotice(t *testing.T) {
 	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/admin/docs" {
 		t.Fatalf("a conflict should send the user back to the list: %d %q\n%s", rec.Code, rec.Header().Get("Location"), rec.Body.String())
 	}
+	// A polling fetch of the list neither shows nor uses up the notice.
+	if polled := w.doPoll("/admin/docs"); strings.Contains(polled, tookIt) {
+		t.Fatalf("a polling fetch must not show the notice:\n%s", polled)
+	}
 	list := w.do("GET", "/admin/docs", nil).Body.String()
 	if !strings.Contains(list, tookIt) {
 		t.Fatalf("the list should show the conflict notice:\n%s", list)
@@ -81,4 +86,25 @@ func TestActionConflictNotice(t *testing.T) {
 	if code != http.StatusConflict || out["message"] != tookIt {
 		t.Fatalf("API conflict should be 409 with the message: %d %v", code, out)
 	}
+}
+
+// doPoll fetches path the way a polling table does (X-Filament-Poll: 1),
+// keeping the client's cookies in step.
+func (w *webClient) doPoll(path string) string {
+	w.t.Helper()
+	req := httptest.NewRequest("GET", "http://example.com"+path, nil)
+	req.Header.Set("X-Filament-Poll", "1")
+	for _, c := range w.cookies {
+		req.AddCookie(c)
+	}
+	rec := httptest.NewRecorder()
+	w.app.ServeHTTP(rec, req)
+	for _, c := range rec.Result().Cookies() {
+		if c.MaxAge < 0 {
+			delete(w.cookies, c.Name)
+		} else {
+			w.cookies[c.Name] = c
+		}
+	}
+	return rec.Body.String()
 }
