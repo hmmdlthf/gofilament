@@ -11,6 +11,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v1.86.0] - 2026-12-14
+
+### Added
+- **Web lists: live counts for refined filters.** The web list gets the same facet counts the API sends: each refined filter shows how many records each value would add, with the search and the other filters applied (not its own). A refined filter with no listed options offers the values found in the data; listed options with no match show 0; a chosen value that matches nothing stays tickable. `FacetCounts(fn)` is honoured; otherwise up to `MaxFacetScan` rows are read per refined filter on each page load.
+- **Date range filters: a Quick range select** (Today, Last 7 / 30 days, This / Last month, This quarter, This year, Clear) that fills the from/to boxes and submits.
+- **Tables: a Compact / Comfortable density toggle and draggable column edges** (double-click resets). Both are remembered in the browser and survive boosted navigation.
+
+---
+
 ## [v1.85.0] - 2026-12-14
 
 ### Added
