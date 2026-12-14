@@ -11,6 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v1.83.0] - 2026-12-14
+
+### Added
+- Reports: `Filters.DateRange` (from/to date boxes), `Filters.Multi` (checkbox dropdown with Apply) and `Filters.Chips` (a removable chip per active choice, plus Clear all). A `Select`'s first option counts as unfiltered and removing a chip resets to it; `Filters.Quiet` leaves a control out of the chips.
+
+---
+
 ## [v1.82.0] - 2026-12-14
 
 ### Added
