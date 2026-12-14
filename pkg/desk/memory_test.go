@@ -72,6 +72,10 @@ func TestMemoryStoreCopiesRecords(t *testing.T) {
 	runCopiesRecords(t, memoryStore)
 }
 
+func TestMemoryStoreOneOpenPerWork(t *testing.T) {
+	runOneOpenPerWork(t, memoryStore)
+}
+
 func TestTakeRace(t *testing.T) {
 	runTakeRace(t, memoryStore)
 }
@@ -243,6 +247,8 @@ func runAssignmentFilter(t *testing.T, newStore func() desk.Store) {
 		{Kind: desk.WorkTicket, RefID: "c-closed-u1", Pool: convPool, AgentID: "u1", Open: false, WaitingSince: t0.Add(time.Minute)},
 		{Kind: desk.WorkItem, RefID: "s-open-u2", Pool: stagePool, AgentID: "u2", Open: true, WaitingSince: t0.Add(2 * time.Minute)},
 		{Kind: desk.WorkTicket, RefID: "o-wait", Pool: otherConv, Open: true, WaitingSince: t0.Add(3 * time.Minute)},
+		{Kind: desk.WorkTicket, RefID: "o-closed-unowned", Pool: otherConv, Open: false, WaitingSince: t0.Add(4 * time.Minute)},
+		{Kind: desk.WorkTicket, RefID: "c-open-u1", Pool: otherConv, AgentID: "u3", Open: false, WaitingSince: t0.Add(5 * time.Minute)},
 	}
 	for _, a := range rows {
 		if err := s.CreateAssignment(ctx, a); err != nil {
@@ -255,11 +261,16 @@ func runAssignmentFilter(t *testing.T, newStore func() desk.Store) {
 		f    desk.AssignmentFilter
 		want []string
 	}{
-		{"all", desk.AssignmentFilter{}, []string{"c-open-u1", "c-closed-u1", "s-open-u2", "o-wait"}},
+		{"all", desk.AssignmentFilter{}, []string{"c-open-u1", "c-closed-u1", "s-open-u2", "o-wait", "o-closed-unowned", "c-open-u1"}},
 		{"open only", desk.AssignmentFilter{OpenOnly: true}, []string{"c-open-u1", "s-open-u2", "o-wait"}},
 		{"agent", desk.AssignmentFilter{AgentID: "u1"}, []string{"c-open-u1", "c-closed-u1"}},
 		{"pools", desk.AssignmentFilter{Pools: []desk.Pool{convPool, stagePool}, OpenOnly: true}, []string{"c-open-u1", "s-open-u2"}},
+		// Waiting implies open: closed, unowned work is not waiting.
 		{"pool waiting", desk.AssignmentFilter{Pools: []desk.Pool{otherConv}, Waiting: true}, []string{"o-wait"}},
+		{"waiting", desk.AssignmentFilter{Waiting: true}, []string{"o-wait"}},
+		{"ref", desk.AssignmentFilter{RefID: "c-open-u1"}, []string{"c-open-u1", "c-open-u1"}},
+		{"closed only", desk.AssignmentFilter{ClosedOnly: true}, []string{"c-closed-u1", "o-closed-unowned", "c-open-u1"}},
+		{"ref closed in pool", desk.AssignmentFilter{Pools: []desk.Pool{otherConv}, RefID: "c-open-u1", ClosedOnly: true}, []string{"c-open-u1"}},
 		{"no match", desk.AssignmentFilter{Pools: []desk.Pool{stagePool}, AgentID: "u1"}, nil},
 	}
 	for _, c := range cases {
@@ -453,6 +464,40 @@ func runTakeRace(t *testing.T, newStore func() desk.Store) {
 		if err := s.UpdateAssignment(ctx, final, final.Rev); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+// Work has at most one open assignment: creating a second open one for the
+// same (Kind, RefID) is refused; closed ones and other kinds don't count.
+func runOneOpenPerWork(t *testing.T, newStore func() desk.Store) {
+	ctx := context.Background()
+	s := newStore()
+
+	first := &desk.Assignment{Kind: desk.WorkTicket, RefID: "tk1", Pool: convPool, Open: true, WaitingSince: t0}
+	if err := s.CreateAssignment(ctx, first); err != nil {
+		t.Fatal(err)
+	}
+	dup := &desk.Assignment{Kind: desk.WorkTicket, RefID: "tk1", Pool: stagePool, Open: true, WaitingSince: t0}
+	if err := s.CreateAssignment(ctx, dup); !errors.Is(err, desk.ErrConflict) {
+		t.Fatalf("second open assignment: err = %v, want ErrConflict", err)
+	}
+	if got, _ := s.Assignments(ctx, desk.AssignmentFilter{RefID: "tk1"}); len(got) != 1 {
+		t.Fatalf("a refused create was stored: %d assignments", len(got))
+	}
+	// Another kind with the same ref, and closed history, are fine.
+	if err := s.CreateAssignment(ctx, &desk.Assignment{Kind: desk.WorkItem, RefID: "tk1", Pool: stagePool, Open: true}); err != nil {
+		t.Fatalf("other kind: %v", err)
+	}
+	if err := s.CreateAssignment(ctx, &desk.Assignment{Kind: desk.WorkTicket, RefID: "tk1", Pool: convPool, Open: false}); err != nil {
+		t.Fatalf("closed history: %v", err)
+	}
+	// Once the open one closes, a new open one may start.
+	first.Open = false
+	if err := s.UpdateAssignment(ctx, first, first.Rev); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.CreateAssignment(ctx, dup); err != nil {
+		t.Fatalf("after close: %v", err)
 	}
 }
 

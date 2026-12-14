@@ -99,6 +99,13 @@ func (s *MemoryStore) CreateAssignment(_ context.Context, a *Assignment) error {
 	} else if _, taken := s.assignments[a.ID]; taken {
 		return fmt.Errorf("desk: assignment %s already exists", a.ID)
 	}
+	if a.Open {
+		for _, cur := range s.assignments {
+			if cur.Open && cur.Kind == a.Kind && cur.RefID == a.RefID {
+				return ErrConflict
+			}
+		}
+	}
 	a.Rev = 1
 	c := *a
 	s.assignments[a.ID] = &c
@@ -135,8 +142,10 @@ func (s *MemoryStore) Assignments(_ context.Context, f AssignmentFilter) ([]*Ass
 		switch {
 		case len(keys) > 0 && !keys[a.Pool.Key()],
 			f.AgentID != "" && a.AgentID != f.AgentID,
-			f.Waiting && a.AgentID != "",
-			f.OpenOnly && !a.Open:
+			f.Waiting && (a.AgentID != "" || !a.Open),
+			f.OpenOnly && !a.Open,
+			f.RefID != "" && a.RefID != f.RefID,
+			f.ClosedOnly && a.Open:
 			continue
 		}
 		c := *a
