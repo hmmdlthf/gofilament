@@ -269,7 +269,7 @@ func TestReassignAll(t *testing.T) {
 			t.Errorf("%s agent = %q, want %q", ticket, got, want)
 		}
 	}
-	if list := lee.do("GET", "/admin/desk-team", nil).Body.String(); !strings.Contains(list, "Moved 2 of 3; 1 couldn&#39;t move.") {
+	if list := lee.do("GET", "/admin/desk-team", nil).Body.String(); !strings.Contains(list, "Moved 2 of 3; 1 couldn&#39;t move.") || !strings.Contains(list, "filament-alert-info") {
 		t.Errorf("lee should see what couldn't move:\n%s", list)
 	}
 	logs, err := r.store.Logs(r.ctx, r.ticket["a1"])
@@ -294,8 +294,8 @@ func TestReassignAll(t *testing.T) {
 	// ana is not in pool B either: b1, all dana has left in lee's pools,
 	// can't move.
 	code, out = relDo(t, r.app, "POST", "/admin/api/resources/desk-team/dana/actions/reassign_all", "tok-lee", map[string]any{"to": "ana"})
-	if code != http.StatusConflict || out["message"] != "Moved 0 of 1; 1 couldn't move." {
-		t.Errorf("API partial reassign_all: %d %v", code, out)
+	if code != http.StatusOK || out["message"] != "Moved 0 of 1; 1 couldn't move." {
+		t.Errorf("API partial reassign_all: %d %v, want 200 and what couldn't move", code, out)
 	}
 	// mo leads pool C: dana's c1 moves to cy, the rest is not mo's.
 	if code, out := relDo(t, r.app, "POST", "/admin/api/resources/desk-team/dana/actions/reassign_all", "tok-mo", map[string]any{"to": "cy"}); code != http.StatusOK {
@@ -303,6 +303,16 @@ func TestReassignAll(t *testing.T) {
 	}
 	if r.agentOf(t, "c1") != "cy" || r.agentOf(t, "b1") != "dana" {
 		t.Errorf("only c1 should move to cy")
+	}
+	// bo holds nothing now: there is nothing to move, and lee is told so.
+	code, out = relDo(t, r.app, "POST", "/admin/api/resources/desk-team/bo/actions/reassign_all", "tok-lee", map[string]any{"to": "ana"})
+	if code != http.StatusOK || out["message"] != "Nothing to move." {
+		t.Errorf("API reassign_all of nothing: %d %v", code, out)
+	}
+	// All moved: the action's own success message.
+	code, out = relDo(t, r.app, "POST", "/admin/api/resources/desk-team/ana/actions/reassign_all", "tok-lee", map[string]any{"to": "bo"})
+	if code != http.StatusOK || out["message"] != "Moved all open work" {
+		t.Errorf("API reassign_all of everything: %d %v", code, out)
 	}
 }
 

@@ -183,8 +183,9 @@ func (d *Desk) teamColleagues(ctx context.Context) []forms.Option {
 // reassignAll moves every open assignment r's agent holds in the signed-in
 // lead's pools to toUserID, one Reassign each (logged with the lead as
 // By). Work toUserID can't take (not a member of its pool) or that moved
-// on meanwhile stays; when any stays, the lead sees how many moved as the
-// notice "Moved 2 of 3; 1 couldn't move."
+// on meanwhile stays; when any stays, the lead is told how many moved
+// ("Moved 2 of 3; 1 couldn't move."), and "Nothing to move." when there
+// was nothing (filament.ActionNotice: the moves made are kept).
 func (d *Desk) reassignAll(ctx context.Context, r *TeamRow, toUserID string) error {
 	fc := filament.FromContext(ctx)
 	lead, leads := userID(fc), d.myLeads(fc)
@@ -211,8 +212,11 @@ func (d *Desk) reassignAll(ctx context.Context, r *TeamRow, toUserID string) err
 			return err
 		}
 	}
-	if stuck := len(list) - moved; stuck > 0 {
-		return filament.ActionConflict(fmt.Sprintf("Moved %d of %d; %d couldn't move.", moved, len(list), stuck))
+	switch stuck := len(list) - moved; {
+	case len(list) == 0:
+		return filament.ActionNotice("Nothing to move.")
+	case stuck > 0:
+		return filament.ActionNotice(fmt.Sprintf("Moved %d of %d; %d couldn't move.", moved, len(list), stuck))
 	}
 	return nil
 }
