@@ -3,6 +3,7 @@ package tests
 import (
 	"encoding/json"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -152,5 +153,36 @@ func TestWebListShowsLiveFacetCounts(t *testing.T) {
 		if !strings.Contains(page, want) {
 			t.Errorf("size option missing: %s", want)
 		}
+	}
+}
+
+func TestWebListHonoursAdvancedSearch(t *testing.T) {
+	var seen string
+	res := filament.NewResource[*shirt]("shirts").RecordID(func(s *shirt) string { return s.ID })
+	res.Table(func(tb *tables.Table[*shirt]) *tables.Table[*shirt] {
+		return tb.Columns(tables.TextColumn[*shirt]("color"))
+	})
+	res.OnList(func(ctx *filament.Context, search, sortCol, sortDir string, page, perPage int, f map[string]string) ([]*shirt, int, error) {
+		seen = f["_advanced_search"]
+		return nil, 0, nil
+	})
+	p := filament.NewPanel("admin").Path("/admin").
+		TokenValidator(func(ctx *filament.Context, token string) (auth.Authenticatable, error) {
+			return &filament.PanelUser{ID: token, Login: token}, nil
+		}).Resource(res)
+	app := golaravel.New()
+	if err := p.Register(app); err != nil {
+		t.Fatal(err)
+	}
+	adv := `{"rules":[{"field":"color","operator":"equals","value":"red"}]}`
+	req := httptest.NewRequest("GET", "http://example.com/admin/shirts?advanced_search="+url.QueryEscape(adv), nil)
+	req.Header.Set("Authorization", "Bearer ann")
+	rec := httptest.NewRecorder()
+	app.ServeHTTP(rec, req)
+	if seen != adv {
+		t.Errorf("OnList saw %q", seen)
+	}
+	if !strings.Contains(rec.Body.String(), `<b>Color</b> = red`) {
+		t.Errorf("no rule chip in the page")
 	}
 }

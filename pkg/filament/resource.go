@@ -1479,6 +1479,11 @@ func (r *BaseResource[T]) handleList(ctx *Context, basePath string) error {
 	perPage, _ := strconv.Atoi(ctx.DefaultQuery("perPage", "15"))
 
 	filters := tables.FilterValues(ctx.Request.URL.Query())
+	// A saved view or a shared link can carry an advanced search; honour it
+	// like the API and the export do.
+	if adv := ctx.Query("advanced_search"); adv != "" {
+		filters["_advanced_search"] = adv
+	}
 
 	// While grouped, rows are sorted by the group column so a group is
 	// never split across the page.
