@@ -106,6 +106,21 @@ type Option struct{ Value, Label string }
 type Filters struct {
 	action string
 	parts  []string
+	chips  []filterChip
+	query  url.Values
+	chipOn bool
+	// added counts the chips the control added last, for Quiet.
+	added int
+}
+
+// filterChip is an active choice shown as a removable chip.
+type filterChip struct {
+	keys  []string
+	label string
+	value string
+	// reset is what removing the chip sets its keys to: "" drops them, an
+	// "All" option's value keeps a page that reads a saved choice honest.
+	reset string
 }
 
 // NewFilters starts a filter row that submits to action (the page's own URL).
@@ -113,6 +128,7 @@ func NewFilters(action string) *Filters { return &Filters{action: action} }
 
 // Select adds a drop-down.
 func (f *Filters) Select(name, label, current string, options ...Option) *Filters {
+	f.added = 0
 	var b strings.Builder
 	fmt.Fprintf(&b, `<label class="rp-filter"><span>%s</span><select name="%s" data-rp-submit>`, esc(label), esc(name))
 	for _, o := range options {
@@ -124,7 +140,112 @@ func (f *Filters) Select(name, label, current string, options ...Option) *Filter
 	}
 	b.WriteString(`</select></label>`)
 	f.parts = append(f.parts, b.String())
+	// The first option is the unfiltered one: choosing it shows no chip.
+	if len(options) > 0 && current != options[0].Value {
+		for _, o := range options {
+			if o.Value == current {
+				f.chips = append(f.chips, filterChip{[]string{name}, label, o.Label, options[0].Value})
+				f.added++
+			}
+		}
+	}
 	return f
+}
+
+// Quiet keeps the control added last out of the chips: a month picker that
+// always has a value, for one.
+func (f *Filters) Quiet() *Filters {
+	f.chips = f.chips[:len(f.chips)-f.added]
+	f.added = 0
+	return f
+}
+
+// DateRange adds a from/to pair of date boxes (values as 2006-01-02). Either
+// side may be empty for an open range.
+func (f *Filters) DateRange(fromName, toName, label, from, to string) *Filters {
+	f.added = 0
+	f.parts = append(f.parts, fmt.Sprintf(`<div class="rp-filter rp-filter-range"><span>%s</span><div class="rp-range"><input type="date" name="%s" value="%s" aria-label="%s from" data-rp-submit><i>–</i><input type="date" name="%s" value="%s" aria-label="%s to" data-rp-submit></div></div>`,
+		esc(label), esc(fromName), esc(from), esc(label), esc(toName), esc(to), esc(label)))
+	if from != "" || to != "" {
+		v := from + " – " + to
+		switch {
+		case to == "":
+			v = "from " + from
+		case from == "":
+			v = "until " + to
+		}
+		f.chips = append(f.chips, filterChip{[]string{fromName, toName}, label, v, ""})
+		f.added++
+	}
+	return f
+}
+
+// Multi adds a drop-down of checkboxes: several values of one name, sent
+// together when Apply is pressed. selected holds the chosen values.
+func (f *Filters) Multi(name, label string, selected []string, options ...Option) *Filters {
+	f.added = 0
+	on := map[string]bool{}
+	for _, v := range selected {
+		on[v] = true
+	}
+	var b strings.Builder
+	var names []string
+	fmt.Fprintf(&b, `<div class="rp-filter rp-filter-multi"><span>%s</span><details class="rp-multi"><summary>`, esc(label))
+	for _, o := range options {
+		if on[o.Value] {
+			names = append(names, o.Label)
+		}
+	}
+	switch len(names) {
+	case 0:
+		b.WriteString(`All`)
+	case 1:
+		b.WriteString(esc(names[0]))
+	default:
+		fmt.Fprintf(&b, `%d selected`, len(names))
+	}
+	b.WriteString(`</summary><div class="rp-multi-pop">`)
+	for _, o := range options {
+		chk := ""
+		if on[o.Value] {
+			chk = " checked"
+		}
+		fmt.Fprintf(&b, `<label><input type="checkbox" name="%s" value="%s"%s> %s</label>`, esc(name), esc(o.Value), chk, esc(o.Label))
+	}
+	b.WriteString(`<button type="submit" class="rp-apply">Apply</button></div></details></div>`)
+	f.parts = append(f.parts, b.String())
+	if len(names) > 0 {
+		f.chips = append(f.chips, filterChip{[]string{name}, label, strings.Join(names, ", "), ""})
+		f.added++
+	}
+	return f
+}
+
+// Chips shows each active choice as a removable chip above the row, with a
+// Clear all link. current is the page's query, so removing a chip keeps
+// every other value.
+func (f *Filters) Chips(current url.Values) *Filters {
+	f.chipOn, f.query = true, current
+	return f
+}
+
+func (f *Filters) chipsHTML() string {
+	if !f.chipOn || len(f.chips) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString(`<div class="rp-chips">`)
+	var all []string
+	for _, c := range f.chips {
+		set := []string{}
+		for _, k := range c.keys {
+			set = append(set, k, c.reset)
+			all = append(all, k, c.reset)
+		}
+		fmt.Fprintf(&b, `<a class="rp-chip" href="%s" title="Remove"><b>%s</b> %s <i aria-hidden="true">×</i></a>`, esc(WithQuery(f.action, f.query, set...)), esc(c.label), esc(c.value))
+	}
+	fmt.Fprintf(&b, `<a class="rp-chip-clear" href="%s">Clear all</a></div>`, esc(WithQuery(f.action, f.query, all...)))
+	return b.String()
 }
 
 // Search adds a text box.
@@ -150,7 +271,7 @@ func (f *Filters) Extra(markup string) *Filters {
 
 // Render writes the filter row.
 func (f *Filters) Render() string {
-	return fmt.Sprintf(`<form class="rp-filters" method="get" action="%s">%s</form>`, esc(f.action), strings.Join(f.parts, ""))
+	return fmt.Sprintf(`<form class="rp-filters" method="get" action="%s">%s</form>%s`, esc(f.action), strings.Join(f.parts, ""), f.chipsHTML())
 }
 
 // WithQuery returns base with the given query values set, keeping the rest.

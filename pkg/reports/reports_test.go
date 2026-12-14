@@ -84,6 +84,38 @@ func TestFiltersKeepState(t *testing.T) {
 	}
 }
 
+func TestFiltersRangeMultiChips(t *testing.T) {
+	q := map[string][]string{"campus": {"2"}, "from": {"2026-01-01"}, "fac": {"a", "b"}}
+	out := NewFilters("/r").
+		Select("campus", "Campus", "2", Option{"", "All"}, Option{"2", "Kandy"}).
+		DateRange("from", "to", "Dates", "2026-01-01", "").
+		Multi("fac", "Faculty", []string{"a", "b"}, Option{"a", "Arts"}, Option{"b", "Biz"}, Option{"c", "Law"}).
+		Chips(q).Render()
+	for _, want := range []string{`type="date" name="from" value="2026-01-01"`, `<input type="checkbox" name="fac" value="a" checked>`, `2 selected`, `class="rp-chip"`, `from 2026-01-01`, `Arts, Biz`, `Clear all`, `href="/r?fac=a&amp;fac=b&amp;from=2026-01-01"`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("filters are missing %q in %s", want, out)
+		}
+	}
+	if strings.Contains(NewFilters("/r").Select("a", "A", "", Option{"", "All"}).Chips(nil).Render(), "rp-chips") {
+		t.Error("no chips without an active choice")
+	}
+}
+
+func TestChipsSkipDefaultAndReset(t *testing.T) {
+	q := map[string][]string{"campus": {"2"}, "period": {"2026-11"}}
+	out := NewFilters("/r").
+		Select("period", "Month", "2026-11", Option{"2026-11", "Nov"}, Option{"2026-10", "Oct"}).Quiet().
+		Select("campus", "Campus", "2", Option{"0", "All campuses"}, Option{"2", "Kandy"}).
+		Select("faculty", "Faculty", "0", Option{"0", "All faculties"}, Option{"1", "Arts"}).
+		Chips(q).Render()
+	if strings.Contains(out, "All faculties</a>") || strings.Contains(out, "<b>Month</b>") {
+		t.Errorf("default and quiet choices must not be chips: %s", out)
+	}
+	if !strings.Contains(out, `<b>Campus</b> Kandy`) || !strings.Contains(out, `campus=0`) {
+		t.Errorf("campus chip should reset to its All value: %s", out)
+	}
+}
+
 func TestWaterfallRunsATotal(t *testing.T) {
 	out := Waterfall("W", "", Compact, Step{Label: "Open", Value: 100, Total: true}, Step{Label: "Less", Value: -30}, Step{Label: "Close", Value: 70, Total: true})
 	if !strings.Contains(out, "var(--rp-down)") || !strings.Contains(out, "var(--rp-total)") {
