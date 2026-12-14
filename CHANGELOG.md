@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Agent desk (`pkg/desk`)**: assigns support conversations handed off to staff, and request-queue work waiting at a stage, to the agents of a pool. It picks the least-loaded available agent who speaks the conversation's language, and drops the language rule after `LanguageWait` (2 minutes). Agents set their availability, languages and cap. Every move is logged.
+  - Set it up with `desk.New(desk.Config{Store, Hook, Support, Queue, QueueStore, Guide, Approver, LanguageWait, SweepEvery, Now})`, then `desk.Attach(ctx, panel, d)`. Attach registers the "Desk" screens, follows the support and queue events, and starts the sweep (on start and every `SweepEvery`, 3 minutes). Pass `d.GuideEvent` as the guide's `OnEvent`.
+  - Web screens: **My work** (`desk-work`: Mine / Waiting, Take, My status), **Team** (`desk-team`, for leads: edit_status, reassign_all), **Approvals** (`desk-approvals`: approve, reject, merge, quote, pass_on, pay, decline), **Developer** (`desk-developer`, with Failed sends and retry), **Boundaries** and **Refusals**.
+  - The support ticket screen gets Assigned to, Assignment history, Walks, and the hand_over / reassign actions through `support.WithExtension(d.Extension())`.
+  - Assignment never grants rights: queue actions run with the user's own `Approver`, and a record the user may not open is not found.
+  - `sqlstore.Store.Desk()` is the SQL desk store, and `pkg/desk/desktest` is the shared suite for custom stores.
+  - `sqlstore.Store.Tickets()` now also keeps intakes (`AddIntake`, `ListIntakes`) and voice recordings (`AddRecording`, `GetRecording`).
+  - New example: `go run ./examples/desk`. See "Agent desk" in `DOCUMENTATION.md`.
+  - Web panels only; Flutter panels follow in slice 5b.
 - **Resource tabs on the web panel**: a resource's `Tabs(...)` (or `EnableTabs`) now shows as a tab bar above the web list. Links set `?tab=<key>` and keep search, sort and filters; the active tab (the first by default) is marked, its `TabBadge` shown, and its `Query` reaches `OnList` as filters, the same as from the client API.
 - **`BaseResource.ExtendTable` and `BaseResource.ExtendInfolist`**, with **`Table.AppendActions`** and **`Infolist.Append`**: add row actions and view entries to a resource built elsewhere instead of replacing its table or infolist.
 - **`support.WithExtension(fn)`**: an option of `support.NewSupportResource` that changes the finished resource (with `ExtendTable` / `ExtendInfolist`). The agent desk uses it: `support.WithExtension(d.Extension())` adds "Assigned to", the assignment history, the AI's walks and the Hand over / Reassign actions to the support ticket screen.

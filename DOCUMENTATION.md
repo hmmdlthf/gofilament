@@ -54,6 +54,7 @@
 15. [Complete End-to-End Code Blueprint](#15-complete-end-to-end-code-blueprint)
 16. [Payment Gateways (`pkg/payments`)](#16-payment-gateways-pkgpayments)
 17. [Per-Tenant Features & Settings (`pkg/features`)](#17-per-tenant-features--settings-pkgfeatures)
+20. [Agent desk (`pkg/desk`)](#20-agent-desk-pkgdesk)
 
 ---
 
@@ -2219,6 +2220,124 @@ presentations.Mount(app.Router, "/p", lib, presentations.Options{})
 - Preview and validate with `go run github.com/golaravel/gofilament/cmd/present -dir presentations` (`-check` for CI).
 
 The full JSON reference is in [`pkg/presentations/README.md`](pkg/presentations/README.md).
+
+---
+
+## 20. Agent desk (`pkg/desk`)
+
+The agent desk hands work to people. A support conversation handed off to staff, and a request-queue item waiting at a stage, goes to an agent of the right pool. The desk balances load across agents and logs every move. It gives web panels a "Desk" navigation group of ordinary GoFilament resources. Try it with `go run ./examples/desk`; the example keeps everything in SQLite.
+
+Web panels only for now. The Flutter screens are planned for slice 5b (`docs/superpowers/notes/2026-12-14-slice-5b-handoff.md`).
+
+### Pools, agents and assignments
+
+- A **pool** is a group of agents who share work. A conversation pool is the panel a conversation was handed to, plus its tenant (`desk.Pool{Kind: desk.PoolConversation, Panel: "admin", TenantID: "t1"}`). A stage pool is a request-queue stage, plus its tenant (`desk.PoolStage`, `Stage`). `TenantID: ""` means all tenants.
+- An **agent** is a user's desk record: `Available`, `Languages` (the support languages, `support.SupportedLanguages`) and `Cap`, the most open work they hold at once (0 = no cap). Agents set their own status with "My status" on My work, and a lead can set it from Team.
+- An **assignment** is one piece of work (a ticket, or an item at one step: chat, approve, price, developer) in a pool. It is either held by an agent or waiting for one.
+
+Arriving work goes to the qualifying agent with the least open work. An agent qualifies when they are available, under their cap and, for a conversation, speak its language. A tie goes to whoever was assigned longest ago. When nobody qualifies, the work waits. After `LanguageWait` a waiting conversation drops the language rule. An agent who becomes available is given the oldest waiting work first. A reopened conversation goes back to its last agent when they qualify. So does a price step: it goes to the agent who approved the item at that stage.
+
+### Config and wiring
+
+```go
+s := sqlstore.New(db, sqlstore.SQLite)
+_ = s.Migrate(ctx)                   // the ticket store keeps intakes and recordings too
+tickets := s.Tickets()
+support.SetDefaultStore(tickets)
+svc := support.NewService(tickets)
+support.SetDefaultService(svc)       // the panel's chat routes use the default service
+
+d, err := desk.New(desk.Config{
+    Store:      s.Desk(),            // or desk.NewMemoryStore()
+    Hook:       myHook{},            // who is who (below)
+    Support:    svc,                 // the service the chat routes use
+    Queue:      queue,               // *requests.Queue; nil = no queue screens
+    QueueStore: queueStore,          // the queue's own store; another one = no recording players
+    Guide:      guideStore,          // guide.Store; nil = no Walks on the conversation
+    Approver:   func(ctx *filament.Context) *requests.Approver { return approverOf(ctx) },
+    LanguageWait: 2 * time.Minute,   // default
+    SweepEvery:   3 * time.Minute,   // default
+    Now:          time.Now,          // default
+})
+
+g, _ := guide.New(guide.Config{Store: guideStore, Support: svc, OnEvent: d.GuideEvent})
+svc.SetGuide(g)
+
+panel.Resource(support.NewSupportResource(
+    support.WithStore(tickets),
+    support.WithExtension(d.Extension()),
+))
+desk.Attach(ctx, panel, d)           // before panel.Register
+```
+
+- `Store`, `Hook` and `Support` are required. `desk.New` fails without them.
+- `Support` must be the service that hands conversations off. The panel's chat routes use `support.GetDefaultService()`, so set the same service as the default.
+- `QueueStore` must be the store the queue itself uses. With any other store, Approvals shows no recording players.
+- `Approver` gives the signed-in user's own `*requests.Approver`, or nil. Every queue screen and action uses it.
+- `desk.Attach(ctx, panel, d)` registers the desk screens and subscribes the desk to the support service's events and, with `Queue`, the queue's. It also starts the sweep (`Desk.Run`). The sweep reconciles once at start and then every `SweepEvery` until `ctx` is done. Call it once, before `panel.Register`.
+- The guide has no subscribe method: `guide.Config.OnEvent` is fixed when the guide is built. Pass `d.GuideEvent` as that func, or call it from your own.
+- With `sqlstore`, call `s.Desk()` after `s.Migrate`. It implements `desk.Store` on SQLite, MySQL and Postgres. A custom store can run the shared suite in `pkg/desk/desktest`.
+
+### The Hook
+
+```go
+type Hook interface {
+    Me(ctx *filament.Context) desk.Membership                  // Pools: the conversation pools the user works; Leads: the pools they lead
+    Members(ctx context.Context, p desk.Pool) ([]desk.Member, error) // the users of a pool
+}
+```
+
+- `Me` returns the conversation pools the signed-in user works and the pools they lead. The desk adds the user's stage pool from their `Approver` itself.
+- `Members` lists a pool's users. The desk asks at the moment it assigns, so someone removed from a pool gets no new work at once. What they already hold stays theirs.
+- For a stage pool, `Members` must list exactly the users whose `Approver` names that stage (for the developer stage, the developer). Otherwise queue work would go to people the queue won't let act on it.
+
+### The rights rule
+
+**Assignment never grants rights.** Holding work does not let anyone read or do anything new:
+
+- queue screens and actions go through `requests.Queue` with the signed-in user's own `Approver`, and the queue's checks decide;
+- the conversation view keeps the support resource's own checks;
+- a record the user may not open (another tenant's, another pool's, closed work) answers "not found" (`filament.ErrRecordNotFound`), the same as an unknown ID.
+
+### The screens
+
+Each screen shows only to the users it is for.
+
+| Screen | Slug | For | What it does |
+| :--- | :--- | :--- | :--- |
+| **My work** | `desk-work` | anyone with a pool (conversation pools from `Me`, or a stage pool from their `Approver`) | Tabs **Mine** (open work held) and **Waiting** (work waiting in their pools). **Take** on waiting rows; if someone else took it first: "Someone else already took this." **Open** goes to the conversation or the approval view. The **My status** header action sets availability, languages and cap. The list polls every 15 s, and the navigation badge counts open work. |
+| **Conversation additions** | on `support-tickets` | through `support.WithExtension(d.Extension())` | View entries **Assigned to** (agent, or "Waiting") and **Assignment history** (every logged move), and **Walks** with `Guide` (the AI's walks in the conversation). Row actions **hand_over** (the holder passes it to a pool member, with a note) and **reassign** (a lead of the pool moves it, held or waiting). If the work moved meanwhile: "Someone else already changed this." |
+| **Team** | `desk-team` | leads (`Me(ctx).Leads`) | Members of the pools they lead: availability, open / cap, languages, pools. **edit_status** sets a member's status. **reassign_all** moves all their open work in those pools to a colleague. If some of it could not move, it says how many did. |
+| **Approvals** | `desk-approvals` | users with an `Approver` (needs `Queue`) | Tabs **Waiting**, **Decided** and, when the queue prices features, **Price**. The view shows the summary, who asked, who it is assigned to, the history timeline, and each requester's words and recording (when their stage may hear it). Actions: **approve**, **reject**, **merge**, **quote**, **pass_on**, **pay**, **decline**, each shown when the item's state allows it. If the stage already decided: "Someone else already decided this." |
+| **Developer** | `desk-developer` | the developer, while the queue has no tracker (needs `Queue`) | Tabs **With the developer**, **Accepted**, **Quoted**, **Done**, **Rejected**, and **Failed sends** (outbox entries the queue parked; **retry** queues one again). Actions: **accept**, **done**, **reject**, **reopen**. |
+| **Boundaries** | `desk-boundaries` | whoever the queue lets read the boundaries (in GoLaravel v1.43.0, the developer) | One record: what the app accepts and refuses as requests, plus notes. Saved with `Queue.SetBoundaries`. |
+| **Refusals** | `desk-refusals` | the same users as Boundaries | What the boundaries turned away, newest first. |
+
+### Staying in step
+
+The desk follows events: a conversation handed off (`support.TicketEscalatedEvent`), an item arriving at a stage, changing state or getting a price offer, and a guide walk starting. An event handler never fails the service that sent the event; it logs instead. The sweep repairs anything an event missed:
+
+- a conversation resolved outside the desk closes;
+- a conversation that is live again is reassigned;
+- price work follows the price walk;
+- waiting work is tried again.
+
+The sweep runs every `SweepEvery`, and waiting work is also retried every 30 seconds. The same reconcile runs for an agent before My work lists their work, and for a pool before it assigns.
+
+Two people can act at once. Every change to one piece of work runs one at a time in the process. Across processes, the store's revision check decides. Either way, exactly one Take wins.
+
+### GoFilament features the desk uses
+
+The desk screens are plain resources. They use these general features, each documented in its own section:
+
+- [Resource tabs on the web list](#dynamic-resource-status-tabs)
+- [Table polling](#polling)
+- [Action conflict notice](#when-someone-else-got-there-first) (`filament.ActionConflict`)
+- [A message for this run](#a-message-for-this-run) (`filament.ActionNotice`)
+- [Audio entry and audio column](#audio-entry-and-audio-column)
+- [Timeline entry](#timeline-entry)
+- [Extending a resource you did not build](#extending-a-resource-you-did-not-build) (`ExtendTable` / `ExtendInfolist`, `Table.AppendActions`, `Infolist.Append`)
+- [Extending the support resource](#extending-the-support-resource) (`support.WithExtension`)
 
 ---
 
