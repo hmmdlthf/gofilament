@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+---
+
+## [v1.84.0] - 2026-12-14
+
 ### Added
 - **Web panel: boosted navigation.** After sign-in, clicks on same-panel links and GET/POST form submits fetch the next page in the background and swap only the page (sidebar, content, title, notifications) with `history.pushState`, so moving around no longer reloads the whole page. Back/forward, scroll reset, `#anchor` links and a thin progress bar are handled, and inline scripts and widgets on the new page run again. Anything unusual falls back to a normal page load: `target=_blank`, modifier-clicks, `download` links, `?export=`/`?download=`/`?print`, sign-in/sign-out and other auth pages, non-HTML or off-panel responses, errors, and elements inside `data-no-boost`. A POST that answers with a file is saved as a download, and `form.submit()` (auto-submitting filters) is boosted too. `Panel.DisableBoost()` turns it off. `examples/boost` is a small panel with a Playwright check (`check.mjs`).
 
