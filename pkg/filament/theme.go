@@ -259,14 +259,23 @@ func (p *Panel) RenderThemeCSS(ctx *Context) string {
 		}
 	}
 
-	if vars.Len() == 0 {
-		return ""
+	style := brandStyleCSS(brand)
+	mode := brandModeScript(brand)
+	if vars.Len() == 0 && style == "" {
+		return mode
 	}
 
-	return fmt.Sprintf(`<style id="filament-theme-vars">
-  :root {
-%s  }
-</style>`, vars.String())
+	var out strings.Builder
+	out.WriteString("<style id=\"filament-theme-vars\">\n")
+	if vars.Len() > 0 {
+		fmt.Fprintf(&out, "  :root {\n%s  }\n", vars.String())
+	}
+	out.WriteString(style)
+	out.WriteString("</style>")
+	if mode != "" {
+		out.WriteString("\n" + mode)
+	}
+	return out.String()
 }
 
 // RenderHeadHTML generates all theme-related HTML elements for injection inside <head>.
