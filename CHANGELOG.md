@@ -11,6 +11,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v1.87.0] - 2026-12-14
+
+### Added
+- **Web theme: the brand's style tokens.** The web panel now applies `Brand.BackgroundColor`, `SurfaceColor`, `TextColor` and their `Dark*` variants, `Radius` (0 to 32 px), `ButtonShape` (pill, rounded, square), `Density: compact`, `HeadingFont` (with `HeadingFontURL` as an `@font-face`) and a forced `ThemeMode`, as the Flutter client does. Colours must be hex; anything else is ignored. `Style` presets are still Flutter-only.
+- **Report date ranges: a Quick range select** (`reports.Filters.DateRange`), the same as resource-list date filters.
+- **Web lists: a chip per advanced-search rule**, removable one by one.
+
+### Fixed
+- **Web lists now apply `advanced_search` from the URL.** A saved view or shared link with an advanced search used to open as an unfiltered list on the web (the API and exports already honoured it). The filter form also keeps it when another filter changes.
+
+---
+
 ## [v1.86.0] - 2026-12-14
 
 ### Added
