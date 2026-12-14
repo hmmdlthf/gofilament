@@ -11,6 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v1.85.0] - 2026-12-14
+
+### Added
+- **Resource lists: filter chips.** Each active filter shows as a removable chip under the filter bar (one per value of a multiple-choice filter, one per range), with Clear filters. Removing a chip keeps the other filters, search, sort, grouping and page size.
+- **Refined filters: dropdown with search and Apply.** The open checkbox list is now a dropdown whose button reads All, the chosen label or N selected. Ticking no longer reloads the page; Apply submits and Clear unticks all. Lists of more than 8 options get a search box.
+
+---
+
 ## [v1.84.0] - 2026-12-14
 
 ### Added
