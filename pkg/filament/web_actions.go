@@ -84,6 +84,12 @@ func (r *BaseResource[T]) handleActionRun(ctx *Context, basePath, id, name strin
 	data := forms.ParseFormData(ctx.Request.PostForm)
 	delete(data, CSRFFormField)
 	if _, err := r.InvokeAction(ctx, id, name, data); err != nil {
+		var conflict *ActionConflictError
+		if errors.As(err, &conflict) {
+			// someone else got there first: back to the list, with a notice
+			ctx.Panel().flashNotice(ctx.Context, conflict.Message)
+			return ctx.Redirect(http.StatusSeeOther, basePath)
+		}
 		if errors.Is(err, ErrActionUnavailable) || errors.Is(err, ErrForbidden) {
 			return r.actionPageError(ctx, err)
 		}

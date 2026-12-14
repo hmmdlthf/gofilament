@@ -1064,6 +1064,24 @@ table.
     )
 ```
 
+### When someone else got there first
+
+An action's `Handle` can lose a race: another agent took the work, another approver decided the item. Return `filament.ActionConflict(message)` (it may be wrapped) instead of an ordinary error:
+
+```go
+tables.Action[*Item]("take").Label("Take").RequiresConfirmation().
+    Handle(func(ctx context.Context, it *Item, data map[string]any) error {
+        if err := queue.Take(ctx, it.ID); errors.Is(err, queue.ErrTaken) {
+            return filament.ActionConflict("Someone else already took this.")
+        } else if err != nil {
+            return err
+        }
+        return nil
+    })
+```
+
+The web panel then goes back to the list (`303`) and shows the message there once, as a notice, rather than re-showing the action's page with an error. The client API answers `409` with `{"message": "...", "error": "..."}`. Check for it with `errors.As(err, &conflict)` where `conflict` is a `*filament.ActionConflictError`; any other error keeps its usual answer (`422` with the action's page on the web).
+
 ### Header actions on the list
 
 Table header actions with a `Handle` runner are buttons above the list (beside *New* and *Import*) that run on the list rather than on a row, e.g. "Generate all barcodes". They take the same options as row actions: `RequiresConfirmation`, `ModalHeading` / `ModalDescription`, a `Form` for input, `Authorize` (called with a zero record), `SuccessMessage`, and gates. The record argument is the zero value.

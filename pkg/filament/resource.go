@@ -2412,7 +2412,7 @@ func (r *BaseResource[T]) renderPageStatus(ctx *Context, status int, pageTitle, 
 		p.RenderSidebar(ctx),
 		p.RenderTopbar(ctx),
 		p.GetMaxContentWidth(),
-		innerContent,
+		p.takeNoticeHTML(ctx)+innerContent,
 		p.RenderBodyEndHTML(ctx),
 	)
 	return ctx.HTML(status, html)

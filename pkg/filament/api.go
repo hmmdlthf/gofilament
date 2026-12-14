@@ -2166,6 +2166,10 @@ func (p *Panel) apiErrorStatus(c *gcontext.Context, err error, fallback int) err
 	if errors.As(err, &conflict) {
 		body["version"] = conflict.Current
 	}
+	var actionConflict *ActionConflictError
+	if errors.As(err, &actionConflict) {
+		body["message"] = actionConflict.Message
+	}
 	var verr *forms.ValidationError
 	if errors.As(err, &verr) {
 		body["errors"] = verr.Errors
