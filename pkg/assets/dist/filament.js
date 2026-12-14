@@ -806,6 +806,25 @@
   // the panel's head (and its boost tag) comes after this script
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startBoost);
   else startBoost();
+  // Refined filter popover: search narrows the option list, Clear unticks
+  // every box, and a click outside closes it.
+  document.addEventListener('input', function(e) {
+    var box = e.target.closest && e.target.closest('[data-refined-search]');
+    if (!box) return;
+    var q = box.value.trim().toLowerCase();
+    box.closest('.refined-pop').querySelectorAll('.refined-option').forEach(function(o) {
+      o.style.display = !q || (o.getAttribute('data-label') || '').indexOf(q) >= 0 ? '' : 'none';
+    });
+  });
+  document.addEventListener('click', function(e) {
+    var clear = e.target.closest && e.target.closest('[data-refined-clear]');
+    if (clear) {
+      clear.closest('.refined-pop').querySelectorAll('input[type=checkbox]').forEach(function(c) { c.checked = false; });
+      clear.closest('form').submit();
+      return;
+    }
+    document.querySelectorAll('.refined-details[open]').forEach(function(d) { if (!d.contains(e.target)) d.removeAttribute('open'); });
+  });
 
   // Initialize theme on load
   document.addEventListener('DOMContentLoaded', () => {
