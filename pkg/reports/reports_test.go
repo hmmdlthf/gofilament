@@ -91,7 +91,7 @@ func TestFiltersRangeMultiChips(t *testing.T) {
 		DateRange("from", "to", "Dates", "2026-01-01", "").
 		Multi("fac", "Faculty", []string{"a", "b"}, Option{"a", "Arts"}, Option{"b", "Biz"}, Option{"c", "Law"}).
 		Chips(q).Render()
-	for _, want := range []string{`type="date" name="from" value="2026-01-01"`, `<input type="checkbox" name="fac" value="a" checked>`, `2 selected`, `class="rp-chip"`, `from 2026-01-01`, `Arts, Biz`, `Clear all`, `href="/r?fac=a&amp;fac=b&amp;from=2026-01-01"`} {
+	for _, want := range []string{`type="date" name="from" value="2026-01-01"`, `data-range-preset`, `value="lastmonth"`, `<input type="checkbox" name="fac" value="a" checked>`, `2 selected`, `class="rp-chip"`, `from 2026-01-01`, `Arts, Biz`, `Clear all`, `href="/r?fac=a&amp;fac=b&amp;from=2026-01-01"`} {
 		if !strings.Contains(out, want) {
 			t.Errorf("filters are missing %q in %s", want, out)
 		}
