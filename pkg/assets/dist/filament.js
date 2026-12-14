@@ -254,8 +254,13 @@
 
     initSSE: function(streamUrl) {
       if (!window.EventSource || !streamUrl) return;
+      // Boosted navigation re-runs the page's inline script; keep one stream.
+      if (this._sse && this._sseUrl === streamUrl && this._sse.readyState !== 2) return;
+      if (this._sse) { try { this._sse.close(); } catch (e) {} }
       try {
         const es = new EventSource(streamUrl);
+        this._sse = es;
+        this._sseUrl = streamUrl;
         es.addEventListener('notification', (e) => {
           try {
             const data = JSON.parse(e.data);
@@ -526,6 +531,281 @@
       if (e.target.matches && e.target.matches('[data-rp-submit]') && e.target.form) e.target.form.submit();
     });
   })();
+
+  // Boosted navigation: after the first page load, same-panel links and
+  // forms are fetched in the background and only the page is swapped
+  // (sidebar, content, title, notifications), like Turbo or htmx boost.
+  // Anything unusual falls back to a normal page load. Turn it off with
+  // Panel.DisableBoost(); opt single links or forms out with data-no-boost.
+  Filament.boost = { enabled: false };
+  function startBoost() {
+    var meta = document.querySelector('meta[name="filament-boost"]');
+    if (!meta || !window.fetch || !window.DOMParser || !window.history || !history.pushState) return;
+    var base = (meta.getAttribute('content') || '/').replace(/\/+$/, '');
+    var NEVER = /\/(login|logout|register|assets|api|email|two-factor|password|oauth|mcp)(\/|$)/;
+    var bar = null, barTimer = null, inflight = null, seq = 0;
+
+    function inPanel(url) {
+      if (url.origin !== location.origin) return false;
+      var path = url.pathname;
+      if (base && path !== base && path.indexOf(base + '/') !== 0) return false;
+      var rest = path.slice(base.length);
+      if (NEVER.test(rest || '/')) return false;
+      if (url.searchParams.has('export') || url.searchParams.has('download') || url.searchParams.has('print')) return false;
+      return true;
+    }
+    function optedOut(el) { return !!(el.closest && el.closest('[data-no-boost]')); }
+
+    function progress(on) {
+      if (on) {
+        if (!bar) {
+          bar = document.createElement('div');
+          bar.id = 'filament-boost-bar';
+          bar.setAttribute('style', 'position:fixed;top:0;left:0;height:3px;width:0;z-index:99999;background:var(--primary-500,#3b82f6);transition:width .4s ease,opacity .3s;pointer-events:none');
+          document.documentElement.appendChild(bar);
+        }
+        clearTimeout(barTimer);
+        bar.style.opacity = '1';
+        bar.style.width = '0';
+        // only show for slow loads, so quick navigations do not flicker
+        barTimer = setTimeout(function() { bar.style.width = '70%'; }, 120);
+      } else if (bar) {
+        clearTimeout(barTimer);
+        bar.style.width = '100%';
+        barTimer = setTimeout(function() { bar.style.opacity = '0'; bar.style.width = '0'; }, 200);
+      }
+    }
+
+    function hard(url, post) {
+      progress(false);
+      // a POST was already sent (or never arrived): never re-send it blindly
+      if (post) { Filament.notify({ type: 'danger', title: 'Request failed', body: 'Check your connection and try again.' }); return; }
+      location.assign(url);
+    }
+    function saveScroll() {
+      try { history.replaceState(Object.assign({}, history.state, { fbScroll: [window.scrollX, window.scrollY] }), ''); } catch (err) {}
+    }
+
+    var JS_TYPES = ['', 'text/javascript', 'application/javascript'];
+    // A script the swap found, kept as a record and made inert in the page.
+    function takeScript(sc) {
+      var rec = { type: (sc.getAttribute('type') || '').toLowerCase(), src: sc.getAttribute('src'), text: sc.textContent,
+        attrs: Array.prototype.map.call(sc.attributes, function(a) { return [a.name, a.value]; }) };
+      sc.setAttribute('type', 'text/x-filament-inert');
+      return rec;
+    }
+    function runScript(old) {
+      if (JS_TYPES.indexOf(old.type) < 0) return;
+      var src = old.src;
+      if (src) {
+        var abs = new URL(src, location.href).href;
+        var have = Array.prototype.some.call(document.scripts, function(sc) { return sc.src === abs; });
+        if (have) return;
+        var el = document.createElement('script');
+        old.attrs.forEach(function(a) { el.setAttribute(a[0], a[1]); });
+        document.head.appendChild(el);
+        return;
+      }
+      // Indirect eval runs in the global scope: var and function become
+      // globals as in a classic script, while let/const stay local so a
+      // re-run does not fail with "already declared".
+      try {
+        (0, eval)(old.text);
+      } catch (err) {
+        if (err instanceof EvalError) {
+          var el2 = document.createElement('script');
+          el2.textContent = old.text;
+          document.head.appendChild(el2).remove();
+        } else {
+          console.error('Filament boost: page script failed', err);
+        }
+      }
+    }
+
+    function swap(doc) {
+      var curShell = document.querySelector('.filament-shell');
+      var newShell = doc.querySelector('.filament-shell');
+      if (!curShell || !newShell) return false;
+      var side = document.getElementById('filament-sidebar');
+      var sideTop = side ? side.scrollTop : 0;
+
+      document.title = doc.title;
+      // head: add what the new page needs and the current one lacks
+      var seen = {};
+      Array.prototype.forEach.call(document.head.children, function(n) { seen[n.outerHTML] = true; });
+      var late = [];
+      Array.prototype.forEach.call(doc.head.children, function(n) {
+        if (seen[n.outerHTML] || n.tagName === 'TITLE') return;
+        if (n.tagName === 'SCRIPT') { late.push(takeScript(n)); return; }
+        if (n.tagName === 'META' || n.tagName === 'LINK' && /icon|canonical/.test(n.getAttribute('rel') || '')) {
+          var key = n.getAttribute('name') || n.getAttribute('property') || n.getAttribute('rel');
+          var cur = key && document.head.querySelector('[name="' + key + '"],[property="' + key + '"],link[rel="' + key + '"]');
+          if (cur) { cur.replaceWith(document.importNode(n, true)); return; }
+        }
+        document.head.appendChild(document.importNode(n, true));
+      });
+      document.documentElement.lang = doc.documentElement.lang || document.documentElement.lang;
+      document.documentElement.dir = doc.documentElement.dir || document.documentElement.dir;
+      document.body.className = doc.body.className;
+
+      // body: everything except notifications created at runtime
+      var keep = document.getElementById('filament-notifications');
+      Array.prototype.slice.call(document.body.children).forEach(function(n) {
+        if (n !== keep && n.id !== 'filament-boost-bar') n.remove();
+      });
+      var scripts = [];
+      Array.prototype.slice.call(doc.body.childNodes).forEach(function(n) {
+        if (n.nodeType === 1 && n.id === 'filament-notifications' && keep) return;
+        var imp = document.importNode(n, true);
+        if (imp.querySelectorAll) Array.prototype.forEach.call(imp.querySelectorAll('script'), function(sc) { scripts.push(takeScript(sc)); });
+        if (imp.tagName === 'SCRIPT') scripts.push(takeScript(imp));
+        document.body.insertBefore(imp, keep || null);
+      });
+      var side2 = document.getElementById('filament-sidebar');
+      if (side2) side2.scrollTop = sideTop;
+      late.concat(scripts).forEach(function(sc) { runScript(sc); });
+      Filament.sidebar.close();
+      if (Filament.conditions) Filament.conditions.apply();
+      return true;
+    }
+
+    function scrollTo(url) {
+      if (url.hash) {
+        var t = document.getElementById(decodeURIComponent(url.hash.slice(1)));
+        if (t) { t.scrollIntoView(); return; }
+      }
+      window.scrollTo(0, 0);
+    }
+
+    // visit(url, opts): opts.method, opts.body, opts.contentType, opts.push, opts.scroll
+    function visit(url, opts) {
+      opts = opts || {};
+      var post = opts.method && opts.method !== 'GET';
+      var my = ++seq;
+      if (inflight) inflight.abort();
+      inflight = window.AbortController ? new AbortController() : null;
+      progress(true);
+      var headers = { 'X-Filament-Boost': '1', 'Accept': 'text/html,application/xhtml+xml' };
+      if (opts.contentType) headers['Content-Type'] = opts.contentType;
+      return fetch(url.href, {
+        method: opts.method || 'GET', body: opts.body, headers: headers,
+        credentials: 'same-origin', signal: inflight ? inflight.signal : undefined
+      }).then(function(res) {
+        if (my !== seq) return;
+        var final = new URL(res.url || url.href, location.href);
+        if (!final.hash) final.hash = url.hash; // fetch drops the fragment
+        var type = (res.headers.get('Content-Type') || '').toLowerCase();
+        var disp = res.headers.get('Content-Disposition') || '';
+        if (/attachment/i.test(disp) || type.indexOf('text/html') < 0) {
+          if (post && res.ok) { // a POST that answers with a file: save it, stay here
+            return res.blob().then(function(b) {
+              var m = /filename\*?=(?:UTF-8'')?"?([^";]+)/i.exec(disp);
+              var a = document.createElement('a');
+              a.href = URL.createObjectURL(b);
+              a.download = m ? decodeURIComponent(m[1]) : '';
+              document.body.appendChild(a); a.click(); a.remove();
+              setTimeout(function() { URL.revokeObjectURL(a.href); }, 1000);
+              progress(false);
+            });
+          }
+          return hard(final.href, post);
+        }
+        if (!inPanel(final)) return hard(final.href, post);
+        return res.text().then(function(text) {
+          if (my !== seq) return;
+          var doc = new DOMParser().parseFromString(text, 'text/html');
+          if (!swap(doc)) {
+            if (post) { document.open(); document.write(text); document.close(); return; }
+            return hard(final.href, false);
+          }
+          if (opts.push !== false) history.pushState({ fb: 1 }, '', final.pathname + final.search + final.hash);
+          if (opts.scroll) window.scrollTo(opts.scroll[0], opts.scroll[1]); else scrollTo(final);
+          progress(false);
+          document.dispatchEvent(new CustomEvent('filament:navigate', { detail: { url: final.href } }));
+        });
+      }).catch(function(err) {
+        if (err && err.name === 'AbortError') return;
+        hard(url.href, post);
+      });
+    }
+
+    document.addEventListener('click', function(e) {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      var a = e.target.closest && e.target.closest('a[href]');
+      if (!a || optedOut(a) || a.hasAttribute('download')) return;
+      var tgt = a.getAttribute('target');
+      if (tgt && tgt !== '_self') return;
+      var raw = a.getAttribute('href');
+      if (!raw || raw.charAt(0) === '#') return;
+      if (/^(mailto|tel|javascript):/i.test(raw)) return;
+      var url = new URL(a.href, location.href);
+      if (!inPanel(url) || !inPanel(new URL(location.href))) return;
+      if (url.pathname === location.pathname && url.search === location.search && url.hash) return; // same-page anchor
+      e.preventDefault();
+      saveScroll();
+      visit(url);
+    });
+
+    document.addEventListener('submit', function(e) {
+      if (e.defaultPrevented) return;
+      var form = e.target;
+      if (!form || form.tagName !== 'FORM' || optedOut(form)) return;
+      var sub = e.submitter || null;
+      if (sub && optedOut(sub)) return;
+      var target = (sub && sub.getAttribute('formtarget')) || form.getAttribute('target');
+      if (target && target !== '_self') return;
+      var method = ((sub && sub.getAttribute('formmethod')) || form.getAttribute('method') || 'get').toUpperCase();
+      if (method !== 'GET' && method !== 'POST') return;
+      var action = (sub && sub.getAttribute('formaction')) || form.getAttribute('action') || location.href;
+      var url = new URL(action, location.href);
+      if (!inPanel(url) || !inPanel(new URL(location.href))) return;
+      var fd;
+      try { fd = sub ? new FormData(form, sub) : new FormData(form); } catch (err) { fd = new FormData(form); }
+      // exports and downloads keep their normal behaviour
+      if (fd.has('export') || fd.has('download')) return;
+      var enc = ((sub && sub.getAttribute('formenctype')) || form.getAttribute('enctype') || 'application/x-www-form-urlencoded').toLowerCase();
+      e.preventDefault();
+      saveScroll();
+      if (method === 'GET') {
+        var q = new URLSearchParams();
+        fd.forEach(function(v, k) { if (typeof v === 'string') q.append(k, v); });
+        url.search = q.toString();
+        visit(url);
+      } else if (enc.indexOf('multipart') === 0) {
+        visit(url, { method: 'POST', body: fd });
+      } else {
+        var body = new URLSearchParams();
+        fd.forEach(function(v, k) { body.append(k, typeof v === 'string' ? v : v.name); });
+        visit(url, { method: 'POST', body: body.toString(), contentType: 'application/x-www-form-urlencoded;charset=UTF-8' });
+      }
+    });
+
+    // form.submit() (used by auto-submitting filters) fires no submit event;
+    // route it through requestSubmit() so it is boosted like a button press.
+    var nativeSubmit = HTMLFormElement.prototype.submit;
+    HTMLFormElement.prototype.submit = function() {
+      if (typeof this.requestSubmit === 'function' && !optedOut(this)) {
+        var f = this, nv = this.noValidate;
+        f.noValidate = true; // submit() never validates
+        try { f.requestSubmit(); } finally { f.noValidate = nv; }
+      } else {
+        nativeSubmit.call(this);
+      }
+    };
+
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    history.replaceState(Object.assign({}, history.state, { fb: 1 }), '');
+    window.addEventListener('popstate', function(e) {
+      var st = e.state || {};
+      if (!st.fb) return; // not one of ours (hash change)
+      visit(new URL(location.href), { push: false, scroll: st.fbScroll || [0, 0] });
+    });
+
+    Filament.boost = { enabled: true, visit: visit };
+  }
+  // the panel's head (and its boost tag) comes after this script
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startBoost);
+  else startBoost();
 
   // Initialize theme on load
   document.addEventListener('DOMContentLoaded', () => {

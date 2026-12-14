@@ -75,6 +75,7 @@ type Panel struct {
 	favicon                         string
 	metaDescription                 string
 	robots                          string
+	boostOff                        bool
 	homeURL                         string
 	colors                          map[string]colors.Palette
 	fontFamily                      string
@@ -512,6 +513,16 @@ func (p *Panel) MetaDescription(d string) *Panel {
 // "index, follow" for a panel that has public pages, or "-" to send no tag.
 func (p *Panel) Robots(directive string) *Panel {
 	p.robots = directive
+	return p
+}
+
+// DisableBoost turns off boosted navigation. By default the panel's script
+// follows same-panel links and form submits in the background and swaps only
+// the page, so moving around feels like an app; with this set every click is
+// a normal page load. Single links or forms opt out with a data-no-boost
+// attribute (exports, downloads and standalone pages already do).
+func (p *Panel) DisableBoost() *Panel {
+	p.boostOff = true
 	return p
 }
 

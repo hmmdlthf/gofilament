@@ -151,6 +151,10 @@ my-app/
 
 The Panel Builder is the foundational orchestrator. A single GoLaravel application can register multiple independent panels (e.g. `/admin`, `/partner`, `/portal`, `/app`).
 
+### Boosted navigation
+
+The web panel moves between pages like an app: same-panel links and form submits are fetched in the background and only the page is swapped (no full reload, back/forward and scroll handled). Sign-in/sign-out, `target=_blank`, modifier-clicks, `download` links, exports (`?export=`), non-HTML responses and pages outside the panel stay normal loads, as does anything inside an element with `data-no-boost`. Inline `<script>`s in a page run again after each swap, so avoid top-level `window.addEventListener` without cleanup; `document.addEventListener('filament:navigate', ...)` fires after every swap. Turn it off with `Panel.DisableBoost()`. Try it with `go run ./examples/boost` and `node examples/boost/check.mjs`.
+
 ### Panel Initialization & Core Configuration
 
 ```go
