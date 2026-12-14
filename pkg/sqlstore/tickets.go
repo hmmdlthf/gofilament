@@ -3,6 +3,7 @@ package sqlstore
 import (
 	"context"
 	"database/sql"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,8 +13,10 @@ import (
 	gsupport "github.com/golaravel/golaravel/pkg/support"
 )
 
-// Tickets implements golaravel's support.Store. A ticket and its messages
-// are one JSON document; the columns used for filtering are kept next to it.
+// Tickets implements golaravel's support.Store, IntakeStore and
+// RecordingStore. A ticket and its messages are one JSON document, as is each
+// intake and each voice recording; the columns used for filtering are kept
+// next to it.
 type Tickets struct{ s *Store }
 
 // Tickets returns the support ticket store (support.SetDefaultStore).
@@ -177,4 +180,127 @@ func (k *Tickets) EscalateTicket(ctx context.Context, id, targetPanel, reason st
 	})
 }
 
-var _ gsupport.Store = (*Tickets)(nil)
+// AddIntake stores an intake, filling ID, Status and CreatedAt when empty.
+func (k *Tickets) AddIntake(ctx context.Context, in *gsupport.Intake) error {
+	if in.ID == "" {
+		in.ID = gsupport.GenerateIntakeID()
+	}
+	if in.Status == "" {
+		in.Status = gsupport.IntakeStatusNew
+	}
+	if in.CreatedAt.IsZero() {
+		in.CreatedAt = time.Now()
+	}
+	data, err := json.Marshal(in)
+	if err != nil {
+		return err
+	}
+	s := k.s
+	_, err = s.db.ExecContext(ctx, s.q(`INSERT INTO `+s.table("support_intakes")+` (id, ticket_id, tenant_id, kind, status, created_at, data) VALUES (?, ?, ?, ?, ?, ?, ?)`),
+		in.ID, in.TicketID, in.TenantID, in.Kind, in.Status, sortableTS(in.CreatedAt), string(data))
+	return err
+}
+
+// ListIntakes returns the matching intakes, oldest first.
+func (k *Tickets) ListIntakes(ctx context.Context, f gsupport.IntakeFilter) ([]*gsupport.Intake, error) {
+	s := k.s
+	where, args := []string{"1 = 1"}, []any{}
+	for _, c := range []struct{ col, v string }{
+		{"ticket_id", f.TicketID}, {"tenant_id", f.TenantID}, {"kind", f.Kind}, {"status", f.Status},
+	} {
+		if c.v != "" {
+			where = append(where, c.col+" = ?")
+			args = append(args, c.v)
+		}
+	}
+	if !f.Since.IsZero() {
+		where = append(where, "created_at >= ?")
+		args = append(args, sortableTS(f.Since))
+	}
+	rows, err := s.db.QueryContext(ctx, s.q(`SELECT data FROM `+s.table("support_intakes")+` WHERE `+strings.Join(where, " AND ")+` ORDER BY created_at, id`), args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []*gsupport.Intake{}
+	for rows.Next() {
+		var data string
+		if err := rows.Scan(&data); err != nil {
+			return nil, err
+		}
+		var in gsupport.Intake
+		if err := json.Unmarshal([]byte(data), &in); err != nil {
+			return nil, err
+		}
+		out = append(out, &in)
+	}
+	return out, rows.Err()
+}
+
+// storedRecording is a recording as kept in the data column. VoiceRecording
+// leaves its disk path out of JSON, so it is kept here.
+type storedRecording struct {
+	*gsupport.VoiceRecording
+	Path string `json:"path,omitempty"`
+}
+
+// AddRecording stores a recording against a ticket, replacing one with the
+// same ID. Audio is kept only when the recording is not on disk.
+func (k *Tickets) AddRecording(ctx context.Context, ticketID string, rec *gsupport.VoiceRecording) error {
+	if rec.ID == "" {
+		return errors.New("sqlstore: recording has no ID")
+	}
+	cp := *rec
+	cp.AudioBase64 = ""
+	if rec.Path != "" {
+		cp.AudioData = nil
+	} else if len(cp.AudioData) == 0 && rec.AudioBase64 != "" {
+		audio, err := base64.StdEncoding.DecodeString(rec.AudioBase64)
+		if err != nil {
+			return fmt.Errorf("sqlstore: recording audio: %w", err)
+		}
+		cp.AudioData = audio
+	}
+	data, err := json.Marshal(storedRecording{VoiceRecording: &cp, Path: rec.Path})
+	if err != nil {
+		return err
+	}
+	s := k.s
+	q := `INSERT INTO ` + s.table("support_recordings") + ` (id, ticket_id, data) VALUES (?, ?, ?)`
+	if s.dialect == MySQL {
+		q += ` ON DUPLICATE KEY UPDATE ticket_id = VALUES(ticket_id), data = VALUES(data)`
+	} else {
+		q += ` ON CONFLICT (id) DO UPDATE SET ticket_id = excluded.ticket_id, data = excluded.data`
+	}
+	_, err = s.db.ExecContext(ctx, s.q(q), rec.ID, ticketID, string(data))
+	return err
+}
+
+// GetRecording returns a recording and the ticket that owns it.
+func (k *Tickets) GetRecording(ctx context.Context, id string) (string, *gsupport.VoiceRecording, error) {
+	s := k.s
+	var ticketID, data string
+	err := s.db.QueryRowContext(ctx, s.q(`SELECT ticket_id, data FROM `+s.table("support_recordings")+` WHERE id = ?`), id).Scan(&ticketID, &data)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil, fmt.Errorf("recording %s not found", id)
+	}
+	if err != nil {
+		return "", nil, err
+	}
+	var rec gsupport.VoiceRecording
+	stored := storedRecording{VoiceRecording: &rec}
+	if err := json.Unmarshal([]byte(data), &stored); err != nil {
+		return "", nil, err
+	}
+	rec.Path = stored.Path
+	if len(rec.AudioData) > 0 {
+		rec.AudioBase64 = base64.StdEncoding.EncodeToString(rec.AudioData)
+	}
+	return ticketID, &rec, nil
+}
+
+var (
+	_ gsupport.Store          = (*Tickets)(nil)
+	_ gsupport.IntakeStore    = (*Tickets)(nil)
+	_ gsupport.RecordingStore = (*Tickets)(nil)
+)

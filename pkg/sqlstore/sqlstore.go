@@ -1,7 +1,8 @@
 // Package sqlstore keeps GoFilament's runtime state in a SQL database
 // instead of process memory, so it survives restarts and is shared between
 // processes: web-engine sessions, database notifications, the activity log,
-// support tickets and saved list views.
+// support tickets (with their intakes and voice recordings) and saved list
+// views.
 //
 //	db, _ := database.OpenDB(cfg) // or sql.Open
 //	s := sqlstore.New(db, sqlstore.Postgres)
@@ -94,6 +95,9 @@ func (s *Store) Migrate(ctx context.Context) error {
 			s.table("activities"), k, k, k, k, k, k, k, t, k, t),
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS %s (id %s PRIMARY KEY, tenant_id %s, panel_id %s, category %s, mode %s, status %s, user_key %s, department %s, search %s, created_at %s NOT NULL, updated_at %s NOT NULL, data %s NOT NULL)`,
 			s.table("tickets"), k, k, k, k, k, k, k, k, t, k, k, t),
+		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS %s (id %s PRIMARY KEY, ticket_id %s NOT NULL, tenant_id %s, kind %s, status %s, created_at %s NOT NULL, data %s NOT NULL)`,
+			s.table("support_intakes"), k, k, k, k, k, k, t),
+		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS %s (id %s PRIMARY KEY, ticket_id %s NOT NULL, data %s NOT NULL)`, s.table("support_recordings"), k, k, t),
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS %s (id %s PRIMARY KEY, panel %s NOT NULL, resource %s NOT NULL, owner_id %s NOT NULL, shared INTEGER NOT NULL DEFAULT 0, name %s NOT NULL, created_at %s NOT NULL, data %s NOT NULL)`,
 			s.table("saved_views"), k, k, k, k, k, k, t),
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS %s (name %s PRIMARY KEY, data %s NOT NULL)`, s.table("roles"), k, t),
@@ -107,6 +111,9 @@ func (s *Store) Migrate(ctx context.Context) error {
 		{"activities", "causer_type, causer_id"},
 		{"activities", "created_at"},
 		{"tickets", "updated_at"},
+		{"support_intakes", "ticket_id"},
+		{"support_intakes", "tenant_id, status"},
+		{"support_recordings", "ticket_id"},
 		{"saved_views", "panel, resource"},
 		{"user_roles", "role"},
 		{"role_bindings", "role"},

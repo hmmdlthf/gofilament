@@ -219,3 +219,82 @@ func TestTickets(t *testing.T) {
 		t.Fatalf("missing ticket: %v", err)
 	}
 }
+
+var (
+	_ gsupport.IntakeStore    = (*sqlstore.Tickets)(nil)
+	_ gsupport.RecordingStore = (*sqlstore.Tickets)(nil)
+)
+
+func TestTicketsIntakeStore(t *testing.T) {
+	s, path := open(t)
+	ctx := context.Background()
+	k := s.Tickets()
+	base := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	newer := &gsupport.Intake{TicketID: "T1", TenantID: "acme", Kind: gsupport.IntakeFeature, Summary: "Dark mode", CreatedAt: base.Add(2 * time.Hour)}
+	older := &gsupport.Intake{TicketID: "T1", TenantID: "acme", Kind: gsupport.IntakeBug, Summary: "Printer jams", Level: "high", RecordingID: "REC-1", CreatedAt: base}
+	refused := &gsupport.Intake{TicketID: "T2", TenantID: "acme", Kind: gsupport.IntakeBug, Status: gsupport.IntakeStatusRefused, Reason: "out of scope", CreatedAt: base.Add(time.Hour)}
+	other := &gsupport.Intake{TicketID: "T3", TenantID: "other", Kind: gsupport.IntakeBug, CreatedAt: base.Add(30 * time.Minute)}
+	for _, in := range []*gsupport.Intake{newer, older, refused, other} {
+		if err := k.AddIntake(ctx, in); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if newer.ID == "" || newer.Status != gsupport.IntakeStatusNew {
+		t.Fatalf("AddIntake fills ID and status: %+v", newer)
+	}
+	auto := &gsupport.Intake{TicketID: "T4", TenantID: "late"}
+	if err := k.AddIntake(ctx, auto); err != nil || auto.CreatedAt.IsZero() {
+		t.Fatalf("AddIntake fills CreatedAt: %v %+v", err, auto)
+	}
+
+	k2 := reopen(t, path).Tickets()
+	got, err := k2.ListIntakes(ctx, gsupport.IntakeFilter{TenantID: "acme", Status: gsupport.IntakeStatusNew})
+	if err != nil || len(got) != 2 || got[0].ID != older.ID || got[1].ID != newer.ID {
+		t.Fatalf("tenant and status filter, oldest first: %v %v", err, got)
+	}
+	if g := got[0]; g.Summary != "Printer jams" || g.Level != "high" || g.RecordingID != "REC-1" || g.Kind != gsupport.IntakeBug || !g.CreatedAt.Equal(base) {
+		t.Fatalf("intake round-trips: %+v", g)
+	}
+	if got, _ := k2.ListIntakes(ctx, gsupport.IntakeFilter{Status: gsupport.IntakeStatusRefused}); len(got) != 1 || got[0].Reason != "out of scope" {
+		t.Fatalf("refused intakes keep their status and reason: %v", got)
+	}
+	if got, _ := k2.ListIntakes(ctx, gsupport.IntakeFilter{Kind: gsupport.IntakeBug, TicketID: "T1"}); len(got) != 1 || got[0].ID != older.ID {
+		t.Fatalf("kind and ticket filter: %v", got)
+	}
+	got, _ = k2.ListIntakes(ctx, gsupport.IntakeFilter{TenantID: "acme", Since: base.Add(time.Hour)})
+	if len(got) != 2 || got[0].ID != refused.ID || got[1].ID != newer.ID {
+		t.Fatalf("Since keeps intakes at or after it: %v", got)
+	}
+	if got, _ := k2.ListIntakes(ctx, gsupport.IntakeFilter{}); len(got) != 5 || got[len(got)-1].ID != auto.ID {
+		t.Fatalf("an empty filter lists every intake, oldest first: %d", len(got))
+	}
+
+	inline := &gsupport.VoiceRecording{ID: "REC-1", MimeType: "audio/webm", DurationSeconds: 3.5, Language: "si", AudioData: []byte("sound"), OriginalText: "ayubowan", TranslatedEnglish: "hello", CreatedAt: base}
+	if err := k.AddRecording(ctx, "T1", inline); err != nil {
+		t.Fatal(err)
+	}
+	onDisk := &gsupport.VoiceRecording{ID: "REC-2", MimeType: "audio/ogg", Path: "/var/rec/2.ogg", AudioData: []byte("not kept"), CreatedAt: base}
+	if err := k.AddRecording(ctx, "T2", onDisk); err != nil {
+		t.Fatal(err)
+	}
+	ticketID, rec, err := k2.GetRecording(ctx, "REC-1")
+	if err != nil || ticketID != "T1" || string(rec.AudioData) != "sound" || rec.AudioBase64 == "" || rec.Language != "si" || rec.TranslatedEnglish != "hello" || rec.DurationSeconds != 3.5 || !rec.CreatedAt.Equal(base) {
+		t.Fatalf("recording round-trips with its ticket: %q %v %+v", ticketID, err, rec)
+	}
+	ticketID, rec, err = k2.GetRecording(ctx, "REC-2")
+	if err != nil || ticketID != "T2" || rec.Path != "/var/rec/2.ogg" || len(rec.AudioData) != 0 {
+		t.Fatalf("a recording on disk keeps its path, not its audio: %q %v %+v", ticketID, err, rec)
+	}
+	if err := k.AddRecording(ctx, "T1", &gsupport.VoiceRecording{ID: "REC-2", MimeType: "audio/mp4"}); err != nil {
+		t.Fatal(err)
+	}
+	if ticketID, rec, _ := k2.GetRecording(ctx, "REC-2"); ticketID != "T1" || rec.MimeType != "audio/mp4" {
+		t.Fatalf("adding a recording again replaces it: %q %+v", ticketID, rec)
+	}
+	if err := k.AddRecording(ctx, "T1", &gsupport.VoiceRecording{}); err == nil {
+		t.Fatal("a recording without an ID is refused")
+	}
+	if _, _, err := k2.GetRecording(ctx, "missing"); err == nil {
+		t.Fatal("an unknown recording is an error")
+	}
+}
