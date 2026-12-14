@@ -19,14 +19,19 @@ import (
 	"github.com/golaravel/golaravel/pkg/support"
 )
 
-// ApprovalRow is one record of the Approvals screen: a request-queue item
-// as the signed-in user's Approver sees it (Item and View come from
-// Queue.Open, cut by the queue to what that approver may see) and the
-// desk's open assignment for it, if any.
+// ApprovalRow is one record of the Approvals and developer screens: a
+// request-queue item as the signed-in user's Approver sees it (Item and
+// View come from Queue.Open, cut by the queue to what that approver may
+// see) and the desk's open assignment for it, if any.
+//
+// On the developer screen's Failed sends tab a row is a parked outbox
+// entry instead: Job is set, and Item and View, when set, are the item the
+// entry belongs to.
 type ApprovalRow struct {
 	Item       *requests.Item
 	View       *requests.ItemView
 	Assignment *Assignment
+	Job        *requests.Job
 
 	above *int64 // the price that waits at the user's stage (Queue.PriceFor), nil when none does
 }
@@ -100,18 +105,7 @@ func (d *Desk) approvals() *filament.BaseResource[*ApprovalRow] {
 			Actions(d.approvalActions()...)
 	})
 
-	res.Infolist(func(il *infolists.Infolist) *infolists.Infolist {
-		return il.Schema(
-			rowText("summary", "Summary", func(r *ApprovalRow) string { return r.Item.Summary }),
-			rowText("details", "Details", func(r *ApprovalRow) string { return r.Item.Details }),
-			rowText("kind", "Kind", func(r *ApprovalRow) string { return intakeKindLabel(r.Item.Kind) }),
-			rowText("state", "State", func(r *ApprovalRow) string { return itemStateLabel(r.Item) }),
-			rowText("askers", "Askers", func(r *ApprovalRow) string { return strconv.Itoa(r.View.Count) }),
-			rowText("assigned_to", "Assigned to", func(r *ApprovalRow) string { return d.assigneeLabel(r.Assignment) }),
-			infolists.TimelineEntry("history").Label("History").Items(d.historyItems),
-			renderedEntry{name: "sources", render: d.renderSources},
-		)
-	})
+	res.Infolist(d.itemInfolist)
 
 	res.OnList(func(ctx *filament.Context, _, _, _ string, page, perPage int, filters map[string]string) ([]*ApprovalRow, int, error) {
 		a := d.approver(ctx)
@@ -161,18 +155,37 @@ func (d *Desk) approvals() *filament.BaseResource[*ApprovalRow] {
 	return res
 }
 
+// itemInfolist is the view page of an item, on Approvals and on the
+// developer screen: its summary, how many asked, who the desk assigned it
+// to, its history and each requester's original words with their
+// recording.
+func (d *Desk) itemInfolist(il *infolists.Infolist) *infolists.Infolist {
+	return il.Schema(
+		rowText("summary", "Summary", func(r *ApprovalRow) string { return r.Item.Summary }),
+		rowText("details", "Details", func(r *ApprovalRow) string { return r.Item.Details }),
+		rowText("kind", "Kind", func(r *ApprovalRow) string { return intakeKindLabel(r.Item.Kind) }),
+		rowText("state", "State", func(r *ApprovalRow) string { return itemStateLabel(r.Item) }),
+		rowText("askers", "Askers", func(r *ApprovalRow) string { return strconv.Itoa(r.View.Count) }),
+		rowText("assigned_to", "Assigned to", func(r *ApprovalRow) string { return d.assigneeLabel(r.Assignment) }),
+		infolists.TimelineEntry("history").Label("History").Items(d.historyItems),
+		renderedEntry{name: "sources", render: d.renderSources},
+	)
+}
+
+// actionShown is a row action's visibility check for the table and the
+// action pages: fn decides there, while a submit always reaches the queue
+// (see running).
+func actionShown(fn func(ctx context.Context, r *ApprovalRow) bool) func(context.Context, *ApprovalRow) bool {
+	return func(ctx context.Context, r *ApprovalRow) bool {
+		return r != nil && (running(ctx) || fn(ctx, r))
+	}
+}
+
 // approvalActions are the Approvals row actions.
 func (d *Desk) approvalActions() []*tables.TableAction[*ApprovalRow] {
-	// shown is a visibility check for the table and the action pages; a
-	// submit always reaches the queue (see running).
-	shown := func(fn func(ctx context.Context, r *ApprovalRow) bool) func(context.Context, *ApprovalRow) bool {
-		return func(ctx context.Context, r *ApprovalRow) bool {
-			return r != nil && (running(ctx) || fn(ctx, r))
-		}
-	}
-	canAct := shown(func(_ context.Context, r *ApprovalRow) bool { return r.View.CanAct })
-	priceWaits := shown(func(_ context.Context, r *ApprovalRow) bool { return r.above != nil })
-	mayQuote := shown(func(ctx context.Context, r *ApprovalRow) bool {
+	canAct := actionShown(func(_ context.Context, r *ApprovalRow) bool { return r.View.CanAct })
+	priceWaits := actionShown(func(_ context.Context, r *ApprovalRow) bool { return r.above != nil })
+	mayQuote := actionShown(func(ctx context.Context, r *ApprovalRow) bool {
 		a := d.approver(filament.FromContext(ctx))
 		return a != nil && a.Developer && d.pricingOn() && r.Item.Kind == support.IntakeFeature &&
 			requests.CanMove(r.Item.Kind, r.Item.State, requests.StateQuoted, true)
@@ -403,15 +416,15 @@ func (d *Desk) decidePrice(ctx context.Context, r *ApprovalRow, choice string, p
 }
 
 // reconcileMe brings the signed-in user's assignments in step after a
-// price decision or a quote: some price decisions fire no queue event, so
-// the desk's price work would otherwise wait for the next sweep.
+// price decision, a quote or a developer move: some of them fire no queue
+// event, so the desk's work would otherwise wait for the next sweep.
 func (d *Desk) reconcileMe(ctx context.Context) {
 	me := userID(filament.FromContext(ctx))
 	if me == "" {
 		return
 	}
 	if err := d.Reconcile(ctx, []string{me}); err != nil {
-		log.Printf("desk: reconcile for %s after a price decision: %v", me, err)
+		log.Printf("desk: reconcile for %s after an action: %v", me, err)
 	}
 }
 
@@ -481,7 +494,7 @@ func (n aboveNote) Render(ctx context.Context, _ map[string]any, _ map[string]st
 func rowText(name, label string, fn func(r *ApprovalRow) string) renderedEntry {
 	return renderedEntry{name: name, render: func(record any) string {
 		r, _ := record.(*ApprovalRow)
-		if r == nil {
+		if r == nil || r.Item == nil || r.View == nil {
 			return ""
 		}
 		return infolists.TextEntry(name).Label(label).Render(map[string]any{name: fn(r)})

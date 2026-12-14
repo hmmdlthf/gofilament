@@ -16,20 +16,33 @@ const navGroup = "Desk"
 var screens = []func(d *Desk, p *filament.Panel) (res filament.ResourceInterface, ok bool){
 	func(d *Desk, p *filament.Panel) (filament.ResourceInterface, bool) { return d.myWork(p), true },
 	func(d *Desk, _ *filament.Panel) (filament.ResourceInterface, bool) { return d.team(), true },
-	func(d *Desk, _ *filament.Panel) (filament.ResourceInterface, bool) {
+	queueScreen((*Desk).approvals),
+	queueScreen((*Desk).developer),
+	queueScreen((*Desk).boundaries),
+	queueScreen((*Desk).refusals),
+}
+
+// queueScreen is the builder of a screen over Config.Queue: none without
+// one.
+func queueScreen[R filament.ResourceInterface](build func(d *Desk) R) func(d *Desk, p *filament.Panel) (filament.ResourceInterface, bool) {
+	return func(d *Desk, _ *filament.Panel) (filament.ResourceInterface, bool) {
 		if d.cfg.Queue == nil {
 			return nil, false
 		}
-		return d.approvals(), true
-	},
+		return build(d), true
+	}
 }
 
 // Attach puts the desk on a web panel and starts it:
 //
 //   - it registers the desk screens with p.Resources, in the "Desk"
 //     navigation group (My work, slug "desk-work"; Team, slug "desk-team",
-//     for leads; Approvals, slug "desk-approvals", for approvers when
-//     Config.Queue is set; each screen shows only to the users it is for);
+//     for leads; and, when Config.Queue is set, Approvals, slug
+//     "desk-approvals", for approvers; Developer, slug "desk-developer",
+//     for the developer while the queue has no tracker; Boundaries and
+//     Refusals, slugs "desk-boundaries" and "desk-refusals", for whoever
+//     the queue lets read the boundaries; each screen shows only to the
+//     users it is for);
 //   - it subscribes the desk to the support service's and, when
 //     Config.Queue is set, the queue's events (Desk.Attach);
 //   - it starts Desk.Run with ctx, so the desk reconciles on start and

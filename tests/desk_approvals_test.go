@@ -71,8 +71,9 @@ type apprRig struct {
 
 // newApprRig attaches a desk with the request queue (memory stores, a fake
 // AI provider, the two-stage ladder) to a web panel. own, sup and dev are
-// available, so arriving work is assigned to them.
-func newApprRig(t *testing.T, pricing bool) *apprRig {
+// available, so arriving work is assigned to them. tune, when given,
+// changes the queue's config before the queue is built.
+func newApprRig(t *testing.T, pricing bool, tune ...func(*requests.Config)) *apprRig {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
@@ -80,13 +81,17 @@ func newApprRig(t *testing.T, pricing bool) *apprRig {
 	r := &apprRig{ctx: ctx, chat: support.NewMemorySupportStore(), qs: requests.NewMemoryStore(), store: desk.NewMemoryStore()}
 	svc := support.NewService(r.chat)
 	svc.SetProvider(ai.NewFake())
-	q, err := requests.New(requests.Config{
+	qcfg := requests.Config{
 		Store: r.qs, Support: svc,
 		Pricing: requests.Pricing{Enabled: pricing},
 		Ladder: func(context.Context, *support.Ticket) []requests.Stage {
 			return []requests.Stage{apprOwner, apprSuper}
 		},
-	})
+	}
+	for _, fn := range tune {
+		fn(&qcfg)
+	}
+	q, err := requests.New(qcfg)
 	if err != nil {
 		t.Fatal(err)
 	}
