@@ -760,6 +760,7 @@ func (t *Table[T]) Render(basePath string) string {
 	sb.WriteString(`</div>`)
 
 	sb.WriteString(`</form></div>`)
+	sb.WriteString(t.filterChipsHTML(basePath))
 
 	// Bulk Action Form Wrapper
 	sb.WriteString(fmt.Sprintf(`<form method="POST" action="%s/bulk">`, basePath))
