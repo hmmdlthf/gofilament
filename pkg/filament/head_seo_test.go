@@ -22,3 +22,13 @@ func TestHeadHasIconDescriptionAndRobots(t *testing.T) {
 		t.Errorf("a set favicon wins and Robots(\"-\") sends no tag:\n%s", h)
 	}
 }
+
+func TestHeadBoostTagAndOptOut(t *testing.T) {
+	p := NewPanel("app").Path("/app")
+	if h := p.RenderHeadHTML(nil); !strings.Contains(h, `<meta name="filament-boost" content="/app">`) {
+		t.Errorf("boost tag missing:\n%s", h)
+	}
+	if h := p.DisableBoost().RenderHeadHTML(nil); strings.Contains(h, "filament-boost") {
+		t.Errorf("DisableBoost must remove the tag:\n%s", h)
+	}
+}

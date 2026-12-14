@@ -426,7 +426,9 @@ func (w *ChartWidget) Render(ctx *filament.Context) string {
         if (p.endsWith('s')) ms = parseInt(p) * 1000;
         else if (p.endsWith('m')) ms = parseInt(p) * 60000;
         if (ms > 0) {
-          setInterval(function() {
+          var timer = setInterval(function() {
+            // the page was swapped away (boosted navigation): stop polling
+            if (!document.getElementById(canvasId)) { clearInterval(timer); return; }
             var sel = document.getElementById(chartId + '_filter');
             var filter = sel ? sel.value : '';
             window.FilamentCharts.update(chartId, filter);
