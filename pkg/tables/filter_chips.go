@@ -1,6 +1,7 @@
 package tables
 
 import (
+	"encoding/json"
 	"fmt"
 	"html"
 	"net/url"
@@ -74,13 +75,18 @@ func (t *Table[T]) filterChips(basePath string) []tableChip {
 			}
 		}
 	}
-	return chips
+	return append(chips, t.advancedRuleChips(basePath)...)
 }
 
 // chipHref is the list URL with the filter set to keep (none: dropped),
 // every other filter, the search, sort, grouping and page size kept, and
 // the page back at the first.
 func (t *Table[T]) chipHref(basePath, drop string, keep []string) string {
+	return t.chipHrefAdv(basePath, drop, keep, t.activeFilters["_advanced_search"])
+}
+
+// chipHrefAdv is chipHref with the advanced search set to adv ("" drops it).
+func (t *Table[T]) chipHrefAdv(basePath, drop string, keep []string, adv string) string {
 	q := url.Values{}
 	if t.searchQuery != "" {
 		q.Set("search", t.searchQuery)
@@ -130,10 +136,66 @@ func (t *Table[T]) chipHref(basePath, drop string, keep []string) string {
 			}
 		}
 	}
+	if adv != "" {
+		q.Set("advanced_search", adv)
+	}
 	if len(q) == 0 {
 		return basePath
 	}
 	return basePath + "?" + q.Encode()
+}
+
+// advancedRuleChips is one chip per rule of the advanced search; removing
+// one keeps the others (and the AND/OR between them).
+func (t *Table[T]) advancedRuleChips(basePath string) []tableChip {
+	cond := GetAdvancedSearch(t.activeFilters)
+	if cond == nil {
+		return nil
+	}
+	var chips []tableChip
+	for i, r := range cond.Rules {
+		rest := *cond
+		rest.Rules = append(append([]AdvancedSearchRule{}, cond.Rules[:i]...), cond.Rules[i+1:]...)
+		adv := ""
+		if len(rest.Rules) > 0 {
+			if b, err := json.Marshal(rest); err == nil {
+				adv = string(b)
+			}
+		}
+		v := ruleText(r)
+		if i > 0 && cond.Conjunction == "OR" {
+			v = "or " + v
+		}
+		chips = append(chips, tableChip{t.columnLabel(r.Field), v, t.chipHrefAdv(basePath, "", nil, adv)})
+	}
+	return chips
+}
+
+var ruleOperators = map[string]string{
+	"contains": "contains", "not_contains": "doesn't contain", "equals": "=", "not_equals": "≠",
+	"starts_with": "starts with", "ends_with": "ends with", "greater_than": ">", "greater_or_equal": "≥",
+	"less_than": "<", "less_or_equal": "≤", "between": "between", "is_empty": "is empty",
+	"is_not_empty": "is not empty", "in": "in", "not_in": "not in",
+}
+
+func ruleText(r AdvancedSearchRule) string {
+	op := ruleOperators[r.Operator]
+	if op == "" {
+		op = r.Operator
+	}
+	val := r.Value
+	if len(r.Values) > 0 {
+		sep := ", "
+		if r.Operator == "between" {
+			sep = " – "
+		}
+		val = strings.Join(r.Values, sep)
+	}
+	text := strings.TrimSpace(op + " " + val)
+	if r.Not {
+		text = "not " + text
+	}
+	return text
 }
 
 // filterChipsHTML renders the chips, or nothing when no filter is active.

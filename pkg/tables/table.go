@@ -681,6 +681,10 @@ func (t *Table[T]) Render(basePath string) string {
 	// Top controls: Search, Filters, Column Toggle, Header Actions
 	sb.WriteString(`<div class="filament-card" style="padding: 1rem 1.25rem; margin-bottom: 1rem;">`)
 	sb.WriteString(fmt.Sprintf(`<form method="GET" action="%s" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem;">`, basePath))
+	if adv := t.activeFilters["_advanced_search"]; adv != "" {
+		// the filter controls submit this form: keep the advanced search through it
+		sb.WriteString(fmt.Sprintf(`<input type="hidden" name="advanced_search" value="%s" />`, html.EscapeString(adv)))
+	}
 
 	// Search bar
 	sb.WriteString(`<div style="display: flex; align-items: center; gap: 0.75rem; flex: 1; max-width: 24rem;">`)
