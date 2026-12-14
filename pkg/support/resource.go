@@ -8,6 +8,7 @@ import (
 
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/forms"
+	"github.com/golaravel/gofilament/pkg/infolists"
 	"github.com/golaravel/gofilament/pkg/tables"
 )
 
@@ -208,18 +209,9 @@ func NewSupportResource(opts ...SupportResourceOption) *filament.BaseResource[*T
 					return fmt.Sprintf("%s %s", flag, name)
 				}),
 			// Audio Player Column: if ticket has voice recording, provides inline audio player
-			tables.TextColumn[*Ticket]("voice_audio").
+			tables.AudioColumn[*Ticket]("voice_audio").
 				Label("Voice Recording").
-				Value(func(tk *Ticket) any {
-					if tk.Voice == nil {
-						return "—"
-					}
-					dur := fmt.Sprintf("%.1fs", tk.Voice.DurationSeconds)
-					if tk.Voice.AudioBase64 != "" {
-						return fmt.Sprintf(`🎙️ Voice (%s) • Transcribed`, dur)
-					}
-					return fmt.Sprintf(`🎙️ Voice (%s)`, dur)
-				}),
+				Source(func(tk *Ticket) (string, string) { return voiceSource(tk.Voice) }),
 			// Feasibility column for feature requests
 			tables.BadgeColumn[*Ticket]("feasibility").
 				Label("AI Feasibility").
@@ -442,6 +434,21 @@ func NewSupportResource(opts ...SupportResourceOption) *filament.BaseResource[*T
 		return t, nil
 	})
 
+	// The view page plays the voice recording.
+	res.Infolist(func(il *infolists.Infolist) *infolists.Infolist {
+		return il.Schema(
+			infolists.AudioEntry("voice").
+				Label("Voice Recording").
+				Source(func(record any) (string, string) {
+					tk, _ := record.(*Ticket)
+					if tk == nil {
+						return "", ""
+					}
+					return voiceSource(tk.Voice)
+				}),
+		)
+	})
+
 	// Detailed View Representation with Audio Player & Transcripts
 	res.Form(func(f *forms.Form) *forms.Form {
 		return f.Schema(
@@ -482,18 +489,23 @@ func RenderVoicePlayerHTML(vr *VoiceRecording) string {
 		return ""
 	}
 	dur := fmt.Sprintf("%.1fs", vr.DurationSeconds)
-	if vr.AudioBase64 != "" {
-		dataURI := fmt.Sprintf("data:%s;base64,%s", vr.MimeType, vr.AudioBase64)
+	if player := tables.AudioColumn[*VoiceRecording]("voice").Source(voiceSource).RenderCell(vr, nil); player != "" {
 		return fmt.Sprintf(`
 <div style="display: flex; align-items: center; gap: 8px;">
-  <audio controls preload="none" style="height: 32px; max-width: 220px;">
-    <source src="%s" type="%s">
-    Your browser does not support audio playback.
-  </audio>
+  %s
   <span style="font-size: 11px; color: var(--text-muted);">(%s • %s)</span>
-</div>`, dataURI, html.EscapeString(vr.MimeType), dur, strings.ToUpper(vr.Language))
+</div>`, player, dur, html.EscapeString(strings.ToUpper(vr.Language)))
 	}
-	return fmt.Sprintf(`<span>🎙️ Audio (%s • %s)</span>`, dur, strings.ToUpper(vr.Language))
+	return fmt.Sprintf(`<span>🎙️ Audio (%s • %s)</span>`, dur, html.EscapeString(strings.ToUpper(vr.Language)))
+}
+
+// voiceSource is the data: URI and MIME type of a voice recording ("" when
+// there is no audio to play).
+func voiceSource(vr *VoiceRecording) (string, string) {
+	if vr == nil || vr.AudioBase64 == "" {
+		return "", ""
+	}
+	return fmt.Sprintf("data:%s;base64,%s", vr.MimeType, vr.AudioBase64), vr.MimeType
 }
 
 // tenantScoped reports whether the support resource shows only the active

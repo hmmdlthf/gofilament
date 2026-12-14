@@ -1142,7 +1142,24 @@ res.Infolist(func(info *infolists.Infolist) *infolists.Infolist {
 })
 ```
 
-Available entries: `TextEntry`, `BadgeEntry`, `IconEntry`, `ImageEntry`, `RepeatableEntry`.
+Available entries: `TextEntry`, `BadgeEntry`, `IconEntry`, `ImageEntry`, `RepeatableEntry`, `AudioEntry`.
+
+### Audio entry and audio column
+
+`infolists.AudioEntry` plays a recording on the view page; `tables.AudioColumn` puts a compact player in a list cell. Both read the URL (or a `data:` URI) from the field of the same name, or from `Source`, which also gives the MIME type:
+
+```go
+infolists.AudioEntry("recording").Label("Voice note").
+    Source(func(record any) (string, string) {
+        r := record.(*Call)
+        return "/files/" + r.RecordingPath, r.RecordingMime // e.g. "audio/webm"
+    })
+
+tables.AudioColumn[*Call]("recording").Label("Voice note").
+    Source(func(r *Call) (string, string) { return "/files/" + r.RecordingPath, r.RecordingMime })
+```
+
+The player is `<audio controls preload="none">`, so nothing is downloaded until it is played. The URL and type are escaped. When the source is empty nothing is shown. Prefer a URL to a `data:` URI in a list: a `data:` URI puts the whole recording into the page.
 
 ---
 
