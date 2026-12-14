@@ -2245,6 +2245,7 @@ _ = s.Migrate(ctx)                   // the ticket store keeps intakes and recor
 tickets := s.Tickets()
 support.SetDefaultStore(tickets)
 svc := support.NewService(tickets)
+svc.SetDefaultPanel("admin")         // hand-offs go to this panel (default "super_admin")
 support.SetDefaultService(svc)       // the panel's chat routes use the default service
 
 d, err := desk.New(desk.Config{
@@ -2272,6 +2273,7 @@ desk.Attach(ctx, panel, d)           // before panel.Register
 
 - `Store`, `Hook` and `Support` are required. `desk.New` fails without them.
 - `Support` must be the service that hands conversations off. The panel's chat routes use `support.GetDefaultService()`, so set the same service as the default.
+- A conversation lands in the pool whose `Panel` equals the ticket's `TargetPanel`. That comes from the support service's default panel (`svc.SetDefaultPanel`) or its parent hook (`svc.SetParent`), and is `"super_admin"` when neither is set. So with an `"admin"` panel and `Pool{Panel: "admin"}` in your Hook, call `svc.SetDefaultPanel("admin")`, or no conversation is ever assigned.
 - `QueueStore` must be the store the queue itself uses. With any other store, Approvals shows no recording players.
 - `Approver` gives the signed-in user's own `*requests.Approver`, or nil. Every queue screen and action uses it.
 - `desk.Attach(ctx, panel, d)` registers the desk screens and subscribes the desk to the support service's events and, with `Queue`, the queue's. It also starts the sweep (`Desk.Run`). The sweep reconciles once at start and then every `SweepEvery` until `ctx` is done. Call it once, before `panel.Register`.
