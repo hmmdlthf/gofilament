@@ -95,6 +95,12 @@ await page.click('#go');
 await page.waitForURL(base + '/app/two?q=x');
 ok(await same(m) && (await body()) === 'Body two', 'GET form swaps and puts the query in the URL');
 
+// an auto-submitting filter (form.submit() from onchange) is boosted too
+await page.goto(base + '/app/form'); m = await mark();
+await page.selectOption('#auto', '1');
+await page.waitForURL(base + '/app/two?auto=1');
+ok(await same(m), 'form.submit() from onchange swaps without a reload');
+
 // a server error falls back to a normal load
 await page.goto(base + '/app/one'); m = await mark();
 await page.evaluate(() => { const a = document.createElement('a'); a.id = 'nf'; a.href = '/app/nope'; a.textContent = 'x'; document.body.appendChild(a); });

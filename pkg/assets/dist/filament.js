@@ -780,6 +780,19 @@
       }
     });
 
+    // form.submit() (used by auto-submitting filters) fires no submit event;
+    // route it through requestSubmit() so it is boosted like a button press.
+    var nativeSubmit = HTMLFormElement.prototype.submit;
+    HTMLFormElement.prototype.submit = function() {
+      if (typeof this.requestSubmit === 'function' && !optedOut(this)) {
+        var f = this, nv = this.noValidate;
+        f.noValidate = true; // submit() never validates
+        try { f.requestSubmit(); } finally { f.noValidate = nv; }
+      } else {
+        nativeSubmit.call(this);
+      }
+    };
+
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
     history.replaceState(Object.assign({}, history.state, { fb: 1 }), '');
     window.addEventListener('popstate', function(e) {

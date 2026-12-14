@@ -47,7 +47,8 @@ func main() {
 		return `<form id="f" method="post" action="/app/form/save">` + ctx.Panel().CSRFField(ctx) +
 			`<input name="title" id="title"><button id="save">Save</button>
 <button id="export-btn" name="export" value="csv" formaction="/app/form/save">Export</button></form>
-<form id="search" method="get" action="/app/two"><input name="q" value="x"><button id="go">Search</button></form>`, nil
+<form id="search" method="get" action="/app/two"><input name="q" value="x"><button id="go">Search</button></form>
+<form method="get" action="/app/two"><select id="auto" name="auto" onchange="this.form.submit()"><option value="">-</option><option value="1">one</option></select></form>`, nil
 	})
 	form.Post("/save", func(ctx *filament.Context) error {
 		if ctx.FormValue("export") != "" {
