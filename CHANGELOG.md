@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **`pkg/presentations`: sales presentations from JSON.** A deck is one JSON file of slides of fixed types (title, statement, problem, before/after, stats, steps, features, screenshot, quote, pricing, call to action) and a theme; the engine draws it as one self-contained HTML page with keyboard, click, swipe and trackpad navigation, a progress bar, staged reveals, numbers that count up, a presenter view with notes and a timer (`P`), an overview (`O`), print-to-PDF (`?print`), reduced-motion support and a phone layout. `Load` reads a folder (or an embedded one) and fails with every problem at once: bad JSON with line and column, unknown fields, unknown slide types or icons, missing fields, unsafe links. `Mount` serves decks at `/p/<slug>` with their `assets/` pictures; `?ref=CODE` carries a referral code into the deck's buttons, and `Options.Brand` brands a deck per viewer. `Library.Links` lists every deck's address for an affiliate sales kit.
+- **`cmd/present`** previews a folder of decks while you write them (`-check` validates them for CI).
+
 ---
 
 ## [v1.80.0] - 2026-12-12

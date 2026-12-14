@@ -1,0 +1,274 @@
+package presentations
+
+import (
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+	"testing/fstest"
+)
+
+func loadTestdata(t *testing.T) *Library {
+	t.Helper()
+	lib, err := Load(os.DirFS("testdata/decks"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return lib
+}
+
+func TestLoadTakesSlugFromFileName(t *testing.T) {
+	lib := loadTestdata(t)
+	d, ok := lib.Deck("every-slide")
+	if !ok {
+		t.Fatalf("deck not found; have %v", lib.Decks())
+	}
+	if len(d.Slides) != len(SlideTypes) {
+		t.Errorf("reference deck has %d slides, want one per type (%d)", len(d.Slides), len(SlideTypes))
+	}
+	seen := map[string]bool{}
+	for _, s := range d.Slides {
+		seen[s.Type] = true
+	}
+	for _, typ := range SlideTypes {
+		if !seen[typ] {
+			t.Errorf("reference deck does not use slide type %q", typ)
+		}
+	}
+}
+
+func TestParseReportsWhereTheJSONIsWrong(t *testing.T) {
+	cases := []struct {
+		name, json string
+		want       []string
+	}{
+		{"syntax", "{\n  \"title\": \"x\",\n  \"slides\": [}\n", []string{"bad.json", "line 3"}},
+		{"unknown field", `{"title":"x","slides":[{"type":"title","title":"a","subtitel":"b"}]}`, []string{`unknown field "subtitel"`}},
+		{"wrong type", `{"title":"x","slides":[{"type":"stats","title":"a","items":[{"title":"n","value":"12"}]}]}`, []string{"value", "float64"}},
+		{"empty", ``, []string{"empty"}},
+		{"cut off", `{"title":"x","slides":[`, []string{"ends in the middle"}},
+		{"two values", `{"title":"x","slides":[{"type":"title","title":"a"}]} {}`, []string{"more than one JSON value"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			_, err := Parse("bad.json", []byte(c.json))
+			if err == nil {
+				t.Fatal("no error")
+			}
+			for _, w := range c.want {
+				if !strings.Contains(err.Error(), w) {
+					t.Errorf("error %q does not mention %q", err, w)
+				}
+			}
+		})
+	}
+}
+
+func TestValidateNamesEveryProblem(t *testing.T) {
+	d := &Deck{Slug: "Bad Slug", Theme: Theme{Brand: "red;}", Mode: "dim"}, Slides: []Slide{
+		{Type: "stats", Title: "x", Items: []Item{{Title: "no value"}}},
+		{Type: "steps", Title: "x", Items: []Item{{Title: "only one"}}},
+		{Type: "chart"},
+		{Type: "cta", Title: "x", Actions: []Action{{Label: "Go", URL: "javascript:alert(1)"}}},
+		{Type: "screenshot", Title: "x", Image: &Image{Src: "../secret.png"}},
+		{Type: "features", Title: "x", Items: []Item{{Title: "a", Icon: "rocket"}}},
+		{Type: "before_after", Title: "x"},
+		{Type: "title", Title: "a", ID: "dup"},
+		{Type: "title", Title: "b", ID: "dup"},
+	}}
+	err := d.Validate()
+	var ve *ValidationError
+	if !errors.As(err, &ve) {
+		t.Fatalf("got %v, want a ValidationError", err)
+	}
+	msg := err.Error()
+	for _, want := range []string{
+		`slug "Bad Slug"`, "title is required", "theme.brand", "theme.mode",
+		"slides[0] (stats): items[0].value is required",
+		"slides[1] (steps): items: needs 2 to 8, has 1",
+		`slides[2] (chart): type "chart" is not one of`,
+		"slides[3] (cta): actions[0].url",
+		"slides[4] (screenshot): image.src", "slides[4] (screenshot): image.alt is required",
+		`items[0].icon "rocket"`,
+		"slides[6] (before_after): before is required",
+		`slides[8] (title): id "dup" is used by another slide`,
+	} {
+		if !strings.Contains(msg, want) {
+			t.Errorf("missing %q in\n%s", want, msg)
+		}
+	}
+}
+
+func TestLoadJoinsProblemsAndRefusesDuplicateSlugs(t *testing.T) {
+	fsys := fstest.MapFS{
+		"a.json":   {Data: []byte(`{"slug":"same","title":"A","slides":[{"type":"title","title":"a"}]}`)},
+		"b.json":   {Data: []byte(`{"slug":"same","title":"B","slides":[{"type":"title","title":"b"}]}`)},
+		"c.json":   {Data: []byte(`{"title":"C","slides":[]}`)},
+		"notes.md": {Data: []byte(`not a deck`)},
+	}
+	_, err := Load(fsys)
+	if err == nil {
+		t.Fatal("no error")
+	}
+	for _, want := range []string{`b.json: slug "same" is used by another deck`, "c.json", "at least one slide"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("missing %q in %v", want, err)
+		}
+	}
+}
+
+func TestRenderDrawsEverySlideAndEscapes(t *testing.T) {
+	d := &Deck{Slug: "x", Title: `Deck <b>`, Theme: Theme{Name: `A&B`}, Slides: []Slide{
+		{Type: "title", Title: "Hello *world* <script>alert(1)</script>", Notes: "say <hi>"},
+		{Type: "stats", Title: "n", Items: []Item{{Title: "t", Value: ptr(1234567.891), Decimals: 2, Prefix: "LKR ", Suffix: "+"}}},
+	}}
+	page, err := Render(d, RenderOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := string(page)
+	for _, bad := range []string{"<script>alert", "<b>"} {
+		if strings.Contains(out, bad) {
+			t.Errorf("rendered %q unescaped", bad)
+		}
+	}
+	for _, want := range []string{
+		"Hello <em>world</em>", "&lt;script&gt;", `class="notes">say &lt;hi&gt;`,
+		"<small>LKR </small><span data-to=\"1234567.891\" data-dec=\"2\">1,234,567.89</span><small>&#43;</small>", `data-dec="2"`,
+		"--brand:#0f9d6b", "mode-dark", "A&amp;B", "1 / 2",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("page is missing %q", want)
+		}
+	}
+	if !strings.Contains(out, "<script>(function") || !strings.Contains(out, ".slide{") {
+		t.Error("the page should carry its own script and styles")
+	}
+	if strings.Contains(out, "src=\"http") || strings.Contains(out, "href=\"http") && strings.Contains(out, "stylesheet") {
+		t.Error("the page should load nothing from elsewhere")
+	}
+}
+
+func TestRenderEverySlideType(t *testing.T) {
+	d, _ := loadTestdata(t).Deck("every-slide")
+	page, err := Render(d, RenderOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := string(page)
+	for _, typ := range SlideTypes {
+		if !strings.Contains(out, `class="slide t-`+typ) {
+			t.Errorf("no %s slide in the page", typ)
+		}
+	}
+	for _, want := range []string{
+		`class="pains"`, `class="side before`, `class="count"><span data-to="12000"`, `class="steps n3"`, `class="features n4"`,
+		`src="assets/screen.png"`, `class="quote r"`, `class="card plan r featured"`, "bg-brand",
+		"mailto:sales@example.com", `href="tel:`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("page is missing %q", want)
+		}
+	}
+}
+
+func TestBrandingOverridesTheTheme(t *testing.T) {
+	d, _ := loadTestdata(t).Deck("every-slide")
+	page, err := Render(d, RenderOptions{Branding: &Branding{Name: "Reseller Ltd", Brand: "#ff0000", Accent: "javascript:x", Contact: &Contact{Name: "Kasun", Email: "kasun@reseller.example"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := string(page)
+	for _, want := range []string{"Reseller Ltd", "--brand:#ff0000;--accent:#22d3ee", "kasun@reseller.example"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("page is missing %q", want)
+		}
+	}
+	if strings.Contains(out, "Example Co") || strings.Contains(out, "sales@example.com\">") {
+		t.Error("the deck's own brand and contact should be replaced")
+	}
+}
+
+func TestRefGoesIntoActionLinks(t *testing.T) {
+	cases := map[string]string{
+		"https://example.com/demo":          "https://example.com/demo?ref=AFF-7",
+		"https://example.com/demo?ref=keep": "https://example.com/demo?ref=keep",
+		"/signup?plan=a":                    "/signup?plan=a&ref=AFF-7",
+		"mailto:a@b.c?subject=Demo%20{ref}": "mailto:a@b.c?subject=Demo%20AFF-7",
+		"tel:+94110000000":                  "tel:+94110000000",
+		"#5":                                "#5",
+	}
+	for in, want := range cases {
+		if got := withRef(in, "AFF-7", "ref"); got != want {
+			t.Errorf("withRef(%q) = %q, want %q", in, got, want)
+		}
+	}
+	if got := withRef("mailto:a@b.c?subject={ref}", "", "ref"); got != "mailto:a@b.c?subject=" {
+		t.Errorf("an empty ref should drop the placeholder, got %q", got)
+	}
+	if _, err := Render(&Deck{Slug: "x", Title: "x", Slides: []Slide{{Type: "title", Title: "x"}}}, RenderOptions{Ref: `"><script>`}); err == nil {
+		t.Error("a ref links cannot carry should be refused")
+	}
+}
+
+func TestHandler(t *testing.T) {
+	lib := loadTestdata(t)
+	var branded string
+	h := Handler(lib, "/p", Options{Brand: func(r *http.Request, d *Deck) *Branding {
+		branded = d.Slug
+		return nil
+	}})
+	get := func(path string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+		return w
+	}
+
+	w := get("/p/every-slide?ref=AFF-7")
+	if w.Code != 200 || !strings.Contains(w.Body.String(), "https://example.com/start?ref=AFF-7") {
+		t.Errorf("deck: %d, ref not carried into links", w.Code)
+	}
+	if branded != "every-slide" {
+		t.Error("the Brand hook was not asked")
+	}
+	if csp := w.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "default-src 'none'") {
+		t.Errorf("CSP = %q", csp)
+	}
+	if w := get(`/p/every-slide?ref="><x`); w.Code != 200 || strings.Contains(w.Body.String(), `"><x`) {
+		t.Error("a bad ref should be ignored, not echoed")
+	}
+	if w := get("/p/every-slide/assets/screen.png"); w.Code != 200 || w.Header().Get("Content-Type") != "image/png" {
+		t.Errorf("asset: %d %s", w.Code, w.Header().Get("Content-Type"))
+	}
+	for _, p := range []string{"/p/missing", "/p/every-slide/assets/../every-slide.json", "/p/every-slide/other", "/p", "/elsewhere"} {
+		if w := get(p); w.Code != 404 {
+			t.Errorf("%s: %d, want 404", p, w.Code)
+		}
+	}
+	if w := get("/p/every-slide/"); w.Code != 301 || w.Header().Get("Location") != "/p/every-slide" {
+		t.Errorf("trailing slash: %d %s", w.Code, w.Header().Get("Location"))
+	}
+	w = httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/p/every-slide", nil))
+	if w.Code != 405 {
+		t.Errorf("POST: %d", w.Code)
+	}
+
+	idx := Handler(lib, "/p", Options{Index: true})
+	w = httptest.NewRecorder()
+	idx.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/p", nil))
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `href="/p/every-slide"`) {
+		t.Errorf("index: %d", w.Code)
+	}
+}
+
+func TestLinks(t *testing.T) {
+	links := loadTestdata(t).Links("https://sales.example.com/", "/p/")
+	if len(links) != 1 || links[0].URL != "https://sales.example.com/p/every-slide" || links[0].Product != "Example" {
+		t.Errorf("links = %+v", links)
+	}
+}
+
+func ptr(f float64) *float64 { return &f }

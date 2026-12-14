@@ -1,0 +1,40 @@
+{
+  "title": "Every slide type",
+  "description": "A reference deck that uses each slide type once.",
+  "product": "Example",
+  "theme": {"name": "Example Co", "brand": "#4f46e5", "accent": "#22d3ee", "mode": "dark"},
+  "contact": {"name": "Sales team", "email": "sales@example.com", "phone": "+94 11 000 0000", "url": "https://example.com"},
+  "slides": [
+    {"type": "title", "eyebrow": "For the finance team", "title": "Close the month *with confidence*", "subtitle": "One sentence that says what this is.", "actions": [{"label": "Book a demo", "url": "https://example.com/demo", "primary": true}], "notes": "Open with the outcome, not the product."},
+    {"type": "statement", "eyebrow": "The point", "title": "Every number should *explain itself*."},
+    {"type": "problem", "title": "What hurts today", "items": [
+      {"icon": "table", "title": "Spreadsheets", "text": "Built by hand every month."},
+      {"icon": "clock", "title": "Late", "text": "Figures arrive after the decisions.", "tag": "manual"},
+      {"icon": "search", "title": "Hard to check", "text": "Nobody can trace a total back."}
+    ]},
+    {"type": "before_after", "title": "Before and *after*", "before": {"title": "Today", "items": ["Copy and paste", "One person knows the formulas"]}, "after": {"title": "With us", "items": ["Worked out from the source", "Anyone can open the rule"]}},
+    {"type": "stats", "title": "In numbers", "items": [
+      {"value": 12000, "title": "students", "text": "in the demo data"},
+      {"value": 98.6, "decimals": 1, "suffix": "%", "title": "matched"},
+      {"value": 3, "prefix": "", "suffix": " days", "title": "to close"}
+    ], "footnote": "Illustration only."},
+    {"type": "steps", "title": "How the month closes", "items": [
+      {"title": "Import", "tag": "System", "text": "Read the day's receipts."},
+      {"title": "Prepare", "tag": "Accountant", "text": "Review the figures."},
+      {"title": "Approve", "tag": "Manager", "text": "Lock the month."}
+    ]},
+    {"type": "features", "title": "What you get", "items": [
+      {"icon": "shield", "title": "Read-only", "text": "Never writes to your systems."},
+      {"icon": "link", "title": "Traceable", "text": "Every figure opens to its source."},
+      {"icon": "lock", "title": "Locked months", "text": "Closed means closed."},
+      {"icon": "chart", "title": "Analytics", "text": "Trends at a glance."}
+    ]},
+    {"type": "screenshot", "title": "See it", "image": {"src": "assets/screen.png", "alt": "The dashboard", "caption": "Demo data"}, "items": [{"title": "Totals", "text": "Click to drill down."}]},
+    {"type": "quote", "quote": {"text": "A real quote from a real person.", "author": "A Person", "role": "Their role"}},
+    {"type": "pricing", "title": "Pricing", "plans": [
+      {"name": "Start", "price": "LKR 50,000", "period": "/ month", "features": ["One campus"]},
+      {"name": "Grow", "price": "LKR 90,000", "period": "/ month", "featured": true, "features": ["Every campus", "Support"]}
+    ]},
+    {"type": "cta", "background": "brand", "title": "Next *step*", "items": [{"title": "Answer the questions"}, {"title": "See one month"}], "actions": [{"label": "Email us", "url": "mailto:sales@example.com?subject=Demo%20{ref}", "primary": true}, {"label": "Website", "url": "https://example.com/start"}]}
+  ]
+}
