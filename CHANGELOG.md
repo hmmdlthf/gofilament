@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+---
+
+## [v1.82.0] - 2026-12-14
+
 ### Added
 - Web panel: a built-in favicon (`<panel>/assets/favicon.svg`) when no `Favicon()` is set, `Panel.MetaDescription()` (description and og:description), `og:site_name`, and `Panel.Robots()` (default `noindex, nofollow`, since panels are sign-in gated) in every page head.
 - Presentations: decks carry an icon in their brand colour, a canonical link, `og:url`, `og:image` (new `image` field), a Twitter card and a robots tag (`Options.Robots`; `noindex` by default while the index is off).
