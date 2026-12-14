@@ -334,42 +334,53 @@ func (f *RefinedFilterDef) GetOptions() []FilterOption {
 }
 
 func (f *RefinedFilterDef) Render(currentValue string) string {
-	selectedMap := make(map[string]bool)
+	selected := make(map[string]bool)
 	for _, v := range strings.Split(currentValue, ",") {
-		v = strings.TrimSpace(v)
-		if v != "" {
-			selectedMap[v] = true
+		if v = strings.TrimSpace(v); v != "" {
+			selected[v] = true
 		}
+	}
+	// The button reads "All", the one chosen label, or how many are chosen.
+	var chosen []string
+	for _, k := range f.order {
+		if selected[k] {
+			chosen = append(chosen, f.options[k])
+		}
+	}
+	summary := "All"
+	switch len(chosen) {
+	case 0:
+	case 1:
+		summary = chosen[0]
+	default:
+		summary = fmt.Sprintf("%d selected", len(chosen))
 	}
 
 	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf(`<div class="refined-filter-group" style="min-width: 12rem; margin-bottom: 0.5rem;">`))
-	sb.WriteString(fmt.Sprintf(`<div class="form-label" style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; margin-bottom: 4px;">%s</div>`, html.EscapeString(f.GetLabel())))
-	sb.WriteString(`<div class="refined-options-list" style="max-height: 140px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px;">`)
-
-	for _, k := range f.order {
-		lbl := f.options[k]
-		checked := ""
-		if selectedMap[k] {
-			checked = "checked"
-		}
-		countStr := ""
-		if f.counts != nil {
-			if cnt, exists := f.counts[k]; exists {
-				countStr = fmt.Sprintf(` <span class="badge" style="font-size: 0.7rem; opacity: 0.8; margin-left: 4px;">(%d)</span>`, cnt)
-			}
-		}
-
-		sb.WriteString(fmt.Sprintf(
-			`<label class="form-check" style="display: flex; align-items: center; justify-content: space-between; font-size: 0.825rem; margin: 0; cursor: pointer;">`+
-				`<span><input type="checkbox" name="filter_%s" value="%s" %s onchange="this.form.submit()" style="margin-right: 6px;" /> %s</span>`+
-				`%s`+
-				`</label>`,
-			f.name, html.EscapeString(k), checked, html.EscapeString(lbl), countStr,
-		))
+	esc := html.EscapeString
+	fmt.Fprintf(&sb, `<div class="form-group refined-filter" style="min-width: 10rem; margin-bottom: 0;"><label class="form-label" style="font-size: 0.75rem;">%s</label>`, esc(f.GetLabel()))
+	fmt.Fprintf(&sb, `<details class="refined-details"><summary class="form-control refined-summary">%s</summary><div class="refined-pop">`, esc(summary))
+	if len(f.order) > 8 {
+		fmt.Fprintf(&sb, `<input type="search" class="form-control refined-search" placeholder="Search %s" aria-label="Search %s" data-refined-search autocomplete="off">`, esc(strings.ToLower(f.GetLabel())), esc(f.GetLabel()))
 	}
-
-	sb.WriteString(`</div></div>`)
+	sb.WriteString(`<div class="refined-options-list">`)
+	for _, k := range f.order {
+		checked := ""
+		if selected[k] {
+			checked = " checked"
+		}
+		count := ""
+		if c, ok := f.counts[k]; ok {
+			count = fmt.Sprintf(`<span class="badge refined-count">%d</span>`, c)
+		}
+		fmt.Fprintf(&sb, `<label class="refined-option" data-label="%s"><span><input type="checkbox" name="filter_%s" value="%s"%s> %s</span>%s</label>`,
+			esc(strings.ToLower(f.options[k])), esc(f.name), esc(k), checked, esc(f.options[k]), count)
+	}
+	sb.WriteString(`</div><div class="refined-actions"><button type="submit" class="btn btn-primary btn-sm">Apply</button>`)
+	if len(selected) > 0 {
+		sb.WriteString(`<button type="button" class="btn btn-secondary btn-sm" data-refined-clear>Clear</button>`)
+	}
+	sb.WriteString(`</div></div></details></div>`)
 	return sb.String()
 }
 

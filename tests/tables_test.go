@@ -146,8 +146,8 @@ func TestRefinedFilterAndColumnAutoResolve(t *testing.T) {
 	if !strings.Contains(rendered, "checked") {
 		t.Errorf("expected checked checkbox in rendered HTML, got: %s", rendered)
 	}
-	if !strings.Contains(rendered, "(24)") || !strings.Contains(rendered, "(18)") {
-		t.Errorf("expected count badges (24) and (18) in rendered HTML, got: %s", rendered)
+	if !strings.Contains(rendered, `refined-count">24<`) || !strings.Contains(rendered, `refined-count">18<`) {
+		t.Errorf("expected count badges 24 and 18 in rendered HTML, got: %s", rendered)
 	}
 
 	// 2. Test Column auto-resolve into table filters
