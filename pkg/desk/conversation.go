@@ -3,7 +3,6 @@ package desk
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log"
 	"slices"
 	"strings"
@@ -281,17 +280,16 @@ func (d *Desk) reassignAction() *tables.TableAction[*support.Ticket] {
 // moveFields is the form of hand_over and reassign.
 func (d *Desk) moveFields() []forms.Component {
 	return []forms.Component{
-		forms.Select("to").Label("Colleague").Required().OptionsUsing(d.colleagueOptions),
+		forms.Select("to").Label("Colleague").Required().OptionsUsing(d.ticketColleagues),
 		forms.Textarea("note").Label("Note").Rows(3),
 	}
 }
 
-// colleagueOptions lists the members of the pool of the ticket the action
-// runs on, but its assignee, as "Dana — available — 3/8" (open work
-// against cap; "3 open, no cap" without one). The ticket is the route's
+// ticketColleagues lists the members of the pool of the ticket the action
+// runs on, but its assignee (colleagueOptions). The ticket is the route's
 // :id: the action's form and its check run on that record's routes, after
 // the resource found the record and the action was allowed for it.
-func (d *Desk) colleagueOptions(ctx context.Context) []forms.Option {
+func (d *Desk) ticketColleagues(ctx context.Context) []forms.Option {
 	fc := filament.FromContext(ctx)
 	if fc == nil || fc.Context == nil {
 		return nil
@@ -300,63 +298,7 @@ func (d *Desk) colleagueOptions(ctx context.Context) []forms.Option {
 	if a == nil {
 		return nil
 	}
-	members, err := d.cfg.Hook.Members(ctx, a.Pool)
-	if err != nil {
-		log.Printf("desk: members of %s: %v", a.Pool.Key(), err)
-		return nil
-	}
-	var ids []string
-	byID := map[string]Member{}
-	for _, m := range members {
-		if _, dup := byID[m.UserID]; dup || m.UserID == "" || m.UserID == a.AgentID {
-			continue
-		}
-		byID[m.UserID] = m
-		ids = append(ids, m.UserID)
-	}
-	if len(ids) == 0 {
-		return nil
-	}
-	known, err := d.cfg.Store.Agents(ctx, ids)
-	if err != nil {
-		log.Printf("desk: agents of %s: %v", a.Pool.Key(), err)
-		return nil
-	}
-	agents := make(map[string]*Agent, len(known))
-	for _, ag := range known {
-		agents[ag.UserID] = ag
-	}
-	counts, err := d.cfg.Store.OpenCounts(ctx, ids)
-	if err != nil {
-		log.Printf("desk: open counts of %s: %v", a.Pool.Key(), err)
-		return nil
-	}
-	out := make([]forms.Option, 0, len(ids))
-	for _, id := range ids {
-		// A member with no desk record yet gets the default one (available,
-		// no cap) when work first reaches them.
-		ag := agents[id]
-		if ag == nil {
-			ag = &Agent{UserID: id, Available: true}
-		}
-		name := byID[id].Name
-		if name == "" {
-			name = ag.Name
-		}
-		if name == "" {
-			name = id
-		}
-		status := "away"
-		if ag.Available {
-			status = "available"
-		}
-		load := fmt.Sprintf("%d open, no cap", counts[id])
-		if ag.Cap > 0 {
-			load = fmt.Sprintf("%d/%d", counts[id], ag.Cap)
-		}
-		out = append(out, forms.Option{Value: id, Label: name + " — " + status + " — " + load})
-	}
-	return out
+	return d.colleagueOptions(ctx, []Pool{a.Pool}, a.AgentID)
 }
 
 // moveError turns a HandOver or Reassign error into what the user sees.

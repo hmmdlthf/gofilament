@@ -10,18 +10,19 @@ import (
 const navGroup = "Desk"
 
 // screens builds the desk's resources for a panel, in navigation order. A
-// builder returns an untyped nil when its screen does not apply to this
-// desk (a queue screen without Config.Queue, the walks view without
-// Config.Guide).
-var screens = []func(d *Desk, p *filament.Panel) filament.ResourceInterface{
-	func(d *Desk, p *filament.Panel) filament.ResourceInterface { return d.myWork(p) },
+// builder returns ok false when its screen does not apply to this desk (a
+// queue screen without Config.Queue, the walks view without Config.Guide);
+// the resource is then not registered.
+var screens = []func(d *Desk, p *filament.Panel) (res filament.ResourceInterface, ok bool){
+	func(d *Desk, p *filament.Panel) (filament.ResourceInterface, bool) { return d.myWork(p), true },
+	func(d *Desk, _ *filament.Panel) (filament.ResourceInterface, bool) { return d.team(), true },
 }
 
 // Attach puts the desk on a web panel and starts it:
 //
 //   - it registers the desk screens with p.Resources, in the "Desk"
-//     navigation group (My work, slug "desk-work"; each screen shows only to
-//     the users it is for);
+//     navigation group (My work, slug "desk-work"; Team, slug "desk-team",
+//     for leads; each screen shows only to the users it is for);
 //   - it subscribes the desk to the support service's and, when
 //     Config.Queue is set, the queue's events (Desk.Attach);
 //   - it starts Desk.Run with ctx, so the desk reconciles on start and
@@ -36,7 +37,7 @@ var screens = []func(d *Desk, p *filament.Panel) filament.ResourceInterface{
 // extension: support.NewSupportResource(..., support.WithExtension(d.Extension())).
 func Attach(ctx context.Context, p *filament.Panel, d *Desk) {
 	for _, build := range screens {
-		if res := build(d, p); res != nil {
+		if res, ok := build(d, p); ok {
 			p.Resources(res)
 		}
 	}

@@ -659,3 +659,32 @@ func TestRetryPrefersSpeakerAfterWait(t *testing.T) {
 		t.Fatalf("after the wait tk1 went to %q, want the speaker ta", got)
 	}
 }
+
+// TestReassignFromRefusesMovedWork: reassign_all moves only work its agent
+// still holds; work handed on since it was listed is left alone.
+func TestReassignFromRefusesMovedWork(t *testing.T) {
+	r := newRig(t)
+	r.hook.set(tenantPool, "u1", "u2", "u3")
+	r.agent(t, "u1", true, 0)
+	r.agent(t, "u2", false, 0)
+	r.agent(t, "u3", false, 0)
+	a := r.arrive(t, WorkTicket, "tk1", StepChat, tenantPool, "")
+	if a.AgentID != "u1" {
+		t.Fatalf("tk1 went to %q", a.AgentID)
+	}
+	if err := r.d.HandOver(r.ctx, "u1", a.ID, "u2", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.d.reassignFrom(r.ctx, "lead", a.ID, "u1", "u3", ""); !errors.Is(err, ErrConflict) {
+		t.Fatalf("reassign work u1 no longer holds: err = %v, want ErrConflict", err)
+	}
+	if got := r.get(t, a.ID); got.AgentID != "u2" {
+		t.Fatalf("tk1 agent = %q, want u2", got.AgentID)
+	}
+	if err := r.d.reassignFrom(r.ctx, "lead", a.ID, "u2", "u3", ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.get(t, a.ID); got.AgentID != "u3" {
+		t.Fatalf("tk1 agent = %q, want u3", got.AgentID)
+	}
+}

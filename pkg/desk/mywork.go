@@ -4,10 +4,8 @@ import (
 	"context"
 	"errors"
 	"log"
-	"math"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/golaravel/gofilament/pkg/filament"
@@ -102,7 +100,9 @@ func (d *Desk) myWork(p *filament.Panel) *filament.BaseResource[*WorkRow] {
 					Authorize(func(ctx context.Context, _ *WorkRow) bool {
 						return len(d.myPools(filament.FromContext(ctx))) > 0
 					}).
-					Form(func(f *forms.Form) *forms.Form { return f.Schema(d.statusFields()...) }).
+					Form(func(f *forms.Form) *forms.Form {
+						return f.Schema(d.statusFields(func(ctx context.Context) string { return userID(filament.FromContext(ctx)) })...)
+					}).
 					Handle(func(ctx context.Context, _ *WorkRow, data map[string]any) error {
 						return d.saveStatus(ctx, userID(filament.FromContext(ctx)), data)
 					}),
@@ -178,42 +178,6 @@ func (d *Desk) take(ctx context.Context, r *WorkRow) error {
 		return filament.ErrRecordNotFound
 	}
 	return err
-}
-
-// statusFields is the form of the status action, filled with the
-// signed-in user's current status.
-func (d *Desk) statusFields() []forms.Component {
-	agent := func(ctx context.Context) *Agent {
-		if me := userID(filament.FromContext(ctx)); me != "" {
-			if a, err := d.cfg.Store.Agent(ctx, me); err == nil {
-				return a
-			}
-		}
-		return &Agent{}
-	}
-	return []forms.Component{
-		forms.Toggle("available").Label("Available").
-			HelperText("Get new work as it arrives.").
-			DefaultUsing(func(ctx context.Context) any { return agent(ctx).Available }),
-		forms.CheckboxList("languages").Label("Languages").
-			Options(support.SupportedLanguages).
-			DefaultUsing(func(ctx context.Context) any { return slices.Clone(agent(ctx).Languages) }),
-		forms.TextInput("cap").Label("Cap").Numeric().Required().
-			HelperText("The most open work you hold at once; 0 means no cap.").
-			DefaultUsing(func(ctx context.Context) any { return agent(ctx).Cap }),
-	}
-}
-
-// saveStatus saves the status form's data for userID (SetStatus).
-func (d *Desk) saveStatus(ctx context.Context, userID string, data map[string]any) error {
-	if userID == "" {
-		return filament.ErrRecordNotFound
-	}
-	cap, err := capOf(data["cap"])
-	if err != nil {
-		return &forms.ValidationError{Errors: map[string]string{"cap": err.Error()}}
-	}
-	return d.SetStatus(ctx, userID, truthy(data["available"]), stringsOf(data["languages"]), cap)
 }
 
 // myPools is every pool the signed-in user works now: the conversation
@@ -337,62 +301,4 @@ func sinceLabel(a *Assignment) string {
 		return "—"
 	}
 	return what + " " + at.Format(time.DateTime)
-}
-
-// truthy reads a toggle's submitted value: a JSON bool, or "1", "on",
-// "true" or "yes" from a web form.
-func truthy(v any) bool {
-	switch x := v.(type) {
-	case bool:
-		return x
-	case string:
-		switch strings.ToLower(strings.TrimSpace(x)) {
-		case "1", "on", "true", "yes":
-			return true
-		}
-	}
-	return false
-}
-
-// stringsOf reads a multi-select's submitted value.
-func stringsOf(v any) []string {
-	switch x := v.(type) {
-	case []string:
-		return x
-	case []any:
-		out := make([]string, 0, len(x))
-		for _, e := range x {
-			if s, ok := e.(string); ok {
-				out = append(out, s)
-			}
-		}
-		return out
-	case string:
-		if x != "" {
-			return []string{x}
-		}
-	}
-	return nil
-}
-
-// capOf reads the cap field: a whole number, 0 or more.
-func capOf(v any) (int, error) {
-	var f float64
-	switch x := v.(type) {
-	case float64:
-		f = x
-	case int:
-		f = float64(x)
-	case string:
-		var err error
-		if f, err = strconv.ParseFloat(strings.TrimSpace(x), 64); err != nil {
-			return 0, errors.New("Cap must be a number.")
-		}
-	default:
-		return 0, errors.New("Cap must be a number.")
-	}
-	if f < 0 || f != math.Trunc(f) || f > math.MaxInt32 {
-		return 0, errors.New("Cap must be a whole number, 0 or more.")
-	}
-	return int(f), nil
 }

@@ -304,12 +304,24 @@ func (d *Desk) HandOver(ctx context.Context, fromUserID, assignmentID, toUserID,
 // desk checks only that toUserID is in the pool (ErrNotMember) and logs
 // leadUserID as By. ErrConflict when the work is closed.
 func (d *Desk) Reassign(ctx context.Context, leadUserID, assignmentID, toUserID, note string) error {
+	return d.reassign(ctx, leadUserID, assignmentID, toUserID, note, nil)
+}
+
+// reassignFrom is Reassign of work fromUserID holds: ErrConflict when it
+// is no longer theirs (it moved on since the caller read it).
+func (d *Desk) reassignFrom(ctx context.Context, leadUserID, assignmentID, fromUserID, toUserID, note string) error {
+	return d.reassign(ctx, leadUserID, assignmentID, toUserID, note, func(a *Assignment) bool { return a.AgentID == fromUserID })
+}
+
+// reassign runs Reassign; held, when set, must accept the work as it is
+// under the lock (ErrConflict otherwise).
+func (d *Desk) reassign(ctx context.Context, leadUserID, assignmentID, toUserID, note string, held func(*Assignment) bool) error {
 	a, unlock, err := d.lockAssignment(ctx, assignmentID)
 	if err != nil {
 		return err
 	}
 	defer unlock()
-	if !a.Open {
+	if !a.Open || (held != nil && !held(a)) {
 		return ErrConflict
 	}
 	m, err := d.member(ctx, a.Pool, toUserID)
