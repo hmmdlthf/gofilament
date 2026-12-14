@@ -1433,6 +1433,9 @@ func (r *BaseResource[T]) handleList(ctx *Context, basePath string) error {
 	if r.canViewAny != nil && !r.canViewAny(ctx) {
 		return ctx.String(http.StatusForbidden, "403 Forbidden: Access denied")
 	}
+	// row actions' VisibleUsing and header actions' Authorize reach the
+	// signed-in user through FromContext, as on the action routes
+	withSelf(ctx)
 
 	tbl := tables.New[T]()
 	if r.tableBuilder != nil {
