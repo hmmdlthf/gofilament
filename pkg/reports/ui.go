@@ -164,7 +164,10 @@ func (f *Filters) Quiet() *Filters {
 // side may be empty for an open range.
 func (f *Filters) DateRange(fromName, toName, label, from, to string) *Filters {
 	f.added = 0
-	f.parts = append(f.parts, fmt.Sprintf(`<div class="rp-filter rp-filter-range"><span>%s</span><div class="rp-range"><input type="date" name="%s" value="%s" aria-label="%s from" data-rp-submit><i>–</i><input type="date" name="%s" value="%s" aria-label="%s to" data-rp-submit></div></div>`,
+	f.parts = append(f.parts, fmt.Sprintf(`<div class="rp-filter rp-filter-range"><span>%s</span><div class="rp-range"><input type="date" name="%s" value="%s" aria-label="%s from" data-rp-submit><i>–</i><input type="date" name="%s" value="%s" aria-label="%s to" data-rp-submit><select data-range-preset aria-label="Quick range"><option value="">Quick range</option>`+
+		`<option value="today">Today</option><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option>`+
+		`<option value="month">This month</option><option value="lastmonth">Last month</option>`+
+		`<option value="quarter">This quarter</option><option value="year">This year</option><option value="clear">Clear</option></select></div></div>`,
 		esc(label), esc(fromName), esc(from), esc(label), esc(toName), esc(to), esc(label)))
 	if from != "" || to != "" {
 		v := from + " – " + to

@@ -831,7 +831,7 @@
   document.addEventListener('change', function(e) {
     var sel = e.target.closest && e.target.closest('[data-range-preset]');
     if (!sel || !sel.value) return;
-    var box = sel.closest('.range-filter');
+    var box = sel.closest('.range-filter, .rp-filter-range');
     var ins = box.querySelectorAll('input[type=date]');
     var now = new Date(), y = now.getFullYear(), m = now.getMonth(), d = now.getDate();
     function iso(t) { return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); }
