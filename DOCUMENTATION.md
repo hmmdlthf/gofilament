@@ -2032,6 +2032,28 @@ delegated session: the grant's role, its tenant, `RefusePaths` (resource tools s
 apply; no grant or an expired one is a tool error. A client tool is listed when at least one active
 grant allows it. Calls are audited in both panels.
 
+## 19. Sales Presentations (`pkg/presentations`)
+
+Pitch decks from JSON: the engine draws the slides, a JSON file decides what each one says, and a new file is a new presentation at `/p/<slug>`.
+
+```go
+lib, err := presentations.Load(os.DirFS("presentations")) // every *.json; pictures in assets/
+if err != nil {
+	log.Fatal(err) // names the file, the slide and the field
+}
+presentations.Mount(app.Router, "/p", lib, presentations.Options{})
+```
+
+- Slide types: `title`, `statement`, `problem`, `before_after`, `stats`, `steps`, `features`, `screenshot`, `quote`, `pricing`, `cta`.
+- One self-contained page per deck: keyboard, swipe and click navigation, presenter view (`P`), overview (`O`), print-to-PDF (`?print`), phone layout.
+- `?ref=CODE` puts an affiliate's code into the deck's buttons; `Options.Brand` returns a per-viewer `Branding` (name, logo, colours, contact).
+- `Library.Links(base, prefix)` lists every deck's address for a sales kit.
+- Preview and validate with `go run github.com/golaravel/gofilament/cmd/present -dir presentations` (`-check` for CI).
+
+The full JSON reference is in [`pkg/presentations/README.md`](pkg/presentations/README.md).
+
+---
+
 ## Summary Checklist for AI Agents & Developers
 
 When using this documentation to build applications with GoFilament:

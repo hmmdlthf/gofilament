@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="{{.Lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{.Title}}</title>
+{{with .Description}}<meta name="description" content="{{.}}">
+<meta property="og:description" content="{{.}}">{{end}}
+<meta property="og:title" content="{{.Title}}">
+<meta name="theme-color" content="{{.Theme.Brand}}">
+<style>{{.CSS}}</style>
+</head>
+<body class="mode-{{.Theme.Mode}}" style="{{.Vars}}" data-slug="{{.Slug}}">
+<div class="deck" id="deck" aria-roledescription="carousel" aria-label="{{.Title}}">
+  <div class="progress" aria-hidden="true"><i id="bar"></i></div>
+  <div class="brandmark">{{with .Theme.Logo}}<img src="{{.}}" alt="">{{end}}{{with .Theme.Name}}<span>{{.}}</span>{{end}}</div>
+  <main class="stage" id="stage">
+  {{range $i, $s := .Slides}}
+  <section class="slide t-{{.Type}}{{with .Background}} bg-{{.}}{{end}}{{if .Long}} long{{end}}" id="{{if .Anchor}}{{.Anchor}}{{else}}s{{.N}}{{end}}" data-n="{{.N}}" data-title="{{.Plain}}" aria-roledescription="slide" aria-label="{{.N}} of {{len $.Slides}}">
+    <div class="glow" aria-hidden="true"></div>
+    <div class="inner">
+    {{if eq .Type "title"}}
+      {{with .Eyebrow}}<p class="pill r" style="{{delay 0}}"><i></i>{{.}}</p>{{end}}
+      <h1 class="r" style="{{delay 1}}">{{rich .Title}}</h1>
+      {{with .Subtitle}}<p class="lead r" style="{{delay 2}}">{{rich .}}</p>{{end}}
+      {{with .Body}}<p class="body r" style="{{delay 3}}">{{rich .}}</p>{{end}}
+      {{if .Actions}}<div class="actions r" style="{{delay 4}}">{{range .Actions}}<a class="btn{{if .Primary}} primary{{end}}" href="{{.URL}}">{{.Label}}</a>{{end}}</div>{{end}}
+      <div class="orbit" aria-hidden="true"><span></span><span></span><span></span></div>
+    {{else if eq .Type "statement"}}
+      {{with .Eyebrow}}<p class="eyebrow r" style="{{delay 0}}">{{.}}</p>{{end}}
+      <h2 class="huge r" style="{{delay 1}}">{{rich .Title}}</h2>
+      {{with .Subtitle}}<p class="lead r" style="{{delay 2}}">{{rich .}}</p>{{end}}
+      {{with .Body}}<p class="body r" style="{{delay 3}}">{{rich .}}</p>{{end}}
+    {{else}}
+      <header class="head">
+        {{with .Eyebrow}}<p class="eyebrow r" style="{{delay 0}}">{{.}}</p>{{end}}
+        {{with .Title}}<h2 class="r" style="{{delay 1}}">{{rich .}}</h2>{{end}}
+        {{with .Subtitle}}<p class="lead r" style="{{delay 2}}">{{rich .}}</p>{{end}}
+      </header>
+      {{if eq .Type "problem"}}
+      <ol class="pains">{{range $j, $it := .Items}}
+        <li class="card r" style="{{delay (add $j 3)}}"><span class="num">{{pad (add $j 1)}}</span>{{with .Icon}}<span class="ico warn">{{icon .}}</span>{{end}}<div><h3>{{rich .Title}}</h3>{{with .Text}}<p>{{rich .}}</p>{{end}}{{with .Tag}}<span class="tag">{{.}}</span>{{end}}</div></li>{{end}}
+      </ol>
+      {{else if eq .Type "before_after"}}
+      <div class="ba">
+        <div class="side before r" style="{{delay 3}}"><h3>{{.Before.Title}}</h3><ul>{{range .Before.Items}}<li>{{icon "x"}}<span>{{rich .}}</span></li>{{end}}</ul></div>
+        <div class="ba-arrow r" style="{{delay 4}}" aria-hidden="true">{{icon "arrow"}}</div>
+        <div class="side after r" style="{{delay 5}}"><h3>{{.After.Title}}</h3><ul>{{range .After.Items}}<li>{{icon "check"}}<span>{{rich .}}</span></li>{{end}}</ul></div>
+      </div>
+      {{else if eq .Type "stats"}}
+      <div class="stats n{{len .Items}}">{{range $j, $it := .Items}}
+        <div class="stat r" style="{{delay (add $j 3)}}">{{with .Icon}}<span class="ico">{{icon .}}</span>{{end}}<strong class="count">{{with .Prefix}}<small>{{.}}</small>{{end}}<span data-to="{{.To}}" data-dec="{{.Decimals}}">{{.Final}}</span>{{with .Suffix}}<small>{{.}}</small>{{end}}</strong><h3>{{rich .Title}}</h3>{{with .Text}}<p>{{rich .}}</p>{{end}}</div>{{end}}
+      </div>
+      {{else if eq .Type "steps"}}
+      <ol class="steps n{{len .Items}}" style="--n:{{len .Items}}"><li class="track" aria-hidden="true"><i></i></li>{{range $j, $it := .Items}}
+        <li class="step r" style="{{delay (add $j 3)}}"><span class="dot">{{if .Icon}}{{icon .Icon}}{{else}}{{add $j 1}}{{end}}</span><div>{{with .Tag}}<span class="tag">{{.}}</span>{{end}}<h3>{{rich .Title}}</h3>{{with .Text}}<p>{{rich .}}</p>{{end}}</div></li>{{end}}
+      </ol>
+      {{else if eq .Type "features"}}
+      <div class="features n{{len .Items}}">{{range $j, $it := .Items}}
+        <div class="card feature r" style="{{delay (add $j 3)}}">{{with .Icon}}<span class="ico">{{icon .}}</span>{{end}}<h3>{{rich .Title}}</h3>{{with .Text}}<p>{{rich .}}</p>{{end}}{{with .Tag}}<span class="tag">{{.}}</span>{{end}}</div>{{end}}
+      </div>
+      {{else if eq .Type "screenshot"}}
+      <div class="shot{{if .Items}} with-notes{{end}}">
+        <figure class="r{{if .Framed}} framed{{end}}" style="{{delay 3}}">{{if .Framed}}<div class="chrome" aria-hidden="true"><i></i><i></i><i></i></div>{{end}}<img src="{{.ImgSrc}}" alt="{{.Image.Alt}}" loading="lazy">{{with .Image.Caption}}<figcaption>{{.}}</figcaption>{{end}}</figure>
+        {{if .Items}}<ol class="callouts">{{range $j, $it := .Items}}<li class="r" style="{{delay (add $j 4)}}"><span class="num">{{add $j 1}}</span><div><h3>{{rich .Title}}</h3>{{with .Text}}<p>{{rich .}}</p>{{end}}</div></li>{{end}}</ol>{{end}}
+      </div>
+      {{else if eq .Type "quote"}}
+      <blockquote class="quote r" style="{{delay 2}}"><p>{{rich .Quote.Text}}</p><footer><strong>{{.Quote.Author}}</strong>{{with .Quote.Role}}<span>{{.}}</span>{{end}}</footer></blockquote>
+      {{else if eq .Type "pricing"}}
+      <div class="plans n{{len .Plans}}">{{range $j, $p := .Plans}}
+        <div class="card plan r{{if .Featured}} featured{{end}}" style="{{delay (add $j 3)}}"><h3>{{.Name}}</h3><p class="price"><strong>{{.Price}}</strong>{{with .Period}}<span>{{.}}</span>{{end}}</p>{{with .Text}}<p>{{rich .}}</p>{{end}}{{if .Features}}<ul>{{range .Features}}<li>{{icon "check"}}<span>{{rich .}}</span></li>{{end}}</ul>{{end}}</div>{{end}}
+      </div>
+      {{else if eq .Type "cta"}}
+      {{if .Items}}<ol class="next">{{range $j, $it := .Items}}<li class="r" style="{{delay (add $j 3)}}"><span class="num">{{add $j 1}}</span><div><h3>{{rich .Title}}</h3>{{with .Text}}<p>{{rich .}}</p>{{end}}</div></li>{{end}}</ol>{{end}}
+      {{if .Actions}}<div class="actions r" style="{{delay 6}}">{{range .Actions}}<a class="btn{{if .Primary}} primary{{end}}" href="{{.URL}}">{{.Label}}</a>{{end}}</div>{{end}}
+      {{with $.Contact}}<div class="contact r" style="{{delay 7}}">{{with .Name}}<strong>{{.}}</strong>{{end}}{{with .Role}}<span>{{.}}</span>{{end}}{{with .Email}}<a href="mailto:{{.}}">{{icon "mail"}}{{.}}</a>{{end}}{{with .Phone}}<a href="tel:{{.}}">{{icon "phone"}}{{.}}</a>{{end}}{{with .URL}}<a href="{{.}}">{{icon "globe"}}{{.}}</a>{{end}}</div>{{end}}
+      {{end}}
+      {{with .Body}}<p class="body r" style="{{delay 8}}">{{rich .}}</p>{{end}}
+    {{end}}
+    {{with .Footnote}}<p class="footnote r" style="{{delay 9}}">{{.}}</p>{{end}}
+    </div>
+    {{with .Notes}}<aside class="notes">{{.}}</aside>{{end}}
+  </section>
+  {{end}}
+  </main>
+  <nav class="controls" aria-label="Slides">
+    <button type="button" id="prev" aria-label="Previous slide">{{icon "arrow"}}</button>
+    <span class="counter" id="counter" aria-live="polite">1 / {{len .Slides}}</span>
+    <button type="button" id="next" aria-label="Next slide">{{icon "arrow"}}</button>
+    <button type="button" id="grid" class="extra" aria-label="All slides (O)" title="All slides (O)">{{icon "layers"}}</button>
+    <button type="button" id="present" class="extra" aria-label="Presenter view (P)" title="Presenter view (P)">{{icon "user"}}</button>
+    <button type="button" id="full" class="extra" aria-label="Full screen (F)" title="Full screen (F)">{{icon "eye"}}</button>
+  </nav>
+</div>
+<div class="overview" id="overview" hidden>
+  <div class="ov-head"><strong>{{.Title}}</strong><button type="button" id="ov-close" aria-label="Close">{{icon "x"}}</button></div>
+  <ol>{{range .Slides}}<li><button type="button" data-go="{{.N}}"><span>{{.N}}</span>{{with .Eyebrow}}<small>{{.}}</small>{{end}}{{.Plain}}</button></li>{{end}}</ol>
+</div>
+<aside class="presenter" id="presenter" hidden>
+  <div class="pr-top"><span id="pr-timer">00:00</span><button type="button" id="pr-reset">Restart timer</button><span id="pr-clock"></span></div>
+  <h4>Notes</h4><div id="pr-notes" class="pr-notes"></div>
+  <h4>Next</h4><div id="pr-next" class="pr-next"></div>
+</aside>
+<script>{{.JS}}</script>
+</body>
+</html>
