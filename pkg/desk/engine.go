@@ -169,7 +169,7 @@ func (d *Desk) arrive(ctx context.Context, kind WorkKind, refID string, step Ste
 		}
 	}
 	if pick != "" {
-		if err := d.logAndTouch(ctx, a, ActionAssigned, "", byDesk, "", Member{UserID: pick}); err != nil {
+		if err := d.logAndTouch(ctx, a, ActionAssigned, "", byDesk, "", memberOf(cands, pick)); err != nil {
 			return a, freed, err
 		}
 	}
@@ -453,7 +453,18 @@ func (d *Desk) retry(ctx context.Context, assignmentID string) error {
 	if pick == "" {
 		return nil
 	}
-	return d.assignLocked(ctx, a, Member{UserID: pick}, ActionAssigned, byDesk, "")
+	return d.assignLocked(ctx, a, memberOf(cands, pick), ActionAssigned, byDesk, "")
+}
+
+// memberOf is the candidate userID as a Member, named as the pool names
+// them.
+func memberOf(cands []Candidate, userID string) Member {
+	for _, c := range cands {
+		if c.Agent.UserID == userID {
+			return Member{UserID: userID, Name: c.Agent.Name}
+		}
+	}
+	return Member{UserID: userID}
 }
 
 // language is the language rule for waiting work now: the conversation's
@@ -554,6 +565,9 @@ func (d *Desk) candidatesOf(ctx context.Context, members []Member) ([]Candidate,
 			if a, err = d.ensureAgent(ctx, byID[id]); err != nil {
 				return nil, err
 			}
+		} else if name := byID[id].Name; name != "" && name != a.Name {
+			a = copyAgent(a)
+			a.Name = name // the pool's name for them; saved once they are assigned
 		}
 		out = append(out, Candidate{Agent: a, Open: counts[id]})
 	}
@@ -569,7 +583,9 @@ func (d *Desk) ensureAgent(ctx context.Context, m Member) (*Agent, error) {
 }
 
 // withAgent reads m's desk record (or a default one) under the agent's
-// lock, lets change edit it, and saves it.
+// lock, lets change edit it, and saves it. A non-empty m.Name replaces the
+// record's name, so a record first made without one (SetStatus) gets the
+// name the pool gives.
 func (d *Desk) withAgent(ctx context.Context, m Member, change func(*Agent)) error {
 	unlock := d.locks.lock("agent:" + m.UserID)
 	defer unlock()
@@ -579,6 +595,9 @@ func (d *Desk) withAgent(ctx context.Context, m Member, change func(*Agent)) err
 		a = &Agent{UserID: m.UserID, Name: m.Name, Available: true}
 	case err != nil:
 		return err
+	}
+	if m.Name != "" {
+		a.Name = m.Name
 	}
 	change(a)
 	return d.cfg.Store.SaveAgent(ctx, a)

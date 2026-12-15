@@ -688,3 +688,24 @@ func TestReassignFromRefusesMovedWork(t *testing.T) {
 		t.Fatalf("tk1 agent = %q, want u3", got.AgentID)
 	}
 }
+
+// TestAgentNameFilledFromPool: a desk record first made by SetStatus has
+// no name; the pool's name for the member fills it once they are assigned.
+func TestAgentNameFilledFromPool(t *testing.T) {
+	r := newRig(t)
+	r.hook.set(tenantPool, "a1")
+	if err := r.d.SetStatus(r.ctx, "a1", true, nil, 0); err != nil {
+		t.Fatal(err)
+	}
+	if a, _ := r.s.Agent(r.ctx, "a1"); a.Name != "" {
+		t.Fatalf("SetStatus named the agent %q", a.Name)
+	}
+	r.arrive(t, WorkTicket, "tk1", StepChat, tenantPool, "")
+	a, err := r.s.Agent(r.ctx, "a1")
+	if err != nil || a.Name != "Name a1" {
+		t.Fatalf("agent after assignment = %+v, %v; want Name a1", a, err)
+	}
+	if !a.Available {
+		t.Fatalf("filling the name changed the status: %+v", a)
+	}
+}
