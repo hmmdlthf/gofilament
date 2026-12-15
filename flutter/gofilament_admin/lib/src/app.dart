@@ -130,10 +130,13 @@ class _GoFilamentAdminState extends State<GoFilamentAdmin>
   /// raised above the bottom-end controls every screen may have there: a
   /// full-screen form's Save and Cancel row, the list's New button over its
   /// pagination bar and, in the storefront layout, the bottom navigation
-  /// bar. (On wide screens forms are centred dialogs and the list's New
-  /// button is in its toolbar, so the corner is free.)
+  /// bar. On wide screens forms are centred dialogs and the list's New
+  /// button is in its toolbar, so only the list's pagination bar (with
+  /// "Next page" in the corner) is there to clear.
   double _helpLift(BuildContext context) {
-    if (AdminFormFactor.of(context) != AdminFormFactor.phone) return 16;
+    final sizes = AdminSizes.of(context);
+    // the list's pagination bar: page padding + 60 bar, then a gap
+    if (!sizes.isPhone) return sizes.pagePadding + 60 + 12;
     // the list's New button: 12 page padding + 60 pagination + 56 button
     const aboveListButton = 140.0;
     // NavigationBar's height

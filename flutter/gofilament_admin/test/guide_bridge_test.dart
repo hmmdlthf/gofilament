@@ -359,4 +359,22 @@ void main() {
       expect(_helpButton, findsOneWidget);
     });
   });
+
+  group('the wide help button stays clear', () {
+    for (final size in const [Size(1280, 800), Size(900, 1000)]) {
+      testWidgets('of the list pagination at ${size.width}x${size.height}', (
+        tester,
+      ) async {
+        await _pump(tester, _guidePanel(), size: size);
+        // a tablet keeps the navigation in a drawer
+        if (find.byTooltip('Menu').evaluate().isNotEmpty) {
+          await tester.tap(find.byTooltip('Menu'));
+          await tester.pumpAndSettle();
+        }
+        await _openTickets(tester);
+        _expectClear(tester, find.byKey(const Key('list-next')));
+        _expectClear(tester, find.byKey(const Key('list-prev')));
+      });
+    }
+  });
 }
