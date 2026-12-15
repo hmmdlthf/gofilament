@@ -550,3 +550,32 @@ func TestMyWorkHandOverAndReassign(t *testing.T) {
 		t.Errorf("a member without lead rights reassigned")
 	}
 }
+
+// TestTakeOnlyForPoolMembers: a lead who doesn't work the pool can open its
+// waiting work but isn't offered Take, whose confirm page would only end in
+// "not found"; a member of the pool gets the page.
+func TestTakeOnlyForPoolMembers(t *testing.T) {
+	r := newDeskRig(t)
+	r.hook.mu.Lock()
+	r.hook.leads = map[string][]desk.Pool{"lee": {deskFinance}}
+	r.hook.mu.Unlock()
+	path := "/admin/desk-work/" + r.item + "/actions/take"
+
+	lee := r.login(t, "lee")
+	if code := lee.do("GET", "/admin/desk-work/"+r.item, nil).Code; code != http.StatusOK {
+		t.Fatalf("lead's view of REQ-1: %d", code)
+	}
+	if code := lee.do("GET", path, nil).Code; code == http.StatusOK {
+		t.Errorf("a lead outside the pool gets Take's confirm page")
+	}
+	if code, _ := relDo(t, r.app, "POST", "/admin/api/resources/desk-work/"+r.item+"/actions/take", "tok-lee", nil); code == http.StatusOK {
+		t.Errorf("a lead outside the pool took REQ-1")
+	}
+	if got := r.agentOf(t, r.item); got != "" {
+		t.Fatalf("REQ-1 agent = %q, want nobody", got)
+	}
+
+	if code := r.login(t, "fin").do("GET", path, nil).Code; code != http.StatusOK {
+		t.Errorf("a pool member should get Take's confirm page: %d", code)
+	}
+}

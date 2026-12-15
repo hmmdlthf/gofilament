@@ -86,9 +86,13 @@ func (d *Desk) myWork(p *filament.Panel) *filament.BaseResource[*WorkRow] {
 				tables.Action[*WorkRow]("take").Label("Take").Color("primary").
 					RequiresConfirmation().SuccessMessage("It's yours").
 					// Shown on work the user doesn't hold, so an agent who
-					// lost the race still reaches Take and sees the notice.
+					// lost the race still reaches Take and sees the notice,
+					// but only in a pool they work: a lead outside it can
+					// open the work but not take it.
 					VisibleUsing(func(ctx context.Context, r *WorkRow) bool {
-						return r != nil && r.Assignment.Open && r.Assignment.AgentID != userID(filament.FromContext(ctx))
+						fc := filament.FromContext(ctx)
+						return r != nil && r.Assignment.Open && r.Assignment.AgentID != userID(fc) &&
+							coversAny(d.myPools(fc), r.Assignment.Pool)
 					}).
 					Handle(func(ctx context.Context, r *WorkRow, _ map[string]any) error {
 						return d.take(ctx, r)
