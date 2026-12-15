@@ -6,6 +6,7 @@ import 'i18n.dart';
 import 'account_hub.dart';
 import 'controller.dart';
 import 'global_search.dart';
+import 'help/marks.dart';
 import 'dashboard.dart';
 import 'delegation.dart';
 import 'icons.dart';
@@ -557,7 +558,7 @@ class _Sidebar extends StatelessWidget {
         color: selected
             ? theme.colorScheme.primary
             : theme.colorScheme.onSurfaceVariant);
-    return Padding(
+    return _navLink(e, (onTap) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
       child: Tooltip(
         message: e.label,
@@ -571,7 +572,7 @@ class _Sidebar extends StatelessWidget {
           child: InkWell(
             key: Key('nav-${e.id}'),
             borderRadius: BorderRadius.circular(10),
-            onTap: () => onSelect(e.id),
+            onTap: onTap,
             child: SizedBox(
               height: 44,
               child: Center(
@@ -586,6 +587,33 @@ class _Sidebar extends StatelessWidget {
           ),
         ),
       ),
+    ));
+  }
+
+  /// Entry [e] marked for walkthroughs (`nav.dashboard`,
+  /// `nav.resources.<slug>`, `nav.pages.<id>`) as a link to its screen;
+  /// [build] gets the tap to give the item. Workflow maps are not marked.
+  Widget _navLink(NavEntry e, Widget Function(VoidCallback onTap) build) {
+    void select() => onSelect(e.id);
+    final (key, location) = switch (e.id) {
+      'dashboard' => ('nav.dashboard', '/'),
+      final id when id.startsWith('resource:') => (
+          'nav.resources.${id.substring(9)}',
+          '/resources/${id.substring(9)}'
+        ),
+      final id when id.startsWith('page:') =>
+        ('nav.pages.${id.substring(5)}', '/pages/${id.substring(5)}'),
+      _ => ('', ''),
+    };
+    if (key.isEmpty) return build(select);
+    return guideLink(
+      key: key,
+      path: '${admin.panelPath}$location',
+      label: e.label,
+      onTap: select,
+      // the walkthrough opens the screen: close the phone's drawer first
+      beforeOpen: (context) => Scaffold.maybeOf(context)?.closeDrawer(),
+      builder: (_, onTap) => build(onTap),
     );
   }
 
@@ -596,7 +624,7 @@ class _Sidebar extends StatelessWidget {
     final color =
         selected ? theme.colorScheme.primary : theme.colorScheme.onSurface;
     final badge = _badge(e);
-    return Padding(
+    return _navLink(e, (onTap) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
       child: Material(
         color: selected
@@ -606,7 +634,7 @@ class _Sidebar extends StatelessWidget {
         child: InkWell(
           key: Key('nav-${e.id}'),
           borderRadius: BorderRadius.circular(10),
-          onTap: () => onSelect(e.id),
+          onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
             child: Row(children: [
@@ -643,7 +671,7 @@ class _Sidebar extends StatelessWidget {
           ),
         ),
       ),
-    );
+    ));
   }
 }
 

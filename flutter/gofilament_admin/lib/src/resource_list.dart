@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'i18n.dart';
 
 import 'package:flutter/material.dart';
+import 'package:golaravel/golaravel.dart';
 
 import 'api.dart';
 import 'board.dart';
@@ -12,6 +13,7 @@ import 'cells.dart';
 import 'controller.dart';
 import 'export.dart';
 import 'format.dart';
+import 'help/marks.dart';
 import 'icons.dart';
 import 'import_dialog.dart';
 import 'links.dart';
@@ -1143,11 +1145,13 @@ class _ResourceListPageState extends State<ResourceListPage> {
         PositionedDirectional(
           end: sizes.pagePadding + 12,
           bottom: sizes.pagePadding + 60,
-          child: FloatingActionButton(
-            key: const Key('list-create'),
-            tooltip: _createLabel,
-            onPressed: () => _openForm(),
-            child: const Icon(Icons.add),
+          child: _createLink(
+            (onTap) => FloatingActionButton(
+              key: const Key('list-create'),
+              tooltip: _createLabel,
+              onPressed: onTap,
+              child: const Icon(Icons.add),
+            ),
           ),
         ),
       ],
@@ -1327,12 +1331,21 @@ class _ResourceListPageState extends State<ResourceListPage> {
         itemBuilder: (_) => a.menu!(),
       );
     }
-    return IconButton(
-      key: Key('list-${a.id}'),
-      tooltip: a.label,
-      icon: a.icon,
-      onPressed: a.enabled ? a.onPressed : null,
-    );
+    IconButton button(VoidCallback? onPressed) => IconButton(
+          key: Key('list-${a.id}'),
+          tooltip: a.label,
+          icon: a.icon,
+          onPressed: onPressed,
+        );
+    if (a.id.startsWith('header-')) {
+      return GuideTarget.button(
+        key: 'list.${widget.slug}.header.${a.id.substring(7)}',
+        label: a.label,
+        onPressed: a.enabled ? a.onPressed : null,
+        builder: (_, onPressed) => button(onPressed),
+      );
+    }
+    return button(a.enabled ? a.onPressed : null);
   }
 
   final _moreKey = GlobalKey();
@@ -1413,56 +1426,81 @@ class _ResourceListPageState extends State<ResourceListPage> {
   String get _createLabel =>
       tr('New {name}', {'name': _resource['model_name'] ?? ''}).trim();
 
+  /// The create button, marked for walkthroughs as the link to the create
+  /// form; [build] gets the tap to give the button.
+  Widget _createLink(Widget Function(VoidCallback onTap) build) => guideLink(
+        key: 'list.${widget.slug}.create',
+        path: '${admin.panelPath}/resources/${widget.slug}/new',
+        label: _createLabel,
+        onTap: () => _openForm(),
+        builder: (_, onTap) => build(onTap),
+      );
+
   Widget _toolbar(BuildContext context) {
     final theme = Theme.of(context);
     final sizes = AdminSizes.of(context);
     final searchField = SizedBox(
       height: sizes.searchHeight,
-      child: TextField(
-        key: const Key('list-search'),
+      child: GuideTarget.text(
+        key: 'list.${widget.slug}.search',
         controller: _search,
-        onChanged: _onSearchChanged,
-        textInputAction: TextInputAction.search,
-        onSubmitted: (_) {
-          _debounce?.cancel();
-          _page = 1;
-          _load();
+        label: tr('Search'),
+        // a walkthrough's fill searches as typing does
+        onFill: (v) {
+          _search.text = v;
+          _onSearchChanged(v);
+          return true;
         },
-        style: theme.textTheme.bodyMedium,
-        textAlignVertical: TextAlignVertical.center,
-        // fill the toolbar's search height exactly
-        expands: true,
-        maxLines: null,
-        decoration: InputDecoration(
-          hintText: tr('Search'),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-          prefixIcon: const Icon(Icons.search, size: 20),
-          suffixIcon: _search.text.isEmpty
-              ? null
-              : IconButton(
-                  tooltip: tr('Clear'),
-                  icon: const Icon(Icons.close, size: 18),
-                  onPressed: () {
-                    _search.clear();
-                    _page = 1;
-                    _load();
-                  },
-                ),
+        child: TextField(
+          key: const Key('list-search'),
+          controller: _search,
+          onChanged: _onSearchChanged,
+          textInputAction: TextInputAction.search,
+          onSubmitted: (_) {
+            _debounce?.cancel();
+            _page = 1;
+            _load();
+          },
+          style: theme.textTheme.bodyMedium,
+          textAlignVertical: TextAlignVertical.center,
+          // fill the toolbar's search height exactly
+          expands: true,
+          maxLines: null,
+          decoration: InputDecoration(
+            hintText: tr('Search'),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+            prefixIcon: const Icon(Icons.search, size: 20),
+            suffixIcon: _search.text.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: tr('Clear'),
+                    icon: const Icon(Icons.close, size: 18),
+                    onPressed: () {
+                      _search.clear();
+                      _page = 1;
+                      _load();
+                    },
+                  ),
+          ),
         ),
       ),
     );
 
     final filters = [for (final f in _filterDefs) _filterChip(context, f)];
-    Widget filterRow() => SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              for (final f in filters)
-                Padding(
-                  padding: EdgeInsetsDirectional.only(end: sizes.gap - 2),
-                  child: f,
-                ),
-            ],
+    Widget filterRow() => GuideTarget.custom(
+          key: 'list.${widget.slug}.filters',
+          label: tr('Filters'),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final f in filters)
+                  Padding(
+                    padding: EdgeInsetsDirectional.only(end: sizes.gap - 2),
+                    child: f,
+                  ),
+              ],
+            ),
           ),
         );
 
@@ -1528,11 +1566,13 @@ class _ResourceListPageState extends State<ResourceListPage> {
             SizedBox(width: sizes.gap),
             SizedBox(
               height: sizes.searchHeight,
-              child: FilledButton.icon(
-                key: const Key('list-create'),
-                onPressed: () => _openForm(),
-                icon: const Icon(Icons.add, size: 18),
-                label: Text(createText),
+              child: _createLink(
+                (onTap) => FilledButton.icon(
+                  key: const Key('list-create'),
+                  onPressed: onTap,
+                  icon: const Icon(Icons.add, size: 18),
+                  label: Text(createText),
+                ),
               ),
             ),
           ],
@@ -1682,23 +1722,29 @@ class _ResourceListPageState extends State<ResourceListPage> {
           for (final t in _tabs)
             Padding(
               padding: const EdgeInsetsDirectional.only(end: 8),
-              child: ChoiceChip(
-                key: Key('list-tab-${t['key']}'),
-                selected: '${t['key']}' == _activeTab,
-                onSelected: (_) => _selectTab('${t['key']}'),
-                label: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(tr(_tabLabel(t))),
-                    if ('${t['badge'] ?? ''}'.isNotEmpty) ...[
-                      const SizedBox(width: 6),
-                      Text(
-                        '${t['badge']}',
-                        key: Key('list-tab-badge-${t['key']}'),
-                        style: Theme.of(context).textTheme.labelSmall,
-                      ),
+              child: GuideTarget.button(
+                key: 'list.${widget.slug}.tab.${t['key']}',
+                label: tr(_tabLabel(t)),
+                safe: true,
+                onPressed: () => _selectTab('${t['key']}'),
+                builder: (_, onPressed) => ChoiceChip(
+                  key: Key('list-tab-${t['key']}'),
+                  selected: '${t['key']}' == _activeTab,
+                  onSelected: (_) => onPressed?.call(),
+                  label: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(tr(_tabLabel(t))),
+                      if ('${t['badge'] ?? ''}'.isNotEmpty) ...[
+                        const SizedBox(width: 6),
+                        Text(
+                          '${t['badge']}',
+                          key: Key('list-tab-badge-${t['key']}'),
+                          style: Theme.of(context).textTheme.labelSmall,
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -2492,84 +2538,142 @@ class _ResourceListPageState extends State<ResourceListPage> {
   Widget _rowActions(BuildContext context, Map<String, dynamic> row) {
     final theme = Theme.of(context);
     final id = recordId(row);
-    return Row(
+    // the first row's actions are marked for walkthroughs (a key names one
+    // control on the screen)
+    final marked = _rows.isNotEmpty && recordId(_rows.first) == id;
+    Widget action(
+      String name,
+      String label,
+      VoidCallback onPressed,
+      Widget Function(VoidCallback? onPressed) build,
+    ) =>
+        marked
+            ? GuideTarget.button(
+                key: 'list.${widget.slug}.row.$name',
+                label: label,
+                onPressed: onPressed,
+                builder: (_, onPressed) => build(onPressed),
+              )
+            : build(onPressed);
+    final actions = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         if (_canView(row))
-          IconButton(
-            key: Key('row-view-$id'),
-            tooltip: tr('View'),
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.visibility_outlined, size: 19),
-            onPressed: () => _openView(id),
+          action(
+            'view',
+            tr('View'),
+            () => _openView(id),
+            (onPressed) => IconButton(
+              key: Key('row-view-$id'),
+              tooltip: tr('View'),
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.visibility_outlined, size: 19),
+              onPressed: onPressed,
+            ),
           )
         else if (_actions.contains('view') && _hasForm)
-          IconButton(
-            key: Key('row-view-$id'),
-            tooltip: tr('View'),
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.visibility_outlined, size: 19),
-            onPressed: () => _openForm(id: id, readOnly: true),
-          ),
-        for (final action in _rowCustomActions(row))
-          IconButton(
-            key: Key('row-action-${action['name']}-$id'),
-            tooltip: '${action['label'] ?? action['name']}',
-            visualDensity: VisualDensity.compact,
-            icon: Icon(
-              adminIcon(
-                action['icon'] as String?,
-                fallback: Icons.play_circle_outline,
-              ),
-              size: 19,
-              color: AdminPalette.of(context)
-                  .color('${action['color'] ?? 'primary'}', 500),
+          action(
+            'view',
+            tr('View'),
+            () => _openForm(id: id, readOnly: true),
+            (onPressed) => IconButton(
+              key: Key('row-view-$id'),
+              tooltip: tr('View'),
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.visibility_outlined, size: 19),
+              onPressed: onPressed,
             ),
-            onPressed: () => _runAction(row, action),
+          ),
+        for (final a in _rowCustomActions(row))
+          action(
+            '${a['name']}',
+            '${a['label'] ?? a['name']}',
+            () => _runAction(row, a),
+            (onPressed) => IconButton(
+              key: Key('row-action-${a['name']}-$id'),
+              tooltip: '${a['label'] ?? a['name']}',
+              visualDensity: VisualDensity.compact,
+              icon: Icon(
+                adminIcon(
+                  a['icon'] as String?,
+                  fallback: Icons.play_circle_outline,
+                ),
+                size: 19,
+                color: AdminPalette.of(context)
+                    .color('${a['color'] ?? 'primary'}', 500),
+              ),
+              onPressed: onPressed,
+            ),
           ),
         if (_actions.contains('edit') && _hasForm && _rowAllows(row, 'update'))
-          IconButton(
-            key: Key('row-edit-$id'),
-            tooltip: tr('Edit'),
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.edit_outlined, size: 19),
-            onPressed: () => _openForm(id: id),
+          action(
+            'edit',
+            tr('Edit'),
+            () => _openForm(id: id),
+            (onPressed) => IconButton(
+              key: Key('row-edit-$id'),
+              tooltip: tr('Edit'),
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.edit_outlined, size: 19),
+              onPressed: onPressed,
+            ),
           ),
         if (_rowMeta[id]?['restore'] == true)
-          IconButton(
-            key: Key('row-restore-$id'),
-            tooltip: tr('Restore'),
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.restore_from_trash_outlined, size: 19),
-            onPressed: () => _restore(row),
+          action(
+            'restore',
+            tr('Restore'),
+            () => _restore(row),
+            (onPressed) => IconButton(
+              key: Key('row-restore-$id'),
+              tooltip: tr('Restore'),
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.restore_from_trash_outlined, size: 19),
+              onPressed: onPressed,
+            ),
           ),
         if (_rowMeta[id]?['force_delete'] == true)
-          IconButton(
-            key: Key('row-force-delete-$id'),
-            tooltip: tr('Delete for good'),
-            visualDensity: VisualDensity.compact,
-            icon: Icon(
-              Icons.delete_forever_outlined,
-              size: 19,
-              color: theme.colorScheme.error,
+          action(
+            'force_delete',
+            tr('Delete for good'),
+            () => _forceDelete(row),
+            (onPressed) => IconButton(
+              key: Key('row-force-delete-$id'),
+              tooltip: tr('Delete for good'),
+              visualDensity: VisualDensity.compact,
+              icon: Icon(
+                Icons.delete_forever_outlined,
+                size: 19,
+                color: theme.colorScheme.error,
+              ),
+              onPressed: onPressed,
             ),
-            onPressed: () => _forceDelete(row),
           ),
         if (_actions.contains('delete') &&
             _canDeleteAny &&
             _rowAllows(row, 'delete'))
-          IconButton(
-            key: Key('row-delete-$id'),
-            tooltip: tr('Delete'),
-            visualDensity: VisualDensity.compact,
-            icon: Icon(
-              Icons.delete_outline,
-              size: 19,
-              color: theme.colorScheme.error,
+          action(
+            'delete',
+            tr('Delete'),
+            () => _delete(row),
+            (onPressed) => IconButton(
+              key: Key('row-delete-$id'),
+              tooltip: tr('Delete'),
+              visualDensity: VisualDensity.compact,
+              icon: Icon(
+                Icons.delete_outline,
+                size: 19,
+                color: theme.colorScheme.error,
+              ),
+              onPressed: onPressed,
             ),
-            onPressed: () => _delete(row),
           ),
       ],
+    );
+    if (!marked) return actions;
+    return GuideTarget.custom(
+      key: 'list.${widget.slug}.row.menu',
+      label: tr('Row actions'),
+      child: actions,
     );
   }
 

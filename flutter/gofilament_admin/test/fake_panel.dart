@@ -79,6 +79,11 @@ class FakePanel {
   bool ticketsHasInfolist = true;
   List<Map<String, dynamic>> ticketsTabs = [];
 
+  /// The fields of the tickets form (`/resources/tickets/form`).
+  List<Map<String, dynamic>> ticketFormFields = [
+    {'kind': 'field', 'type': 'text', 'name': 'subject', 'label': 'Subject'},
+  ];
+
   /// The tickets table's header actions (`resource_meta.table.header_actions`).
   List<Map<String, dynamic>> ticketHeaderActions = [];
 
@@ -892,14 +897,7 @@ class FakePanel {
       final found = tickets.where((t) => '${t['id']}' == id);
       return _json({
         'mode': id == null ? 'create' : 'edit',
-        'schema': [
-          {
-            'kind': 'field',
-            'type': 'text',
-            'name': 'subject',
-            'label': 'Subject',
-          }
-        ],
+        'schema': ticketFormFields,
         'state': found.isEmpty ? {} : found.first,
         'abilities': {'update': true},
       });
