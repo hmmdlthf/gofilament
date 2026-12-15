@@ -112,6 +112,10 @@ func TestAudioServesDataURI(t *testing.T) {
 	if h.Get("Content-Type") != "audio/webm" || h.Get("X-Content-Type-Options") != "nosniff" || h.Get("Content-Security-Policy") != "sandbox" {
 		t.Errorf("headers: %v", h)
 	}
+	// a recording is the user's data: no shared or on-disk cache keeps it
+	if h.Get("Cache-Control") != "private, no-store" {
+		t.Errorf("Cache-Control: %q", h.Get("Cache-Control"))
+	}
 }
 
 func TestAudioRedirectsURL(t *testing.T) {
@@ -216,5 +220,35 @@ func TestAudioLinksFromFindAndRowMetaAreServed(t *testing.T) {
 	}
 	if rec := audioGet(t, app, colURL); rec.Code != 200 || rec.Body.String() != "column-bytes" {
 		t.Errorf("row_meta link: %d %q", rec.Code, rec.Body.String())
+	}
+}
+
+func audioPreflight(t *testing.T, app http.Handler, path string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodOptions, "http://example.com"+path, nil)
+	req.Header.Set("Origin", "http://example.com")
+	req.Header.Set("Access-Control-Request-Method", "GET")
+	req.Header.Set("Access-Control-Request-Headers", "x-filament-poll")
+	rec := httptest.NewRecorder()
+	app.ServeHTTP(rec, req)
+	return rec
+}
+
+// A cross-origin Flutter web build sends X-Filament-Poll on list polls and
+// fetches recordings from the audio route: both preflights must pass.
+func TestAudioAndPollPreflight(t *testing.T) {
+	app := newAudioAPIApp(t)
+	list := audioPreflight(t, app, strings.TrimSuffix(audioBase, "/"))
+	if list.Code != http.StatusNoContent || list.Header().Get("Access-Control-Allow-Origin") != "http://example.com" {
+		t.Fatalf("list preflight: %d %v", list.Code, list.Header())
+	}
+	allowed := strings.ToLower(list.Header().Get("Access-Control-Allow-Headers"))
+	if !strings.Contains(allowed, "x-filament-poll") {
+		t.Errorf("X-Filament-Poll not allowed: %q", allowed)
+	}
+	audio := audioPreflight(t, app, audioBase+"1/audio/"+url.PathEscape("voice msg"))
+	if audio.Code != list.Code || audio.Header().Get("Access-Control-Allow-Origin") != "http://example.com" ||
+		audio.Header().Get("Access-Control-Allow-Headers") != list.Header().Get("Access-Control-Allow-Headers") {
+		t.Errorf("audio preflight: %d %v", audio.Code, audio.Header())
 	}
 }

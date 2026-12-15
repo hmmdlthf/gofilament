@@ -103,7 +103,7 @@ func (p *Panel) setCorsHeaders(c *gcontext.Context) {
 	}
 	c.SetHeader("Access-Control-Allow-Origin", allow)
 	c.SetHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS, PATCH")
-	c.SetHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Tenant-ID, X-Delegation-Token, Accept, Origin, X-Requested-With")
+	c.SetHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Tenant-ID, X-Delegation-Token, X-Filament-Poll, Accept, Origin, X-Requested-With")
 	if credentials {
 		c.SetHeader("Access-Control-Allow-Credentials", "true")
 	}
@@ -404,10 +404,6 @@ func (p *Panel) RegisterAPIRoutes(r *router.Router) {
 				if h, ok := res.(interface{ HasInfolist() bool }); ok {
 					hasInfolist = h.HasInfolist()
 				}
-				badge := ""
-				if b, ok := res.(interface{ NavigationBadgeFor(ctx *Context) string }); ok {
-					badge = b.NavigationBadgeFor(ctx)
-				}
 				tabsEnabled := p.IsTabsEnabled() || res.IsTabsEnabled()
 				tabsDTO := res.GetTabs()
 				if tabsEnabled {
@@ -457,7 +453,7 @@ func (p *Panel) RegisterAPIRoutes(r *router.Router) {
 					MobilePaginationPosition: string(mobPos),
 					ContentGrid:              contentGridOf(res),
 					HasInfolist:              hasInfolist,
-					Badge:                    badge,
+					Badge:                    item.Badge,
 				})
 			}
 		}
@@ -1315,6 +1311,7 @@ func (p *Panel) registerResourceAPI(res ResourceInterface, apiPrefix string, r *
 	r.OPTIONS(resPath, corsPreflight)
 	r.OPTIONS(resPath+"/:id", corsPreflight)
 	r.OPTIONS(resPath+"/:id/cell", corsPreflight)
+	r.OPTIONS(resPath+"/:id/audio/:name", corsPreflight)
 	p.mountHistoryAPI(r, res, resPath, corsPreflight)
 	p.mountBulkEditAPI(r, res, resPath, corsPreflight)
 	p.mountKanbanAPI(r, res, resPath, corsPreflight)
@@ -1822,6 +1819,7 @@ func (p *Panel) registerResourceAPI(res ResourceInterface, apiPrefix string, r *
 				}
 				c.SetHeader("X-Content-Type-Options", "nosniff")
 				c.SetHeader("Content-Security-Policy", "sandbox")
+				c.SetHeader("Cache-Control", "private, no-store")
 				return c.Bytes(http.StatusOK, mime, data)
 			}
 			if lower := strings.ToLower(src); strings.HasPrefix(lower, "https://") || strings.HasPrefix(lower, "http://") {
