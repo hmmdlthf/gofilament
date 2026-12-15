@@ -32,6 +32,20 @@ func keepSupportPanels(t *testing.T) {
 	})
 }
 
+// keepHelpMounts restores the package's record of help-chat mounts when the
+// test ends.
+func keepHelpMounts(t *testing.T) {
+	t.Helper()
+	helpMountsMu.Lock()
+	saved := maps.Clone(helpMounts)
+	helpMountsMu.Unlock()
+	t.Cleanup(func() {
+		helpMountsMu.Lock()
+		helpMounts = saved
+		helpMountsMu.Unlock()
+	})
+}
+
 // useSupportService makes svc the default support service for the test.
 func useSupportService(t *testing.T, svc *gosupport.Service) {
 	t.Helper()
@@ -45,6 +59,7 @@ func useSupportService(t *testing.T, svc *gosupport.Service) {
 func newHelpApp(t *testing.T, ids ...string) (*golaravel.Engine, map[string]*Panel) {
 	t.Helper()
 	keepSupportPanels(t)
+	keepHelpMounts(t)
 	app := golaravel.New()
 	panels := map[string]*Panel{}
 	for _, id := range ids {
@@ -97,8 +112,13 @@ func helpDo(t *testing.T, app http.Handler, r helpReq) (int, map[string]any) {
 	return w.Code, out
 }
 
+// helpRaw sends a request without a body or cookie and returns the recorder,
+// for checks on response headers.
 func helpRaw(t *testing.T, app http.Handler, r helpReq) *httptest.ResponseRecorder {
 	t.Helper()
+	if r.body != "" || r.cookie != "" {
+		t.Fatal("helpRaw sends no body or cookie; use helpDo")
+	}
 	req := httptest.NewRequest(r.method, r.path, nil)
 	if r.token != "" {
 		req.Header.Set("Authorization", "Bearer "+r.token)
@@ -237,6 +257,7 @@ func TestHelpChatSchemaURL(t *testing.T) {
 }
 
 func TestHelpBroadcastOnce(t *testing.T) {
+	keepHelpMounts(t)
 	svc := gosupport.NewService(gosupport.NewMemorySupportStore())
 	other := gosupport.NewService(gosupport.NewMemorySupportStore())
 	if !firstHelpMount(svc) {
@@ -254,7 +275,7 @@ func TestHelpIdentityStoresPanelContext(t *testing.T) {
 	_, panels := newHelpApp(t, "admin")
 	p := panels["admin"]
 	if _, ok := panelContextFrom(context.Background()); ok {
-		t.Error("panelContextFrom on a bare context: want true only after helpIdentity")
+		t.Error("panelContextFrom on a bare context = true, want false")
 	}
 
 	call := func(token string) (*gosupport.Identity, error, *gcontext.Context, *httptest.ResponseRecorder) {
@@ -311,5 +332,81 @@ func TestHelpIdentityNameAndEmail(t *testing.T) {
 	id, err := p.helpIdentity(c)
 	if err != nil || id.UserName != "Ann Lee" || id.UserEmail != "ann@example.com" || id.UserKey != "admin:ann" {
 		t.Errorf("identity = %+v, %v", id, err)
+	}
+}
+
+func TestEscalateToTarget(t *testing.T) {
+	keepSupportPanels(t)
+	registerSupportPanel(NewPanel("shop").EnableSupport().EscalateTo("owner"))
+	registerSupportPanel(NewPanel("owner").TenantAdminSupport("super"))
+	registerSupportPanel(NewPanel("plain").EnableSupport())
+	ctx := context.Background()
+
+	cases := map[string]string{"shop": "owner", "owner": "super", "plain": "", "ghost": ""}
+	for panel, want := range cases {
+		got := SupportParent(ctx, &gosupport.Ticket{PanelID: panel, TenantID: "t1"})
+		if got != want {
+			t.Errorf("SupportParent(%q) = %q, want %q", panel, got, want)
+		}
+	}
+	if got := NewPanel("x").EscalateTo("y").GetEscalationTarget(); got != "y" {
+		t.Errorf("GetEscalationTarget = %q", got)
+	}
+	if got := NewPanel("x").TenantAdminSupport("z").GetSupportSuperAdminPanelID(); got != "z" {
+		t.Errorf("GetSupportSuperAdminPanelID = %q", got)
+	}
+}
+
+func newEscalationService(t *testing.T) (*gosupport.Service, gosupport.Store) {
+	t.Helper()
+	store := gosupport.NewMemorySupportStore()
+	svc := gosupport.NewService(store)
+	svc.SetDefaultPanel("super")
+	installSupportParent(svc)
+	return svc, store
+}
+
+func TestEscalationReachesOwnerOfThatShop(t *testing.T) {
+	keepSupportPanels(t)
+	registerSupportPanel(NewPanel("shop").EnableSupport().EscalateTo("owner"))
+	registerSupportPanel(NewPanel("plain").EnableSupport())
+	svc, store := newEscalationService(t)
+	ctx := context.Background()
+
+	for panel, want := range map[string]string{"shop": "owner", "plain": "super"} {
+		tk := &gosupport.Ticket{PanelID: panel, TenantID: "t1", UserKey: "u1", Subject: "help"}
+		if err := store.CreateTicket(ctx, tk); err != nil {
+			t.Fatal(err)
+		}
+		if err := svc.EscalateToLive(ctx, tk.ID, "needs a human"); err != nil {
+			t.Fatal(err)
+		}
+		got, err := store.GetTicket(ctx, tk.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.TargetPanel != want || got.TenantID != "t1" {
+			t.Errorf("%s: target=%q tenant=%q, want %q/t1", panel, got.TargetPanel, got.TenantID, want)
+		}
+	}
+}
+
+func TestAppParentHookWins(t *testing.T) {
+	keepSupportPanels(t)
+	registerSupportPanel(NewPanel("shop").EnableSupport().EscalateTo("owner"))
+	svc, store := newEscalationService(t)
+	svc.SetParent(func(ctx context.Context, t *gosupport.Ticket) string { return "custom" })
+	ctx := context.Background()
+
+	tk := &gosupport.Ticket{PanelID: "shop", TenantID: "t1", UserKey: "u1", Subject: "help"}
+	if err := store.CreateTicket(ctx, tk); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.EscalateToLive(ctx, tk.ID, "x"); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := store.GetTicket(ctx, tk.ID)
+	if got.TargetPanel != "custom" {
+		t.Errorf("target = %q, want custom", got.TargetPanel)
 	}
 }
