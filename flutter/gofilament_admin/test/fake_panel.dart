@@ -85,6 +85,10 @@ class FakePanel {
     },
   };
 
+  /// `row_meta[id].actions` and `.links` of every tickets list row.
+  List<String> ticketRowActions = ['assign'];
+  Map<String, dynamic> ticketLinks = {};
+
   /// The tickets table's bulk actions (rows are selectable when non-empty).
   List<Map<String, dynamic>> ticketBulkActions = [];
 
@@ -847,12 +851,30 @@ class FakePanel {
             '${t['id']}': {
               'update': true,
               'delete': false,
-              'actions': ['assign'],
+              'actions': ticketRowActions,
+              if (ticketLinks.isNotEmpty) 'links': ticketLinks,
               if (t['id'] == 1 && ticketDisplay.isNotEmpty)
                 'display': ticketDisplay,
               if (t['id'] == 1 && ticketAudio.isNotEmpty) 'audio': ticketAudio,
             },
         },
+      });
+    }
+    if (path == '/resources/tickets/form' && req.method == 'GET') {
+      final id = req.url.queryParameters['id'];
+      final found = tickets.where((t) => '${t['id']}' == id);
+      return _json({
+        'mode': id == null ? 'create' : 'edit',
+        'schema': [
+          {
+            'kind': 'field',
+            'type': 'text',
+            'name': 'subject',
+            'label': 'Subject',
+          }
+        ],
+        'state': found.isEmpty ? {} : found.first,
+        'abilities': {'update': true},
       });
     }
     final audio =

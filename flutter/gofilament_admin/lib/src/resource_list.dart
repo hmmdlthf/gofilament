@@ -16,6 +16,7 @@ import 'icons.dart';
 import 'import_dialog.dart';
 import 'links.dart';
 import 'list_tools.dart';
+import 'record_view.dart';
 import 'reorder_dialog.dart';
 import 'row_actions.dart';
 import 'resource_form.dart';
@@ -51,6 +52,8 @@ class ResourceListPage extends StatefulWidget {
     this.initialFilters = const {},
     this.initialSearch = '',
     this.onBadge,
+    this.openRecordEdit = false,
+    this.onOpenUrl,
   });
 
   final AdminController admin;
@@ -61,8 +64,18 @@ class ResourceListPage extends StatefulWidget {
   final Map<String, String> initialFilters;
   final String initialSearch;
 
-  /// Opens this record's form once the list is shown ("new" = create form).
+  /// Opens this record once the list is shown, as a row tap does: its view
+  /// page when the resource has one, else its form ("new" = create form).
   final String? openRecord;
+
+  /// Opens [openRecord] in its form even when the resource has a view page
+  /// (a `<slug>/<id>/edit` link).
+  final bool openRecordEdit;
+
+  /// Opens a link to a screen of this panel in the app (a row link action
+  /// whose URL starts with the panel path). Returns false when the app has
+  /// no screen for it; the link then opens as any other.
+  final bool Function(String url)? onOpenUrl;
 
   /// Receives the resource's navigation badge from each list answer, polls
   /// included ('' when it has none).
@@ -492,6 +505,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
         id: id,
         action: action,
         links: links is Map ? links : null,
+        onOpenUrl: widget.onOpenUrl,
       );
       if (done == null) return;
       if (done.message != null) _toast(done.message!);
@@ -609,16 +623,58 @@ class _ResourceListPageState extends State<ResourceListPage> {
     _loadViews();
     _load();
     final open = widget.openRecord;
-    if (open != null && _hasForm) {
+    if (open != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         if (open == 'new') {
           if (_canCreate) _openForm();
-        } else {
+        } else if (!widget.openRecordEdit && _canView()) {
+          _openView(open);
+        } else if (_hasForm) {
           _openForm(id: open, readOnly: !_actions.contains('edit'));
         }
       });
     }
+  }
+
+  /// The resource has a view page (an infolist) the user may open, for
+  /// [row] when given.
+  bool _canView([Map<String, dynamic>? row]) =>
+      _resource['has_infolist'] == true &&
+      _actions.contains('view') &&
+      (row == null || _rowAllows(row, 'view'));
+
+  /// What tapping [row] does: its view page when there is one, else its
+  /// edit form, else its read-only form; null when none applies.
+  VoidCallback? _rowOpener(Map<String, dynamic> row) {
+    final id = recordId(row);
+    if (_canView(row)) return () => _openView(id);
+    if (_actions.contains('edit') && _hasForm && _rowAllows(row, 'update')) {
+      return () => _openForm(id: id);
+    }
+    if (_actions.contains('view') && _hasForm) {
+      return () => _openForm(id: id, readOnly: true);
+    }
+    return null;
+  }
+
+  /// Opens record [id]'s view page as a route above the list (so polls
+  /// pause while it is open); the list reloads when it reports a change.
+  Future<void> _openView(String id) async {
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => RecordView(
+          admin: admin,
+          slug: widget.slug,
+          id: id,
+          onEdit: _hasForm
+              ? () => _openForm(
+                  id: id, readOnly: !_actions.contains('edit'), inView: true)
+              : null,
+        ),
+      ),
+    );
+    if (changed == true && mounted) _load();
   }
 
   /// Cancels the reload a refresh-on-return link action waits for.
@@ -738,13 +794,20 @@ class _ResourceListPageState extends State<ResourceListPage> {
       );
   }
 
-  Future<void> _openForm({String? id, bool readOnly = false}) async {
+  /// Opens the create form, or record [id]'s form. An edit form shows View
+  /// when the record has a view page; [inView] when the form was opened from
+  /// that page, so View just goes back to it.
+  Future<void> _openForm(
+      {String? id, bool readOnly = false, bool inView = false}) async {
     final saved = await showResourceForm(
       context,
       admin: admin,
       slug: widget.slug,
       id: id,
       readOnly: readOnly,
+      onView: id != null && _canView()
+          ? (inView ? () {} : () => _openView(id))
+          : null,
     );
     if (saved == true) {
       _toast(id == null ? 'Created' : 'Saved');
@@ -1827,13 +1890,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
           itemBuilder: (context, i) {
             final row = rows[i];
             final title = _title(row, columns);
-            final open = _actions.contains('edit') &&
-                    _hasForm &&
-                    _rowAllows(row, 'update')
-                ? () => _openForm(id: recordId(row))
-                : (_actions.contains('view') && _hasForm
-                    ? () => _openForm(id: recordId(row), readOnly: true)
-                    : null);
+            final open = _rowOpener(row);
             return Card(
               key: Key('grid-card-${recordId(row)}'),
               margin: EdgeInsets.zero,
@@ -2271,12 +2328,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
         final row = entry.row!;
         final title = _title(row, columns);
         return InkWell(
-          onTap:
-              _actions.contains('edit') && _hasForm && _rowAllows(row, 'update')
-                  ? () => _openForm(id: recordId(row))
-                  : (_actions.contains('view') && _hasForm
-                      ? () => _openForm(id: recordId(row), readOnly: true)
-                      : null),
+          onTap: _rowOpener(row),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Row(
@@ -2402,7 +2454,15 @@ class _ResourceListPageState extends State<ResourceListPage> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (_actions.contains('view') && _hasForm)
+        if (_canView(row))
+          IconButton(
+            key: Key('row-view-$id'),
+            tooltip: tr('View'),
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.visibility_outlined, size: 19),
+            onPressed: () => _openView(id),
+          )
+        else if (_actions.contains('view') && _hasForm)
           IconButton(
             key: Key('row-view-$id'),
             tooltip: tr('View'),
