@@ -559,6 +559,9 @@ func (p *Panel) RegisterAPIRoutes(r *router.Router) {
 		if p.helpChatURL != "" {
 			schema["support"].(map[string]any)["chat_url"] = p.helpChatURL
 		}
+		if p.helpGuideURL != "" {
+			schema["support"].(map[string]any)["guide_url"] = p.helpGuideURL
+		}
 
 		p.featureSchema(ctx, schema)
 		p.decorateSchema(ctx, schema)

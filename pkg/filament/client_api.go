@@ -220,10 +220,13 @@ func (r *BaseResource[T]) FormFieldFor(ctx *Context, name string) forms.Componen
 	return forms.FindFieldFor(ctx.GoContext(), r.formBuilder(forms.New()).GetSchema(), name)
 }
 
+// hasForm reports whether the resource has a form (ResourceMeta.HasForm).
+func (r *BaseResource[T]) hasForm() bool { return r.formBuilder != nil }
+
 // Meta describes the resource's actions and what the current user may do.
 func (r *BaseResource[T]) Meta(ctx *Context) ResourceMeta {
 	m := ResourceMeta{
-		HasForm:     r.formBuilder != nil,
+		HasForm:     r.hasForm(),
 		SoftDeletes: r.IsSoftDeletesEnabled(),
 		Table:       tables.TableMeta{Actions: []tables.ActionDTO{}, BulkActions: []tables.ActionDTO{}, HeaderActions: []tables.ActionDTO{}},
 		BulkEdit:    r.BulkEditFields(),

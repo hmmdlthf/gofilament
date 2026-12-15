@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"sync"
 
 	gcontext "github.com/golaravel/golaravel/pkg/context"
+	"github.com/golaravel/golaravel/pkg/guide"
 	"github.com/golaravel/golaravel/pkg/router"
 	gosupport "github.com/golaravel/golaravel/pkg/support"
 )
@@ -157,5 +159,138 @@ func (p *Panel) mountHelp(r *router.Router) {
 		p.setCorsHeaders(c)
 		return c.NoContent(http.StatusNoContent)
 	})
-	gosupport.Mount(r.Group("", cors), p.helpChatURL, svc, gosupport.Options{User: p.helpIdentity, SkipBroadcast: !first})
+	api := r.Group("", cors)
+	gosupport.Mount(api, p.helpChatURL, svc, gosupport.Options{User: p.helpIdentity, SkipBroadcast: !first})
+
+	// The guide's preflight is answered by the catch-all above.
+	if p.supportGuide != nil {
+		p.helpGuideURL = p.helpChatURL + "/guide"
+		guide.Mount(api, p.helpGuideURL, p.supportGuide, guide.Options{User: p.helpIdentity})
+	}
+}
+
+// SupportGuide mounts g, GoLaravel's walkthrough guide, at
+// <panel path>/api/help/guide next to the help chat, and sends its URL to the
+// Flutter client as support.guide_url. It is mounted only when the chat is.
+//
+// The app builds one guide for the support service, with the screens of its
+// panels and the panels' own rule for who may open them:
+//
+//	g, err := guide.New(guide.Config{
+//		Support: svc,
+//		Screens: filament.GuideScreens(admin, shop),
+//		CanOpen: filament.GuideCanOpen,
+//		...
+//	})
+//	admin.SupportGuide(g)
+func (p *Panel) SupportGuide(g *guide.Guide) *Panel {
+	p.supportGuide = g
+	return p
+}
+
+// panelBase is the panel path without a trailing slash; "" for a root panel.
+func (p *Panel) panelBase() string {
+	return strings.TrimRight(p.path, "/")
+}
+
+// GuideScreens lists the walkthrough screens of the panels, for
+// guide.Config.Screens: each panel's dashboard, each resource's list and,
+// when the resource has a form, its create form, and each Flutter page.
+// Record view and edit screens are not listed.
+//
+// Whether a user may see a resource or page depends on the request, so
+// every resource is listed here and GuideCanOpen decides per user.
+func GuideScreens(panels ...*Panel) []guide.Screen {
+	var out []guide.Screen
+	for _, p := range panels {
+		base, id := p.panelBase(), p.ID()
+		out = append(out, guide.Screen{
+			Key: id + ".dashboard", Title: "Dashboard", Path: base + "/",
+			About: "The " + id + " panel's dashboard.", Panel: id,
+		})
+		for _, res := range p.resources {
+			slug, plural := res.Slug(), res.GetPluralModelName()
+			out = append(out, guide.Screen{
+				Key: id + ".resources." + slug, Title: plural, Path: base + "/resources/" + slug,
+				About: "The " + plural + " list.", Panel: id,
+			})
+			if f, ok := res.(interface{ hasForm() bool }); ok && f.hasForm() {
+				model := res.GetModelName()
+				out = append(out, guide.Screen{
+					Key: id + ".resources." + slug + ".new", Title: "New " + model, Path: base + "/resources/" + slug + "/new",
+					About: "The form that creates a " + model + ".", Panel: id,
+				})
+			}
+		}
+		for _, pg := range p.pages {
+			fp, ok := pg.(FlutterPager)
+			if !ok {
+				continue // the Flutter admin opens only Flutter pages
+			}
+			info := fp.FlutterPage()
+			out = append(out, guide.Screen{
+				Key: id + ".pages." + info.ID, Title: pg.Title(), Path: base + "/pages/" + info.ID,
+				About: "The " + pg.Title() + " page.", Panel: id,
+			})
+		}
+	}
+	return out
+}
+
+// GuideCanOpen is the guide's CanOpen rule for panel screens
+// (guide.Config.CanOpen). It asks the panel whose context helpIdentity stored
+// in ctx, with the checks the schema uses:
+//   - a resource list: the resource is in the schema (a navigation item for
+//     the user and its feature gate on)
+//   - a create form: the same, and the user may create (canCreateIn)
+//   - a Flutter page: the page is in the schema's client_pages
+//   - the dashboard: always
+//
+// A screen of another panel is refused. Without a panel context only the
+// dashboard of the viewer's own panel may be opened.
+func GuideCanOpen(ctx context.Context, v guide.Viewer, s guide.Screen) bool {
+	pc, ok := panelContextFrom(ctx)
+	if !ok {
+		return s.Panel != "" && s.Panel == viewerPanel(v) && s.Key == s.Panel+".dashboard"
+	}
+	p := pc.Panel()
+	if p == nil || s.Panel != p.ID() {
+		return false
+	}
+	rest, ok := strings.CutPrefix(s.Path, p.panelBase()+"/")
+	if !ok {
+		return false
+	}
+	parts := strings.Split(rest, "/")
+	switch {
+	case rest == "":
+		return true
+	case len(parts) == 2 && parts[0] == "resources":
+		return resourceListed(pc, p.resourceBySlug(parts[1]))
+	case len(parts) == 3 && parts[0] == "resources" && parts[2] == "new":
+		return resourceListed(pc, p.resourceBySlug(parts[1])) && p.canCreateIn(pc, parts[1])
+	case len(parts) == 2 && parts[0] == "pages":
+		for _, pg := range p.pages {
+			if fp, ok := pg.(FlutterPager); ok && fp.FlutterPage().ID == parts[1] {
+				return clientPageVisible(pc, pg)
+			}
+		}
+	}
+	return false
+}
+
+// viewerPanel is the panel of the ticket or identity asking.
+func viewerPanel(v guide.Viewer) string {
+	switch {
+	case v.Ticket != nil:
+		return v.Ticket.PanelID
+	case v.Identity != nil:
+		return v.Identity.PanelID
+	}
+	return ""
+}
+
+// resourceListed reports whether the schema lists the resource for the user.
+func resourceListed(ctx *Context, res ResourceInterface) bool {
+	return res != nil && res.NavigationItem(ctx) != nil && gateAllows(ctx, res)
 }

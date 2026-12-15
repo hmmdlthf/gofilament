@@ -156,13 +156,18 @@ func (p *Panel) clientPages(ctx *Context) []FlutterPageInfo {
 		if !ok {
 			continue
 		}
-		item := pg.NavigationItem(ctx)
-		if item == nil || (item.Visible != nil && !item.Visible(ctx)) || !item.Feature.Allows(ctx) || !gateAllows(ctx, pg) {
+		if !clientPageVisible(ctx, pg) {
 			continue
 		}
 		out = append(out, fp.FlutterPage())
 	}
 	return out
+}
+
+// clientPageVisible reports whether the current user may see the page.
+func clientPageVisible(ctx *Context, pg PageInterface) bool {
+	item := pg.NavigationItem(ctx)
+	return item != nil && (item.Visible == nil || item.Visible(ctx)) && item.Feature.Allows(ctx) && gateAllows(ctx, pg)
 }
 
 // ---------------------------------------------------------------------------

@@ -26,6 +26,7 @@ import (
 	"github.com/golaravel/golaravel/pkg/features"
 	"github.com/golaravel/golaravel/pkg/flutter"
 	"github.com/golaravel/golaravel/pkg/golaravel"
+	"github.com/golaravel/golaravel/pkg/guide"
 	"github.com/golaravel/golaravel/pkg/router"
 	"github.com/golaravel/golaravel/pkg/session"
 )
@@ -101,6 +102,8 @@ type Panel struct {
 	supportSuperAdminPanelID        string
 	supportEscalationTarget         string
 	helpChatURL                     string // set when the help chat is mounted
+	supportGuide                    *guide.Guide
+	helpGuideURL                    string // set when the help guide is mounted
 	hasTenantScoping                bool
 	tenantConfig                    *TenantConfig
 	hasLogin                        bool
