@@ -237,7 +237,7 @@ Widget _timeline(BuildContext context, Map<String, dynamic> entry) {
 Widget _assignee(BuildContext context, Map<String, dynamic> entry) {
   final agent = '${entry['agent'] ?? ''}';
   if (entry['waiting'] == true || agent.isEmpty) return Text(tr('Waiting'));
-  return Text(tr('Assigned to: {agent}', {'agent': agent}));
+  return Text(agent);
 }
 
 Widget _sources(

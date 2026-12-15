@@ -2,6 +2,8 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gofilament_admin/gofilament_admin.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 import 'fake_panel.dart';
 
@@ -73,5 +75,54 @@ void main() {
     await expectLater(
         api.fetchAudio('/app/api/resources/tickets/99/audio/voice?index=0'),
         throwsA(isA<ApiException>().having((e) => e.status, 'status', 404)));
+  });
+
+  test('fetchAudio follows a redirect once, without credentials', () async {
+    final seen = <http.Request>[];
+    final api = AdminApi(
+        baseUrl: 'http://acme.test/app',
+        store: MemorySessionStore(),
+        client: MockClient((req) async {
+          seen.add(req);
+          if (req.url.path.contains('/audio/')) {
+            return http.Response('', 302,
+                headers: {'location': '/clips/a.ogg'});
+          }
+          return http.Response.bytes([9, 8], 200,
+              headers: {'content-type': 'audio/ogg'});
+        }))
+      ..delegationToken = 'deleg-1'
+      ..tenant = 'acme';
+    // a relative Location resolves against the request; an absolute one is
+    // used as is (here: the CDN host)
+    final audio = await api.fetchAudio('/app/api/resources/t/1/audio/voice');
+    expect(audio.bytes, Uint8List.fromList([9, 8]));
+    expect(seen, hasLength(2));
+    expect(seen.first.followRedirects, isFalse);
+    expect(seen.first.headers['X-Delegation-Token'], 'deleg-1');
+    expect(seen.last.url.toString(), 'http://acme.test/clips/a.ogg');
+    for (final h in ['Authorization', 'X-Delegation-Token', 'X-Tenant-ID']) {
+      expect(seen.last.headers.containsKey(h), isFalse, reason: h);
+    }
+
+    seen.clear();
+    final other = AdminApi(
+        baseUrl: 'http://acme.test/app',
+        store: MemorySessionStore(),
+        client: MockClient((req) async {
+          seen.add(req);
+          if (req.url.path.contains('/audio/')) {
+            return http.Response('', 302,
+                headers: {'location': 'https://cdn.example.com/b.ogg'});
+          }
+          return http.Response('gone', 401);
+        }))
+      ..token = 'token-1';
+    await expectLater(other.fetchAudio('/app/api/resources/t/1/audio/voice'),
+        throwsA(isA<ApiException>().having((e) => e.status, 'status', 401)));
+    expect(seen.last.url.host, 'cdn.example.com');
+    expect(seen.last.headers.containsKey('Authorization'), isFalse);
+    // the CDN's 401 is not the panel's: the session stays signed in
+    expect(other.token, 'token-1');
   });
 }

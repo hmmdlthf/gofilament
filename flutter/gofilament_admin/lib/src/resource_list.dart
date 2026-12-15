@@ -671,6 +671,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
               ? () => _openForm(
                   id: id, readOnly: !_actions.contains('edit'), inView: true)
               : null,
+          onOpenUrl: widget.onOpenUrl,
         ),
       ),
     );
@@ -738,6 +739,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
       _totals = page.summaries;
       _facets = page.facets;
       _loading = false;
+      _error = null; // a poll can bring a failed list back
       _selected.removeWhere((id) => !_rows.any((r) => recordId(r) == id));
     });
     widget.onBadge?.call(page.badge);
@@ -1669,7 +1671,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
                 label: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(tr('${t['label'] ?? t['key']}')),
+                    Text(tr(_tabLabel(t))),
                     if ('${t['badge'] ?? ''}'.isNotEmpty) ...[
                       const SizedBox(width: 6),
                       Text(
@@ -1687,16 +1689,20 @@ class _ResourceListPageState extends State<ResourceListPage> {
     );
   }
 
+  /// The tab's label as the server sent it; tr() translates it when the
+  /// panel knows the words.
+  String _tabLabel(Map<String, dynamic> t) => '${t['label'] ?? t['key']}';
+
   bool get _reorderable {
     final t = _meta['table'];
     return t is Map && t['reorderable'] == true;
   }
 
   /// Rows can be reordered on the plain list only, where they are shown in
-  /// their real order.
+  /// their real order: no tab query either.
   bool get _canReorderNow =>
       _search.text.trim().isEmpty &&
-      _filters.isEmpty &&
+      _requestFilters.isEmpty &&
       _advanced.isEmpty &&
       _sort.isEmpty &&
       _group.isEmpty;
@@ -1822,7 +1828,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
       );
     }
     if (_rows.isEmpty && !_loading) {
-      final filtered = _search.text.isNotEmpty || _filters.isNotEmpty;
+      final filtered = _search.text.isNotEmpty || _requestFilters.isNotEmpty;
       return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -2577,79 +2583,79 @@ class _ResourceListPageState extends State<ResourceListPage> {
     }.toList()
       ..sort();
 
+    // count and controls share a line when both fit at their natural size;
+    // otherwise the count goes above the controls, which shrink only when
+    // they are wider than the screen on their own
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-      child: Row(
+      child: OverflowBar(
+        alignment: MainAxisAlignment.spaceBetween,
+        overflowAlignment: OverflowBarAlignment.end,
         children: [
-          Expanded(
-            child: Text(
-              tr('{from}–{to} of {total}', {
-                'from': from,
-                'to': to,
-                'total': _total,
-              }),
-              key: const Key('list-count'),
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+          Text(
+            tr('{from}–{to} of {total}', {
+              'from': from,
+              'to': to,
+              'total': _total,
+            }),
+            key: const Key('list-count'),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
-          // the paging controls shrink rather than overflow a small phone
-          Flexible(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: AlignmentDirectional.centerEnd,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  DropdownButton<int>(
-                    value: _perPage,
-                    underline: const SizedBox.shrink(),
-                    isDense: true,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurface,
-                    ),
-                    items: [
-                      for (final o in options)
-                        DropdownMenuItem(
-                          value: o,
-                          child: Text(tr('{n} / page', {'n': o})),
-                        ),
-                    ],
-                    onChanged: (v) {
-                      if (v == null) return;
-                      setState(() {
-                        _perPage = v;
-                        _page = 1;
-                      });
-                      _load();
-                    },
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerEnd,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButton<int>(
+                  value: _perPage,
+                  underline: const SizedBox.shrink(),
+                  isDense: true,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurface,
                   ),
-                  IconButton(
-                    key: const Key('list-prev'),
-                    tooltip: tr('Previous page'),
-                    icon: const Icon(Icons.chevron_left),
-                    onPressed: _page > 1
-                        ? () {
-                            setState(() => _page--);
-                            _load();
-                          }
-                        : null,
-                  ),
-                  Text('$_page / $pages', style: theme.textTheme.bodySmall),
-                  IconButton(
-                    key: const Key('list-next'),
-                    tooltip: tr('Next page'),
-                    icon: const Icon(Icons.chevron_right),
-                    onPressed: _page < pages
-                        ? () {
-                            setState(() => _page++);
-                            _load();
-                          }
-                        : null,
-                  ),
-                ],
-              ),
+                  items: [
+                    for (final o in options)
+                      DropdownMenuItem(
+                        value: o,
+                        child: Text(tr('{n} / page', {'n': o})),
+                      ),
+                  ],
+                  onChanged: (v) {
+                    if (v == null) return;
+                    setState(() {
+                      _perPage = v;
+                      _page = 1;
+                    });
+                    _load();
+                  },
+                ),
+                IconButton(
+                  key: const Key('list-prev'),
+                  tooltip: tr('Previous page'),
+                  icon: const Icon(Icons.chevron_left),
+                  onPressed: _page > 1
+                      ? () {
+                          setState(() => _page--);
+                          _load();
+                        }
+                      : null,
+                ),
+                Text('$_page / $pages', style: theme.textTheme.bodySmall),
+                IconButton(
+                  key: const Key('list-next'),
+                  tooltip: tr('Next page'),
+                  icon: const Icon(Icons.chevron_right),
+                  onPressed: _page < pages
+                      ? () {
+                          setState(() => _page++);
+                          _load();
+                        }
+                      : null,
+                ),
+              ],
             ),
           ),
         ],

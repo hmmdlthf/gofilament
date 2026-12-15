@@ -197,6 +197,28 @@ void main() {
     await _close(tester);
   });
 
+  testWidgets('a poll after a failed load brings the list back',
+      (tester) async {
+    final panel = FakePanel()
+      ..withTickets = true
+      ..ticketsPoll = '15s'
+      ..ticketsTabs = _tabs;
+    await _open(tester, panel);
+    panel.beforeTicketsList = (req) async {
+      if (!_isPoll(req)) throw http.ClientException('offline');
+    };
+    await tester.tap(find.byKey(const Key('list-tab-pool')));
+    await tester.pumpAndSettle();
+    expect(find.text('Try again'), findsOneWidget);
+    expect(find.text('Cannot log in'), findsNothing);
+
+    await tester.pump(const Duration(seconds: 15));
+    await tester.pumpAndSettle();
+    expect(find.text('Try again'), findsNothing);
+    expect(find.text('Cannot log in'), findsOneWidget);
+    await _close(tester);
+  });
+
   testWidgets('no poll without poll', (tester) async {
     final panel = FakePanel()..withTickets = true;
     await _open(tester, panel);
@@ -344,6 +366,28 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+
+    testWidgets('paging controls keep their size at 375', (tester) async {
+      final panel = FakePanel()..withTickets = true;
+      await _open(tester, panel, size: const Size(375, 812));
+      for (final key in const ['list-prev', 'list-next']) {
+        // getRect follows the paint transform, so a scaled button shows
+        final rect = tester.getRect(find.byKey(Key(key)));
+        expect(rect.width, greaterThanOrEqualTo(48), reason: key);
+        expect(rect.height, greaterThanOrEqualTo(48), reason: key);
+      }
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('paging controls fit at 320', (tester) async {
+      final panel = FakePanel()..withTickets = true;
+      await _open(tester, panel, size: const Size(320, 640));
+      expect(find.byKey(const Key('list-next')), findsOneWidget);
+      expect(find.byKey(const Key('list-count')), findsOneWidget);
+      final next = tester.getRect(find.byKey(const Key('list-next')));
+      expect(next.right, lessThanOrEqualTo(320));
+      expect(tester.takeException(), isNull); // no RenderFlex overflow
+    });
 
     testWidgets('card title uses the display label', (tester) async {
       final panel = FakePanel()

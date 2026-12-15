@@ -206,7 +206,9 @@ void main() {
     final opened = tester.getTopLeft(find.text('Opened'));
     expect(handed.dy, lessThan(opened.dy));
     expect(find.text('To Sam'), findsOneWidget);
-    expect(find.text('Assigned to: Sam'), findsOneWidget);
+    // the card's label says what it is; the body is just the agent
+    expect(find.text('Sam'), findsOneWidget);
+    expect(find.textContaining('Assigned to:'), findsNothing);
     expect(find.text('Waiting'), findsOneWidget);
     expect(find.textContaining('I need my money back'), findsOneWidget);
     expect(find.textContaining('typed in chat'), findsOneWidget);
@@ -276,7 +278,7 @@ void main() {
 
     expect(find.text('Assigned to you'), findsOneWidget); // the run message
     expect(_recordFetches(panel), before + 1);
-    expect(find.text('Assigned to: Sam'), findsOneWidget);
+    expect(find.text('Sam'), findsOneWidget);
     expect(find.byType(RecordView), findsOneWidget);
   });
 
@@ -285,7 +287,8 @@ void main() {
     panel.extraRoutes['POST /resources/tickets/1/actions/assign'] =
         (_) => {'message': 'Someone else took this ticket'};
     panel.extraStatus['POST /resources/tickets/1/actions/assign'] = 409;
-    await _openView(tester, await _admin(panel));
+    Object? result;
+    await _openView(tester, await _admin(panel), popped: (r) => result = r);
     final before = _recordFetches(panel);
 
     await tester.tap(find.byKey(const Key('view-action-assign')));
@@ -298,6 +301,11 @@ void main() {
     expect(bar.backgroundColor, isNot(scheme.error)); // a notice, not an error
     expect(_recordFetches(panel), before + 1);
     expect(find.byType(RecordView), findsOneWidget);
+
+    // the record changed under the user: the list reloads on the way back
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(result, isTrue);
   });
 
   testWidgets('view of a 404 record returns to the list', (tester) async {

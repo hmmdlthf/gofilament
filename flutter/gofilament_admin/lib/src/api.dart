@@ -685,11 +685,31 @@ class AdminApi {
 
   /// Fetches a recording by the URL the server sent (a path on the panel's
   /// host, bearer auth needed). Throws [ApiException] when it can't be had.
+  ///
+  /// A recording stored elsewhere answers with a redirect: it is followed
+  /// once, by hand and without the credentials, so the sign-in, delegation
+  /// and tenant headers never reach another host.
   Future<AudioBytes> fetchAudio(String url) async {
-    final res = await _http.get(Uri.parse(baseUrl).resolve(url), headers: {
-      ...authHeaders,
-      if (locale != null && locale!.isNotEmpty) 'Accept-Language': locale!
-    });
+    final uri = Uri.parse(baseUrl).resolve(url);
+    final req = http.Request('GET', uri)
+      ..followRedirects = false
+      ..headers.addAll({
+        ...authHeaders,
+        if (locale != null && locale!.isNotEmpty) 'Accept-Language': locale!
+      });
+    var res = await http.Response.fromStream(await _http.send(req));
+    final location = res.headers['location'];
+    if (res.statusCode >= 300 &&
+        res.statusCode < 400 &&
+        location != null &&
+        location.isNotEmpty) {
+      res = await _http.get(uri.resolve(location));
+      if (res.statusCode < 200 || res.statusCode >= 300) {
+        // the other host's answer, not the panel's: no sign-out on a 401
+        throw ApiException(
+            res.statusCode, 'Request failed (${res.statusCode})');
+      }
+    }
     if (res.statusCode < 200 || res.statusCode >= 300) {
       _decode(res); // throws the ApiException (and handles a 401)
     }

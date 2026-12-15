@@ -23,6 +23,7 @@ class RecordView extends StatefulWidget {
     required this.slug,
     required this.id,
     this.onEdit,
+    this.onOpenUrl,
     super.key,
   });
 
@@ -32,6 +33,11 @@ class RecordView extends StatefulWidget {
 
   /// Opens the record's edit form; the view reloads when it returns.
   final FutureOr<void> Function()? onEdit;
+
+  /// Opens a panel URL in the app (the shell's opener); false when the app
+  /// has no screen for it. A row link action into the panel uses it, and the
+  /// view closes so the opened screen shows.
+  final bool Function(String url)? onOpenUrl;
 
   @override
   State<RecordView> createState() => _RecordViewState();
@@ -118,6 +124,7 @@ class _RecordViewState extends State<RecordView> {
         id: widget.id,
         action: action,
         links: links is Map ? links : null,
+        onOpenUrl: widget.onOpenUrl == null ? null : _openInApp,
       );
       if (done == null) return;
       if (done.message != null) _toast(done.message!);
@@ -127,7 +134,9 @@ class _RecordViewState extends State<RecordView> {
       }
     } on ApiException catch (e) {
       if (e.isConflict) {
-        // someone else got there first: a notice, then the current state
+        // someone else got there first: a notice, then the current state,
+        // and the list reloads when the view closes
+        _changed = true;
         _toast(e.message);
         await _load();
         return;
@@ -138,6 +147,12 @@ class _RecordViewState extends State<RecordView> {
       }
       _toast(e.message, error: true);
     }
+  }
+
+  bool _openInApp(String url) {
+    if (!widget.onOpenUrl!(url)) return false;
+    if (mounted) Navigator.of(context).pop(_changed);
+    return true;
   }
 
   Future<void> _edit() async {

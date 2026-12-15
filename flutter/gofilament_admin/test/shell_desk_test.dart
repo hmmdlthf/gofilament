@@ -184,6 +184,28 @@ void main() {
     expect(tester.widget<RecordView>(find.byType(RecordView)).id, '1');
   });
 
+  testWidgets('panel link on the record view opens in-app', (tester) async {
+    final panel = _withLink('/app/tickets/2');
+    panel.ticketRow = {
+      ...panel.ticketRow,
+      'actions': ['open'],
+      'links': {'open': '/app/tickets/2'}
+    };
+    final opened = _captureLinks();
+    await pumpApp(tester, panel);
+    await signIn(tester);
+    await _openTickets(tester);
+    await tester.tap(find.text('Cannot log in'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<RecordView>(find.byType(RecordView)).id, '1');
+
+    await tester.tap(find.byKey(const Key('view-action-open')));
+    await tester.pumpAndSettle();
+    expect(opened, isEmpty); // not handed to the browser
+    expect(find.byType(RecordView), findsOneWidget);
+    expect(tester.widget<RecordView>(find.byType(RecordView)).id, '2');
+  });
+
   testWidgets('panel edit link opens the form', (tester) async {
     final panel = _withLink('/app/tickets/1/edit');
     final opened = _captureLinks();
