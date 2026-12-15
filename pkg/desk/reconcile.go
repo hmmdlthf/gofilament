@@ -34,15 +34,28 @@ var deskDeveloper = &requests.Approver{ID: byDesk, Name: "Desk", Developer: true
 //     sees them. With userIDs empty every quoted item is checked as well.
 //   - Waiting work is tried again, including the language fallback.
 //
+// With userIDs empty Reconcile also catches up on work the desk was never
+// told about (catchUp): a live conversation with nothing open is assigned
+// (logged as reopened when it was assigned before), one open in another
+// panel's pool than its ticket's moves there, and, with Config.Queue, an
+// item pending at a stage or with the developer that has no open work
+// there is assigned there. Pending items are found through
+// Config.QueueStore, so without it only developer work is caught up. This
+// is how a hand-off made through a service the desk does not listen to, a
+// lost event or a restart is repaired.
+//
 // A ticket the support store does not know is left alone. Reconcile does
 // all it can and returns every error met, joined.
 func (d *Desk) Reconcile(ctx context.Context, userIDs []string) error {
-	errs := []error{d.reconcile(ctx, userIDs, true)}
 	if len(userIDs) == 0 {
-		errs = append(errs, d.syncQuoted(ctx))
+		return errors.Join(
+			d.reconcile(ctx, nil, false),
+			d.catchUp(ctx),
+			d.syncQuoted(ctx),
+			d.retryWaiting(ctx),
+		)
 	}
-	errs = append(errs, d.retryWaiting(ctx))
-	return errors.Join(errs...)
+	return errors.Join(d.reconcile(ctx, userIDs, true), d.retryWaiting(ctx))
 }
 
 // Run keeps the desk in step until ctx is done: a full Reconcile on start
@@ -185,6 +198,161 @@ func (d *Desk) reopenChat(ctx context.Context, a *Assignment) error {
 	}
 	_, err = d.arriveNow(ctx, WorkTicket, t.ID, StepChat, pool, t.Language, true)
 	return err
+}
+
+// arrival is where catch-up wants a piece of work: its step and pool, the
+// conversation's language, and whether it was assigned before (reopen).
+type arrival struct {
+	step     Step
+	pool     Pool
+	language string
+	reopen   bool
+}
+
+// catchUp assigns the work no assignment points at, and moves
+// conversations whose ticket went to another panel: live tickets, then
+// pending items (with Config.QueueStore) and items with the developer.
+// Each piece is decided under its work's lock from what the support store
+// and the queue hold then, so a sweep never undoes a move an event made
+// meanwhile.
+func (d *Desk) catchUp(ctx context.Context) error {
+	tickets, err := d.cfg.Support.Store().ListTickets(ctx, support.TicketFilter{Mode: support.ModeLive})
+	errs := []error{err}
+	for _, t := range tickets {
+		if ended(t) {
+			continue
+		}
+		id := t.ID
+		errs = append(errs, d.arriveAt(ctx, WorkTicket, id, func(ctx context.Context) (*arrival, error) {
+			return d.ticketArrival(ctx, id)
+		}))
+	}
+	if d.cfg.Queue == nil {
+		return errors.Join(errs...)
+	}
+	var items []*requests.Item
+	if d.cfg.QueueStore != nil {
+		pending, err := d.cfg.QueueStore.Items(ctx, requests.ItemFilter{States: []requests.State{requests.StatePending}})
+		errs = append(errs, err)
+		items = append(items, pending...)
+	}
+	atDev, err := d.cfg.Queue.DeveloperItems(ctx, deskDeveloper, []requests.State{requests.StateWithDeveloper, requests.StateAccepted, requests.StateAgreed})
+	errs = append(errs, err)
+	items = append(items, atDev...)
+	for _, i := range items {
+		id := i.ID
+		errs = append(errs, d.arriveAt(ctx, WorkItem, id, func(ctx context.Context) (*arrival, error) {
+			return d.itemArrival(ctx, id)
+		}))
+	}
+	return errors.Join(errs...)
+}
+
+// ticketArrival is where a ticket's conversation belongs now, or nil when
+// it is fine as it is (or not live): the pool of the panel it was handed
+// to. An open conversation stays put when the ticket names no panel.
+func (d *Desk) ticketArrival(ctx context.Context, id string) (*arrival, error) {
+	t, err := d.ticket(ctx, id)
+	if t == nil || err != nil || t.Mode != support.ModeLive || ended(t) {
+		return nil, err
+	}
+	pool := Pool{Kind: PoolConversation, Panel: t.TargetPanel, TenantID: t.TenantID}
+	open, err := d.cfg.Store.OpenFor(ctx, WorkTicket, id)
+	switch {
+	case err == nil:
+		if pool.Panel == "" || (open.Pool == pool && open.Step == StepChat) {
+			return nil, nil
+		}
+		return &arrival{step: StepChat, pool: pool, language: t.Language}, nil
+	case !errors.Is(err, ErrNotFound):
+		return nil, err
+	}
+	past, err := d.cfg.Store.Assignments(ctx, AssignmentFilter{RefID: id, ClosedOnly: true})
+	if err != nil {
+		return nil, err
+	}
+	var last *Assignment
+	for _, p := range past {
+		if p.Kind == WorkTicket && p.Step == StepChat {
+			last = p
+		}
+	}
+	if pool.Panel == "" && last != nil {
+		pool.Panel = last.Pool.Panel
+	}
+	if pool.Panel == "" {
+		pool.Panel = d.cfg.Support.DefaultPanel()
+	}
+	return &arrival{step: StepChat, pool: pool, language: t.Language, reopen: last != nil}, nil
+}
+
+// itemArrival is where an item's work belongs now, or nil when it is fine
+// as it is: a pending item at its stage (the developer's when its ladder is
+// used up), an item with the developer, accepted or agreed at the
+// developer stage. Quoted items follow the price walk (syncPrice).
+func (d *Desk) itemArrival(ctx context.Context, id string) (*arrival, error) {
+	v, err := d.cfg.Queue.Open(ctx, deskDeveloper, id)
+	var item *requests.Item
+	switch {
+	case err == nil:
+		item = v.Item
+	case errors.Is(err, requests.ErrNotFound) && d.cfg.QueueStore != nil:
+		// A pending item the developer may not open yet.
+		if item, err = d.cfg.QueueStore.Item(ctx, id); errors.Is(err, requests.ErrNotFound) {
+			return nil, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+	case errors.Is(err, requests.ErrNotFound):
+		return nil, nil
+	default:
+		return nil, err
+	}
+	var want *arrival
+	switch {
+	case item.State == requests.StatePending:
+		st := item.Stage()
+		want = &arrival{step: StepApprove, pool: stagePool(st)}
+		if st.Name == requests.StageDeveloper {
+			want.step = StepDeveloper
+		}
+	case item.AtDeveloper() && item.State != requests.StateQuoted:
+		want = &arrival{step: StepDeveloper, pool: developerPool}
+	default:
+		return nil, nil
+	}
+	switch open, err := d.cfg.Store.OpenFor(ctx, WorkItem, id); {
+	case err == nil && open.Step == want.step && open.Pool == want.pool:
+		return nil, nil
+	case err != nil && !errors.Is(err, ErrNotFound):
+		return nil, err
+	}
+	return want, nil
+}
+
+// arriveAt runs Arrive's path for the work, without the pool reconcile,
+// to where want says under the work's lock; nothing when want says nil.
+func (d *Desk) arriveAt(ctx context.Context, kind WorkKind, refID string, want func(ctx context.Context) (*arrival, error)) error {
+	unlock := d.locks.lock(workKey(kind, refID))
+	w, err := want(ctx)
+	if w == nil || err != nil {
+		unlock()
+		return err
+	}
+	language := ""
+	if kind == WorkTicket {
+		language = support.NormalizeLanguage(w.language)
+	}
+	_, freed, err := d.arrive(ctx, kind, refID, w.step, w.pool, language, w.reopen)
+	unlock()
+	if err != nil {
+		return err
+	}
+	if freed != "" {
+		return d.Fill(ctx, freed)
+	}
+	return nil
 }
 
 // ticket reads a ticket from the support store; nil, nil when it is unknown.

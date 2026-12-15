@@ -65,7 +65,7 @@ func newWorld(t *testing.T, pricing bool) *world {
 		t.Fatal(err)
 	}
 	w.q = q
-	d, err := New(Config{Store: w.s, Hook: w.hook, Support: w.svc, Queue: q, Now: w.clock.now})
+	d, err := New(Config{Store: w.s, Hook: w.hook, Support: w.svc, Queue: q, QueueStore: w.qs, Now: w.clock.now})
 	if err != nil {
 		t.Fatal(err)
 	}

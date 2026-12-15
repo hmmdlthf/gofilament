@@ -23,7 +23,11 @@ const eventTimeout = 5 * time.Second
 //
 // Handlers run in the emitter's goroutine, each bounded by a short timeout.
 // They never panic and never return an error to the emitter: a failure is
-// logged and the next Reconcile or sweep repairs what the event missed.
+// logged and the next sweep (Reconcile with no users, see catchUp there)
+// repairs what the event missed. The sweep also finds work handed off
+// through a service the desk is not attached to; still, attach the desk to
+// the service that hands conversations off (see support.WithService for
+// the support screen's own buttons) so work is assigned at once.
 func (d *Desk) Attach() {
 	d.cfg.Support.OnEvent(d.supportEvent)
 	if d.cfg.Queue != nil {

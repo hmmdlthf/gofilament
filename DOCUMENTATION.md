@@ -1521,7 +1521,7 @@ panel.Resource(support.NewSupportResource(
 ))
 ```
 
-- **Where they are set.** The panel's chat routes (`/api/support/...`) use the default service, `support.GetDefaultService()`. The resource has a service of its own for its row actions (escalate, resolve). `WithProvider` and `WithSpeechProcessor` set both. The default service is shared by the whole process, so with several panels you need the options on one resource only; if several resources pass them, the last one built decides.
+- **Where they are set.** The panel's chat routes (`/api/support/...`) use the default service, `support.GetDefaultService()`. The resource's row actions (Escalate to Live, Escalate to Super Admin, Resolve) run on the service given with `support.WithService(svc)`; without it, on the default service when that keeps the resource's store, else on a service of their own over that store. `WithProvider` and `WithSpeechProcessor` set both. The default service is shared by the whole process, so with several panels you need the options on one resource only; if several resources pass them, the last one built decides.
 - **Without the resource**, set them on the default service yourself: `support.GetDefaultService().SetProvider(claude)` and `.SetSpeechProcessor(speech)`. A provider registered with GoLaravel's `ai.Register` is also used when the service has none of its own.
 - **Without a provider**, every message is handed to a person: the ticket goes to live mode with status `escalated`, the user gets a system notice, and `auto_escalated` is `true` in the API response.
 - **Without a speech processor**, a voice request fails with an error that wraps `support.ErrVoiceNotConfigured` (test it with `errors.Is`) and opens no ticket. `POST /api/support/voice-feature` answers `500` with `speech processing failed: support: voice is not set up`.
@@ -2266,13 +2266,14 @@ svc.SetGuide(g)
 
 panel.Resource(support.NewSupportResource(
     support.WithStore(tickets),
+    support.WithService(svc),         // the screen's escalate / resolve buttons fire on svc, which the desk hears
     support.WithExtension(d.Extension()),
 ))
 desk.Attach(ctx, panel, d)           // before panel.Register
 ```
 
 - `Store`, `Hook` and `Support` are required. `desk.New` fails without them.
-- `Support` must be the service that hands conversations off. The panel's chat routes use `support.GetDefaultService()`, so set the same service as the default.
+- `Support` must be the service that hands conversations off. The panel's chat routes use `support.GetDefaultService()`, so set the same service as the default, and pass it to the support screen with `support.WithService(svc)` so its "Escalate to Live" and "Escalate to Super Admin" buttons reach the desk at once (without it they use the default service only when it keeps the screen's store).
 - A conversation lands in the pool whose `Panel` equals the ticket's `TargetPanel`. That comes from the support service's default panel (`svc.SetDefaultPanel`) or its parent hook (`svc.SetParent`), and is `"super_admin"` when neither is set. So with an `"admin"` panel and `Pool{Panel: "admin"}` in your Hook, call `svc.SetDefaultPanel("admin")`, or no conversation is ever assigned.
 - `QueueStore` must be the store the queue itself uses. With any other store, Approvals shows no recording players.
 - `Approver` gives the signed-in user's own `*requests.Approver`, or nil. Every queue screen and action uses it.
@@ -2317,14 +2318,16 @@ Each screen shows only to the users it is for.
 
 ### Staying in step
 
-The desk follows events: a conversation handed off (`support.TicketEscalatedEvent`), an item arriving at a stage, changing state or getting a price offer, and a guide walk starting. An event handler never fails the service that sent the event; it logs instead. The sweep repairs anything an event missed:
+The desk follows events: a conversation handed off (`support.TicketEscalatedEvent`), an item arriving at a stage, changing state or getting a price offer, and a guide walk starting. An event handler never fails the service that sent the event; it logs instead. The sweep (`Desk.Reconcile(ctx, nil)`) repairs what an event missed, including a hand-off made through a service the desk is not attached to, a lost or failed event, and work that arrived while the app was down:
 
 - a conversation resolved outside the desk closes;
-- a conversation that is live again is reassigned;
+- a live conversation with nothing open is assigned (as reopened when it was assigned before);
+- a conversation open in another panel's pool than its ticket's (say, after "Escalate to Super Admin") closes there and is assigned in the new pool;
+- an item pending at a stage, or with the developer, that has no open work there is assigned there (pending items are found through `QueueStore`, so set it);
 - price work follows the price walk;
 - waiting work is tried again.
 
-The sweep runs every `SweepEvery`, and waiting work is also retried every 30 seconds. The same reconcile runs for an agent before My work lists their work, and for a pool before it assigns.
+The sweep runs on start and every `SweepEvery`, and waiting work is also retried every 30 seconds. Before My work lists an agent's work, the desk closes their ended conversations and brings their price work in step (a cheap check of their own open work only, also on each 15 s poll). Before it assigns, it does the same for the pool's members.
 
 Two people can act at once. Every change to one piece of work runs one at a time in the process. Across processes, the store's revision check decides. Either way, exactly one Take wins.
 

@@ -2,6 +2,7 @@ package desk
 
 import (
 	"context"
+	"github.com/golaravel/golaravel/pkg/requests"
 	"slices"
 	"testing"
 	"time"
@@ -176,4 +177,136 @@ func TestRunSweepsLanguageFallback(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("Run did not stop when its context was done")
 	}
+}
+
+// otherService is a second support service on the world's ticket store
+// that the desk does not listen to, like a support screen with a service
+// of its own or another process: what it does reaches the desk only
+// through the sweep.
+func (w *world) otherService() *support.Service {
+	svc := support.NewService(w.chat)
+	svc.SetParent(func(context.Context, *support.Ticket) string { return "admin" })
+	return svc
+}
+
+// dropOpen closes the work's open assignment behind the desk's back, as
+// if its event was lost or Arrive failed after closing the old one.
+func (w *world) dropOpen(t *testing.T, kind WorkKind, ref string) {
+	t.Helper()
+	a := w.open(t, kind, ref)
+	if a == nil {
+		t.Fatalf("nothing open for %s", ref)
+	}
+	c := *a
+	c.Open, c.ClosedAt = false, w.clock.now()
+	if err := w.s.UpdateAssignment(w.ctx, &c, a.Rev); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSweepAssignsMissedHandOff(t *testing.T) {
+	w := newWorld(t, false)
+	w.hook.set(adminPool, "a1")
+	w.agent(t, "a1", true, 0, "en")
+
+	w.ticket(t, "T1", "en")
+	w.chatTurn(t, "T1", "hello")
+	if err := w.otherService().EscalateToLive(w.ctx, "T1", "wants a person"); err != nil {
+		t.Fatal(err)
+	}
+	if a := w.open(t, WorkTicket, "T1"); a != nil {
+		t.Fatalf("the desk heard a hand-off it was not told about: %+v", a)
+	}
+	// An agent's own reconcile only looks at that agent's work.
+	if err := w.d.Reconcile(w.ctx, []string{"a1"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.d.Reconcile(w.ctx, nil); err != nil {
+		t.Fatal(err)
+	}
+	a := w.mustOpen(t, WorkTicket, "T1", StepChat, adminPool, "a1")
+	if got := w.actions(t, a.ID); !slices.Equal(got, []string{ActionAssigned}) {
+		t.Fatalf("caught-up log = %v", got)
+	}
+	// A second sweep changes nothing.
+	if err := w.d.Reconcile(w.ctx, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.open(t, WorkTicket, "T1"); got.ID != a.ID || got.Rev != a.Rev {
+		t.Fatalf("a second sweep changed the assignment: %+v → %+v", a, got)
+	}
+
+	// A resolved ticket and one still with the AI are left alone.
+	w.ticket(t, "T2", "en")
+	w.chatTurn(t, "T2", "hello")
+	if err := w.d.Reconcile(w.ctx, nil); err != nil {
+		t.Fatal(err)
+	}
+	if a := w.open(t, WorkTicket, "T2"); a != nil {
+		t.Fatalf("an AI conversation was assigned: %+v", a)
+	}
+}
+
+func TestSweepMovesHandOffToItsNewPool(t *testing.T) {
+	w := newWorld(t, false)
+	superT1 := Pool{Kind: PoolConversation, Panel: "super", TenantID: "t1"}
+	w.hook.set(adminPool, "a1")
+	w.hook.set(superT1, "s1")
+	w.agent(t, "a1", true, 0, "en")
+	w.agent(t, "s1", true, 0, "en")
+
+	w.ticket(t, "T1", "en")
+	w.chatTurn(t, "T1", "hello")
+	w.escalate(t, "T1")
+	first := w.mustOpen(t, WorkTicket, "T1", StepChat, adminPool, "a1")
+
+	// Escalated to the super admin panel where the desk can't hear it.
+	if err := w.otherService().EscalateToSuperAdmin(w.ctx, "T1", "super", "billing"); err != nil {
+		t.Fatal(err)
+	}
+	w.clock.advance(time.Minute)
+	if err := w.d.Reconcile(w.ctx, nil); err != nil {
+		t.Fatal(err)
+	}
+	w.mustOpen(t, WorkTicket, "T1", StepChat, superT1, "s1")
+	if old := w.get(t, first.ID); old.Open {
+		t.Fatalf("the tenant agent's assignment is still open: %+v", old)
+	}
+	if w.openCount(t, "a1") != 0 {
+		t.Fatalf("a1 still holds the conversation")
+	}
+}
+
+func TestSweepAssignsMissedQueueWork(t *testing.T) {
+	w := newWorld(t, false)
+	w.hook.set(ownerPool, "own1")
+	w.hook.set(developerPool, "dev1")
+
+	feature := w.ingest(t, support.IntakeFeature)
+	first := w.mustOpen(t, WorkItem, feature, StepApprove, ownerPool, "own1")
+	w.dropOpen(t, WorkItem, feature)
+	if err := w.d.Reconcile(w.ctx, nil); err != nil {
+		t.Fatal(err)
+	}
+	if again := w.mustOpen(t, WorkItem, feature, StepApprove, ownerPool, "own1"); again.ID == first.ID {
+		t.Fatalf("expected a new assignment, got the dropped one")
+	}
+
+	bug := w.ticket(t, "T-bug", "en")
+	in := &support.Intake{ID: "IN-bug", TicketID: bug.ID, TenantID: "t1", Kind: support.IntakeBug, Summary: "Crash", Details: "It crashes", Level: "high"}
+	if err := w.q.Ingest(w.ctx, bug, in); err != nil {
+		t.Fatal(err)
+	}
+	w.work(t)
+	items, err := w.qs.Items(w.ctx, requests.ItemFilter{States: []requests.State{requests.StateWithDeveloper}})
+	if err != nil || len(items) != 1 {
+		t.Fatalf("developer items = %v, %v", items, err)
+	}
+	bugID := items[0].ID
+	w.mustOpen(t, WorkItem, bugID, StepDeveloper, developerPool, "dev1")
+	w.dropOpen(t, WorkItem, bugID)
+	if err := w.d.Reconcile(w.ctx, nil); err != nil {
+		t.Fatal(err)
+	}
+	w.mustOpen(t, WorkItem, bugID, StepDeveloper, developerPool, "dev1")
 }
