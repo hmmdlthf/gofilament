@@ -439,3 +439,39 @@ func TestNoPoolNoDesk(t *testing.T) {
 		t.Errorf("an approver should see the Desk group:\n%s", dash)
 	}
 }
+
+// TestMyWorkPollIsCheap: listing My work (every 15 s poll included) checks
+// only the user's own open work; trying waiting work again and reopening
+// conversations is left to the sweep. (TestMyWorkReconciles: the check
+// still closes the user's resolved conversations.)
+func TestMyWorkPollIsCheap(t *testing.T) {
+	r := newDeskRig(t)
+	r.take(t, "ana", "tk1")
+	// ana is available now, saved straight to the store: a full Reconcile
+	// would hand her tk2 from the waiting work.
+	if err := r.store.SaveAgent(r.ctx, &desk.Agent{UserID: "ana", Name: "ana", Available: true, Languages: []string{"en", "si"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	page := r.login(t, "ana").doPoll("/admin/desk-work")
+	if !strings.Contains(page, "Printer on fire") || strings.Contains(page, "Invoice is wrong") {
+		t.Errorf("the poll should list tk1 only:\n%s", page)
+	}
+	if got := r.agentOf(t, r.ticket["tk2"]); got != "" {
+		t.Errorf("a poll ran the waiting-work retry: tk2 went to %q", got)
+	}
+	if got := r.apiTitles(t, "ana", ""); !slices.Equal(got, []string{"Printer on fire"}) {
+		t.Errorf("Mine = %v", got)
+	}
+	if got := r.agentOf(t, r.ticket["tk2"]); got != "" {
+		t.Errorf("listing ran the waiting-work retry: tk2 went to %q", got)
+	}
+
+	// The sweep does it.
+	if err := r.d.Reconcile(r.ctx, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.agentOf(t, r.ticket["tk2"]); got != "ana" {
+		t.Errorf("after the sweep tk2 agent = %q, want ana", got)
+	}
+}

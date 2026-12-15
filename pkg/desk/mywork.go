@@ -116,7 +116,11 @@ func (d *Desk) myWork(p *filament.Panel) *filament.BaseResource[*WorkRow] {
 			return nil, 0, nil
 		}
 		c := ctx.GoContext()
-		if err := d.Reconcile(c, []string{me}); err != nil {
+		// Only the user's own open work: ended conversations close and
+		// price work follows the price walk. This runs on every 15 s poll,
+		// so trying waiting work again and reopening conversations (which
+		// scan the whole desk or the user's history) are left to the sweep.
+		if err := d.reconcile(c, []string{me}, false); err != nil {
 			log.Printf("desk: reconcile for %s before listing their work: %v", me, err)
 		}
 		var list []*Assignment
