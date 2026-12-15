@@ -340,6 +340,10 @@ func (p *Panel) RegisterAPIRoutes(r *router.Router) {
 			MobilePaginationPosition string             `json:"mobile_pagination_position"`
 			// ContentGrid > 0 lists the records as cards at least this wide.
 			ContentGrid int `json:"content_grid,omitempty"`
+			// HasInfolist: the record view has an infolist (sent with Find).
+			HasInfolist bool `json:"has_infolist,omitempty"`
+			// Badge is the navigation badge text for this user.
+			Badge string `json:"badge,omitempty"`
 		}
 
 		var resourceDTOs []resourceDTO
@@ -396,6 +400,14 @@ func (p *Panel) RegisterAPIRoutes(r *router.Router) {
 				if g, ok := res.(interface{ GetGroups() ([]string, string) }); ok {
 					groups, defaultGroup = g.GetGroups()
 				}
+				hasInfolist := false
+				if h, ok := res.(interface{ HasInfolist() bool }); ok {
+					hasInfolist = h.HasInfolist()
+				}
+				badge := ""
+				if b, ok := res.(interface{ NavigationBadgeFor(ctx *Context) string }); ok {
+					badge = b.NavigationBadgeFor(ctx)
+				}
 				tabsEnabled := p.IsTabsEnabled() || res.IsTabsEnabled()
 				tabsDTO := res.GetTabs()
 				if tabsEnabled {
@@ -444,6 +456,8 @@ func (p *Panel) RegisterAPIRoutes(r *router.Router) {
 					PerPageOptions:           perPageOpts,
 					MobilePaginationPosition: string(mobPos),
 					ContentGrid:              contentGridOf(res),
+					HasInfolist:              hasInfolist,
+					Badge:                    badge,
 				})
 			}
 		}
@@ -1392,6 +1406,11 @@ func (p *Panel) registerResourceAPI(res ResourceInterface, apiPrefix string, r *
 					out["poll"] = poll
 				}
 			}
+			if nb, ok := res.(interface{ NavigationBadgeFor(ctx *Context) string }); ok {
+				if badge := nb.NavigationBadgeFor(ctx); badge != "" {
+					out["badge"] = badge
+				}
+			}
 			return c.JSON(http.StatusOK, out)
 		}
 
@@ -1744,6 +1763,28 @@ func (p *Panel) registerResourceAPI(res ResourceInterface, apiPrefix string, r *
 					out["files"] = files
 				}
 			}
+			if h, ok := res.(interface {
+				HasInfolist() bool
+				RecordInfolist(ctx *Context, record any, audioURL func(name string, index int) string) []map[string]any
+			}); ok && h.HasInfolist() {
+				audioURL := func(name string, index int) string {
+					u := fmt.Sprintf("%s/audio/%s", resPath+"/"+id, name)
+					if index >= 0 {
+						u += fmt.Sprintf("?index=%d", index)
+					}
+					return u
+				}
+				out["infolist"] = h.RecordInfolist(ctx, record, audioURL)
+			}
+			row := map[string]any{"update": false, "delete": false, "actions": []string{}}
+			if rr, ok := res.(interface {
+				RecordRow(ctx *Context, record any) map[string]any
+			}); ok {
+				if meta := rr.RecordRow(ctx, record); meta != nil {
+					row = meta
+				}
+			}
+			out["row"] = row
 			return c.JSON(http.StatusOK, out)
 		}
 

@@ -157,6 +157,19 @@ func (r *BaseResource[T]) RowMeta(ctx *Context, records any) map[string]map[stri
 	return out
 }
 
+// RecordRow returns the row meta (update, delete, available actions...) of
+// one record, or nil when it has none.
+func (r *BaseResource[T]) RecordRow(ctx *Context, record any) map[string]any {
+	rec, ok := record.(T)
+	if !ok {
+		return nil
+	}
+	for _, meta := range r.RowMeta(ctx, []T{rec}) {
+		return meta
+	}
+	return nil
+}
+
 func (r *BaseResource[T]) findForAction(ctx *Context, id, name string) (T, *tables.TableAction[T], error) {
 	var zero T
 	withSelf(ctx)
