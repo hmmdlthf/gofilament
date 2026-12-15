@@ -105,6 +105,20 @@ class AdminController extends ChangeNotifier {
     return true;
   }
 
+  /// A location the platform pushed while the app runs (on the web: the URL
+  /// hash changed through back/forward, a typed hash or a link), such as
+  /// `/resources/products/12`. The shown shell moves to that screen; an
+  /// unknown path leaves it where it is. Before the shell is shown the
+  /// location is kept, as a start-up deep link is, for after sign-in.
+  void openLocation(String location) {
+    final opener = _opener;
+    if (opener != null) {
+      opener(location);
+      return;
+    }
+    initialLocation = Uri.tryParse(location)?.path ?? location;
+  }
+
   /// Used by the shell: `open` goes to [opener] while it is shown.
   // ignore: use_setters_to_change_properties
   void attachOpener(void Function(String url)? opener) => _opener = opener;

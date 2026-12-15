@@ -149,7 +149,13 @@ class _AdminShellState extends State<AdminShell> {
       path = path.substring(base.length);
     }
     final parts = path.split('/').where((p) => p.isNotEmpty).toList();
-    if (parts.isNotEmpty && parts[0] == 'resources') parts.removeAt(0);
+    if (parts.isNotEmpty && parts[0] == 'resources') {
+      parts.removeAt(0);
+    } else if (parts.length >= 2 &&
+        parts[0] == 'pages' &&
+        admin.resource('pages') == null) {
+      parts.removeAt(0); // `#/pages/<id>`, as the shell publishes it
+    }
     if (parts.isEmpty) {
       _go(_dashboard);
       return true;

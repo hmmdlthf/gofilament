@@ -60,7 +60,8 @@ class GoFilamentAdmin extends StatefulWidget {
   State<GoFilamentAdmin> createState() => _GoFilamentAdminState();
 }
 
-class _GoFilamentAdminState extends State<GoFilamentAdmin> {
+class _GoFilamentAdminState extends State<GoFilamentAdmin>
+    with WidgetsBindingObserver {
   late final AdminController _admin = widget.controller ??
       AdminController(
           api: widget.api ?? AdminApi(),
@@ -71,7 +72,28 @@ class _GoFilamentAdminState extends State<GoFilamentAdmin> {
   @override
   void initState() {
     super.initState();
+    // Registered before the MaterialApp's own observer, so a route the
+    // platform pushes reaches the shell instead of Navigator.pushNamed,
+    // which has no named routes to build (the app draws its screens from
+    // shell state, not routes).
+    WidgetsBinding.instance.addObserver(this);
     _admin.start();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// The browser's URL hash changed from outside the app (back/forward, a
+  /// typed hash, a link): move the shell to that screen. Always handled, so
+  /// an unknown path never reaches the navigator.
+  @override
+  Future<bool> didPushRouteInformation(
+      RouteInformation routeInformation) async {
+    _admin.openLocation(routeInformation.uri.toString());
+    return true;
   }
 
   /// Themes built so far, keyed by what they depend on, so resizing the
