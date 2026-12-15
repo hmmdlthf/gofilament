@@ -514,15 +514,15 @@ class _ResourceListPageState extends State<ResourceListPage> {
         _cancelResume?.call();
         _cancelResume = whenAppResumes(() {
           _cancelResume = null;
-          if (mounted) _load();
+          if (mounted) _reload();
         });
       }
-      if (done.changed) _load();
+      if (done.changed) await _reload();
     } on ApiException catch (e) {
       if (e.isConflict) {
         // someone else got there first: a notice, then the current list
         _toast(e.message);
-        _load();
+        _reload();
         return;
       }
       _toast(e.message, error: true);
@@ -715,6 +715,22 @@ class _ResourceListPageState extends State<ResourceListPage> {
         _error = tr('Could not load the records. Please try again.');
         _loading = false;
       });
+    }
+  }
+
+  /// Reloads after a row action changed a record. When that fails the rows
+  /// on screen stay (they are only stale) and an error notice says so.
+  Future<void> _reload() async {
+    final request = ++_requestId;
+    setState(() => _loading = true);
+    try {
+      final page = await _fetch();
+      if (!mounted || request != _requestId) return;
+      _show(page);
+    } catch (_) {
+      if (!mounted || request != _requestId) return;
+      setState(() => _loading = false);
+      _toast(tr('Could not refresh. Please try again.'), error: true);
     }
   }
 

@@ -322,7 +322,7 @@ class _RelationTableState extends State<_RelationTable> {
         action: action,
       );
       if (done == true) {
-        _notice('${action['label'] ?? 'Done'}');
+        _notice('${action['label'] ?? tr('Done')}');
         _load();
       }
       return;
@@ -334,7 +334,7 @@ class _RelationTableState extends State<_RelationTable> {
           title: Text(
               '${action['modal_heading'] ?? '${action['label'] ?? humanize(name)}?'}'),
           content: Text(
-              '${action['modal_description'] ?? 'Do you want to continue?'}'),
+              '${action['modal_description'] ?? tr('Do you want to continue?')}'),
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
@@ -342,7 +342,7 @@ class _RelationTableState extends State<_RelationTable> {
             FilledButton(
               key: const Key('confirm-action'),
               onPressed: () => Navigator.pop(ctx, true),
-              child: Text('${action['label'] ?? 'Continue'}'),
+              child: Text('${action['label'] ?? tr('Continue')}'),
             ),
           ],
         ),

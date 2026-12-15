@@ -86,6 +86,43 @@ int _recordFetches(FakePanel panel, [String id = '1']) => panel.requests
 bool _audioFetched(FakePanel panel) =>
     panel.requests.any((r) => r.url.path.contains('/audio/'));
 
+const _refreshFailed = 'Could not refresh. Please try again.';
+
+/// Tickets with a plain `resolve` row action that succeeds; after it runs
+/// every reload of the list and of record 1 fails.
+FakePanel _reloadPanel() {
+  final panel = FakePanel()
+    ..withTickets = true
+    ..ticketActions = [
+      {'name': 'resolve', 'label': 'Resolve', 'custom': true},
+    ]
+    ..ticketRowActions = ['resolve']
+    ..ticketRow = {
+      'update': false,
+      'delete': false,
+      'actions': ['resolve'],
+    };
+  panel.extraRoutes['POST /resources/tickets/1/actions/resolve'] = (_) {
+    for (final route in [
+      'GET /resources/tickets',
+      'GET /resources/tickets/1'
+    ]) {
+      panel.extraRoutes[route] = (_) => {'error': 'Server unavailable'};
+      panel.extraStatus[route] = 500;
+    }
+    return {'success': true, 'message': 'Resolved'};
+  };
+  return panel;
+}
+
+void _errorNoticeShown(WidgetTester tester, Type within) {
+  expect(find.text(_refreshFailed), findsOneWidget);
+  final bar = tester.widget<SnackBar>(find.ancestor(
+      of: find.text(_refreshFailed), matching: find.byType(SnackBar)));
+  final scheme = Theme.of(tester.element(find.byType(within))).colorScheme;
+  expect(bar.backgroundColor, scheme.error);
+}
+
 void main() {
   late _FakeBackend backend;
   late _FakeUrlBackend urlBackend;
@@ -367,8 +404,7 @@ void main() {
     expect(find.byKey(const Key('audio-pause-$_voice')), findsOneWidget);
   });
 
-  testWidgets('player streams a recording the server links to',
-      (tester) async {
+  testWidgets('player streams a recording the server links to', (tester) async {
     final panel = FakePanel()
       ..withTickets = true
       ..audioLink = 'https://cdn.example.com/a.mp3';
@@ -389,7 +425,8 @@ void main() {
     expect(fetches, hasLength(1));
     expect(fetches.single.url.queryParameters['link'], '1');
     expect(fetches.single.url.queryParameters['index'], '0');
-    expect(urlBackend.played, [('https://cdn.example.com/a.mp3', 'audio/mpeg')]);
+    expect(
+        urlBackend.played, [('https://cdn.example.com/a.mp3', 'audio/mpeg')]);
     expect(backend.played, isEmpty);
     expect(find.byKey(const Key('audio-pause-$_voice')), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -422,5 +459,56 @@ void main() {
     expect(find.text("Can't play this recording here"), findsNWidgets(2));
     expect(find.byKey(const Key('audio-download-$_voice')), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  group('reload after an action fails', () {
+    testWidgets('list: a failed reload after a row action keeps the rows',
+        (tester) async {
+      tester.view.physicalSize = const Size(1400, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final admin = await _admin(_reloadPanel());
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(body: ResourceListPage(admin: admin, slug: 'tickets')),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text('Cannot log in'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('row-action-resolve-1')));
+      await tester.pumpAndSettle();
+
+      _errorNoticeShown(tester, ResourceListPage);
+      expect(find.text('Cannot log in'), findsOneWidget);
+      expect(find.text('Refund please'), findsOneWidget);
+      expect(find.text('Server unavailable'), findsNothing);
+    });
+
+    testWidgets('record view: a failed reload after an action keeps the record',
+        (tester) async {
+      tester.view.physicalSize = const Size(1400, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final admin = await _admin(_reloadPanel()
+        ..ticketInfolist = [
+          {
+            'name': 'subject',
+            'type': 'text',
+            'label': 'Subject',
+            'value': 'Cannot log in'
+          },
+        ]);
+      await tester.pumpWidget(MaterialApp(
+        home: RecordView(admin: admin, slug: 'tickets', id: '1'),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text('Cannot log in'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('view-action-resolve')));
+      await tester.pumpAndSettle();
+
+      _errorNoticeShown(tester, RecordView);
+      expect(find.text('Cannot log in'), findsOneWidget);
+      expect(find.byKey(const Key('view-action-resolve')), findsOneWidget);
+    });
   });
 }

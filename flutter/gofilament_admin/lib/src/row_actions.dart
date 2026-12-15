@@ -67,7 +67,7 @@ Future<RowActionDone?> runRowAction(
     );
     if (done != true) return null;
     return RowActionDone(
-        message: '${action['label'] ?? 'Done'}', changed: true);
+        message: '${action['label'] ?? tr('Done')}', changed: true);
   }
   if (action['requires_confirmation'] == true) {
     final ok = await showDialog<bool>(
@@ -77,7 +77,7 @@ Future<RowActionDone?> runRowAction(
           '${action['modal_heading'] ?? '${action['label'] ?? name}?'}',
         ),
         content: Text(
-          '${action['modal_description'] ?? 'Do you want to continue?'}',
+          '${action['modal_description'] ?? tr('Do you want to continue?')}',
         ),
         actions: [
           TextButton(
@@ -87,7 +87,7 @@ Future<RowActionDone?> runRowAction(
           FilledButton(
             key: const Key('confirm-action'),
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text('${action['label'] ?? 'Continue'}'),
+            child: Text('${action['label'] ?? tr('Continue')}'),
           ),
         ],
       ),
