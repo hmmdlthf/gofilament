@@ -95,6 +95,9 @@ class FakePanel {
   /// Columns added after the tickets' subject and status columns.
   List<Map<String, dynamic>> ticketExtraColumns = [];
 
+  /// Extra keys of the tickets' `resource_meta` entry (e.g. board).
+  Map<String, dynamic> ticketsMetaExtras = {};
+
   /// Extra keys of the tickets resource's schema entry (e.g. content_grid).
   Map<String, dynamic> ticketsResourceExtras = {};
 
@@ -1190,6 +1193,7 @@ class FakePanel {
           if (withTickets)
             'tickets': {
               'has_form': true,
+              ...ticketsMetaExtras,
               'table': {
                 'actions': ticketActions,
                 if (ticketBulkActions.isNotEmpty)

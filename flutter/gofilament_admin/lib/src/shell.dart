@@ -103,6 +103,7 @@ class _AdminShellState extends State<AdminShell> {
         admin.resource(parts[1]) != null) {
       _current = 'resource:${parts[1]}';
       if (parts.length >= 3) _pendingRecord = parts[2];
+      _pendingEdit = parts.length >= 4 && parts[3] == 'edit';
     } else if (parts.length >= 2 &&
         parts[0] == 'maps' &&
         admin.workflowMap(parts[1]) != null) {

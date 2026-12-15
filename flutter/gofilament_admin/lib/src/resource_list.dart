@@ -1804,7 +1804,9 @@ class _ResourceListPageState extends State<ResourceListPage> {
         api: api,
         slug: widget.slug,
         search: _search.text.trim(),
-        onOpen: _hasForm ? (id) => _openForm(id: id) : null,
+        onOpen: _canView()
+            ? _openView
+            : (_hasForm ? (id) => _openForm(id: id) : null),
       );
     }
     if (_error != null) {
@@ -2179,6 +2181,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
                                       _widths['${c['name']}'],
                                       _cell(context, c, row),
                                     ),
+                                    onTap: _rowOpener(row),
                                   ),
                                 if (hasRowActions)
                                   DataCell(_rowActions(context, row)),

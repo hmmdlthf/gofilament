@@ -234,4 +234,92 @@ void main() {
     expect(find.byType(ResourceForm), findsOneWidget);
     expect(find.byKey(const Key('form-view')), findsNothing);
   });
+
+  testWidgets('desktop table row tap opens RecordView when has_infolist',
+      (tester) async {
+    final panel = FakePanel()..withTickets = true;
+    await _openList(tester, panel, size: const Size(1400, 900));
+    await tester.tap(find.text('Cannot log in'));
+    await tester.pumpAndSettle();
+    expect(find.byType(RecordView), findsOneWidget);
+    expect(find.byType(ResourceForm), findsNothing);
+  });
+
+  testWidgets('desktop table row tap opens the form without infolist',
+      (tester) async {
+    final panel = FakePanel()
+      ..withTickets = true
+      ..ticketsHasInfolist = false;
+    await _openList(tester, panel, size: const Size(1400, 900));
+    await tester.tap(find.text('Cannot log in'));
+    await tester.pumpAndSettle();
+    expect(find.byType(RecordView), findsNothing);
+    expect(find.byType(ResourceForm), findsOneWidget);
+  });
+
+  group('board card', () {
+    FakePanel boardPanel() => FakePanel()
+      ..withTickets = true
+      ..ticketsMetaExtras = {
+        'board': {'field': 'status'}
+      }
+      ..extraRoutes['GET /resources/tickets/board'] = (_) => {
+            'columns': [
+              {
+                'value': 'open',
+                'label': 'Open',
+                'total': 1,
+                'cards': [
+                  {'id': '1', 'title': 'Cannot log in', 'version': '1'}
+                ]
+              },
+            ]
+          };
+
+    Future<void> tapCard(WidgetTester tester, FakePanel panel) async {
+      await _openList(tester, panel, size: const Size(1400, 900));
+      await tester.tap(find.byKey(const Key('list-board')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('kanban-card-1')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('opens RecordView when has_infolist', (tester) async {
+      await tapCard(tester, boardPanel());
+      expect(find.byType(RecordView), findsOneWidget);
+      expect(tester.widget<RecordView>(find.byType(RecordView)).id, '1');
+    });
+
+    testWidgets('opens the form without infolist', (tester) async {
+      await tapCard(tester, boardPanel()..ticketsHasInfolist = false);
+      expect(find.byType(RecordView), findsNothing);
+      expect(find.byType(ResourceForm), findsOneWidget);
+    });
+  });
+
+  group('startup deep link', () {
+    Future<void> boot(WidgetTester tester, String location) async {
+      final panel = FakePanel()..withTickets = true;
+      final admin = AdminController(api: panel.api())
+        ..initialLocation = location;
+      tester.view.physicalSize = const Size(1400, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(GoFilamentAdmin(controller: admin));
+      await tester.pumpAndSettle();
+      await signIn(tester);
+    }
+
+    testWidgets('to a record opens RecordView when has_infolist',
+        (tester) async {
+      await boot(tester, '/resources/tickets/1');
+      expect(find.byType(RecordView), findsOneWidget);
+    });
+
+    testWidgets('ending in edit opens the form', (tester) async {
+      await boot(tester, '/resources/tickets/1/edit');
+      expect(find.byType(RecordView), findsNothing);
+      expect(find.byType(ResourceForm), findsOneWidget);
+    });
+  });
 }
