@@ -2,6 +2,7 @@ package tests
 
 import (
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -250,5 +251,49 @@ func TestAudioAndPollPreflight(t *testing.T) {
 	if audio.Code != list.Code || audio.Header().Get("Access-Control-Allow-Origin") != "http://example.com" ||
 		audio.Header().Get("Access-Control-Allow-Headers") != list.Header().Get("Access-Control-Allow-Headers") {
 		t.Errorf("audio preflight: %d %v", audio.Code, audio.Header())
+	}
+}
+
+// link=1: an http(s) source comes back as JSON for the client to play
+// directly (a web build cannot follow a redirect without dropping it), after
+// the same rights check; a data: source is served as bytes all the same.
+func TestAudioLinkAnswersURL(t *testing.T) {
+	app := newAudioAPIApp(t)
+	rec := audioGet(t, app, audioBase+"1/audio/link?link=1")
+	if rec.Code != 200 || !strings.HasPrefix(rec.Header().Get("Content-Type"), "application/json") {
+		t.Fatalf("%d %v %q", rec.Code, rec.Header(), rec.Body.String())
+	}
+	var out map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || out["url"] != "https://cdn.example.com/a.mp3" || len(out) != 1 {
+		t.Fatalf("body %q (%v)", rec.Body.String(), err)
+	}
+	if rec.Header().Get("Cache-Control") != "private, no-store" || rec.Header().Get("Location") != "" {
+		t.Errorf("headers: %v", rec.Header())
+	}
+	// index is still honoured beside link, and a bad one ignored by a single entry
+	if rec := audioGet(t, app, audioBase+"1/audio/link?index=abc&link=1"); rec.Code != 200 {
+		t.Errorf("link with bad index: %d", rec.Code)
+	}
+
+	data := audioGet(t, app, audioBase+"1/audio/"+url.PathEscape("voice msg")+"?link=1")
+	if data.Code != 200 || data.Body.String() != "voice-bytes" || data.Header().Get("Content-Type") != "audio/webm" {
+		t.Errorf("data source with link=1: %d %q %v", data.Code, data.Body.String(), data.Header())
+	}
+	clip := audioGet(t, app, audioBase+"1/audio/Clips?index=1&link=1")
+	if clip.Code != 200 || clip.Body.String() != "clip-one" {
+		t.Errorf("repeatable with link=1: %d %q", clip.Code, clip.Body.String())
+	}
+	for name, path := range map[string]string{
+		"hidden record": audioBase + "2/audio/" + url.PathEscape("voice msg") + "?link=1",
+		"other scheme":  audioBase + "1/audio/other?link=1",
+		"unknown id":    audioBase + "99/audio/link?link=1",
+	} {
+		if rec := audioGet(t, app, path); rec.Code != 404 {
+			t.Errorf("%s: %d", name, rec.Code)
+		}
+	}
+	// without link=1 nothing changes: the web panel still gets a redirect
+	if rec := audioGet(t, app, audioBase+"1/audio/link?link=0"); rec.Code != 302 {
+		t.Errorf("link=0: %d", rec.Code)
 	}
 }
