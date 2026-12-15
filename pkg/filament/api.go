@@ -1786,6 +1786,7 @@ func (p *Panel) registerResourceAPI(res ResourceInterface, apiPrefix string, r *
 
 	// GET /admin/api/resources/:slug/:id/audio/:name[?index=i] - a recording
 	// (the link recordAudioURL builds), loaded with the user's own Find.
+	// An http(s) source redirects, or with link=1 answers {"url": source}.
 	if af, ok := res.(interface {
 		AudioFor(ctx *Context, id, name string, index int) (src, mime string, err error)
 	}); ok {
@@ -1823,6 +1824,13 @@ func (p *Panel) registerResourceAPI(res ResourceInterface, apiPrefix string, r *
 				return c.Bytes(http.StatusOK, mime, data)
 			}
 			if lower := strings.ToLower(src); strings.HasPrefix(lower, "https://") || strings.HasPrefix(lower, "http://") {
+				// link=1: answer the source for the client to play itself
+				// (a Flutter web build cannot follow a redirect it must not
+				// send its token along).
+				if c.Query("link") == "1" {
+					c.SetHeader("Cache-Control", "private, no-store")
+					return c.JSON(http.StatusOK, map[string]string{"url": src})
+				}
 				return c.Redirect(http.StatusFound, src)
 			}
 			return c.NoContent(http.StatusNotFound)

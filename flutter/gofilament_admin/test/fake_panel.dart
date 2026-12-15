@@ -45,6 +45,9 @@ class FakePanel {
   /// Its schema entry shows only when [withTickets] is on; its routes
   /// always answer.
   bool withTickets = false;
+
+  /// The panel's path in the schema (`schema['path']`).
+  String panelPath = '/app';
   final List<Map<String, dynamic>> tickets = [
     {'id': 1, 'subject': 'Cannot log in', 'status': 'open'},
     {'id': 2, 'subject': 'Refund please', 'status': 'closed'},
@@ -117,6 +120,10 @@ class FakePanel {
   /// What the audio route serves (the Content-Type is [audioMime]).
   List<int> audioBytes = [1, 2, 3, 4];
   String audioMime = 'audio/ogg';
+
+  /// When set, the audio route answers `link=1` with `{"url": audioLink}`,
+  /// as the server does for a recording stored at an http(s) URL.
+  String? audioLink;
 
   bool canCreate = true;
   bool canDelete = true;
@@ -900,6 +907,10 @@ class FakePanel {
       if (!tickets.any((t) => '${t['id']}' == audio.group(1))) {
         return _json({'error': 'Record not found'}, 404);
       }
+      final link = audioLink;
+      if (link != null && req.url.queryParameters['link'] == '1') {
+        return _json({'url': link});
+      }
       return http.Response.bytes(audioBytes, 200,
           headers: {'content-type': audioMime});
     }
@@ -1088,7 +1099,7 @@ class FakePanel {
       ];
 
   Map<String, dynamic> _schema() => {
-        'path': '/app',
+        'path': panelPath,
         'global_search': {'enabled': globalSearch},
         if (sidebar != null) 'sidebar': sidebar,
         if (tenants.isNotEmpty) 'tenancy': true,

@@ -159,6 +159,21 @@ void main() {
       expect(find.text('TILL'), findsOneWidget);
     });
 
+    testWidgets(
+        'a page pushed while the snapshot is shown opens when the '
+        'live schema arrives', (tester) async {
+      final (_, gate, _) = await start(tester);
+      await tester.pump();
+      await tester.pump();
+      await tester.binding.handlePushRoute('/pages/pos');
+      await tester.pump();
+      expect(find.text('TILL'), findsNothing);
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('TILL'), findsOneWidget);
+    });
+
     testWidgets('a deep link to a page the server does not list is ignored',
         (tester) async {
       final (_, gate, _) = await start(tester, location: '/pages/secret');

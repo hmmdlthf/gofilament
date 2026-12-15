@@ -83,12 +83,20 @@ class RecordAnswer {
   final List<Map<String, dynamic>> relations;
 }
 
-/// A fetched recording: its bytes and the content type the server answered.
+/// A fetched recording: its bytes and the content type the server answered,
+/// or, for a recording stored elsewhere, the [url] to play it from.
 class AudioBytes {
-  AudioBytes(this.bytes, this.mime);
+  AudioBytes(this.bytes, this.mime) : url = null;
+
+  /// A recording stored at an http(s) [url] (the server's `link=1` answer):
+  /// the player streams it from there, with no panel credentials.
+  AudioBytes.link(String this.url, {this.mime = ''}) : bytes = Uint8List(0);
 
   final Uint8List bytes;
   final String mime;
+
+  /// Where to play the recording from; null when [bytes] hold it.
+  final String? url;
 }
 
 /// A resource form: its component tree, the record being edited and what the
@@ -686,35 +694,39 @@ class AdminApi {
   /// Fetches a recording by the URL the server sent (a path on the panel's
   /// host, bearer auth needed). Throws [ApiException] when it can't be had.
   ///
-  /// A recording stored elsewhere answers with a redirect: it is followed
-  /// once, by hand and without the credentials, so the sign-in, delegation
-  /// and tenant headers never reach another host.
+  /// It asks with `link=1`: a recording stored at an http(s) URL comes back
+  /// as that URL ([AudioBytes.url]) for the player to stream, instead of a
+  /// redirect (which a web build can't follow). Redirects are never
+  /// followed, so the sign-in, delegation and tenant headers stay on the
+  /// panel's host.
   Future<AudioBytes> fetchAudio(String url) async {
-    final uri = Uri.parse(baseUrl).resolve(url);
+    final resolved = Uri.parse(baseUrl).resolve(url);
+    final uri = resolved.replace(queryParameters: {
+      ...resolved.queryParameters,
+      'link': '1',
+    });
     final req = http.Request('GET', uri)
       ..followRedirects = false
       ..headers.addAll({
         ...authHeaders,
         if (locale != null && locale!.isNotEmpty) 'Accept-Language': locale!
       });
-    var res = await http.Response.fromStream(await _http.send(req));
-    final location = res.headers['location'];
-    if (res.statusCode >= 300 &&
-        res.statusCode < 400 &&
-        location != null &&
-        location.isNotEmpty) {
-      res = await _http.get(uri.resolve(location));
-      if (res.statusCode < 200 || res.statusCode >= 300) {
-        // the other host's answer, not the panel's: no sign-out on a 401
-        throw ApiException(
-            res.statusCode, 'Request failed (${res.statusCode})');
-      }
-    }
+    final res = await http.Response.fromStream(await _http.send(req));
     if (res.statusCode < 200 || res.statusCode >= 300) {
       _decode(res); // throws the ApiException (and handles a 401)
+      throw ApiException(res.statusCode, 'Request failed (${res.statusCode})');
     }
-    return AudioBytes(res.bodyBytes,
-        res.headers['content-type'] ?? 'application/octet-stream');
+    final type = res.headers['content-type'] ?? 'application/octet-stream';
+    if (type.split(';').first.trim().toLowerCase() == 'application/json') {
+      final body = _decode(res);
+      final link = body is Map ? body['url'] : null;
+      final scheme = link is String ? Uri.tryParse(link)?.scheme : null;
+      if (scheme != 'http' && scheme != 'https') {
+        throw ApiException(res.statusCode, 'Not a recording');
+      }
+      return AudioBytes.link(link as String);
+    }
+    return AudioBytes(res.bodyBytes, type);
   }
 
   Future<FormPayload> form(String slug, {String? id}) async {

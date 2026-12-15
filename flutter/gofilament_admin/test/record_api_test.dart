@@ -77,7 +77,31 @@ void main() {
         throwsA(isA<ApiException>().having((e) => e.status, 'status', 404)));
   });
 
-  test('fetchAudio follows a redirect once, without credentials', () async {
+  test('fetchAudio asks for a link, keeping index', () async {
+    final panel = FakePanel();
+    await _api(panel)
+        .fetchAudio('/app/api/resources/tickets/1/audio/voice?index=2');
+    final q = panel.requests.last.url.queryParameters;
+    expect(q['link'], '1');
+    expect(q['index'], '2');
+
+    await _api(panel).fetchAudio('/app/api/resources/tickets/1/audio/voice');
+    expect(panel.requests.last.url.queryParameters, {'link': '1'});
+  });
+
+  test('fetchAudio returns the link the server answers, fetching nothing',
+      () async {
+    final panel = FakePanel()..audioLink = 'https://cdn.example.com/a.mp3';
+    final audio = await _api(panel)
+        .fetchAudio('/app/api/resources/tickets/1/audio/voice?index=0');
+    expect(audio.url, 'https://cdn.example.com/a.mp3');
+    expect(audio.bytes, isEmpty);
+    expect(
+        panel.requests.where((r) => r.url.host == 'cdn.example.com'), isEmpty);
+  });
+
+  test('fetchAudio never follows a redirect (no credentials leave the panel)',
+      () async {
     final seen = <http.Request>[];
     final api = AdminApi(
         baseUrl: 'http://acme.test/app',
@@ -86,43 +110,26 @@ void main() {
           seen.add(req);
           if (req.url.path.contains('/audio/')) {
             return http.Response('', 302,
-                headers: {'location': '/clips/a.ogg'});
+                headers: {'location': 'https://cdn.example.com/b.ogg'});
           }
           return http.Response.bytes([9, 8], 200,
               headers: {'content-type': 'audio/ogg'});
         }))
+      ..token = 'token-1'
       ..delegationToken = 'deleg-1'
       ..tenant = 'acme';
-    // a relative Location resolves against the request; an absolute one is
-    // used as is (here: the CDN host)
-    final audio = await api.fetchAudio('/app/api/resources/t/1/audio/voice');
-    expect(audio.bytes, Uint8List.fromList([9, 8]));
-    expect(seen, hasLength(2));
-    expect(seen.first.followRedirects, isFalse);
-    expect(seen.first.headers['X-Delegation-Token'], 'deleg-1');
-    expect(seen.last.url.toString(), 'http://acme.test/clips/a.ogg');
-    for (final h in ['Authorization', 'X-Delegation-Token', 'X-Tenant-ID']) {
-      expect(seen.last.headers.containsKey(h), isFalse, reason: h);
-    }
+    await expectLater(api.fetchAudio('/app/api/resources/t/1/audio/voice'),
+        throwsA(isA<ApiException>()));
+    expect(seen, hasLength(1));
+    expect(seen.single.followRedirects, isFalse);
+    expect(api.token, 'token-1');
+  });
 
-    seen.clear();
-    final other = AdminApi(
-        baseUrl: 'http://acme.test/app',
-        store: MemorySessionStore(),
-        client: MockClient((req) async {
-          seen.add(req);
-          if (req.url.path.contains('/audio/')) {
-            return http.Response('', 302,
-                headers: {'location': 'https://cdn.example.com/b.ogg'});
-          }
-          return http.Response('gone', 401);
-        }))
-      ..token = 'token-1';
-    await expectLater(other.fetchAudio('/app/api/resources/t/1/audio/voice'),
-        throwsA(isA<ApiException>().having((e) => e.status, 'status', 401)));
-    expect(seen.last.url.host, 'cdn.example.com');
-    expect(seen.last.headers.containsKey('Authorization'), isFalse);
-    // the CDN's 401 is not the panel's: the session stays signed in
-    expect(other.token, 'token-1');
+  test('fetchAudio refuses a link that is not http(s)', () async {
+    final panel = FakePanel()..audioLink = 'javascript:alert(1)';
+    await expectLater(
+        _api(panel)
+            .fetchAudio('/app/api/resources/tickets/1/audio/voice?index=0'),
+        throwsA(isA<ApiException>()));
   });
 }

@@ -72,13 +72,20 @@ class _RecordViewState extends State<RecordView> {
         _gone();
         return;
       }
+      if (_record != null) return _refreshFailed();
       setState(() => _error = e.message);
     } catch (_) {
       if (!mounted || generation != _generation) return;
+      if (_record != null) return _refreshFailed();
       setState(
           () => _error = tr('Could not load the record. Please try again.'));
     }
   }
+
+  /// A reload (after an action or an edit) failed: the record on screen
+  /// stays (it is only stale) and an error notice says so.
+  void _refreshFailed() =>
+      _toast(tr('Could not refresh. Please try again.'), error: true);
 
   /// The record was taken, moved or deleted: say so and go back to the list,
   /// which refreshes.
