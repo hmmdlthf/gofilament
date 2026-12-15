@@ -37,7 +37,10 @@ const tookIt = "Someone else already took this."
 
 // myWork builds the My work screen (slug "desk-work"): the open work the
 // signed-in user holds and the work waiting in their pools, with Take on
-// waiting rows and a status header action. Users with no pool don't see it.
+// waiting rows, hand_over on the user's own work, reassign for leads of
+// the work's pool, and a status header action. Users with no pool don't
+// see it. A lead may open (and reassign) open work of the pools they
+// lead even when they don't work them.
 func (d *Desk) myWork(p *filament.Panel) *filament.BaseResource[*WorkRow] {
 	res := filament.NewResource[*WorkRow]("desk-work")
 	res.ModelName("Work").PluralModelName("My work").
@@ -90,6 +93,8 @@ func (d *Desk) myWork(p *filament.Panel) *filament.BaseResource[*WorkRow] {
 					Handle(func(ctx context.Context, r *WorkRow, _ map[string]any) error {
 						return d.take(ctx, r)
 					}),
+				d.workHandOverAction(),
+				d.workReassignAction(),
 				tables.Action[*WorkRow]("open").Label("Open").
 					Visible(func(r *WorkRow) bool { return r != nil && r.Link != "" }).
 					URL(func(r *WorkRow) string { return r.Link }),
@@ -164,6 +169,58 @@ func (d *Desk) myWork(p *filament.Panel) *filament.BaseResource[*WorkRow] {
 	})
 
 	return res
+}
+
+// workHandOverAction is My work's hand_over row action: the holder passes
+// the work, a conversation or queue work, to another member of its pool.
+func (d *Desk) workHandOverAction() *tables.TableAction[*WorkRow] {
+	held := func(ctx context.Context, r *WorkRow) bool {
+		me := userID(filament.FromContext(ctx))
+		return r != nil && me != "" && r.Assignment.Open && r.Assignment.AgentID == me
+	}
+	return tables.Action[*WorkRow]("hand_over").Label("Hand over").
+		ModalHeading("Hand over").
+		ModalDescription("Pass this work to a colleague in its pool.").
+		SuccessMessage("Handed over").
+		Authorize(held).
+		Form(func(f *forms.Form) *forms.Form { return f.Schema(moveFields(d.workColleagues)...) }).
+		Handle(func(ctx context.Context, r *WorkRow, data map[string]any) error {
+			me := userID(filament.FromContext(ctx))
+			return moveError(d.HandOver(ctx, me, r.Assignment.ID, text(data["to"]), text(data["note"])))
+		})
+}
+
+// workReassignAction is My work's reassign row action, for leads of the
+// work's pool: move it, held or waiting, to a member of the pool.
+func (d *Desk) workReassignAction() *tables.TableAction[*WorkRow] {
+	leads := func(ctx context.Context, r *WorkRow) bool {
+		return r != nil && r.Assignment.Open && coversAny(d.myLeads(filament.FromContext(ctx)), r.Assignment.Pool)
+	}
+	return tables.Action[*WorkRow]("reassign").Label("Reassign").Color("warning").
+		ModalHeading("Reassign").
+		ModalDescription("Move this work to a member of its pool.").
+		SuccessMessage("Reassigned").
+		Authorize(leads).
+		Form(func(f *forms.Form) *forms.Form { return f.Schema(moveFields(d.workColleagues)...) }).
+		Handle(func(ctx context.Context, r *WorkRow, data map[string]any) error {
+			me := userID(filament.FromContext(ctx))
+			return moveError(d.Reassign(ctx, me, r.Assignment.ID, text(data["to"]), text(data["note"])))
+		})
+}
+
+// workColleagues lists the members of the pool of the route's assignment
+// (My work's :id), but its assignee. The action's form runs on that
+// record's routes, after the resource found it and allowed the action.
+func (d *Desk) workColleagues(ctx context.Context) []forms.Option {
+	fc := filament.FromContext(ctx)
+	if fc == nil || fc.Context == nil {
+		return nil
+	}
+	a, err := d.cfg.Store.Assignment(ctx, fc.Param("id"))
+	if err != nil || !a.Open {
+		return nil
+	}
+	return d.colleagueOptions(ctx, []Pool{a.Pool}, a.AgentID)
 }
 
 // waitingIn lists the waiting work pools cover, oldest first. A pool for

@@ -236,7 +236,7 @@ func (d *Desk) handOverAction() *tables.TableAction[*support.Ticket] {
 		ModalDescription("Pass this conversation to a colleague.").
 		SuccessMessage("Handed over").
 		Authorize(func(ctx context.Context, t *support.Ticket) bool { return holds(ctx, t) != nil }).
-		Form(func(f *forms.Form) *forms.Form { return f.Schema(d.moveFields()...) }).
+		Form(func(f *forms.Form) *forms.Form { return f.Schema(moveFields(d.ticketColleagues)...) }).
 		Handle(func(ctx context.Context, t *support.Ticket, data map[string]any) error {
 			a := holds(ctx, t)
 			if a == nil {
@@ -265,7 +265,7 @@ func (d *Desk) reassignAction() *tables.TableAction[*support.Ticket] {
 		ModalDescription("Move this conversation to a member of its pool.").
 		SuccessMessage("Reassigned").
 		Authorize(func(ctx context.Context, t *support.Ticket) bool { return leads(ctx, t) != nil }).
-		Form(func(f *forms.Form) *forms.Form { return f.Schema(d.moveFields()...) }).
+		Form(func(f *forms.Form) *forms.Form { return f.Schema(moveFields(d.ticketColleagues)...) }).
 		Handle(func(ctx context.Context, t *support.Ticket, data map[string]any) error {
 			a := leads(ctx, t)
 			if a == nil {
@@ -276,10 +276,11 @@ func (d *Desk) reassignAction() *tables.TableAction[*support.Ticket] {
 		})
 }
 
-// moveFields is the form of hand_over and reassign.
-func (d *Desk) moveFields() []forms.Component {
+// moveFields is the form of hand_over and reassign (here and on My
+// work): a colleague from colleagues, and a note.
+func moveFields(colleagues func(ctx context.Context) []forms.Option) []forms.Component {
 	return []forms.Component{
-		forms.Select("to").Label("Colleague").Required().OptionsUsing(d.ticketColleagues),
+		forms.Select("to").Label("Colleague").Required().OptionsUsing(colleagues),
 		forms.Textarea("note").Label("Note").Rows(3),
 	}
 }
@@ -308,7 +309,7 @@ func moveError(err error) error {
 	case errors.Is(err, ErrConflict), errors.Is(err, ErrNotAssignee), errors.Is(err, ErrNotFound):
 		return filament.ActionConflict(changedIt)
 	case errors.Is(err, ErrNotMember):
-		return &forms.ValidationError{Errors: map[string]string{"to": "Choose a member of this conversation's pool."}}
+		return &forms.ValidationError{Errors: map[string]string{"to": "Choose a member of this work's pool."}}
 	}
 	return err
 }

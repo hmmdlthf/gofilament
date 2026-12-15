@@ -31,6 +31,7 @@ var (
 type deskHook struct {
 	mu    sync.Mutex
 	pools map[string][]desk.Pool
+	leads map[string][]desk.Pool
 }
 
 func (h *deskHook) Me(ctx *filament.Context) desk.Membership {
@@ -39,7 +40,8 @@ func (h *deskHook) Me(ctx *filament.Context) desk.Membership {
 	if ctx == nil || ctx.User() == nil {
 		return desk.Membership{}
 	}
-	return desk.Membership{Pools: slices.Clone(h.pools[ctx.User().GetAuthIdentifier()])}
+	id := ctx.User().GetAuthIdentifier()
+	return desk.Membership{Pools: slices.Clone(h.pools[id]), Leads: slices.Clone(h.leads[id])}
 }
 
 func (h *deskHook) Members(_ context.Context, p desk.Pool) ([]desk.Member, error) {
@@ -473,5 +475,78 @@ func TestMyWorkPollIsCheap(t *testing.T) {
 	}
 	if got := r.agentOf(t, r.ticket["tk2"]); got != "ana" {
 		t.Errorf("after the sweep tk2 agent = %q, want ana", got)
+	}
+}
+
+// TestMyWorkHandOverAndReassign: queue work, like conversations, can be
+// handed to a colleague by its holder and moved by a lead of its pool,
+// from My work.
+func TestMyWorkHandOverAndReassign(t *testing.T) {
+	r := newDeskRig(t)
+	r.hook.mu.Lock()
+	r.hook.pools["fin2"] = []desk.Pool{deskFinance}
+	r.hook.leads = map[string][]desk.Pool{"lee": {deskFinance}}
+	r.hook.mu.Unlock()
+	if err := r.store.SaveAgent(r.ctx, &desk.Agent{UserID: "fin2", Name: "Fin Two"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.d.Take(r.ctx, "fin", r.item); err != nil {
+		t.Fatal(err)
+	}
+
+	fin := r.login(t, "fin")
+	mine := fin.do("GET", "/admin/desk-work", nil).Body.String()
+	if !strings.Contains(mine, `href="/admin/desk-work/`+r.item+`/actions/hand_over"`) {
+		t.Fatalf("Mine should offer Hand over on REQ-1:\n%s", mine)
+	}
+	code, out := relDo(t, r.app, "GET", "/admin/api/resources/desk-work/"+r.item+"/actions/hand_over/form", "tok-fin", nil)
+	if schema := fmt.Sprint(out["schema"]); code != http.StatusOK || !strings.Contains(schema, "fin2 — away") || strings.Contains(schema, "Fin —") {
+		t.Fatalf("hand_over form: %d %s", code, schema)
+	}
+
+	// Not a member of the item's pool: refused.
+	if code, out := relDo(t, r.app, "POST", "/admin/api/resources/desk-work/"+r.item+"/actions/hand_over", "tok-fin", map[string]any{"to": "ana"}); code != http.StatusUnprocessableEntity || out["errors"] == nil {
+		t.Fatalf("hand over to another pool: %d %v", code, out)
+	}
+	// Through the web form.
+	path := "/admin/desk-work/" + r.item + "/actions/hand_over"
+	page := fin.do("GET", path, nil)
+	if page.Code != http.StatusOK {
+		t.Fatalf("hand_over page: %d\n%s", page.Code, page.Body.String())
+	}
+	rec := fin.do("POST", path, url.Values{"_token": {fin.csrfFrom(page.Body.String())}, "to": {"fin2"}, "note": {"On leave"}})
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("hand over: %d\n%s", rec.Code, rec.Body.String())
+	}
+	if got := r.agentOf(t, r.item); got != "fin2" {
+		t.Fatalf("REQ-1 agent = %q, want fin2", got)
+	}
+	logs, _ := r.store.Logs(r.ctx, r.item)
+	if l := logs[len(logs)-1]; l.Action != desk.ActionHandedOver || l.From != "fin" || l.To != "fin2" || l.Note != "On leave" {
+		t.Errorf("last log = %+v", l)
+	}
+	// fin no longer holds it: no hand over for them.
+	if code, _ := relDo(t, r.app, "POST", "/admin/api/resources/desk-work/"+r.item+"/actions/hand_over", "tok-fin", map[string]any{"to": "fin"}); code == http.StatusOK {
+		t.Errorf("a former holder handed it over")
+	}
+	// Someone with no part in the pool can't reach it at all.
+	if code, _ := relDo(t, r.app, "POST", "/admin/api/resources/desk-work/"+r.item+"/actions/reassign", "tok-ana", map[string]any{"to": "fin"}); code != http.StatusNotFound {
+		t.Errorf("ana reassigning REQ-1: %d, want 404", code)
+	}
+
+	// A lead of the pool moves it back, without being in the pool.
+	if code, out := relDo(t, r.app, "POST", "/admin/api/resources/desk-work/"+r.item+"/actions/reassign", "tok-lee", map[string]any{"to": "fin", "note": "fin is back"}); code != http.StatusOK {
+		t.Fatalf("lead reassign: %d %v", code, out)
+	}
+	if got := r.agentOf(t, r.item); got != "fin" {
+		t.Fatalf("REQ-1 agent = %q, want fin", got)
+	}
+	logs, _ = r.store.Logs(r.ctx, r.item)
+	if l := logs[len(logs)-1]; l.Action != desk.ActionReassigned || l.By != "lee" || l.To != "fin" {
+		t.Errorf("last log = %+v", l)
+	}
+	// A member who doesn't lead can't reassign.
+	if code, _ := relDo(t, r.app, "POST", "/admin/api/resources/desk-work/"+r.item+"/actions/reassign", "tok-fin2", map[string]any{"to": "fin2"}); code == http.StatusOK {
+		t.Errorf("a member without lead rights reassigned")
 	}
 }
