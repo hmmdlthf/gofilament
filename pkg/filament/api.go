@@ -1768,11 +1768,7 @@ func (p *Panel) registerResourceAPI(res ResourceInterface, apiPrefix string, r *
 				RecordInfolist(ctx *Context, record any, audioURL func(name string, index int) string) []map[string]any
 			}); ok && h.HasInfolist() {
 				audioURL := func(name string, index int) string {
-					u := fmt.Sprintf("%s/audio/%s", resPath+"/"+id, name)
-					if index >= 0 {
-						u += fmt.Sprintf("?index=%d", index)
-					}
-					return u
+					return recordAudioURL(resPath, id, name, index)
 				}
 				out["infolist"] = h.RecordInfolist(ctx, record, audioURL)
 			}

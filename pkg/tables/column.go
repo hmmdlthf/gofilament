@@ -212,6 +212,12 @@ func (c *BaseColumn[T]) ValueUsing(fn func(ctx context.Context, record T) any) *
 	return c
 }
 
+// HasComputedValue reports whether the column computes its value with Value
+// or ValueUsing instead of reading the record's field.
+func (c *BaseColumn[T]) HasComputedValue() bool {
+	return c.valueFunc != nil || c.valueCtxFunc != nil
+}
+
 // HasContextValue reports whether the column uses a context-aware value hook.
 func (c *BaseColumn[T]) HasContextValue() bool { return c.valueCtxFunc != nil }
 

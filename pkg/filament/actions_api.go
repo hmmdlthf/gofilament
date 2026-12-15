@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
+	neturl "net/url"
 
 	gcontext "github.com/golaravel/golaravel/pkg/context"
 	"github.com/golaravel/golaravel/pkg/router"
@@ -137,6 +139,20 @@ func (r *BaseResource[T]) RowMeta(ctx *Context, records any) map[string]map[stri
 			// image columns hold storage paths; clients need links
 			if urls := tbl.ImageURLs(rec); urls != nil {
 				meta["images"] = urls
+			}
+		}
+		if tbl != nil {
+			if display := tbl.DisplayValues(ctx.GoContext(), rec); len(display) > 0 {
+				meta["display"] = display
+			}
+			// recordings are fetched on demand: send the link, never the data
+			if audio := tbl.AudioColumns(rec); len(audio) > 0 && ctx.Panel() != nil {
+				resPath := ctx.Panel().GetPath() + "/api/resources/" + r.Slug()
+				links := make(map[string]map[string]string, len(audio))
+				for name, sm := range audio {
+					links[name] = map[string]string{"url": recordAudioURL(resPath, id, name, -1), "mime": sm[1]}
+				}
+				meta["audio"] = links
 			}
 		}
 		if r.versionOf != nil {
@@ -362,4 +378,15 @@ func (p *Panel) registerActionRoutes(r *router.Router, res ResourceInterface, re
 func (p *Panel) CurrencyUsing(fn func(ctx *Context) string) *Panel {
 	p.currencyResolver = fn
 	return p
+}
+
+// recordAudioURL is the API link to a record's recording: the audio endpoint
+// of the resource at resPath. index picks one of several recordings when it
+// is not negative. id and name are escaped for use in a path.
+func recordAudioURL(resPath, id, name string, index int) string {
+	u := fmt.Sprintf("%s/%s/audio/%s", resPath, neturl.PathEscape(id), neturl.PathEscape(name))
+	if index >= 0 {
+		u += fmt.Sprintf("?index=%d", index)
+	}
+	return u
 }
