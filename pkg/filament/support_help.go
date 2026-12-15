@@ -3,6 +3,7 @@ package filament
 import (
 	"context"
 	"errors"
+	"net/http"
 	"sync"
 
 	gcontext "github.com/golaravel/golaravel/pkg/context"
@@ -127,10 +128,10 @@ func firstHelpMount(svc *gosupport.Service) bool {
 	return true
 }
 
-// mountHelp serves GoLaravel's help chat at <panel path>/api/help when the
-// panel has support on and there is a default support service. It records
-// the panel for escalations and, on the service's first mount, installs the
-// escalation hook.
+// mountHelp serves GoLaravel's help chat at <panel path>/api/help, with the
+// panel API's CORS headers, when the panel has support on and there is a
+// default support service. It records the panel for escalations and, on the
+// service's first mount, installs the escalation hook.
 func (p *Panel) mountHelp(r *router.Router) {
 	if !p.IsSupportEnabled() {
 		return
@@ -145,5 +146,16 @@ func (p *Panel) mountHelp(r *router.Router) {
 		installSupportParent(svc)
 	}
 	p.helpChatURL = p.path + "/api/help"
-	gosupport.Mount(r, p.helpChatURL, svc, gosupport.Options{User: p.helpIdentity, SkipBroadcast: !first})
+
+	// The same CORS treatment as the rest of the panel API: every response
+	// carries the headers, and any path under the mount answers preflight.
+	cors := func(c *gcontext.Context) error {
+		p.setCorsHeaders(c)
+		return nil
+	}
+	r.OPTIONS(p.helpChatURL+"/*path", func(c *gcontext.Context) error {
+		p.setCorsHeaders(c)
+		return c.NoContent(http.StatusNoContent)
+	})
+	gosupport.Mount(r.Group("", cors), p.helpChatURL, svc, gosupport.Options{User: p.helpIdentity, SkipBroadcast: !first})
 }

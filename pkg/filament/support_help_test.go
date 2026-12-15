@@ -8,6 +8,7 @@ import (
 	"maps"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/golaravel/golaravel/pkg/auth"
@@ -64,7 +65,7 @@ func newHelpApp(t *testing.T, ids ...string) (*golaravel.Engine, map[string]*Pan
 }
 
 type helpReq struct {
-	method, path, token, cookie, body string
+	method, path, token, cookie, body, origin string
 }
 
 func helpDo(t *testing.T, app http.Handler, r helpReq) (int, map[string]any) {
@@ -86,11 +87,62 @@ func helpDo(t *testing.T, app http.Handler, r helpReq) (int, map[string]any) {
 	if r.cookie != "" {
 		req.Header.Set("Cookie", r.cookie)
 	}
+	if r.origin != "" {
+		req.Header.Set("Origin", r.origin)
+	}
 	w := httptest.NewRecorder()
 	app.ServeHTTP(w, req)
 	out := map[string]any{}
 	_ = json.Unmarshal(w.Body.Bytes(), &out)
 	return w.Code, out
+}
+
+func helpRaw(t *testing.T, app http.Handler, r helpReq) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(r.method, r.path, nil)
+	if r.token != "" {
+		req.Header.Set("Authorization", "Bearer "+r.token)
+	}
+	if r.origin != "" {
+		req.Header.Set("Origin", r.origin)
+	}
+	w := httptest.NewRecorder()
+	app.ServeHTTP(w, req)
+	return w
+}
+
+func TestHelpChatCORS(t *testing.T) {
+	useSupportService(t, gosupport.NewService(gosupport.NewMemorySupportStore()))
+	app, panels := newHelpApp(t, "admin")
+	const origin = "https://app.example.com"
+	panels["admin"].CORSAllowedOrigins(origin)
+
+	for _, path := range []string{"/admin/api/help/tickets", "/admin/api/help/tickets/T1/messages", "/admin/api/help/config"} {
+		w := helpRaw(t, app, helpReq{method: "OPTIONS", path: path, origin: origin})
+		if w.Code != http.StatusNoContent {
+			t.Errorf("OPTIONS %s = %d, want 204", path, w.Code)
+		}
+		if got := w.Header().Get("Access-Control-Allow-Headers"); !strings.Contains(got, "Authorization") {
+			t.Errorf("OPTIONS %s Allow-Headers = %q, want Authorization", path, got)
+		}
+		if got := w.Header().Get("Access-Control-Allow-Origin"); got != origin {
+			t.Errorf("OPTIONS %s Allow-Origin = %q", path, got)
+		}
+	}
+
+	w := helpRaw(t, app, helpReq{method: "GET", path: "/admin/api/help/tickets", token: "good", origin: origin})
+	if w.Code != http.StatusOK || w.Header().Get("Access-Control-Allow-Origin") != origin ||
+		!strings.Contains(w.Header().Get("Access-Control-Allow-Headers"), "Authorization") {
+		t.Errorf("bearer GET = %d, headers %v", w.Code, w.Header())
+	}
+	w = helpRaw(t, app, helpReq{method: "GET", path: "/admin/api/help/tickets", origin: origin})
+	if w.Code != http.StatusUnauthorized || w.Header().Get("Access-Control-Allow-Origin") != origin {
+		t.Errorf("signed-out GET = %d, headers %v; want 401 with CORS headers", w.Code, w.Header())
+	}
+	w = helpRaw(t, app, helpReq{method: "GET", path: "/admin/api/help/tickets", token: "good", origin: "https://evil.example"})
+	if got := w.Header().Get("Access-Control-Allow-Origin"); got != "" {
+		t.Errorf("unlisted origin got Allow-Origin %q", got)
+	}
 }
 
 func TestHelpChatBearerOnly(t *testing.T) {
