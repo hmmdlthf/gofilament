@@ -13,6 +13,7 @@ import 'cells.dart';
 import 'controller.dart';
 import 'export.dart';
 import 'format.dart';
+import 'help/guide_bridge.dart';
 import 'help/marks.dart';
 import 'icons.dart';
 import 'import_dialog.dart';
@@ -666,7 +667,8 @@ class _ResourceListPageState extends State<ResourceListPage> {
   Future<void> _openView(String id) async {
     final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        settings: RouteSettings(name: '/resources/${widget.slug}/$id'),
+        settings: RouteSettings(
+            arguments: AdminRouteLocation('/resources/${widget.slug}/$id')),
         builder: (_) => RecordView(
           admin: admin,
           slug: widget.slug,

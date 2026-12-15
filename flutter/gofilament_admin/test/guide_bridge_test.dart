@@ -1,6 +1,7 @@
 // Flutter 3.47 deprecates this library for package:material_ui.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gofilament_admin/gofilament_admin.dart';
 import 'package:gofilament_admin/src/help/guide_bridge.dart';
@@ -129,6 +130,60 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(RecordView), findsOneWidget);
     expect(_bridge(tester).path, '/admin/resources/tickets/12');
+  });
+
+  testWidgets('routes above the list keep the published location', (
+    tester,
+  ) async {
+    await _pump(tester, _guidePanel());
+    // the locations the app publishes to the address bar
+    final published = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.navigation,
+      (call) async {
+        if (call.method == 'routeInformationUpdated') {
+          final args = call.arguments as Map;
+          published.add('${args['uri'] ?? args['location']}');
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.navigation,
+        null,
+      ),
+    );
+    await _openTickets(tester);
+    expect(published, isNotEmpty);
+    published.clear();
+    final bridge = _bridge(tester);
+
+    await tester.tap(find.text('Printer jam'));
+    await tester.pumpAndSettle();
+    expect(bridge.path, '/admin/resources/tickets/12');
+    Navigator.of(tester.element(find.byType(RecordView))).pop();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('list-create')));
+    await tester.pumpAndSettle();
+    expect(bridge.path, '/admin/resources/tickets/new');
+    Navigator.of(tester.element(find.byType(ResourceForm))).pop();
+    await tester.pumpAndSettle();
+
+    await bridge.open('/admin/pages/till');
+    await tester.pumpAndSettle();
+    expect(bridge.path, '/admin/pages/till');
+    Navigator.of(tester.element(find.text('TILL'))).pop();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ResourceListPage), findsOneWidget);
+    expect(bridge.path, '/admin/resources/tickets');
+    expect(
+      published.where((l) => l != '/resources/tickets'),
+      isEmpty,
+      reason: '$published',
+    );
   });
 
   testWidgets('dialogKeepsPath', (tester) async {

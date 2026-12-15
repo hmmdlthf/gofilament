@@ -12,6 +12,7 @@ import 'components.dart';
 import 'controller.dart';
 import 'files.dart';
 import 'form_editors.dart';
+import 'help/guide_bridge.dart';
 import 'format.dart';
 import 'relations.dart';
 
@@ -53,7 +54,8 @@ Future<bool?> showResourceForm(
   return showDialog<bool>(
     context: context,
     barrierDismissible: false,
-    routeSettings: RouteSettings(name: location),
+    routeSettings: RouteSettings(
+        arguments: location == null ? null : AdminRouteLocation(location)),
     builder: (ctx) => wide
         ? Dialog(
             insetPadding: const EdgeInsets.all(24),

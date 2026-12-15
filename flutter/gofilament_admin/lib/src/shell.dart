@@ -6,6 +6,7 @@ import 'i18n.dart';
 import 'account_hub.dart';
 import 'controller.dart';
 import 'global_search.dart';
+import 'help/guide_bridge.dart';
 import 'help/marks.dart';
 import 'dashboard.dart';
 import 'delegation.dart';
@@ -303,8 +304,9 @@ class _AdminShellState extends State<AdminShell> {
       if (page.fullscreen) {
         Navigator.of(context).push(MaterialPageRoute<void>(
           fullscreenDialog: true,
-          // named after its location, so walkthroughs see it
-          settings: RouteSettings(name: '/pages/${page.id}'),
+          // carries its location, so walkthroughs see it
+          settings:
+              RouteSettings(arguments: AdminRouteLocation('/pages/${page.id}')),
           builder: (ctx) => page.builder(ctx, admin),
         ));
         return;

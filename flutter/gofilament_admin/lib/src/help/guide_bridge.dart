@@ -11,11 +11,12 @@ import '../controller.dart';
 /// The admin's [GuideNavigator]: add it to `MaterialApp.navigatorObservers`
 /// and give it to `SupportGuide`.
 ///
-/// [path] is the panel's path (`/admin`) followed by the topmost named route
-/// above the shell (`/resources/<slug>/new`, `/resources/<slug>/<id>`,
-/// `/resources/<slug>/<id>/edit`), or else the shell's screen
-/// ([AdminController.location]). Unnamed popups (dialogs, menus, sheets)
-/// keep the page's path. [changes] notifies after the frame in which the
+/// [path] is the panel's path (`/admin`) followed by the location of the
+/// topmost route above the shell that carries an [AdminRouteLocation]
+/// (`/resources/<slug>/new`, `/resources/<slug>/<id>`,
+/// `/resources/<slug>/<id>/edit`, `/pages/<id>`), or else the shell's
+/// screen ([AdminController.location]). Other popups (dialogs, menus,
+/// sheets) keep the page's path. [changes] notifies after the frame in which the
 /// shell moved or a route was pushed, popped, replaced or removed. [open]
 /// opens a path under the panel's path the way a pushed browser location
 /// does ([AdminController.openLocation]); the path shown now, any other
@@ -37,8 +38,8 @@ class AdminGuideNavigator extends NavigatorObserver implements GuideNavigator {
     for (final r in _routes.reversed) {
       // the first route is the app's home (named `/`): the shell
       if (r.isFirst) break;
-      final name = r.settings.name;
-      if (name != null && name.isNotEmpty) return '${admin.panelPath}$name';
+      final at = r.settings.arguments;
+      if (at is AdminRouteLocation) return '${admin.panelPath}${at.path}';
     }
     return '${admin.panelPath}${admin.location.value}';
   }
@@ -111,6 +112,20 @@ class AdminGuideNavigator extends NavigatorObserver implements GuideNavigator {
     admin.location.removeListener(_changed);
     _changes.dispose();
   }
+}
+
+/// A pushed route's location under the panel's path, for walkthroughs:
+/// given as the route's `RouteSettings.arguments`. (A route name would do,
+/// but the app's navigator reports named routes to the browser, moving its
+/// hash off the list's location.)
+class AdminRouteLocation {
+  const AdminRouteLocation(this.path);
+
+  /// The location, such as `/resources/tickets/new`.
+  final String path;
+
+  @override
+  String toString() => 'AdminRouteLocation($path)';
 }
 
 class _Changes extends ChangeNotifier {
