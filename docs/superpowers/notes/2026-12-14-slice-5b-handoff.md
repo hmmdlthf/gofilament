@@ -31,10 +31,10 @@ for everyone else, and its endpoints answer as forbidden or not found.
 
 | Screen | Slug | Tabs (`filter_tab=`) | Row actions | Header actions | Notes |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| My work | `desk-work` | `mine` (default), `waiting` | `take` (confirm), `open` (URL) | `status` (form: available, languages, cap) | Polls `15s`. Navigation badge = the user's open work. A row's `Link` is a **web path** (`/admin/support-tickets/{id}`, `/admin/desk-approvals/{id}`, `/admin/desk-developer/{id}`): map it to the Flutter route of that resource and record. |
+| My work | `desk-work` | `mine` (default), `waiting` | `take` (confirm), `hand_over` (holder), `reassign` (lead of the work's pool) (form: colleague, note), `open` (URL) | `status` (form: available, languages, cap) | Polls `15s`. Navigation badge = the user's open work. A row's `Link` is a **web path** (`/admin/support-tickets/{id}`, `/admin/desk-approvals/{id}`, `/admin/desk-developer/{id}`): map it to the Flutter route of that resource and record. |
 | Conversation additions | `support-tickets` (extended) | none | `hand_over`, `reassign` (form: colleague, note) | none | View entries "Assigned to", "Assignment history" and "Walks" (only when the desk has a `Guide`). See "Gaps in the API". |
 | Approvals / Quotes | `desk-approvals` | `waiting` (default), `decided`, `price` (only when the queue prices features) | `approve`, `reject` (reason), `merge` (into), `quote` (amount or free), `pass_on` (price), `pay`, `decline` | none | Each action is visible only in states that allow it. The view has a history timeline and each requester's words and recording ("sources"). |
-| Developer | `desk-developer` | `with_developer` (default), `accepted`, `quoted`, `done`, `rejected`, `failed` (Failed sends) | `accept`, `done`, `reject` (reason), `reopen`, `retry` (Failed sends rows only) | none | Hidden when the queue has a tracker. Failed sends rows carry `Job`, and `Item` / `View` when the developer may open the item. |
+| Developer | `desk-developer` | `with_developer` (default), `accepted`, `quoted`, `done`, `rejected`, `failed` (Failed sends) | `accept`, `quote` (pricing on: amount, free), `done`, `reject` (reason), `reopen`, `retry` (Failed sends rows only) | none | Hidden when the queue has a tracker. Failed sends rows carry `Job`, and `Item` / `View` when the developer may open the item. |
 | Team | `desk-team` | none | `edit_status` (form), `reassign_all` (form: colleague, note) | none | Leads only. `reassign_all` may answer with a run message (ActionNotice). |
 | Boundaries | `desk-boundaries` | none | none | none | One record: the user's level. Edit through the resource's update (`PUT`): allowed, refused, notes. |
 | Refusals | `desk-refusals` | none | none | none | Read-only list, newest first. The total is "read so far + one page" because the queue gives no count. |
@@ -131,13 +131,13 @@ user. A record the user may not open answers not found, like an unknown ID.
 
 Row actions by slug:
 
-- `desk-work`: `take`.
+- `desk-work`: `take`, `hand_over`, `reassign`.
 - `support-tickets`: `hand_over`, `reassign`, plus the support resource's
   own actions.
 - `desk-team`: `edit_status`, `reassign_all`.
 - `desk-approvals`: `approve`, `reject`, `merge`, `quote`, `pass_on`, `pay`,
   `decline`.
-- `desk-developer`: `accept`, `done`, `reject`, `reopen`, `retry`.
+- `desk-developer`: `accept`, `quote`, `done`, `reject`, `reopen`, `retry`.
 
 Header action: `desk-work` `status`.
 
