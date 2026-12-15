@@ -44,7 +44,7 @@ func newAudioAPIApp(t *testing.T) *golaravel.Engine {
 			Clips: []callClip{{Clip: dataURI("audio/webm", "clip-zero")}, {Clip: dataURI("audio/webm", "clip-one")}},
 		},
 		"a b": {ID: "a b", Voice: dataURI("audio/webm", "spaced")},
-		"2":   {ID: "2", Hidden: true, Voice: dataURI("audio/webm", "secret")},
+		"2":   {ID: "2", Hidden: true, Voice: dataURI("audio/webm", "secret"), Link: "https://cdn.example.com/secret.mp3"},
 	}
 	res := filament.NewResource[*callRec]("calls")
 	res.ModelName("Call").PluralModelName("Calls")
@@ -285,6 +285,7 @@ func TestAudioLinkAnswersURL(t *testing.T) {
 	}
 	for name, path := range map[string]string{
 		"hidden record": audioBase + "2/audio/" + url.PathEscape("voice msg") + "?link=1",
+		"hidden link":   audioBase + "2/audio/link?link=1",
 		"other scheme":  audioBase + "1/audio/other?link=1",
 		"unknown id":    audioBase + "99/audio/link?link=1",
 	} {
