@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Flutter notices**: run messages show as info notices, a `409` conflict shows its message as a notice and reloads, and cells use computed labels from `row_meta[id].display`.
 - **Flutter navigation badges and in-app links**: the side navigation shows each resource's badge and updates it from list polls; panel links such as My work's `open` open the record in the app.
 - Flutter admin dependency: `audioplayers`.
+- **Audio endpoint `link=1`**: `GET /api/resources/{slug}/{id}/audio/{name}?link=1` answers an `http(s)` source with `200` `{"url": "<source>"}` (`Cache-Control: private, no-store`) after the same rights check, instead of the `302`, so a client that must not follow a redirect with its credentials can play the URL itself. `data:` sources are served as bytes as before; without `link=1` nothing changes.
 
 ### Changed
 - **Flutter: on desktop tables, tapping a cell now opens the record** (the view page or the form); the checkbox selects. Resources with an infolist open the new view page from a row tap (table, cards, grid and board), a panel link or a deep link instead of the read-only form, unless the row denies view (`row_meta[id].view: false`); no `view` table action is needed. `/edit` always opens the form. The view page leaves out a link action that points at the page itself (e.g. the desk's Reply).
@@ -31,6 +32,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Flutter: custom row actions on desktop tables**: a resource whose only row actions are custom (the desk's Take, Hand over, Reassign, Open) now gets the actions column on desktop tables; before, those actions showed only on phone cards and the grid.
 - **Flutter: badge cells with only a computed label** (`row_meta[id].display`, e.g. My work's Kind) now show the label in gray instead of an empty cell.
 - **Flutter: list robustness**: table rows whose id is missing or repeats are no longer keyed alike (a duplicate key made the table fail, with a null check in release builds), and long column labels on phone cards wrap instead of overflowing.
+- **Flutter web: changing the URL hash while the app runs no longer crashes**: back/forward, a typed hash (e.g. `#/resources/support-tickets`) or a link reached `Navigator.pushNamed`, which had no named routes and threw ("Null check operator used on a null value" in release builds). The app now moves the shell to that screen with the same mapping as panel links; an unknown path leaves it where it is, and a path pushed before sign-in opens after it.
+- **Flutter web: recordings stored at http(s) URLs play**: the player asked for the recording and followed the server's `302` by hand, which a web build turns into a fetch error. It now asks with `link=1` and streams the answered URL directly, with no panel credentials; redirects are never followed.
+- **Flutter: a failed reload after a row action is no longer silent**: the list and the record view keep what is on screen and show the error notice "Could not refresh. Please try again." (the list used to replace its rows with the error screen, the view showed stale data without a word). The row action dialog's fallback words are translated.
 
 ---
 
