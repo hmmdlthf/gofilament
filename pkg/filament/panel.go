@@ -100,6 +100,7 @@ type Panel struct {
 	supportScope                    string
 	supportSuperAdminPanelID        string
 	supportEscalationTarget         string
+	helpChatURL                     string // set when the help chat is mounted
 	hasTenantScoping                bool
 	tenantConfig                    *TenantConfig
 	hasLogin                        bool
@@ -696,6 +697,7 @@ func (p *Panel) SuperAdminSupport(enabled ...bool) *Panel {
 }
 
 // TenantAdminSupport configures this panel as a Tenant Admin portal, scoping tickets to the active tenant and allowing escalation up to the platform super admin panel.
+// A non-empty superAdminPanelID also sets the escalation target (see EscalateTo).
 func (p *Panel) TenantAdminSupport(superAdminPanelID ...string) *Panel {
 	p.supportScope = "tenant_admin"
 	p.hasSupport = true
@@ -970,11 +972,24 @@ func (p *Panel) isAPIRequest(c *gcontext.Context) bool {
 // (or the write error): callers must return immediately on any error.
 func (p *Panel) AuthorizeAccess(c *gcontext.Context) (*Context, error) {
 	ctx := p.resolveUser(c)
+	if refuse := p.accessRefusal(c, ctx); refuse != nil {
+		return ctx, refuse()
+	}
+	return ctx, nil
+}
 
+// accessRefusal decides whether the panel refuses the request. It returns
+// nil when access is allowed, or a function that writes the refusal (401,
+// 403, 404 or a redirect) and returns the error AuthorizeAccess reports.
+// Deciding writes nothing, so callers that answer refusals themselves can
+// share the same rules.
+func (p *Panel) accessRefusal(c *gcontext.Context, ctx *Context) func() error {
 	// Web (cookie-session) routes refuse cross-site form posts. The API is
 	// bearer-token only and governed by CORS instead.
 	if !p.isAPIRequest(c) && !p.checkCrossOrigin(c) {
-		return ctx, denied(c.String(http.StatusForbidden, "403 Forbidden: cross-origin request refused"))
+		return func() error {
+			return denied(c.String(http.StatusForbidden, "403 Forbidden: cross-origin request refused"))
+		}
 	}
 
 	reqPath := ""
@@ -982,63 +997,75 @@ func (p *Panel) AuthorizeAccess(c *gcontext.Context) (*Context, error) {
 		reqPath = c.Request.URL.Path
 	}
 	if p.requiresAuth && ctx.User() == nil {
-		if strings.Contains(reqPath, "/api/") {
-			p.setCorsHeaders(c)
-			return ctx, denied(c.JSON(http.StatusUnauthorized, map[string]string{"error": "Unauthorized: Authentication required"}))
+		return func() error {
+			if strings.Contains(reqPath, "/api/") {
+				p.setCorsHeaders(c)
+				return denied(c.JSON(http.StatusUnauthorized, map[string]string{"error": "Unauthorized: Authentication required"}))
+			}
+			if p.hasLogin {
+				return denied(c.Redirect(http.StatusSeeOther, p.path+"/login"))
+			}
+			return denied(c.String(http.StatusUnauthorized, "401 Unauthorized: Authentication required"))
 		}
-		if p.hasLogin {
-			return ctx, denied(c.Redirect(http.StatusSeeOther, p.path+"/login"))
-		}
-		return ctx, denied(c.String(http.StatusUnauthorized, "401 Unauthorized: Authentication required"))
 	}
 
 	if p.delegationRefused(ctx) {
-		if p.isAPIRequest(c) {
-			p.setCorsHeaders(c)
-			return ctx, denied(c.JSON(http.StatusForbidden, map[string]string{"error": "Your delegated access doesn't cover this."}))
+		return func() error {
+			if p.isAPIRequest(c) {
+				p.setCorsHeaders(c)
+				return denied(c.JSON(http.StatusForbidden, map[string]string{"error": "Your delegated access doesn't cover this."}))
+			}
+			return denied(c.String(http.StatusForbidden, "403 Forbidden: your delegated access doesn't cover this."))
 		}
-		return ctx, denied(c.String(http.StatusForbidden, "403 Forbidden: your delegated access doesn't cover this."))
 	}
 	delegate := DelegationOf(ctx) != nil
 
 	if u := ctx.User(); u != nil && !delegate && !p.verificationExempt(reqPath) && p.mustVerify(ctx, u) {
-		if p.isAPIRequest(c) {
-			p.setCorsHeaders(c)
-			return ctx, denied(c.JSON(http.StatusForbidden, map[string]any{"error": "Verify your email address to continue.", "email_unverified": true}))
+		return func() error {
+			if p.isAPIRequest(c) {
+				p.setCorsHeaders(c)
+				return denied(c.JSON(http.StatusForbidden, map[string]any{"error": "Verify your email address to continue.", "email_unverified": true}))
+			}
+			return denied(c.Redirect(http.StatusSeeOther, p.path+"/email/verify"))
 		}
-		return ctx, denied(c.Redirect(http.StatusSeeOther, p.path+"/email/verify"))
 	}
 
 	if p.roles != nil && ctx.User() != nil && !delegate && p.panelAccessRequired(reqPath) && !p.hasPanelAccess(ctx) {
-		if p.isAPIRequest(c) {
-			p.setCorsHeaders(c)
-			return ctx, denied(c.JSON(http.StatusForbidden, map[string]string{"error": "You have no access to this panel."}))
+		return func() error {
+			if p.isAPIRequest(c) {
+				p.setCorsHeaders(c)
+				return denied(c.JSON(http.StatusForbidden, map[string]string{"error": "You have no access to this panel."}))
+			}
+			return denied(c.String(http.StatusForbidden, "403 Forbidden: you have no access to this panel."))
 		}
-		return ctx, denied(c.String(http.StatusForbidden, "403 Forbidden: you have no access to this panel."))
 	}
 
 	if p.blockedWhileImpersonating(ctx) {
-		return ctx, denied(c.String(http.StatusForbidden, "403 Forbidden: return to your own account to change this."))
+		return func() error {
+			return denied(c.String(http.StatusForbidden, "403 Forbidden: return to your own account to change this."))
+		}
 	}
 
 	if p.canAccess != nil && !p.canAccess(ctx) {
-		if strings.Contains(reqPath, "/api/") {
-			p.setCorsHeaders(c)
-			return ctx, denied(c.JSON(http.StatusForbidden, map[string]string{"error": "Forbidden: Panel access denied"}))
+		return func() error {
+			if strings.Contains(reqPath, "/api/") {
+				p.setCorsHeaders(c)
+				return denied(c.JSON(http.StatusForbidden, map[string]string{"error": "Forbidden: Panel access denied"}))
+			}
+			if p.hasLogin && ctx.User() == nil {
+				return denied(c.Redirect(http.StatusSeeOther, p.path+"/login"))
+			}
+			return denied(c.String(http.StatusForbidden, "403 Forbidden: Panel access denied"))
 		}
-		if p.hasLogin && ctx.User() == nil {
-			return ctx, denied(c.Redirect(http.StatusSeeOther, p.path+"/login"))
-		}
-		return ctx, denied(c.String(http.StatusForbidden, "403 Forbidden: Panel access denied"))
 	}
 
 	// A resource or page hidden by a feature refuses direct URL and API
 	// access too, not just its menu entry.
 	if p.featureBlocked(ctx, reqPath) {
-		return ctx, p.refuseFeature(ctx)
+		return func() error { return p.refuseFeature(ctx) }
 	}
 
-	return ctx, nil
+	return nil
 }
 
 // Login enables default login screen.
