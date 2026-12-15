@@ -28,6 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - **Client-API list rows carry the keys clients read**: a row whose JSON has no `id` (or `ID`/`uuid`) now gets `id` set to the id `row_meta` is keyed by, and a column whose name is not a key of the row gets the record's value under that name (zero values, recordings and computed columns whose text is in `row_meta[id].display` are left out). Rows that already carry these keys answer as before. Fixes blank rows for the desk screens (My work, Team, ...) in the Flutter admin.
 - **Feature-gated-off columns no longer leak through the client API**: `ValueUsing` values and image links of a column whose `RequiresFeature` gate fails were evaluated before the table's gates applied, so the first row of a client-API list page could carry them. `HasContextColumns`, `ContextColumnValues` and `ImageURLs` now leave gated-off columns out.
+- **Flutter: custom row actions on desktop tables**: a resource whose only row actions are custom (the desk's Take, Hand over, Reassign, Open) now gets the actions column on desktop tables; before, those actions showed only on phone cards and the grid.
+- **Flutter: badge cells with only a computed label** (`row_meta[id].display`, e.g. My work's Kind) now show the label in gray instead of an empty cell.
+- **Flutter: list robustness**: table rows whose id is missing or repeats are no longer keyed alike (a duplicate key made the table fail, with a null check in release builds), and long column labels on phone cards wrap instead of overflowing.
 
 ---
 

@@ -76,7 +76,10 @@ class FakePanel {
   bool ticketsHasInfolist = true;
   List<Map<String, dynamic>> ticketsTabs = [];
 
-  /// `row_meta[id].display` and `.audio` of the tickets list.
+  /// The tickets table's header actions (`resource_meta.table.header_actions`).
+  List<Map<String, dynamic>> ticketHeaderActions = [];
+
+  /// `row_meta[id].display` and `.audio` of the first tickets list row.
   Map<String, dynamic> ticketDisplay = {'status': 'Open'};
   Map<String, dynamic> ticketAudio = {
     'voice': {
@@ -856,9 +859,10 @@ class FakePanel {
               'delete': false,
               'actions': ticketRowActions,
               if (ticketLinks.isNotEmpty) 'links': ticketLinks,
-              if (t['id'] == 1 && ticketDisplay.isNotEmpty)
+              if (t == tickets.first && ticketDisplay.isNotEmpty)
                 'display': ticketDisplay,
-              if (t['id'] == 1 && ticketAudio.isNotEmpty) 'audio': ticketAudio,
+              if (t == tickets.first && ticketAudio.isNotEmpty)
+                'audio': ticketAudio,
             },
         },
       });
@@ -1196,6 +1200,8 @@ class FakePanel {
               ...ticketsMetaExtras,
               'table': {
                 'actions': ticketActions,
+                if (ticketHeaderActions.isNotEmpty)
+                  'header_actions': ticketHeaderActions,
                 if (ticketBulkActions.isNotEmpty)
                   'bulk_actions': ticketBulkActions,
               },

@@ -96,7 +96,11 @@ Widget adminCell(
       final text = value is bool
           ? '$value'
           : (value == null && expectsBool ? 'false' : displayValue(value));
-      if (text.isEmpty) return const SizedBox.shrink();
+      // a computed column (row_meta display) may have no raw value: show
+      // its label in gray
+      if (text.isEmpty && (display == null || display.isEmpty)) {
+        return const SizedBox.shrink();
+      }
       final role = colors is Map ? '${colors[text] ?? 'gray'}' : 'gray';
       final label = display ??
           (options is Map && options[text] != null ? '${options[text]}' : text);

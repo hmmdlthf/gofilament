@@ -2097,11 +2097,18 @@ class _ResourceListPageState extends State<ResourceListPage> {
   Widget _table(BuildContext context) {
     final columns = _columns;
     final sortIndex = columns.indexWhere((c) => c['name'] == _sort);
+    // custom actions (e.g. the desk's Take / Hand over / Open) count too:
+    // a resource whose only row actions are custom still gets the column
     final hasRowActions = _actions.intersection({
-      'view',
-      'edit',
-      'delete',
-    }).isNotEmpty;
+          'view',
+          'edit',
+          'delete',
+        }).isNotEmpty ||
+        _customActions.isNotEmpty;
+    // Rows are keyed by id; a row whose id is missing or repeats goes
+    // unkeyed, since a table with two rows keyed alike fails (a null check
+    // in release builds).
+    final keyed = <String>{};
 
     // Horizontal outside, vertical inside: the sideways scrollbar sits at
     // the bottom of the visible area (not after the last row), and mouse
@@ -2171,7 +2178,9 @@ class _ResourceListPageState extends State<ResourceListPage> {
                         else ...[
                           for (final row in [entry.row!])
                             DataRow(
-                              key: ValueKey(recordId(row)),
+                              key: keyed.add(recordId(row))
+                                  ? ValueKey(recordId(row))
+                                  : null,
                               selected: _selected.contains(recordId(row)),
                               onSelectChanged: _selectable
                                   ? (v) => setState(
@@ -2375,10 +2384,14 @@ class _ResourceListPageState extends State<ResourceListPage> {
                             Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Text(
-                                  '${c['label'] ?? humanize('${c['name']}')}: ',
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant,
+                                // a long label wraps instead of pushing
+                                // the value past the card's edge
+                                Flexible(
+                                  child: Text(
+                                    '${c['label'] ?? humanize('${c['name']}')}: ',
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
                                   ),
                                 ),
                                 // bounded by the card, so a wide cell (an
