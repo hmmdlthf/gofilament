@@ -664,6 +664,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
   Future<void> _openView(String id) async {
     final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
+        settings: RouteSettings(name: '/resources/${widget.slug}/$id'),
         builder: (_) => RecordView(
           admin: admin,
           slug: widget.slug,

@@ -6,7 +6,6 @@ import 'i18n.dart';
 import 'account_hub.dart';
 import 'controller.dart';
 import 'global_search.dart';
-import 'help/help_chat.dart';
 import 'dashboard.dart';
 import 'delegation.dart';
 import 'icons.dart';
@@ -70,6 +69,7 @@ class _AdminShellState extends State<AdminShell> {
   void initState() {
     super.initState();
     _restoreFromLocation();
+    _showLocation();
     admin.attachOpener(openUrl);
     admin.attachLocationOpener(_openPushed);
   }
@@ -175,16 +175,7 @@ class _AdminShellState extends State<AdminShell> {
 
   /// [path] without the panel's path (`schema['path']`, e.g. `/admin`) in
   /// front, matched as whole segments.
-  String _withoutPanelPath(String path) {
-    var base = '${admin.schema['path'] ?? ''}';
-    while (base.endsWith('/')) {
-      base = base.substring(0, base.length - 1);
-    }
-    if (base.isNotEmpty && (path == base || path.startsWith('$base/'))) {
-      return path.substring(base.length);
-    }
-    return path;
-  }
+  String _withoutPanelPath(String path) => admin.withoutPanelPath(path);
 
   /// What opening [url] does, or null when the app has no screen for it.
   VoidCallback? _target(String url) {
@@ -233,17 +224,24 @@ class _AdminShellState extends State<AdminShell> {
     _badges.value = {...current, id: badge};
   }
 
+  /// The shown screen's list-level location: `/`, `/resources/<slug>`,
+  /// `/maps/<id>` or `/pages/<id>`.
+  String get _location => _current == _dashboard
+      ? '/'
+      : (_current.startsWith('resource:')
+          ? '/resources/${_current.substring(9)}'
+          : (_current.startsWith('map:')
+              ? '/maps/${_current.substring(4)}'
+              : '/pages/${_current.substring(5)}'));
+
+  /// Tells the controller ([AdminController.location]) which screen shows.
+  void _showLocation() => admin.showLocation(_location);
+
   void _publishLocation() {
     admin.initialLocation = '';
-    final path = _current == _dashboard
-        ? '/'
-        : (_current.startsWith('resource:')
-            ? '/resources/${_current.substring(9)}'
-            : (_current.startsWith('map:')
-                ? '/maps/${_current.substring(4)}'
-                : '/pages/${_current.substring(5)}'));
+    _showLocation();
     SystemNavigator.routeInformationUpdated(
-        uri: Uri.parse(path), replace: true);
+        uri: Uri.parse(_location), replace: true);
   }
 
   AdminController get admin => widget.admin;
@@ -373,7 +371,9 @@ class _AdminShellState extends State<AdminShell> {
     if (admin.initialLocation.isNotEmpty && admin.schemaIsLive) {
       // a deep link held back while the shell showed the schema snapshot
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) setState(_restoreFromLocation);
+        if (!mounted) return;
+        setState(_restoreFromLocation);
+        _showLocation();
       });
     }
     final wide = AdminFormFactor.of(context) == AdminFormFactor.desktop;
@@ -390,7 +390,7 @@ class _AdminShellState extends State<AdminShell> {
         );
     final sidebar = sidebarFor(compact: false);
     if (admin.layout == 'storefront') {
-      return _withHelp(StorefrontLayout(
+      return StorefrontLayout(
         admin: admin,
         entries: [
           NavEntry(
@@ -401,10 +401,10 @@ class _AdminShellState extends State<AdminShell> {
         onSelect: _go,
         title: _title(),
         child: _body(),
-      ));
+      );
     }
 
-    return _withHelp(Scaffold(
+    return Scaffold(
       drawer: wide ? null : Drawer(width: 288, child: SafeArea(child: sidebar)),
       body: SafeArea(
         child: Row(
@@ -439,24 +439,7 @@ class _AdminShellState extends State<AdminShell> {
           ],
         ),
       ),
-    ));
-  }
-
-  /// The help button over the layout, bottom corner, when the panel has a
-  /// help chat. Always a stack, so the layout keeps its state when the
-  /// button comes or goes (the live schema replacing a snapshot).
-  Widget _withHelp(Widget layout) {
-    final padding = MediaQuery.paddingOf(context);
-    return Stack(children: [
-      Positioned.fill(child: layout),
-      if (admin.helpChatUrl != null)
-        PositionedDirectional(
-          end: 16 +
-              (padding.left > padding.right ? padding.left : padding.right),
-          bottom: 16 + padding.bottom,
-          child: HelpButton(help: admin.help),
-        ),
-    ]);
+    );
   }
 }
 

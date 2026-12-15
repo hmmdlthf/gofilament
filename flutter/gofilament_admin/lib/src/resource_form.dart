@@ -15,7 +15,10 @@ import 'format.dart';
 import 'relations.dart';
 
 /// Opens the create / edit / view form of a resource. Resolves to true when a
-/// record was saved.
+/// record was saved. Its route is named after its location
+/// (`/resources/<slug>/new`, `/resources/<slug>/<id>` read-only,
+/// `/resources/<slug>/<id>/edit`), so walkthroughs see it; a relation or
+/// action form's is not.
 Future<bool?> showResourceForm(
   BuildContext context, {
   required AdminController admin,
@@ -39,9 +42,17 @@ Future<bool?> showResourceForm(
       title: title,
       action: action,
       onView: onView);
+  // The form's location for walkthroughs; relation and action forms have
+  // none (their dialog keeps the page's).
+  final String? location = relation != null || action != null
+      ? null
+      : (id == null
+          ? '/resources/$slug/new'
+          : (readOnly ? '/resources/$slug/$id' : '/resources/$slug/$id/edit'));
   return showDialog<bool>(
     context: context,
     barrierDismissible: false,
+    routeSettings: RouteSettings(name: location),
     builder: (ctx) => wide
         ? Dialog(
             insetPadding: const EdgeInsets.all(24),

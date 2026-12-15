@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -128,6 +129,36 @@ class AdminController extends ChangeNotifier {
   void attachLocationOpener(void Function(String location)? opener) =>
       _locationOpener = opener;
 
+  /// The panel's path (`schema['path']`, e.g. `/admin`) without a trailing
+  /// slash; empty when the panel sits at the root.
+  String get panelPath {
+    var base = '${schema['path'] ?? ''}';
+    while (base.endsWith('/')) {
+      base = base.substring(0, base.length - 1);
+    }
+    return base;
+  }
+
+  /// [path] without [panelPath] in front, matched as whole segments.
+  String withoutPanelPath(String path) {
+    final base = panelPath;
+    if (base.isNotEmpty && (path == base || path.startsWith('$base/'))) {
+      return path.substring(base.length);
+    }
+    return path;
+  }
+
+  final _location = ValueNotifier<String>('/');
+
+  /// The screen the shell shows, as it publishes it to the address bar:
+  /// `/`, `/resources/<slug>`, `/pages/<id>` or `/maps/<id>` (list-level;
+  /// routes pushed above the shell are not included).
+  ValueListenable<String> get location => _location;
+
+  /// Used by the shell: the screen it now shows.
+  // ignore: use_setters_to_change_properties
+  void showLocation(String location) => _location.value = location;
+
   /// Used by the shell: `open` goes to [opener] while it is shown.
   // ignore: use_setters_to_change_properties
   void attachOpener(void Function(String url)? opener) => _opener = opener;
@@ -211,6 +242,7 @@ class AdminController extends ChangeNotifier {
   @override
   void dispose() {
     _help?.dispose();
+    _location.dispose();
     super.dispose();
   }
 

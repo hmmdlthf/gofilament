@@ -1,9 +1,10 @@
 // The help chat: GoLaravel's support chat at the panel's `/help` mount
-// (schema `support.chat_url`), behind a floating button in the shell.
+// (schema `support.chat_url`), behind a floating button over the app.
 
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 // Flutter 3.47 deprecates this library for package:material_ui.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -54,6 +55,9 @@ class HelpController extends ChangeNotifier {
 
   /// Whether the chat window (or, on phones, its sheet) is shown.
   bool get open => _open;
+
+  /// [open] as a listenable value (for `SupportGuide.chatOpen`).
+  late final ValueListenable<bool> openState = _OpenState(this);
 
   /// The chat was open when a walkthrough hid it ([collapseForWalk]).
   bool get collapsedForWalk => _collapsed;
@@ -133,24 +137,48 @@ class HelpController extends ChangeNotifier {
   }
 }
 
-/// The floating help button, bottom corner of the shell. It opens the chat:
-/// a window anchored above it on wide screens, a full-height sheet on
-/// phones. Shows nothing while [help] has no chat.
-class HelpButton extends StatelessWidget {
-  const HelpButton({super.key, required this.help});
+/// [HelpController.open], heard through the controller.
+class _OpenState implements ValueListenable<bool> {
+  _OpenState(this.help);
 
   final HelpController help;
 
   @override
+  bool get value => help.open;
+
+  @override
+  void addListener(VoidCallback listener) => help.addListener(listener);
+
+  @override
+  void removeListener(VoidCallback listener) => help.removeListener(listener);
+}
+
+/// The floating help button, bottom corner of the app. It opens the chat:
+/// a window anchored above it on wide screens, a full-height sheet on
+/// phones. Shows nothing while [help] has no chat.
+///
+/// Placed above the app's navigator (in `MaterialApp.builder`), it is given
+/// that navigator's [navigatorKey] to put the phone sheet on; without one
+/// it uses the nearest navigator.
+class HelpButton extends StatelessWidget {
+  const HelpButton({super.key, required this.help, this.navigatorKey});
+
+  final HelpController help;
+  final GlobalKey<NavigatorState>? navigatorKey;
+
+  @override
   Widget build(BuildContext context) => _HelpHost(
-      help: help, phone: AdminFormFactor.of(context) == AdminFormFactor.phone);
+      help: help,
+      navigatorKey: navigatorKey,
+      phone: AdminFormFactor.of(context) == AdminFormFactor.phone);
 }
 
 class _HelpHost extends StatefulWidget {
-  const _HelpHost({required this.help, required this.phone});
+  const _HelpHost({required this.help, required this.phone, this.navigatorKey});
 
   final HelpController help;
   final bool phone;
+  final GlobalKey<NavigatorState>? navigatorKey;
 
   @override
   State<_HelpHost> createState() => _HelpHostState();
@@ -219,7 +247,8 @@ class _HelpHostState extends State<_HelpHost> {
   }
 
   void _showSheet() {
-    final navigator = Navigator.of(context);
+    final navigator =
+        widget.navigatorKey?.currentState ?? Navigator.of(context);
     final route = ModalBottomSheetRoute<void>(
       isScrollControlled: true,
       useSafeArea: true,
