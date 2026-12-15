@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -199,5 +200,52 @@ func TestListRowsWithClientKeysUnchanged(t *testing.T) {
 	row := out["data"].([]any)[0].(map[string]any)
 	if len(row) != 2 || row["id"] != float64(7) || row["title"] != "Tagged row" {
 		t.Errorf("tagged row changed: %v", row)
+	}
+}
+
+// A feature-gated-off ValueUsing column never reaches the client: not on
+// the first row of a list page (evaluated before anything else applies the
+// table's gates) nor on any other.
+func TestListRowsLeaveOutGatedContextColumns(t *testing.T) {
+	rows := []*tagged{{ID: 1, Title: "One"}, {ID: 2, Title: "Two"}}
+	res := filament.NewResource[*tagged]("gated")
+	res.OnList(func(ctx *filament.Context, search, sortCol, sortDir string, page, perPage int, filters map[string]string) ([]*tagged, int, error) {
+		return rows, len(rows), nil
+	})
+	res.Table(func(tb *tables.Table[*tagged]) *tables.Table[*tagged] {
+		return tb.Columns(
+			tables.TextColumn[*tagged]("title"),
+			tables.TextColumn[*tagged]("margin").
+				ValueUsing(func(ctx context.Context, r *tagged) any { return "secret-margin" }).
+				RequiresFeature(func(ctx context.Context) bool { return false }),
+		)
+	})
+	p := filament.NewPanel("admin").Path("/admin").
+		Engine(filament.EngineFlutter).Flutter(t.TempDir()).
+		TokenValidator(func(ctx *filament.Context, token string) (auth.Authenticatable, error) {
+			if token == "good" {
+				return &filament.PanelUser{ID: "1", Login: "admin", Name: "Admin"}, nil
+			}
+			return nil, fmt.Errorf("bad token")
+		}).
+		Resource(res)
+	app := golaravel.New()
+	if err := p.Register(app); err != nil {
+		t.Fatal(err)
+	}
+
+	code, out := clientGet(t, app, "example.com", "/admin/api/resources/gated", "good")
+	if code != 200 {
+		t.Fatalf("list: %d %v", code, out)
+	}
+	for i, r := range out["data"].([]any) {
+		row := r.(map[string]any)
+		if _, has := row["margin"]; has {
+			t.Errorf("row %d carries the gated-off column: %v", i, row)
+		}
+	}
+	raw, _ := json.Marshal(out)
+	if strings.Contains(string(raw), "secret-margin") {
+		t.Errorf("list answer carries a gated-off value: %s", raw)
 	}
 }

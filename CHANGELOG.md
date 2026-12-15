@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - **Client-API list rows carry the keys clients read**: a row whose JSON has no `id` (or `ID`/`uuid`) now gets `id` set to the id `row_meta` is keyed by, and a column whose name is not a key of the row gets the record's value under that name (zero values, recordings and computed columns whose text is in `row_meta[id].display` are left out). Rows that already carry these keys answer as before. Fixes blank rows for the desk screens (My work, Team, ...) in the Flutter admin.
+- **Feature-gated-off columns no longer leak through the client API**: `ValueUsing` values and image links of a column whose `RequiresFeature` gate fails were evaluated before the table's gates applied, so the first row of a client-API list page could carry them. `HasContextColumns`, `ContextColumnValues` and `ImageURLs` now leave gated-off columns out.
 
 ---
 

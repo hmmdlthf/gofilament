@@ -529,7 +529,7 @@ func (t *Table[T]) extractRecordID(record T) string {
 // column name (columns without a value are left out).
 func (t *Table[T]) ImageURLs(rec T) map[string]string {
 	var out map[string]string
-	for _, col := range t.columns {
+	for _, col := range t.GetColumns() {
 		ic, ok := col.(*ImageColumnDef[T])
 		if !ok {
 			continue
@@ -584,9 +584,10 @@ func (t *Table[T]) ctxOrBg() context.Context {
 	return context.Background()
 }
 
-// HasContextColumns reports whether any column uses ValueUsing.
+// HasContextColumns reports whether any column the request may see uses
+// ValueUsing (feature-gated-off columns are left out).
 func (t *Table[T]) HasContextColumns() bool {
-	for _, col := range t.columns {
+	for _, col := range t.GetColumns() {
 		if hc, ok := col.(interface{ HasContextValue() bool }); ok && hc.HasContextValue() {
 			return true
 		}
@@ -594,10 +595,11 @@ func (t *Table[T]) HasContextColumns() bool {
 	return false
 }
 
-// ContextColumnValues evaluates all ValueUsing columns for record.
+// ContextColumnValues evaluates the ValueUsing columns the request may see
+// for record (feature-gated-off columns are left out).
 func (t *Table[T]) ContextColumnValues(ctx context.Context, record T) map[string]any {
 	var out map[string]any
-	for _, col := range t.columns {
+	for _, col := range t.GetColumns() {
 		if ec, ok := col.(interface {
 			EvalContextValue(ctx context.Context, record T) (any, bool)
 		}); ok {
