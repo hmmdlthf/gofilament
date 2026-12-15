@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+---
+
+## [v1.88.0] - 2026-12-15
+
 ### Added
 - **Agent desk (`pkg/desk`)**: assigns support conversations handed off to staff, and request-queue work waiting at a stage, to the agents of a pool. It picks the least-loaded available agent who speaks the conversation's language, and drops the language rule after `LanguageWait` (2 minutes). Agents set their availability, languages and cap. Every move is logged.
   - Set it up with `desk.New(desk.Config{Store, Hook, Support, Queue, QueueStore, Guide, Approver, LanguageWait, SweepEvery, Now})`, then `desk.Attach(ctx, panel, d)`. Attach registers the "Desk" screens, follows the support and queue events, and starts the sweep (on start and every `SweepEvery`, 3 minutes). Pass `d.GuideEvent` as the guide's `OnEvent`.
@@ -37,7 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Requires GoLaravel v1.43.0.
 - **Web lists of resources with `Tabs` or `EnableTabs` now show the tab bar**, and the active tab's `Query` reaches `OnList` as filters (before, only the Flutter client applied it). A resource with `EnableTabs` (its own or the panel's) gets the default All / Active / Inactive tabs, whose `status=active|inactive` filter now applies on the web too; for example, on a panel with `EnableTabs` the support resource's "Active" tab filters by a status no ticket has. Give such resources their own `Tabs(...)` or check the `status` filter in `OnList`.
-- **The support resource's Escalate to Live, Escalate to Super Admin and Resolve buttons now run.** They used the legacy `TableAction.Action` handler, which no route runs, so they did nothing; they are now `Handle` actions on the service from `support.WithService` (see Added), reachable from the web list and the client API by anyone who may open the ticket.
+- **The support resource's Escalate to Live, Escalate to Super Admin and Resolve buttons now run.** They used the legacy `TableAction.Action` handler, which no route runs, so they did nothing; they are now `Handle` actions on the service from `support.WithService` (see Added), reachable from the web list and the client API by anyone who may open the ticket. Escalate to Super Admin shows only on an open ticket that is not already with the super admin panel, so it no longer reopens resolved or closed tickets.
 - `sqlstore`'s ticket store wraps GoLaravel's `support.ErrTicketNotFound` for an unknown ticket, and indexes `support_intakes(created_at)`.
 - **The support chat now needs an AI provider and a speech processor.** GoLaravel v1.39.0 replaced the keyword replies and sample voice transcriptions with a real AI chat, and neither has a default. **If you use the support chat, set both:**
   ```go
