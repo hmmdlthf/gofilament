@@ -397,13 +397,9 @@ func (p *Panel) RegisterAPIRoutes(r *router.Router) {
 					groups, defaultGroup = g.GetGroups()
 				}
 				tabsEnabled := p.IsTabsEnabled() || res.IsTabsEnabled()
-				var tabsDTO []*ResourceTab = res.GetTabs()
-				if len(tabsDTO) == 0 && tabsEnabled {
-					tabsDTO = []*ResourceTab{
-						{Key: "all", Label: "All"},
-						{Key: "active", Label: "Active", Query: map[string]string{"status": "active"}},
-						{Key: "inactive", Label: "Inactive", Query: map[string]string{"status": "inactive"}},
-					}
+				tabsDTO := res.GetTabs()
+				if tabsEnabled {
+					tabsDTO = resourceTabs(p, res)
 				}
 				listMode := string(res.GetListMode())
 				if listMode == "" {
@@ -1391,6 +1387,11 @@ func (p *Panel) registerResourceAPI(res ResourceInterface, apiPrefix string, r *
 					out["row_meta"] = meta
 				}
 			}
+			if lp, ok := res.(interface{ ListPoll() string }); ok {
+				if poll := lp.ListPoll(); poll != "" {
+					out["poll"] = poll
+				}
+			}
 			return c.JSON(http.StatusOK, out)
 		}
 
@@ -2160,6 +2161,10 @@ func (p *Panel) apiErrorStatus(c *gcontext.Context, err error, fallback int) err
 	var conflict *EditConflictError
 	if errors.As(err, &conflict) {
 		body["version"] = conflict.Current
+	}
+	var actionConflict *ActionConflictError
+	if errors.As(err, &actionConflict) {
+		body["message"] = actionConflict.Message
 	}
 	var verr *forms.ValidationError
 	if errors.As(err, &verr) {

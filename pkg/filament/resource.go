@@ -679,6 +679,41 @@ func (r *BaseResource[T]) Infolist(fn func(infolist *infolists.Infolist) *infoli
 	return r
 }
 
+// ExtendTable adds to the resource's table instead of replacing it: fn
+// gets the table the current builder made (an empty one when there is
+// none) and returns it, for example with Table.AppendActions. Later
+// Table calls replace both.
+func (r *BaseResource[T]) ExtendTable(fn func(table *tables.Table[T]) *tables.Table[T]) *BaseResource[T] {
+	prev := r.tableBuilder
+	r.tableBuilder = func(t *tables.Table[T]) *tables.Table[T] {
+		if prev != nil {
+			t = prev(t)
+		}
+		if t == nil {
+			t = tables.New[T]()
+		}
+		return fn(t)
+	}
+	return r
+}
+
+// ExtendInfolist adds to the resource's infolist instead of replacing it:
+// fn gets the infolist the current builder made and returns it, for
+// example with Infolist.Append. Later Infolist calls replace both.
+func (r *BaseResource[T]) ExtendInfolist(fn func(infolist *infolists.Infolist) *infolists.Infolist) *BaseResource[T] {
+	prev := r.infolistBuilder
+	r.infolistBuilder = func(il *infolists.Infolist) *infolists.Infolist {
+		if prev != nil {
+			il = prev(il)
+		}
+		if il == nil {
+			il = infolists.New()
+		}
+		return fn(il)
+	}
+	return r
+}
+
 func (r *BaseResource[T]) RecordID(fn func(record T) string) *BaseResource[T] {
 	r.idExtractor = fn
 	return r
@@ -893,6 +928,14 @@ func (r *BaseResource[T]) GetGroups() ([]string, string) {
 	}
 	tbl := r.tableBuilder(tables.New[T]())
 	return tbl.GetGroups(), tbl.GetDefaultGroup()
+}
+
+// ListPoll returns how often the list refreshes (Table.Poll; "" for never).
+func (r *BaseResource[T]) ListPoll() string {
+	if r.tableBuilder == nil {
+		return ""
+	}
+	return r.tableBuilder(tables.New[T]()).GetPoll()
 }
 
 // IsAdvancedSearchEnabled reports whether advanced search is active on this resource.
@@ -1425,6 +1468,9 @@ func (r *BaseResource[T]) handleList(ctx *Context, basePath string) error {
 	if r.canViewAny != nil && !r.canViewAny(ctx) {
 		return ctx.String(http.StatusForbidden, "403 Forbidden: Access denied")
 	}
+	// row actions' VisibleUsing and header actions' Authorize reach the
+	// signed-in user through FromContext, as on the action routes
+	withSelf(ctx)
 
 	tbl := tables.New[T]()
 	if r.tableBuilder != nil {
@@ -1485,6 +1531,11 @@ func (r *BaseResource[T]) handleList(ctx *Context, basePath string) error {
 		filters["_advanced_search"] = adv
 	}
 
+	// the active tab's Query reaches OnList as filters, as from the client
+	tabs := resourceTabs(ctx.Panel(), r)
+	tab := activeTab(tabs, ctx.Query("tab"))
+	applyTabQuery(tab, filters)
+
 	// While grouped, rows are sorted by the group column so a group is
 	// never split across the page.
 	group := tbl.ResolveGroup(ctx.Query("group"))
@@ -1504,6 +1555,14 @@ func (r *BaseResource[T]) handleList(ctx *Context, basePath string) error {
 
 	tbl.SetData(records, total, page, perPage, search, sortCol, sortDir, filters)
 	tbl.SetGroup(group)
+	if tbl.GetPoll() != "" {
+		// polling fetches the list as it is shown now (tab, search, page...)
+		pollURL := basePath
+		if q := ctx.Request.URL.RawQuery; q != "" {
+			pollURL += "?" + q
+		}
+		tbl.CurrentURL(pollURL)
+	}
 	r.applyWebFacets(ctx, tbl, search, filters)
 	if totals := r.totals(ctx, search, filters); totals != nil {
 		tbl.SetTotals(totals)
@@ -1522,9 +1581,9 @@ func (r *BaseResource[T]) handleList(ctx *Context, basePath string) error {
     <p class="filament-description">Manage all %s in your database.</p>
   </div>%s
 </div>
-%s%s`,
+%s%s%s`,
 		r.pluralModelName, strings.ToLower(r.pluralModelName), r.boardLink(basePath),
-		savedViewsMenu(ctx, r, basePath), tbl.Render(basePath),
+		savedViewsMenu(ctx, r, basePath), renderTabBar(basePath, ctx.Request.URL.Query(), tabs, tab), tbl.Render(basePath),
 	)
 
 	return r.renderPage(ctx, r.pluralModelName, content)
@@ -2396,7 +2455,7 @@ func (r *BaseResource[T]) renderPageStatus(ctx *Context, status int, pageTitle, 
 		p.RenderSidebar(ctx),
 		p.RenderTopbar(ctx),
 		p.GetMaxContentWidth(),
-		innerContent,
+		p.takeNoticeHTML(ctx)+innerContent,
 		p.RenderBodyEndHTML(ctx),
 	)
 	return ctx.HTML(status, html)

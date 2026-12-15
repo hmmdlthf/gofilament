@@ -8,6 +8,7 @@ import (
 
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/forms"
+	"github.com/golaravel/gofilament/pkg/infolists"
 	"github.com/golaravel/gofilament/pkg/tables"
 )
 
@@ -28,13 +29,57 @@ type SupportResourceConfig struct {
 	TenantScoping             bool
 	SuperAdminPanelID         string
 	AllowEscalateToSuperAdmin bool
+	Provider                  Provider                                    // set by WithProvider
+	SpeechProcessor           SpeechProcessor                             // set by WithSpeechProcessor
+	Extensions                []func(res *filament.BaseResource[*Ticket]) // set by WithExtension
+	Service                   *Service                                    // set by WithService; nil = see WithService
+
+	storeSet bool // WithStore was given
+}
+
+// configure sets the provider and the speech processor on svc, when given.
+func (cfg *SupportResourceConfig) configure(svc *Service) {
+	if cfg.Provider != nil {
+		svc.SetProvider(cfg.Provider)
+	}
+	if cfg.SpeechProcessor != nil {
+		svc.SetSpeechProcessor(cfg.SpeechProcessor)
+	}
 }
 
 // WithStore sets the ticket repository store.
 func WithStore(s Store) SupportResourceOption {
 	return func(cfg *SupportResourceConfig) {
 		cfg.Store = s
+		cfg.storeSet = true
 	}
+}
+
+// WithService sets the support service the resource's row actions
+// (Escalate to Live, Escalate to Super Admin, Resolve) run on. Pass the
+// service your app listens to, the one the agent desk is attached to, so
+// a hand-off made from this screen fires its events there and lands in the
+// pool of that service's default panel. Without WithStore the resource
+// also lists that service's store.
+//
+// Without WithService the row actions use the default service
+// (GetDefaultService) when it keeps the resource's store, and a service of
+// their own on that store otherwise.
+func WithService(svc *Service) SupportResourceOption {
+	return func(cfg *SupportResourceConfig) {
+		cfg.Service = svc
+	}
+}
+
+// sameStore reports whether a and b are the same store, without panicking
+// on a store type that can't be compared.
+func sameStore(a, b Store) (same bool) {
+	defer func() {
+		if recover() != nil {
+			same = false
+		}
+	}()
+	return a != nil && a == b
 }
 
 // WithScope sets the hierarchy scope (ScopeSuperAdmin, ScopeTenantAdmin, ScopeStandard).
@@ -59,6 +104,42 @@ func WithSuperAdminPanelID(id string) SupportResourceOption {
 	}
 }
 
+// WithProvider sets the AI provider that answers chat messages.
+//
+// It is set on the default service (GetDefaultService), which the panel's
+// chat routes use, and on the resource's own service. The default service is
+// shared by the whole process, so the last resource built with this option
+// decides. Without a provider every message is handed to a person.
+func WithProvider(p Provider) SupportResourceOption {
+	return func(cfg *SupportResourceConfig) {
+		cfg.Provider = p
+	}
+}
+
+// WithSpeechProcessor sets the speech processor that transcribes voice
+// requests. Like WithProvider, it is set on the default service and on the
+// resource's own service. Without one a voice request fails with
+// ErrVoiceNotConfigured.
+func WithSpeechProcessor(sp SpeechProcessor) SupportResourceOption {
+	return func(cfg *SupportResourceConfig) {
+		cfg.SpeechProcessor = sp
+	}
+}
+
+// WithExtension changes the finished resource: fn runs after
+// NewSupportResource has built it, in the order the options were given. Use
+// res.ExtendTable and res.ExtendInfolist to add row actions and infolist
+// entries; Table and Infolist would replace the support resource's own.
+// The agent desk adds its assignment entries and actions this way
+// (desk.Desk.Extension).
+func WithExtension(fn func(res *filament.BaseResource[*Ticket])) SupportResourceOption {
+	return func(cfg *SupportResourceConfig) {
+		if fn != nil {
+			cfg.Extensions = append(cfg.Extensions, fn)
+		}
+	}
+}
+
 // NewSupportResource creates a pre-configured Filament resource for managing support tickets,
 // live agent chats, and multilingual voice feature requests across Super Admin, Tenant, and standard panels.
 func NewSupportResource(opts ...SupportResourceOption) *filament.BaseResource[*Ticket] {
@@ -72,7 +153,24 @@ func NewSupportResource(opts ...SupportResourceOption) *filament.BaseResource[*T
 		opt(cfg)
 	}
 
-	service := NewService(cfg.Store)
+	// The resource's row actions use this service (see WithService). The
+	// panel's chat routes use the default service, so a provider and a
+	// speech processor given here are set on both.
+	service := cfg.Service
+	if service != nil && !cfg.storeSet {
+		cfg.Store = service.Store()
+	}
+	if service == nil {
+		if def := GetDefaultService(); sameStore(def.Store(), cfg.Store) {
+			service = def
+		} else {
+			service = NewService(cfg.Store)
+		}
+	}
+	cfg.configure(service)
+	if def := GetDefaultService(); def != service {
+		cfg.configure(def)
+	}
 
 	res := filament.NewResource[*Ticket]("support-tickets")
 	res.ModelName("Support & Feature Request").
@@ -168,7 +266,8 @@ func NewSupportResource(opts ...SupportResourceOption) *filament.BaseResource[*T
 					}
 					return fmt.Sprintf("%s %s", flag, name)
 				}),
-			// Audio Player Column: if ticket has voice recording, provides inline audio player
+			// Voice recording summary; the view page plays the recording
+			// (a player here would put every recording into the list page).
 			tables.TextColumn[*Ticket]("voice_audio").
 				Label("Voice Recording").
 				Value(func(tk *Ticket) any {
@@ -305,8 +404,8 @@ func NewSupportResource(opts ...SupportResourceOption) *filament.BaseResource[*T
 					Visible(func(record *Ticket) bool {
 						return record != nil && record.Mode == ModeAI
 					}).
-					Action(func(record *Ticket) error {
-						return service.EscalateToLive(context.Background(), record.ID, "Escalated by panel operator")
+					Handle(func(ctx context.Context, record *Ticket, _ map[string]any) error {
+						return service.EscalateToLive(ctx, record.ID, "Escalated by panel operator")
 					}),
 
 				// Action 3: Escalate to Super Admin (for Tenant Admins)
@@ -318,8 +417,8 @@ func NewSupportResource(opts ...SupportResourceOption) *filament.BaseResource[*T
 					Visible(func(record *Ticket) bool {
 						return cfg.Scope == ScopeTenantAdmin || cfg.AllowEscalateToSuperAdmin
 					}).
-					Action(func(record *Ticket) error {
-						return service.EscalateToSuperAdmin(context.Background(), record.ID, cfg.SuperAdminPanelID, "Tenant admin requested platform support")
+					Handle(func(ctx context.Context, record *Ticket, _ map[string]any) error {
+						return service.EscalateToSuperAdmin(ctx, record.ID, cfg.SuperAdminPanelID, "Tenant admin requested platform support")
 					}),
 
 				// Action 4: Resolve Ticket
@@ -331,8 +430,8 @@ func NewSupportResource(opts ...SupportResourceOption) *filament.BaseResource[*T
 					Visible(func(record *Ticket) bool {
 						return record != nil && record.Status != StatusResolved && record.Status != StatusClosed
 					}).
-					Action(func(record *Ticket) error {
-						return service.ResolveTicket(context.Background(), record.ID, "Resolved via administrative action")
+					Handle(func(ctx context.Context, record *Ticket, _ map[string]any) error {
+						return service.ResolveTicket(ctx, record.ID, "Resolved via administrative action")
 					}),
 			)
 	})
@@ -403,6 +502,21 @@ func NewSupportResource(opts ...SupportResourceOption) *filament.BaseResource[*T
 		return t, nil
 	})
 
+	// The view page plays the voice recording.
+	res.Infolist(func(il *infolists.Infolist) *infolists.Infolist {
+		return il.Schema(
+			infolists.AudioEntry("voice").
+				Label("Voice Recording").
+				Source(func(record any) (string, string) {
+					tk, _ := record.(*Ticket)
+					if tk == nil {
+						return "", ""
+					}
+					return voiceSource(tk.Voice)
+				}),
+		)
+	})
+
 	// Detailed View Representation with Audio Player & Transcripts
 	res.Form(func(f *forms.Form) *forms.Form {
 		return f.Schema(
@@ -434,6 +548,9 @@ func NewSupportResource(opts ...SupportResourceOption) *filament.BaseResource[*T
 		)
 	})
 
+	for _, extend := range cfg.Extensions {
+		extend(res)
+	}
 	return res
 }
 
@@ -443,18 +560,23 @@ func RenderVoicePlayerHTML(vr *VoiceRecording) string {
 		return ""
 	}
 	dur := fmt.Sprintf("%.1fs", vr.DurationSeconds)
-	if vr.AudioBase64 != "" {
-		dataURI := fmt.Sprintf("data:%s;base64,%s", vr.MimeType, vr.AudioBase64)
+	if player := tables.AudioColumn[*VoiceRecording]("voice").Source(voiceSource).RenderCell(vr, nil); player != "" {
 		return fmt.Sprintf(`
 <div style="display: flex; align-items: center; gap: 8px;">
-  <audio controls preload="none" style="height: 32px; max-width: 220px;">
-    <source src="%s" type="%s">
-    Your browser does not support audio playback.
-  </audio>
+  %s
   <span style="font-size: 11px; color: var(--text-muted);">(%s • %s)</span>
-</div>`, dataURI, html.EscapeString(vr.MimeType), dur, strings.ToUpper(vr.Language))
+</div>`, player, dur, html.EscapeString(strings.ToUpper(vr.Language)))
 	}
-	return fmt.Sprintf(`<span>🎙️ Audio (%s • %s)</span>`, dur, strings.ToUpper(vr.Language))
+	return fmt.Sprintf(`<span>🎙️ Audio (%s • %s)</span>`, dur, html.EscapeString(strings.ToUpper(vr.Language)))
+}
+
+// voiceSource is the data: URI and MIME type of a voice recording ("" when
+// there is no audio to play).
+func voiceSource(vr *VoiceRecording) (string, string) {
+	if vr == nil || vr.AudioBase64 == "" {
+		return "", ""
+	}
+	return fmt.Sprintf("data:%s;base64,%s", vr.MimeType, vr.AudioBase64), vr.MimeType
 }
 
 // tenantScoped reports whether the support resource shows only the active

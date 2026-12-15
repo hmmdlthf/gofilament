@@ -904,6 +904,49 @@
   document.addEventListener('DOMContentLoaded', initTables);
   document.addEventListener('filament:navigate', initTables);
 
+  // Polling (Table.Poll): an element with hx-get and hx-trigger="every 10s"
+  // fetches hx-get on that interval and is replaced by the element matching
+  // hx-select in the answer. A round is skipped while the browser tab is
+  // hidden, a row is ticked or the focus is inside, so nothing the user is
+  // doing is thrown away; polling stops when the element leaves the page.
+  function pollInterval(trigger) {
+    var m = /^every\s+(\d+)(ms|s|m)$/.exec((trigger || '').trim());
+    if (!m) return 0;
+    var n = parseInt(m[1], 10);
+    return Math.max(1000, m[2] === 'ms' ? n : m[2] === 's' ? n * 1000 : n * 60000);
+  }
+  function startPolling() {
+    document.querySelectorAll('[hx-get][hx-trigger^="every "]').forEach(function(el) {
+      if (el.__polling) return;
+      var ms = pollInterval(el.getAttribute('hx-trigger'));
+      if (!ms) return;
+      el.__polling = true;
+      var busy = false;
+      var timer = setInterval(function() {
+        if (!el.isConnected) { clearInterval(timer); return; }
+        if (busy || document.hidden || el.contains(document.activeElement) || el.querySelector('input[type=checkbox]:checked')) return;
+        busy = true;
+        fetch(el.getAttribute('hx-get'), { headers: { 'Accept': 'text/html', 'X-Filament-Poll': '1' }, credentials: 'same-origin' })
+          .then(function(res) { return res.ok && !res.redirected ? res.text() : null; })
+          .then(function(text) {
+            busy = false;
+            if (!text || !el.isConnected || el.contains(document.activeElement)) return;
+            var doc = new DOMParser().parseFromString(text, 'text/html');
+            var sel = el.getAttribute('hx-select');
+            var fresh = sel ? doc.querySelector(sel) : null;
+            if (!fresh) return;
+            clearInterval(timer);
+            el.replaceWith(document.importNode(fresh, true));
+            initTables();
+            startPolling();
+          })
+          .catch(function() { busy = false; });
+      }, ms);
+    });
+  }
+  document.addEventListener('DOMContentLoaded', startPolling);
+  document.addEventListener('filament:navigate', startPolling);
+
   // Initialize theme on load
   document.addEventListener('DOMContentLoaded', () => {
     window.Filament.theme.init();

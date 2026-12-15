@@ -54,6 +54,7 @@
 15. [Complete End-to-End Code Blueprint](#15-complete-end-to-end-code-blueprint)
 16. [Payment Gateways (`pkg/payments`)](#16-payment-gateways-pkgpayments)
 17. [Per-Tenant Features & Settings (`pkg/features`)](#17-per-tenant-features--settings-pkgfeatures)
+20. [Agent desk (`pkg/desk`)](#20-agent-desk-pkgdesk)
 
 ---
 
@@ -593,6 +594,18 @@ res.
     )
 ```
 
+On the web panel the list shows the tabs as a bar above the table. Each tab links to `?tab=<key>`, keeping the search, sort and filters and going back to page 1; the active tab is marked (`aria-current="page"`), the first one when no `tab` is given, and a `TabBadge` text shows beside its label. The active tab's `Query` entries reach `OnList` as filters, exactly as the client sends them to the API list (`filter_<key>=<value>`), so `OnList` reads a tab one way on both:
+
+```go
+res.Tabs(
+    filament.Tab("Open").KeyName("open").QueryParam("state", "open"),
+    filament.Tab("Done").KeyName("done").QueryParam("state", "done"),
+)
+// OnList: filters["state"] is "open" or "done" on the web (?tab=done) and through the API (?filter_state=done).
+```
+
+A polling table keeps `tab=` when it refreshes.
+
 ### Pagination & Infinite Scroll
 
 ```go
@@ -1018,6 +1031,18 @@ res.FacetCounts(func(ctx *filament.Context, column, search string, filters map[s
 })
 ```
 
+### Polling
+
+`Poll` refreshes a list on an interval, like widgets' `PollingInterval`, so a queue stays current without reloading:
+
+```go
+res.Table(func(t *tables.Table[*Ticket]) *tables.Table[*Ticket] {
+    return t.Columns(/* ... */).Poll("10s") // also "1m" or "500ms" (at least once a second)
+})
+```
+
+The web list fetches the page again at the URL it is shown at, so the tab, search, sort, filters and page are kept, and swaps only the table (`hx-get`, `hx-trigger="every 10s"`, `hx-select=".filament-table-wrapper"`). A round is skipped while the browser tab is hidden, a row is ticked for a bulk action or the focus is in the table. The client API list answer carries `"poll": "10s"` (also in the table meta); it is left out when the table does not poll.
+
 ### Table Actions & Bulk Operations
 
 ```go
@@ -1051,6 +1076,41 @@ table.
             }),
     )
 ```
+
+### When someone else got there first
+
+An action's `Handle` can lose a race: another agent took the work, another approver decided the item. Return `filament.ActionConflict(message)` (it may be wrapped) instead of an ordinary error:
+
+```go
+tables.Action[*Item]("take").Label("Take").RequiresConfirmation().
+    Handle(func(ctx context.Context, it *Item, data map[string]any) error {
+        if err := queue.Take(ctx, it.ID); errors.Is(err, queue.ErrTaken) {
+            return filament.ActionConflict("Someone else already took this.")
+        } else if err != nil {
+            return err
+        }
+        return nil
+    })
+```
+
+The web panel then goes back to the list (`303`) and shows the message there once, as a notice (a polling table's background refresh neither shows nor uses it up), rather than re-showing the action's page with an error. The client API answers `409` with `{"message": "...", "error": "..."}`. Check for it with `errors.As(err, &conflict)` where `conflict` is a `*filament.ActionConflictError`; any other error keeps its usual answer (`422` with the action's page on the web).
+
+### A message for this run
+
+An action's static `SuccessMessage` can't say how a particular run went. When it ran (whatever it did is kept) and has something to tell the user, its `Handle` returns `filament.ActionNotice(message)` (it may be wrapped):
+
+```go
+tables.Action[*Agent]("reassign_all").Label("Reassign all").SuccessMessage("Moved all open work").
+    Handle(func(ctx context.Context, a *Agent, data map[string]any) error {
+        moved, total := moveAll(ctx, a, data["to"])
+        if moved < total {
+            return filament.ActionNotice(fmt.Sprintf("Moved %d of %d; %d couldn't move.", moved, total, total-moved))
+        }
+        return nil
+    })
+```
+
+It is a success, not an error. The web panel goes back to the list (`303`) as after any success and shows the message there once, as an info notice (a polling table's background refresh neither shows nor uses it up). The client API answers `200` with `{"success": true, "message": "..."}`, the message in place of the `SuccessMessage`. It works for row actions, header actions and relation row actions. The type is `*filament.ActionNoticeError`.
 
 ### Header actions on the list
 
@@ -1142,7 +1202,56 @@ res.Infolist(func(info *infolists.Infolist) *infolists.Infolist {
 })
 ```
 
-Available entries: `TextEntry`, `BadgeEntry`, `IconEntry`, `ImageEntry`, `RepeatableEntry`.
+Available entries: `TextEntry`, `BadgeEntry`, `IconEntry`, `ImageEntry`, `RepeatableEntry`, `AudioEntry`, `TimelineEntry`.
+
+### Audio entry and audio column
+
+`infolists.AudioEntry` plays a recording on the view page; `tables.AudioColumn` puts a compact player in a list cell. Both read the URL (or a `data:` URI) from the field of the same name, or from `Source`, which also gives the MIME type:
+
+```go
+infolists.AudioEntry("recording").Label("Voice note").
+    Source(func(record any) (string, string) {
+        r := record.(*Call)
+        return "/files/" + r.RecordingPath, r.RecordingMime // e.g. "audio/webm"
+    })
+
+tables.AudioColumn[*Call]("recording").Label("Voice note").
+    Source(func(r *Call) (string, string) { return "/files/" + r.RecordingPath, r.RecordingMime })
+```
+
+The player is `<audio controls preload="none">`, so nothing is downloaded until it is played. The URL and type are escaped. When the source is empty nothing is shown. Prefer a URL to a `data:` URI in a list: a `data:` URI puts the whole recording into the page.
+
+### Timeline entry
+
+`infolists.TimelineEntry` shows a record's events as a vertical timeline, newest first, whatever order they come in:
+
+```go
+infolists.TimelineEntry("history").Label("History").
+    Items(func(record any) []infolists.TimelineItem {
+        t := record.(*Ticket)
+        return []infolists.TimelineItem{
+            {At: t.CreatedAt, Title: "Opened", Body: t.Subject, Color: "gray"},
+            {At: t.AssignedAt, Title: "Assigned", Body: "To " + t.AgentName, Color: "info"},
+        }
+    })
+```
+
+Without `Items` it reads a `[]infolists.TimelineItem` from the field of the same name. Each item shows its title, its time as `2006-01-02 15:04` and its body; all text is escaped. `Color` is `success`, `danger`, `warning`, `info`, `primary`, `gray` (the default) or a `#hex` color. With no items the entry says "Nothing yet". (For an audit trail of a resource's changes, use `activitylog.TimelineEntry` below.)
+
+### Extending a resource you did not build
+
+`Table` and `Infolist` replace a resource's builder. To add to a resource built elsewhere (a package's ready-made resource), use `ExtendTable` and `ExtendInfolist`: the function gets what the current builder made and adds to it.
+
+```go
+res.ExtendTable(func(t *tables.Table[*Ticket]) *tables.Table[*Ticket] {
+    return t.AppendActions(tables.Action[*Ticket]("flag").Label("Flag").Handle(flag))
+})
+res.ExtendInfolist(func(il *infolists.Infolist) *infolists.Infolist {
+    return il.Append(infolists.TextEntry("owner").Label("Owner"))
+})
+```
+
+`Table.AppendActions` and `Infolist.Append` add after what is already there. A later `Table` or `Infolist` call replaces the builder and its extensions.
 
 ---
 
@@ -1379,6 +1488,60 @@ Updated and significantly enhanced in release **v1.26.0**, `pkg/support` deliver
 - **`LanguageCookieName`**: `"golaravel_support_lang"`, persisting customer language across sessions.
 - **`ScopeSuperAdmin` vs `ScopeTenantAdmin`**: Configures whether the panel views all tickets globally or scopes to tenant records with upstream escalation.
 
+### AI Provider & Speech Processor (required since GoLaravel v1.39.0)
+
+The chat's replies come from an AI provider, and voice requests are transcribed by a speech processor. Neither has a default: the keyword replies and sample transcriptions of earlier versions are gone. Set both when you build the support resource:
+
+```go
+import (
+    "log"
+    "os"
+
+    "github.com/golaravel/gofilament/pkg/support"
+    "github.com/golaravel/golaravel/pkg/ai/anthropic"
+)
+
+claude, err := anthropic.New(anthropic.Config{APIKey: os.Getenv("ANTHROPIC_API_KEY")})
+if err != nil {
+    log.Fatal(err)
+}
+// Any OpenAI-compatible transcription endpoint.
+speech, err := support.NewHTTPSpeechProcessor(support.HTTPSpeechConfig{
+    URL:    "https://api.openai.com/v1/audio/transcriptions",
+    APIKey: os.Getenv("OPENAI_API_KEY"),
+    Model:  "whisper-1",
+})
+if err != nil {
+    log.Fatal(err)
+}
+
+panel.Resource(support.NewSupportResource(
+    support.WithProvider(claude),
+    support.WithSpeechProcessor(speech),
+))
+```
+
+- **Where they are set.** The panel's chat routes (`/api/support/...`) use the default service, `support.GetDefaultService()`. The resource's row actions (Escalate to Live, Escalate to Super Admin, Resolve) run on the service given with `support.WithService(svc)`; without it, on the default service when that keeps the resource's store, else on a service of their own over that store. `WithProvider` and `WithSpeechProcessor` set both. The default service is shared by the whole process, so with several panels you need the options on one resource only; if several resources pass them, the last one built decides.
+- **Without the resource**, set them on the default service yourself: `support.GetDefaultService().SetProvider(claude)` and `.SetSpeechProcessor(speech)`. A provider registered with GoLaravel's `ai.Register` is also used when the service has none of its own.
+- **Without a provider**, every message is handed to a person: the ticket goes to live mode with status `escalated`, the user gets a system notice, and `auto_escalated` is `true` in the API response.
+- **Without a speech processor**, a voice request fails with an error that wraps `support.ErrVoiceNotConfigured` (test it with `errors.Is`) and opens no ticket. `POST /api/support/voice-feature` answers `500` with `speech processing failed: support: voice is not set up`.
+- **Your own drivers.** `support.Provider` is one method, `Complete(ctx, ai.Request) (*ai.Response, error)`. `support.SpeechProcessor` is one method, `ProcessVoice(ctx, audioBytes, mimeType, hintLang) (originalText, englishText, detectedLang, err)`.
+- **Failures.** A failed provider call shows the user a system notice, never invented text. To log such failures, listen for `*support.ErrorEvent` with `support.GetDefaultService().OnEvent(...)`.
+- **In tests**, use GoLaravel's `ai.NewFake(&ai.Response{Text: "..."})` as the provider and a stub `SpeechProcessor`.
+
+The assistant hands a chat to a person, records a bug or records a feature request by calling tools; it no longer looks for keywords in the message. Token budgets, the product description given to the assistant and storing recordings on a disk are set on the service (`SetBudget`, `SetAbout`, `SetDisk`); see GoLaravel's `docs/support-chat.md` and `docs/ai.md`.
+
+### Extending the support resource
+
+`support.WithExtension(fn)` runs `fn` on the finished resource, after everything `NewSupportResource` set up, in the order the options were given. Add row actions and view entries with `res.ExtendTable` and `res.ExtendInfolist` (see "Extending a resource you did not build"); `res.Table` or `res.Infolist` would replace the support resource's own. The agent desk adds its "Assigned to" entry, assignment history, walks and the Hand over / Reassign actions this way:
+
+```go
+panel.Resource(support.NewSupportResource(
+    support.WithProvider(claude),
+    support.WithExtension(d.Extension()), // d is a *desk.Desk
+))
+```
+
 ### Panel Configuration & Hierarchy
 
 ```go
@@ -1424,10 +1587,12 @@ ticket, aiReply, err := service.SubmitVoiceFeatureRequest(ctx, support.VoiceFeat
     PanelID:         "admin",
 })
 
+// Needs a speech processor; without one err wraps support.ErrVoiceNotConfigured.
 // ticket.Voice.AudioData contains the original preserved audio
-// ticket.Voice.TranslatedEnglish contains the English translation for engineers
-// ticket.Feasibility contains "simple" or "complex"
-// aiReply.Content contains localized AI feedback explaining acceptance or review
+// ticket.Voice.OriginalText contains the transcript
+// ticket.Voice.TranslatedEnglish contains the English text, when the speech processor returns one
+// ticket.Feasibility is set when the assistant records the request ("simple", "complex" or "existing_feature")
+// aiReply.Content contains the assistant's reply in the user's language
 ```
 
 ### Support REST API Endpoints
@@ -2055,6 +2220,129 @@ presentations.Mount(app.Router, "/p", lib, presentations.Options{})
 - Preview and validate with `go run github.com/golaravel/gofilament/cmd/present -dir presentations` (`-check` for CI).
 
 The full JSON reference is in [`pkg/presentations/README.md`](pkg/presentations/README.md).
+
+---
+
+## 20. Agent desk (`pkg/desk`)
+
+The agent desk hands work to people. A support conversation handed off to staff, and a request-queue item waiting at a stage, goes to an agent of the right pool. The desk balances load across agents and logs every move. It gives web panels a "Desk" navigation group of ordinary GoFilament resources. Try it with `go run ./examples/desk`; the example keeps everything in SQLite.
+
+Web panels only for now. The Flutter screens are planned for slice 5b (`docs/superpowers/notes/2026-12-14-slice-5b-handoff.md`).
+
+### Pools, agents and assignments
+
+- A **pool** is a group of agents who share work. A conversation pool is the panel a conversation was handed to, plus its tenant (`desk.Pool{Kind: desk.PoolConversation, Panel: "admin", TenantID: "t1"}`). A stage pool is a request-queue stage, plus its tenant (`desk.PoolStage`, `Stage`). `TenantID: ""` means all tenants: work always carries its ticket's or stage's tenant, and a user whose pool (from `Me` or their `Approver`) or led pool has no tenant sees, takes and reassigns that panel's or stage's work of every tenant. Your `Members` hook should list such users for each tenant's pool too, or the desk can't assign them work.
+- An **agent** is a user's desk record: `Available`, `Languages` (the support languages, `support.SupportedLanguages`) and `Cap`, the most open work they hold at once (0 = no cap). Agents set their own status with "My status" on My work, and a lead can set it from Team.
+- An **assignment** is one piece of work (a ticket, or an item at one step: chat, approve, price, developer) in a pool. It is either held by an agent or waiting for one.
+
+Arriving work goes to the qualifying agent with the least open work. An agent qualifies when they are available, under their cap and, for a conversation, speak its language. A tie goes to whoever was assigned longest ago. When nobody qualifies, the work waits. After `LanguageWait` a waiting conversation drops the language rule. An agent who becomes available is given the oldest waiting work first. A reopened conversation goes back to its last agent when they qualify. So does a price step: it goes to the agent who approved the item at that stage.
+
+### Config and wiring
+
+```go
+s := sqlstore.New(db, sqlstore.SQLite)
+_ = s.Migrate(ctx)                   // the ticket store keeps intakes and recordings too
+tickets := s.Tickets()
+support.SetDefaultStore(tickets)
+svc := support.NewService(tickets)
+svc.SetDefaultPanel("admin")         // hand-offs go to this panel (default "super_admin")
+support.SetDefaultService(svc)       // the panel's chat routes use the default service
+
+d, err := desk.New(desk.Config{
+    Store:      s.Desk(),            // or desk.NewMemoryStore()
+    Hook:       myHook{},            // who is who (below)
+    Support:    svc,                 // the service the chat routes use
+    Queue:      queue,               // *requests.Queue; nil = no queue screens
+    QueueStore: queueStore,          // the queue's own store; another one = no recording players
+    Guide:      guideStore,          // guide.Store; nil = no Walks on the conversation
+    Approver:   func(ctx *filament.Context) *requests.Approver { return approverOf(ctx) },
+    LanguageWait: 2 * time.Minute,   // default
+    SweepEvery:   3 * time.Minute,   // default
+    Now:          time.Now,          // default
+})
+
+g, _ := guide.New(guide.Config{Store: guideStore, Support: svc, OnEvent: d.GuideEvent})
+svc.SetGuide(g)
+
+panel.Resource(support.NewSupportResource(
+    support.WithStore(tickets),
+    support.WithService(svc),         // the screen's escalate / resolve buttons fire on svc, which the desk hears
+    support.WithExtension(d.Extension()),
+))
+desk.Attach(ctx, panel, d)           // before panel.Register
+```
+
+- `Store`, `Hook` and `Support` are required. `desk.New` fails without them.
+- `Support` must be the service that hands conversations off. The panel's chat routes use `support.GetDefaultService()`, so set the same service as the default, and pass it to the support screen with `support.WithService(svc)` so its "Escalate to Live" and "Escalate to Super Admin" buttons reach the desk at once (without it they use the default service only when it keeps the screen's store).
+- A conversation lands in the pool whose `Panel` equals the ticket's `TargetPanel`. That comes from the support service's default panel (`svc.SetDefaultPanel`) or its parent hook (`svc.SetParent`), and is `"super_admin"` when neither is set. So with an `"admin"` panel and `Pool{Panel: "admin"}` in your Hook, call `svc.SetDefaultPanel("admin")`, or no conversation is ever assigned.
+- `QueueStore` must be the store the queue itself uses. With any other store, Approvals shows no recording players.
+- `Approver` gives the signed-in user's own `*requests.Approver`, or nil. Every queue screen and action uses it.
+- `desk.Attach(ctx, panel, d)` registers the desk screens and subscribes the desk to the support service's events and, with `Queue`, the queue's. It also starts the sweep (`Desk.Run`). The sweep reconciles once at start and then every `SweepEvery` until `ctx` is done. Call it once, before `panel.Register`.
+- The guide has no subscribe method: `guide.Config.OnEvent` is fixed when the guide is built. Pass `d.GuideEvent` as that func, or call it from your own.
+- With `sqlstore`, call `s.Desk()` after `s.Migrate`. It implements `desk.Store` on SQLite, MySQL and Postgres. A custom store can run the shared suite in `pkg/desk/desktest`.
+
+### The Hook
+
+```go
+type Hook interface {
+    Me(ctx *filament.Context) desk.Membership                  // Pools: the conversation pools the user works; Leads: the pools they lead
+    Members(ctx context.Context, p desk.Pool) ([]desk.Member, error) // the users of a pool
+}
+```
+
+- `Me` returns the conversation pools the signed-in user works and the pools they lead. The desk adds the user's stage pool from their `Approver` itself.
+- `Members` lists a pool's users. The desk asks at the moment it assigns, so someone removed from a pool gets no new work at once. What they already hold stays theirs.
+- For a stage pool, `Members` must list exactly the users whose `Approver` names that stage (for the developer stage, the developer). Otherwise queue work would go to people the queue won't let act on it.
+
+### The rights rule
+
+**Assignment never grants rights.** Holding work does not let anyone read or do anything new:
+
+- queue screens and actions go through `requests.Queue` with the signed-in user's own `Approver`, and the queue's checks decide;
+- the conversation view keeps the support resource's own checks;
+- a record the user may not open (another tenant's, another pool's, closed work) answers "not found" (`filament.ErrRecordNotFound`), the same as an unknown ID.
+
+### The screens
+
+Each screen shows only to the users it is for.
+
+| Screen | Slug | For | What it does |
+| :--- | :--- | :--- | :--- |
+| **My work** | `desk-work` | anyone with a pool (conversation pools from `Me`, or a stage pool from their `Approver`) | Tabs **Mine** (open work held) and **Waiting** (work waiting in their pools). **Take** on waiting rows; if someone else took it first: "Someone else already took this." **hand_over** (the holder passes the work, a conversation or queue work, to a member of its pool, with a note) and **reassign** (a lead of the work's pool moves it, held or waiting; a lead can open their pools' work here without working them). If the work moved meanwhile: "Someone else already changed this." **Open** goes to the conversation or the approval view. The **My status** header action sets availability, languages and cap. The list polls every 15 s, and the navigation badge counts open work. |
+| **Conversation additions** | on `support-tickets` | through `support.WithExtension(d.Extension())` | View entries **Assigned to** (agent, or "Waiting") and **Assignment history** (every logged move), and **Walks** with `Guide` (the AI's walks in the conversation). Row actions **hand_over** (the holder passes it to a pool member, with a note) and **reassign** (a lead of the pool moves it, held or waiting). If the work moved meanwhile: "Someone else already changed this." |
+| **Team** | `desk-team` | leads (`Me(ctx).Leads`) | Members of the pools they lead: availability, open / cap, languages, pools. **edit_status** sets a member's status. **reassign_all** moves all their open work in those pools to a colleague. If some of it could not move, it says how many did. |
+| **Approvals** | `desk-approvals` | users with an `Approver` (needs `Queue`) | Tabs **Waiting**, **Decided** and, when the queue prices features, **Price**. The view shows the summary, who asked, who it is assigned to, the history timeline, and each requester's words and recording (when their stage may hear it). Actions: **approve**, **reject**, **merge**, **quote**, **pass_on**, **pay**, **decline**, each shown when the item's state allows it. If the stage already decided: "Someone else already decided this." |
+| **Developer** | `desk-developer` | the developer, while the queue has no tracker (needs `Queue`) | Tabs **With the developer**, **Accepted**, **Quoted**, **Done**, **Rejected**, and **Failed sends** (outbox entries the queue parked; **retry** queues one again). Actions: **accept**, **quote** (when the queue prices features), **done**, **reject**, **reopen**. |
+| **Boundaries** | `desk-boundaries` | whoever the queue lets read the boundaries (in GoLaravel v1.43.0, the developer) | One record: what the app accepts and refuses as requests, plus notes. Saved with `Queue.SetBoundaries`. |
+| **Refusals** | `desk-refusals` | the same users as Boundaries | What the boundaries turned away, newest first. |
+
+### Staying in step
+
+The desk follows events: a conversation handed off (`support.TicketEscalatedEvent`), an item arriving at a stage, changing state or getting a price offer, and a guide walk starting. An event handler never fails the service that sent the event; it logs instead. The sweep (`Desk.Reconcile(ctx, nil)`) repairs what an event missed, including a hand-off made through a service the desk is not attached to, a lost or failed event, and work that arrived while the app was down:
+
+- a conversation resolved outside the desk closes;
+- a live conversation with nothing open is assigned (as reopened when it was assigned before);
+- a conversation open in another panel's pool than its ticket's (say, after "Escalate to Super Admin") closes there and is assigned in the new pool;
+- an item pending at a stage, or with the developer, that has no open work there is assigned there (pending items are found through `QueueStore`, so set it);
+- price work follows the price walk;
+- waiting work is tried again.
+
+The sweep runs on start and every `SweepEvery`, and waiting work is also retried every 30 seconds. Before My work lists an agent's work, the desk closes their ended conversations and brings their price work in step (a cheap check of their own open work only, also on each 15 s poll). Before it assigns, it does the same for the pool's members.
+
+Two people can act at once. Every change to one piece of work runs one at a time in the process. Across processes, the store's revision check decides. Either way, exactly one Take wins.
+
+### GoFilament features the desk uses
+
+The desk screens are plain resources. They use these general features, each documented in its own section:
+
+- [Resource tabs on the web list](#dynamic-resource-status-tabs)
+- [Table polling](#polling)
+- [Action conflict notice](#when-someone-else-got-there-first) (`filament.ActionConflict`)
+- [A message for this run](#a-message-for-this-run) (`filament.ActionNotice`)
+- [Audio entry and audio column](#audio-entry-and-audio-column)
+- [Timeline entry](#timeline-entry)
+- [Extending a resource you did not build](#extending-a-resource-you-did-not-build) (`ExtendTable` / `ExtendInfolist`, `Table.AppendActions`, `Infolist.Append`)
+- [Extending the support resource](#extending-the-support-resource) (`support.WithExtension`)
 
 ---
 

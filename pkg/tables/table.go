@@ -63,6 +63,8 @@ type Table[T any] struct {
 	totalsOnly                bool
 	ctx                       context.Context
 	hasGates                  bool
+	poll                      string
+	currentURL                string
 }
 
 // New creates an empty Table instance.
@@ -79,6 +81,27 @@ func New[T any]() *Table[T] {
 		listMode:       "pagination",
 		activeFilters:  make(map[string]string),
 	}
+}
+
+// Poll refreshes the table every interval ("10s", "1m", "500ms") while the
+// list is open, keeping its search, sort, filters, tab and page. The web
+// list swaps only the table; API clients get the interval as "poll".
+func (t *Table[T]) Poll(interval string) *Table[T] {
+	t.poll = interval
+	return t
+}
+
+// GetPoll returns the polling interval ("" when the table does not poll).
+func (t *Table[T]) GetPoll() string {
+	return t.poll
+}
+
+// CurrentURL sets the URL the list is shown at, with its query string;
+// polling fetches it again. Without it the table builds the URL from its
+// own search, sort, filters and page.
+func (t *Table[T]) CurrentURL(u string) *Table[T] {
+	t.currentURL = u
+	return t
 }
 
 // Pagination configures the table for paginated record browsing with an optional items-per-page.
@@ -422,6 +445,13 @@ func (t *Table[T]) Filters(filters ...FilterInterface) *Table[T] {
 // Actions registers row-level actions.
 func (t *Table[T]) Actions(actions ...*TableAction[T]) *Table[T] {
 	t.actions = actions
+	t.markGates()
+	return t
+}
+
+// AppendActions adds row-level actions after the ones already registered.
+func (t *Table[T]) AppendActions(actions ...*TableAction[T]) *Table[T] {
+	t.actions = append(t.actions, actions...)
 	t.markGates()
 	return t
 }
@@ -783,7 +813,16 @@ func (t *Table[T]) Render(basePath string) string {
 	}
 
 	// Table Container
-	sb.WriteString(`<div class="filament-table-wrapper">`)
+	if t.poll != "" {
+		pollURL := t.currentURL
+		if pollURL == "" {
+			pollURL = t.pageURL(basePath, t.page)
+		}
+		sb.WriteString(fmt.Sprintf(`<div class="filament-table-wrapper" hx-get="%s" hx-trigger="every %s" hx-select=".filament-table-wrapper" hx-swap="outerHTML">`,
+			html.EscapeString(pollURL), html.EscapeString(t.poll)))
+	} else {
+		sb.WriteString(`<div class="filament-table-wrapper">`)
+	}
 	if t.reorderActive() {
 		sb.WriteString(fmt.Sprintf(`<table class="filament-table" data-reorder-offset="%d">`, max(0, (t.page-1)*t.perPage)))
 	} else {

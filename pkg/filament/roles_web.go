@@ -263,7 +263,7 @@ func (p *Panel) renderPanelPage(ctx *Context, status int, title, content string)
   %s
 </body>
 </html>`, ctx.Locale(), ctx.Direction(), html.EscapeString(title), p.brandHTML(ctx), p.path, p.path,
-		p.RenderHeadHTML(ctx), p.RenderSidebar(ctx), p.RenderTopbar(ctx), p.GetMaxContentWidth(), content, p.RenderBodyEndHTML(ctx))
+		p.RenderHeadHTML(ctx), p.RenderSidebar(ctx), p.RenderTopbar(ctx), p.GetMaxContentWidth(), p.takeNoticeHTML(ctx)+content, p.RenderBodyEndHTML(ctx))
 	return ctx.HTML(status, page)
 }
 
