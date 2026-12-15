@@ -4,7 +4,6 @@ import 'dart:convert';
 import 'i18n.dart';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import 'api.dart';
 import 'board.dart';
@@ -18,6 +17,7 @@ import 'import_dialog.dart';
 import 'links.dart';
 import 'list_tools.dart';
 import 'reorder_dialog.dart';
+import 'row_actions.dart';
 import 'resource_form.dart';
 import 'responsive.dart';
 import 'theme.dart';
@@ -422,15 +422,19 @@ class _ResourceListPageState extends State<ResourceListPage> {
     Map<String, dynamic> action,
   ) async {
     final id = recordId(row);
-    final name = '${action['name']}';
-    if (action['link'] == true) {
-      final links = _rowMeta[id]?['links'];
-      final url = links is Map ? links[name]?.toString() : null;
-      if (url == null || url.isEmpty) return;
-      if (!await openLink(url)) {
-        await Clipboard.setData(ClipboardData(text: url));
-        _toast(tr('Link copied'));
-      } else if (action['refresh_on_return'] == true) {
+    final links = _rowMeta[id]?['links'];
+    try {
+      final done = await runRowAction(
+        context,
+        admin: admin,
+        slug: widget.slug,
+        id: id,
+        action: action,
+        links: links is Map ? links : null,
+      );
+      if (done == null) return;
+      if (done.message != null) _toast(done.message!);
+      if (done.refreshOnReturn) {
         // e.g. a gateway's onboarding: show its outcome on return
         _cancelResume?.call();
         _cancelResume = whenAppResumes(() {
@@ -438,51 +442,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
           if (mounted) _load();
         });
       }
-      return;
-    }
-    if (action['has_form'] == true) {
-      final done = await showResourceForm(
-        context,
-        admin: admin,
-        slug: widget.slug,
-        id: id,
-        action: action,
-      );
-      if (done == true) {
-        _toast('${action['label'] ?? 'Done'}');
-        _load();
-      }
-      return;
-    }
-    if (action['requires_confirmation'] == true) {
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(
-            '${action['modal_heading'] ?? '${action['label'] ?? name}?'}',
-          ),
-          content: Text(
-            '${action['modal_description'] ?? 'Do you want to continue?'}',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(tr('Cancel')),
-            ),
-            FilledButton(
-              key: const Key('confirm-action'),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text('${action['label'] ?? 'Continue'}'),
-            ),
-          ],
-        ),
-      );
-      if (ok != true) return;
-    }
-    try {
-      final message = await api.runAction(widget.slug, id, name);
-      _toast(message);
-      _load();
+      if (done.changed) _load();
     } on ApiException catch (e) {
       _toast(e.message, error: true);
     }

@@ -1,0 +1,263 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import 'api.dart';
+import 'controller.dart';
+import 'i18n.dart';
+import 'icons.dart';
+import 'infolist_entries.dart';
+import 'relations.dart';
+import 'row_actions.dart';
+import 'theme.dart';
+
+/// One record as its resource's infolist describes it: the entries, the
+/// record's relations below them, and in the app bar Edit, the row actions
+/// and Delete as the user may use them.
+///
+/// The route pops with `true` when the list should refresh: the record was
+/// deleted, or it is no longer available to the user.
+class RecordView extends StatefulWidget {
+  const RecordView({
+    required this.admin,
+    required this.slug,
+    required this.id,
+    this.onEdit,
+    super.key,
+  });
+
+  final AdminController admin;
+  final String slug;
+  final String id;
+
+  /// Opens the record's edit form; the view reloads when it returns.
+  final FutureOr<void> Function()? onEdit;
+
+  @override
+  State<RecordView> createState() => _RecordViewState();
+}
+
+class _RecordViewState extends State<RecordView> {
+  RecordAnswer? _record;
+  String? _error;
+  bool _changed = false;
+  int _generation = 0;
+
+  AdminApi get _api => widget.admin.api;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final generation = ++_generation;
+    try {
+      final record = await _api.record(widget.slug, widget.id);
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        _record = record;
+        _error = null;
+      });
+    } on ApiException catch (e) {
+      if (!mounted || generation != _generation) return;
+      if (e.status == 404) {
+        _gone();
+        return;
+      }
+      setState(() => _error = e.message);
+    } catch (_) {
+      if (!mounted || generation != _generation) return;
+      setState(
+          () => _error = tr('Could not load the record. Please try again.'));
+    }
+  }
+
+  /// The record was taken, moved or deleted: say so and go back to the list,
+  /// which refreshes.
+  void _gone() {
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(content: Text(tr('This record is no longer available'))));
+    Navigator.of(context).pop(true);
+  }
+
+  void _toast(String message, {bool error = false}) {
+    if (!mounted) return;
+    final scheme = Theme.of(context).colorScheme;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(message),
+        backgroundColor: error ? scheme.error : null,
+      ));
+  }
+
+  /// The row actions this record allows, as the resource's table defines
+  /// them.
+  List<Map<String, dynamic>> _actions(Map<String, dynamic> row) {
+    final allowed = row['actions'];
+    if (allowed is! List) return const [];
+    final table = widget.admin.resourceMeta(widget.slug)['table'];
+    final defined = table is Map ? table['actions'] : null;
+    if (defined is! List) return const [];
+    return defined
+        .whereType<Map>()
+        .map((a) => Map<String, dynamic>.from(a))
+        .where((a) => a['custom'] == true && allowed.contains(a['name']))
+        .toList();
+  }
+
+  Future<void> _run(Map<String, dynamic> action) async {
+    final links = _record?.row['links'];
+    try {
+      final done = await runRowAction(
+        context,
+        admin: widget.admin,
+        slug: widget.slug,
+        id: widget.id,
+        action: action,
+        links: links is Map ? links : null,
+      );
+      if (done == null) return;
+      if (done.message != null) _toast(done.message!);
+      if (done.changed) {
+        _changed = true;
+        await _load();
+      }
+    } on ApiException catch (e) {
+      if (e.isConflict) {
+        // someone else got there first: a notice, then the current state
+        _toast(e.message);
+        await _load();
+        return;
+      }
+      if (e.status == 404) {
+        if (mounted) _gone();
+        return;
+      }
+      _toast(e.message, error: true);
+    }
+  }
+
+  Future<void> _edit() async {
+    await widget.onEdit?.call();
+    if (mounted) await _load();
+  }
+
+  Future<void> _delete() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('Delete this record?')),
+        content: Text(tr('This cannot be undone.')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(tr('Cancel')),
+          ),
+          FilledButton(
+            key: const Key('confirm-delete'),
+            style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(ctx).colorScheme.error),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(tr('Delete')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await _api.delete(widget.slug, widget.id);
+      _toast(tr('Deleted'));
+      if (mounted) Navigator.of(context).pop(true);
+    } on ApiException catch (e) {
+      _toast(e.message, error: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final record = _record;
+    final row = record?.row ?? const <String, dynamic>{};
+    final title = '${widget.admin.resource(widget.slug)?['model_name'] ?? ''}';
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) Navigator.of(context).pop(_changed);
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(title),
+          actions: [
+            if (record != null &&
+                row['update'] == true &&
+                widget.onEdit != null)
+              IconButton(
+                key: const Key('view-edit'),
+                tooltip: tr('Edit'),
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: _edit,
+              ),
+            if (record != null)
+              for (final action in _actions(row))
+                IconButton(
+                  key: Key('view-action-${action['name']}'),
+                  tooltip: '${action['label'] ?? action['name']}',
+                  icon: Icon(
+                    adminIcon(action['icon'] as String?,
+                        fallback: Icons.play_circle_outline),
+                    color: AdminPalette.of(context)
+                        .color('${action['color'] ?? 'primary'}', 500),
+                  ),
+                  onPressed: () => _run(action),
+                ),
+            if (record != null && row['delete'] == true)
+              IconButton(
+                key: const Key('view-delete'),
+                tooltip: tr('Delete'),
+                icon: const Icon(Icons.delete_outline),
+                onPressed: _delete,
+              ),
+          ],
+        ),
+        body: _body(context, record),
+      ),
+    );
+  }
+
+  Widget _body(BuildContext context, RecordAnswer? record) {
+    final error = _error;
+    if (record == null && error != null) {
+      return Center(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(error),
+          const SizedBox(height: 12),
+          OutlinedButton(onPressed: _load, child: Text(tr('Retry'))),
+        ]),
+      );
+    }
+    if (record == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    final theme = Theme.of(context);
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        if (record.infolist.isEmpty)
+          Text(tr('No details'),
+              style: TextStyle(color: theme.colorScheme.onSurfaceVariant))
+        else
+          infolistGrid(context, record.infolist, _api),
+        const SizedBox(height: 16),
+        RelationPanels(
+          key: ValueKey('relations-${widget.id}'),
+          admin: widget.admin,
+          slug: widget.slug,
+          parentId: widget.id,
+          readOnly: record.row['update'] != true,
+        ),
+      ],
+    );
+  }
+}

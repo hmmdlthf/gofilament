@@ -63,6 +63,13 @@ class FakePanel {
     'actions': ['assign'],
     'links': {'customer': '/admin/resources/users/9'},
   };
+  /// The tickets table's action definitions (`resource_meta.table.actions`).
+  List<Map<String, dynamic>> ticketActions = [
+    {'name': 'view'},
+    {'name': 'edit'},
+    {'name': 'delete'},
+    {'name': 'assign', 'label': 'Assign', 'custom': true},
+  ];
   String ticketsPoll = '';
   String ticketsBadge = '';
   bool ticketsHasInfolist = true;
@@ -1138,6 +1145,11 @@ class FakePanel {
             },
         ],
         'resource_meta': {
+          if (withTickets)
+            'tickets': {
+              'has_form': true,
+              'table': {'actions': ticketActions},
+            },
           'items': {
             'has_form': true,
             if (editAfterCreate) 'after_create': 'edit',
