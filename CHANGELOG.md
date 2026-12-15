@@ -9,6 +9,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **The agent desk on Flutter panels (slice 5b)**: My work, Team, Approvals, Developer, Boundaries, Refusals and the assignment entries on the support ticket screen now work in the Flutter admin, as ordinary resources. The support chat and walkthroughs in the Flutter admin follow in slice 5c.
+- **Infolists in the client API**: `GET /api/resources/{slug}/{id}` now answers `infolist` (entry maps: text, badge, icon, image, repeatable, section, audio, timeline, assignee, sources; no HTML) and `row` (`update`, `delete`, `actions`, `links`). Entries describe themselves through the optional `infolists.APIEntry` interface; entries that don't are sent as `text` from the record field of the same name. See "Infolists in the client API" in `DOCUMENTATION.md`.
+- **`GET /api/resources/{slug}/{id}/audio/{name}`**: serves a recording on demand (`?index=i` for several). Rights are the resource's Find as the user, so a record the user may not open is `404`. `data:` sources are decoded and served, `http(s)` sources answer `302`, only `audio/*` is served (else `application/octet-stream`), with `nosniff` and `Content-Security-Policy: sandbox`.
+- **Schema and list answers carry more**: each schema resource has `has_infolist` and `badge`; list answers have `badge` next to `poll`; `row_meta[id]` has `display` (computed column text) and `audio` (`{column: {url, mime}}`).
+- **Desk entries as data**: "Assigned to" (`assignee`), "Assignment history" (`timeline`) and the Approvals sources (`sources`, with words and a recording URL) reach API clients.
+- **Flutter record view page**: a resource with an infolist opens a view page (entries drawn by type, row actions, Edit, Delete, relations), with an audio player that fetches nothing until play and shows "Can't play this recording here" with Download when it can't. The edit form has a View button.
+- **Flutter resource tabs**: the tab bar with labels and badges on lists; the first tab applies from the first fetch and the active tab is saved with saved views.
+- **Flutter list polling**: lists with `poll` refresh on that interval with `X-Filament-Poll: 1`, skipped while rows are selected, a dialog or route is above the list, or the app is in the background.
+- **Flutter notices**: run messages show as info notices, a `409` conflict shows its message as a notice and reloads, and cells use computed labels from `row_meta[id].display`.
+- **Flutter navigation badges and in-app links**: the side navigation shows each resource's badge and updates it from list polls; panel links such as My work's `open` open the record in the app.
+- Flutter admin dependency: `audioplayers`.
+
+### Changed
+- **Flutter: on desktop tables, tapping a cell now opens the record** (the view page or the form); the checkbox selects. Resources with an infolist open the new view page from a row tap (table, cards, grid and board) instead of the read-only form. `/edit` always opens the form.
+
 ---
 
 ## [v1.88.0] - 2026-12-15
