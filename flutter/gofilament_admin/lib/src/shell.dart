@@ -6,6 +6,8 @@ import 'i18n.dart';
 import 'account_hub.dart';
 import 'controller.dart';
 import 'global_search.dart';
+import 'help/guide_bridge.dart';
+import 'help/marks.dart';
 import 'dashboard.dart';
 import 'delegation.dart';
 import 'icons.dart';
@@ -69,6 +71,7 @@ class _AdminShellState extends State<AdminShell> {
   void initState() {
     super.initState();
     _restoreFromLocation();
+    _showLocation();
     admin.attachOpener(openUrl);
     admin.attachLocationOpener(_openPushed);
   }
@@ -174,16 +177,7 @@ class _AdminShellState extends State<AdminShell> {
 
   /// [path] without the panel's path (`schema['path']`, e.g. `/admin`) in
   /// front, matched as whole segments.
-  String _withoutPanelPath(String path) {
-    var base = '${admin.schema['path'] ?? ''}';
-    while (base.endsWith('/')) {
-      base = base.substring(0, base.length - 1);
-    }
-    if (base.isNotEmpty && (path == base || path.startsWith('$base/'))) {
-      return path.substring(base.length);
-    }
-    return path;
-  }
+  String _withoutPanelPath(String path) => admin.withoutPanelPath(path);
 
   /// What opening [url] does, or null when the app has no screen for it.
   VoidCallback? _target(String url) {
@@ -232,17 +226,24 @@ class _AdminShellState extends State<AdminShell> {
     _badges.value = {...current, id: badge};
   }
 
+  /// The shown screen's list-level location: `/`, `/resources/<slug>`,
+  /// `/maps/<id>` or `/pages/<id>`.
+  String get _location => _current == _dashboard
+      ? '/'
+      : (_current.startsWith('resource:')
+          ? '/resources/${_current.substring(9)}'
+          : (_current.startsWith('map:')
+              ? '/maps/${_current.substring(4)}'
+              : '/pages/${_current.substring(5)}'));
+
+  /// Tells the controller ([AdminController.location]) which screen shows.
+  void _showLocation() => admin.showLocation(_location);
+
   void _publishLocation() {
     admin.initialLocation = '';
-    final path = _current == _dashboard
-        ? '/'
-        : (_current.startsWith('resource:')
-            ? '/resources/${_current.substring(9)}'
-            : (_current.startsWith('map:')
-                ? '/maps/${_current.substring(4)}'
-                : '/pages/${_current.substring(5)}'));
+    _showLocation();
     SystemNavigator.routeInformationUpdated(
-        uri: Uri.parse(path), replace: true);
+        uri: Uri.parse(_location), replace: true);
   }
 
   AdminController get admin => widget.admin;
@@ -303,6 +304,9 @@ class _AdminShellState extends State<AdminShell> {
       if (page.fullscreen) {
         Navigator.of(context).push(MaterialPageRoute<void>(
           fullscreenDialog: true,
+          // carries its location, so walkthroughs see it
+          settings:
+              RouteSettings(arguments: AdminRouteLocation('/pages/${page.id}')),
           builder: (ctx) => page.builder(ctx, admin),
         ));
         return;
@@ -372,7 +376,9 @@ class _AdminShellState extends State<AdminShell> {
     if (admin.initialLocation.isNotEmpty && admin.schemaIsLive) {
       // a deep link held back while the shell showed the schema snapshot
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) setState(_restoreFromLocation);
+        if (!mounted) return;
+        setState(_restoreFromLocation);
+        _showLocation();
       });
     }
     final wide = AdminFormFactor.of(context) == AdminFormFactor.desktop;
@@ -554,7 +560,7 @@ class _Sidebar extends StatelessWidget {
         color: selected
             ? theme.colorScheme.primary
             : theme.colorScheme.onSurfaceVariant);
-    return Padding(
+    return _navLink(e, (onTap) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
       child: Tooltip(
         message: e.label,
@@ -568,7 +574,7 @@ class _Sidebar extends StatelessWidget {
           child: InkWell(
             key: Key('nav-${e.id}'),
             borderRadius: BorderRadius.circular(10),
-            onTap: () => onSelect(e.id),
+            onTap: onTap,
             child: SizedBox(
               height: 44,
               child: Center(
@@ -583,6 +589,22 @@ class _Sidebar extends StatelessWidget {
           ),
         ),
       ),
+    ));
+  }
+
+  /// Entry [e] marked for walkthroughs (`nav.dashboard`,
+  /// `nav.resources.<slug>`, `nav.pages.<id>`) as a link to its screen;
+  /// [build] gets the tap to give the item. Workflow maps are not marked.
+  Widget _navLink(NavEntry e, Widget Function(VoidCallback onTap) build) {
+    void select() => onSelect(e.id);
+    final mark = navMark(e.id);
+    if (mark == null) return build(select);
+    return guideLink(
+      key: mark.key,
+      path: '${admin.panelPath}${mark.location}',
+      label: e.label,
+      onTap: select,
+      builder: (_, onTap) => build(onTap),
     );
   }
 
@@ -593,7 +615,7 @@ class _Sidebar extends StatelessWidget {
     final color =
         selected ? theme.colorScheme.primary : theme.colorScheme.onSurface;
     final badge = _badge(e);
-    return Padding(
+    return _navLink(e, (onTap) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
       child: Material(
         color: selected
@@ -603,7 +625,7 @@ class _Sidebar extends StatelessWidget {
         child: InkWell(
           key: Key('nav-${e.id}'),
           borderRadius: BorderRadius.circular(10),
-          onTap: () => onSelect(e.id),
+          onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
             child: Row(children: [
@@ -640,7 +662,7 @@ class _Sidebar extends StatelessWidget {
           ),
         ),
       ),
-    );
+    ));
   }
 }
 

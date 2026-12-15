@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:golaravel/golaravel.dart';
 
 import 'api.dart';
 import 'controller.dart';
@@ -240,31 +241,46 @@ class _RecordViewState extends State<RecordView> {
             if (record != null &&
                 row['update'] == true &&
                 widget.onEdit != null)
-              IconButton(
-                key: const Key('view-edit'),
-                tooltip: tr('Edit'),
-                icon: const Icon(Icons.edit_outlined),
-                onPressed: _edit,
+              _mark(
+                'edit',
+                tr('Edit'),
+                _edit,
+                (onPressed) => IconButton(
+                  key: const Key('view-edit'),
+                  tooltip: tr('Edit'),
+                  icon: const Icon(Icons.edit_outlined),
+                  onPressed: onPressed,
+                ),
               ),
             if (record != null)
               for (final action in _actions(row))
-                IconButton(
-                  key: Key('view-action-${action['name']}'),
-                  tooltip: '${action['label'] ?? action['name']}',
-                  icon: Icon(
-                    adminIcon(action['icon'] as String?,
-                        fallback: Icons.play_circle_outline),
-                    color: AdminPalette.of(context)
-                        .color('${action['color'] ?? 'primary'}', 500),
+                _mark(
+                  '${action['name']}',
+                  '${action['label'] ?? action['name']}',
+                  () => _run(action),
+                  (onPressed) => IconButton(
+                    key: Key('view-action-${action['name']}'),
+                    tooltip: '${action['label'] ?? action['name']}',
+                    icon: Icon(
+                      adminIcon(action['icon'] as String?,
+                          fallback: Icons.play_circle_outline),
+                      color: AdminPalette.of(context)
+                          .color('${action['color'] ?? 'primary'}', 500),
+                    ),
+                    onPressed: onPressed,
                   ),
-                  onPressed: () => _run(action),
                 ),
             if (record != null && row['delete'] == true)
-              IconButton(
-                key: const Key('view-delete'),
-                tooltip: tr('Delete'),
-                icon: const Icon(Icons.delete_outline),
-                onPressed: _delete,
+              _mark(
+                'delete',
+                tr('Delete'),
+                _delete,
+                (onPressed) => IconButton(
+                  key: const Key('view-delete'),
+                  tooltip: tr('Delete'),
+                  icon: const Icon(Icons.delete_outline),
+                  onPressed: onPressed,
+                ),
               ),
           ],
         ),
@@ -272,6 +288,18 @@ class _RecordViewState extends State<RecordView> {
       ),
     );
   }
+
+  /// App bar action [name] marked for walkthroughs as
+  /// `view.<slug>.<name>` (never safe); [build] gets the press to give the
+  /// button.
+  Widget _mark(String name, String label, VoidCallback onPressed,
+          Widget Function(VoidCallback? onPressed) build) =>
+      GuideTarget.button(
+        key: 'view.${widget.slug}.$name',
+        label: label,
+        onPressed: onPressed,
+        builder: (_, onPressed) => build(onPressed),
+      );
 
   Widget _body(BuildContext context, RecordAnswer? record) {
     final error = _error;

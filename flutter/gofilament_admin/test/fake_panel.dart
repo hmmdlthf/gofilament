@@ -79,6 +79,11 @@ class FakePanel {
   bool ticketsHasInfolist = true;
   List<Map<String, dynamic>> ticketsTabs = [];
 
+  /// The fields of the tickets form (`/resources/tickets/form`).
+  List<Map<String, dynamic>> ticketFormFields = [
+    {'kind': 'field', 'type': 'text', 'name': 'subject', 'label': 'Subject'},
+  ];
+
   /// The tickets table's header actions (`resource_meta.table.header_actions`).
   List<Map<String, dynamic>> ticketHeaderActions = [];
 
@@ -109,6 +114,9 @@ class FakePanel {
 
   /// Extra keys of the tickets' `resource_meta` entry (e.g. board).
   Map<String, dynamic> ticketsMetaExtras = {};
+
+  /// More resources' schema entries, after the others.
+  List<Map<String, dynamic>> extraResources = [];
 
   /// Extra keys of the tickets resource's schema entry (e.g. content_grid).
   Map<String, dynamic> ticketsResourceExtras = {};
@@ -215,6 +223,9 @@ class FakePanel {
   /// Status codes for extra routes (default 200), keyed like extraRoutes.
   /// Read after the route runs, so a route can set its own status.
   Map<String, int> extraStatus = {};
+
+  /// The schema's support entry (chat_url, guide_url), if any.
+  Map<String, dynamic>? support;
 
   /// The schema's workflow_maps entries (filament.WorkflowMap).
   List<Map<String, dynamic>> workflowMaps = [];
@@ -889,14 +900,7 @@ class FakePanel {
       final found = tickets.where((t) => '${t['id']}' == id);
       return _json({
         'mode': id == null ? 'create' : 'edit',
-        'schema': [
-          {
-            'kind': 'field',
-            'type': 'text',
-            'name': 'subject',
-            'label': 'Subject',
-          }
-        ],
+        'schema': ticketFormFields,
         'state': found.isEmpty ? {} : found.first,
         'abilities': {'update': true},
       });
@@ -1108,6 +1112,7 @@ class FakePanel {
         if (tenantSettings != null) 'tenant_settings': tenantSettings,
         if (aiConnector != null) 'ai_connector': aiConnector,
         if (featuresAdmin != null) 'tenant_features_admin': featuresAdmin,
+        if (support != null) 'support': support,
         'workflow_maps': workflowMaps,
         'notifications': notificationsOn,
         'saved_views': savedViews,
@@ -1212,6 +1217,7 @@ class FakePanel {
               'filters': [],
               ...ticketsResourceExtras,
             },
+          ...extraResources,
         ],
         'resource_meta': {
           if (withTickets)

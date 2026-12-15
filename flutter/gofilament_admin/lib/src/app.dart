@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:golaravel/golaravel.dart';
 import 'i18n.dart';
 
 import 'api.dart';
@@ -6,6 +7,8 @@ import 'components.dart';
 import 'account.dart';
 import 'controller.dart';
 import 'delegation.dart';
+import 'help/guide_bridge.dart';
+import 'help/help_chat.dart';
 import 'login.dart';
 import 'responsive.dart';
 import 'shell.dart';
@@ -83,7 +86,101 @@ class _GoFilamentAdminState extends State<GoFilamentAdmin>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _guideNavigator.dispose();
+    _guideClient?.close();
     super.dispose();
+  }
+
+  // The help chat and walkthroughs sit above the navigator, so they stay
+  // over pushed forms and record views. Made once, not in `builder`.
+  final _navigatorKey = GlobalKey<NavigatorState>();
+
+  /// The app below the walkthrough overlay; keyed so it moves, state and
+  /// all, when that overlay comes or goes.
+  final _appKey = GlobalKey();
+  late final _guideNavigator = AdminGuideNavigator(admin: _admin);
+  late final _navigatorObservers = <NavigatorObserver>[_guideNavigator];
+  GuideClient? _guideClient;
+
+  /// The help button, in an overlay of its own above the navigator (its
+  /// tooltip and the chat's text fields need one), while the admin is
+  /// signed in to a panel with a help chat.
+  late final _helpEntry = OverlayEntry(
+    builder: (context) => ListenableBuilder(
+      listenable: _admin,
+      builder: (context, _) {
+        if (_admin.stage != AdminStage.signedIn ||
+            _admin.helpChatUrl == null) {
+          return const SizedBox.shrink();
+        }
+        final padding = MediaQuery.paddingOf(context);
+        return Stack(children: [
+          PositionedDirectional(
+            end: 16 +
+                (padding.left > padding.right ? padding.left : padding.right),
+            bottom: _helpLift(context) + padding.bottom,
+            child: HelpButton(help: _admin.help, navigatorKey: _navigatorKey),
+          ),
+        ]);
+      },
+    ),
+  );
+
+  /// How far above the bottom edge the help button sits. On phones it is
+  /// raised above the bottom-end controls every screen may have there: a
+  /// full-screen form's Save and Cancel row, the list's New button over its
+  /// pagination bar and, in the storefront layout, the bottom navigation
+  /// bar. On wide screens the list's New button is in its toolbar, so only
+  /// the list's pagination bar (with "Next page" in the corner) is there to
+  /// clear; form dialogs keep out of the button's column themselves
+  /// (showResourceForm).
+  double _helpLift(BuildContext context) {
+    final sizes = AdminSizes.of(context);
+    // the list's pagination bar: page padding + 60 bar, then a gap
+    if (!sizes.isPhone) return sizes.pagePadding + 60 + 12;
+    // the list's New button: 12 page padding + 60 pagination + 56 button
+    const aboveListButton = 140.0;
+    // NavigationBar's height
+    const bottomNavigation = 80.0;
+    return aboveListButton +
+        (_admin.layout == 'storefront' ? bottomNavigation : 0);
+  }
+
+  /// The guide routes' client for [url]; the same instance while it stays.
+  GuideClient _guide(Uri url) {
+    final current = _guideClient;
+    if (current != null && current.baseUrl == url) return current;
+    current?.close();
+    final api = _admin.api;
+    return _guideClient = GuideClient(
+        baseUrl: url, headers: () => api.authHeaders, client: api.httpClient);
+  }
+
+  /// [navigator] with the help button over it and, when the panel has
+  /// walkthroughs (`support.guide_url`), their overlay over both.
+  Widget _withHelp(Widget navigator) {
+    final help = _admin.help;
+    return ListenableBuilder(
+      listenable: help,
+      builder: (context, _) {
+        final app = Stack(key: _appKey, fit: StackFit.expand, children: [
+          navigator,
+          Positioned.fill(child: Overlay(initialEntries: [_helpEntry])),
+        ]);
+        final chat = help.chat, url = _admin.helpGuideUrl;
+        if (chat == null || url == null) return app;
+        return SupportGuide(
+          client: _guide(url),
+          chat: chat,
+          navigator: _guideNavigator,
+          openChat: help.show,
+          // the walk's runner reopens the chat when the walk ends
+          closeChat: help.hide,
+          chatOpen: help.openState,
+          child: app,
+        );
+      },
+    );
   }
 
   /// The browser's URL hash changed from outside the app (back/forward, a
@@ -118,6 +215,8 @@ class _GoFilamentAdminState extends State<GoFilamentAdmin>
       builder: (context, _) => MaterialApp(
         title: _admin.brandName,
         debugShowCheckedModeBanner: false,
+        navigatorKey: _navigatorKey,
+        navigatorObservers: _navigatorObservers,
         themeMode: _admin.themeMode,
         theme: buildAdminTheme(_admin.palette, Brightness.light,
             fontFamily: _admin.fontFamily),
@@ -130,7 +229,7 @@ class _GoFilamentAdminState extends State<GoFilamentAdmin>
           child: Directionality(
               textDirection:
                   _admin.isRtl ? TextDirection.rtl : TextDirection.ltr,
-              child: child!),
+              child: _withHelp(child!)),
         ),
         home: switch (_admin.stage) {
           AdminStage.loading => const _Splash(),

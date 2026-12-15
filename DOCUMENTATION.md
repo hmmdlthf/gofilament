@@ -1595,7 +1595,9 @@ ticket, aiReply, err := service.SubmitVoiceFeatureRequest(ctx, support.VoiceFeat
 // aiReply.Content contains the assistant's reply in the user's language
 ```
 
-### Support REST API Endpoints
+### Support REST API Endpoints (deprecated)
+
+> **Deprecated.** The `<panel>/api/support/*` routes keep working unchanged, but new clients should use the help chat at `<panel>/api/help` (see "Help chat and walkthroughs in the Flutter admin"). They will not get new features.
 
 | Endpoint | Method | Description |
 | :--- | :--- | :--- |
@@ -1687,6 +1689,96 @@ An entry describes itself by implementing `infolists.APIEntry` (`APIData(ctx, re
 - **Notices.** An action's `200 {"success": true, "message"}` shows the message as an info notice. A `409 {"message"}` (`filament.ActionConflict`) shows the message as a notice, not an error, and reloads the list or the view.
 - **Computed labels and badges.** Cells use `row_meta[id].display[column]` when it is there. The side navigation shows each resource's `badge` and updates it from every list answer, polls included.
 - **Links.** A link in `row_meta[id].links` that points at `/admin/{slug}/{id}` (optionally `/view` or `/edit`) of a known resource opens that record in the app (the view page when the resource has an infolist, else the form). My work's `open` action is one. Any other link opens externally.
+
+### Help chat and walkthroughs in the Flutter admin
+
+A Flutter panel with support turned on shows a floating help button on every screen. It opens GoLaravel's support chat (a window anchored to the corner on wide screens, a full-height sheet on phones). The assistant answers "where is it / how do I" questions with a walkthrough that opens screens and highlights the admin's controls; anything else is handed one panel up.
+
+**Setup**
+
+```go
+svc := support.NewService(store)
+support.SetDefaultService(svc) // BEFORE registering any panel: each panel captures it
+svc.SetDefaultPanel("admin")
+
+shop := filament.NewPanel("shop").Path("/shop").Login().
+    EnableSupport().
+    EscalateTo("admin").      // the panel that receives this panel's live escalations
+    TokenValidator(validate) // the Flutter admin signs in with a bearer token
+
+admin := filament.NewPanel("admin").Path("/admin").Login().EnableSupport().TokenValidator(validate)
+
+g, err := guide.New(guide.Config{
+    Store:   guide.NewMemoryStore(),
+    Support: svc,
+    Screens: filament.GuideScreens(admin, shop), // build the panels first
+    CanOpen: filament.GuideCanOpen,
+})
+svc.SetGuide(g)
+admin.SupportGuide(g)
+shop.SupportGuide(g)
+```
+
+- **Order matters.** `support.SetDefaultService` must be called before the panels are registered, because each panel captures the default service at registration. A support-enabled panel with no default service mounts nothing and sends no `chat_url`. Likewise `Panel.SupportGuide(g)` must be called before the panel is registered: called later, no guide is mounted and no `guide_url` is sent.
+- **Mounts.** Each support-enabled panel mounts GoLaravel's chat at `<panel>/api/help`. `Panel.SupportGuide(g)` mounts the guide at `<panel>/api/help/guide`, and only when the chat mounts.
+- **Bearer only.** Both mounts accept the panel's bearer token, never a session cookie (the panel ignores cookies under `<panel>/api`, so a browser session cannot reach them). They send the same CORS headers and answer the same `OPTIONS` preflight as the rest of the panel API. Every refusal (signed out, or a panel access refusal) answers `401`.
+- **Identity.** The chat user's key is `<panelID>:<user identifier>`, so one person's tickets in two panels stay apart; a ticket opened through one panel's `/help` is not listed or opened through another's. The tenant is the panel's active tenant and the panel is the panel ID.
+- **Schema.** `GET /api/schema` carries `support.chat_url` (`<panel path>/api/help`) and `support.guide_url` (`<panel path>/api/help/guide`). Each key is absent when its mount is off.
+
+**Escalation**
+
+- `Panel.EscalateTo(panelID)` names the panel that receives this panel's live escalations; `GetEscalationTarget()` reads it. `TenantAdminSupport(id)` sets the same target.
+- `filament.SupportParent(ctx, ticket)` is the support service's parent hook. It is installed when the first support panel registers and answers the escalation target of the ticket's own panel (or `""`, so the service default applies).
+- An app's own `svc.SetParent(...)` called after the panels are registered wins. It may fall back to the panel rule:
+
+```go
+svc.SetParent(func(ctx context.Context, t *support.Ticket) string {
+    if t.Priority == "urgent" {
+        return "platform"
+    }
+    return filament.SupportParent(ctx, t)
+})
+```
+
+**Walkthrough screens**
+
+`filament.GuideScreens(panels...)` lists the screens for `guide.Config.Screens`; `filament.GuideCanOpen` is the matching `CanOpen`.
+
+| Screen path | Key |
+| :--- | :--- |
+| `<panel path>/` | `<panelID>.dashboard` |
+| `<panel path>/resources/<slug>` | `<panelID>.resources.<slug>` |
+| `<panel path>/resources/<slug>/new` | `<panelID>.resources.<slug>.new` |
+| `<panel path>/pages/<id>` | `<panelID>.pages.<id>` |
+
+`Screen.Panel` is the panel ID. Only Flutter client pages become page screens, and a `/new` screen needs the resource to have a form. Record view and edit screens are not registered. `GuideCanOpen` reuses the panel's own visibility rules (the schema's resource listing, the create ability, the client page's visibility), so a walk never opens what the user could not open. Without a panel context in `ctx` it allows only the viewer's own dashboard.
+
+**Fresh chats.** The admin starts a fresh chat for each user, tenant and language, so the next person to sign in on a device never sees the previous thread.
+
+**Mark names**
+
+The admin marks its own controls so a walk can point at them. The names are stable.
+
+| Area | Marks |
+| :--- | :--- |
+| Navigation | `nav.dashboard`, `nav.resources.<slug>`, `nav.pages.<id>` |
+| List | `list.<slug>.create`, `list.<slug>.search`, `list.<slug>.filters`, `list.<slug>.tab.<key>`, `list.<slug>.header.<action>`, `list.<slug>.row.menu`, `list.<slug>.row.<action>` |
+| Form | `form.<slug>.<field>`, `form.<slug>.save`, `form.<slug>.cancel` |
+| Record view | `view.<slug>.<action>` |
+
+Only navigation, search, filters, tabs and cancel are marked safe. Save, row actions, header actions and view actions are not, so a walk stops at "Press it" before them. Password and obscured fields are marked private. Header actions that sit in the overflow menu (always the case on phones) carry no marks, and neither do workflow-map entries or the form's close button.
+
+**Locations the admin reports** (after the panel path): `/`, `/resources/<slug>`, `/pages/<id>`, `/maps/<id>`, and for screens pushed above the shell `/resources/<slug>/new`, `/resources/<slug>/<id>` and `/resources/<slug>/<id>/edit`. The browser hash stays list-level.
+
+**Microphone permission (voice messages)**
+
+The generated client scaffold creates no native folders, so add these yourself:
+
+- Android, `android/app/src/main/AndroidManifest.xml`: `<uses-permission android:name="android.permission.RECORD_AUDIO"/>`
+- iOS, `ios/Runner/Info.plist`: `NSMicrophoneUsageDescription` with the reason shown to the user.
+- macOS, `macos/Runner/Info.plist`: `NSMicrophoneUsageDescription`; and in `DebugProfile.entitlements` and `Release.entitlements`: `com.apple.security.device.audio-input` set to `true`.
+
+**Requirements and checks.** The Flutter admin now needs Flutter 3.38 or later and Dart 3.10 or later (`file_picker` moved to ^12, which GoLaravel's `flutter_secure_storage` forces). The Linux desktop build needs the gstreamer development packages (`audioplayers_linux`). The Android build was not checked in this slice. See `examples/desk` for a working two-panel setup (`admin` and `shop`, with Cara's token `tok-cara`).
 
 ---
 
@@ -2271,7 +2363,7 @@ The full JSON reference is in [`pkg/presentations/README.md`](pkg/presentations/
 
 The agent desk hands work to people. A support conversation handed off to staff, and a request-queue item waiting at a stage, goes to an agent of the right pool. The desk balances load across agents and logs every move. It gives web panels a "Desk" navigation group of ordinary GoFilament resources. Try it with `go run ./examples/desk`; the example keeps everything in SQLite.
 
-The desk works on web and Flutter panels. On Flutter, My work, Team, Approvals and the rest are ordinary resources: the list tabs, polling, notices, view page and recording player described in "Infolists in the client API" and "Flutter admin: view page, tabs, polling and notices" are all they need. The support chat and walkthroughs in the Flutter admin are slice 5c (`docs/superpowers/notes/2026-12-15-slice-5c-handoff.md`).
+The desk works on web and Flutter panels. On Flutter, My work, Team, Approvals and the rest are ordinary resources: the list tabs, polling, notices, view page and recording player described in "Infolists in the client API" and "Flutter admin: view page, tabs, polling and notices" are all they need. The support chat and walkthroughs in the Flutter admin are described in "Help chat and walkthroughs in the Flutter admin" (section 13; design: `docs/superpowers/specs/2026-12-15-flutter-support-chat-design.md`).
 
 ### Pools, agents and assignments
 

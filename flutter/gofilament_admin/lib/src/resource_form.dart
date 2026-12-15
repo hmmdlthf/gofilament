@@ -4,6 +4,7 @@ import 'i18n.dart';
 import 'package:flutter/material.dart';
 import 'responsive.dart';
 import 'package:flutter/services.dart';
+import 'package:golaravel/golaravel.dart';
 
 import 'api.dart';
 import 'history.dart';
@@ -11,11 +12,15 @@ import 'components.dart';
 import 'controller.dart';
 import 'files.dart';
 import 'form_editors.dart';
+import 'help/guide_bridge.dart';
 import 'format.dart';
 import 'relations.dart';
 
 /// Opens the create / edit / view form of a resource. Resolves to true when a
-/// record was saved.
+/// record was saved. Its route carries its location as an
+/// [AdminRouteLocation] (`/resources/<slug>/new`, `/resources/<slug>/<id>`
+/// read-only, `/resources/<slug>/<id>/edit`), so walkthroughs see it; a
+/// relation or action form's carries none.
 Future<bool?> showResourceForm(
   BuildContext context, {
   required AdminController admin,
@@ -39,12 +44,26 @@ Future<bool?> showResourceForm(
       title: title,
       action: action,
       onView: onView);
+  // The form's location for walkthroughs; relation and action forms have
+  // none (their dialog keeps the page's).
+  final String? location = relation != null || action != null
+      ? null
+      : (id == null
+          ? '/resources/$slug/new'
+          : (readOnly ? '/resources/$slug/$id' : '/resources/$slug/$id/edit'));
   return showDialog<bool>(
     context: context,
     barrierDismissible: false,
+    routeSettings: RouteSettings(
+        arguments: location == null ? null : AdminRouteLocation(location)),
     builder: (ctx) => wide
         ? Dialog(
-            insetPadding: const EdgeInsets.all(24),
+            // With a help chat, the help button's column (16 + 56 + a gap)
+            // stays free on both sides, so a tall form's Save is never
+            // under the button.
+            insetPadding: EdgeInsets.symmetric(
+                horizontal: admin.helpChatUrl == null ? 24 : 88,
+                vertical: 24),
             clipBehavior: Clip.antiAlias,
             child: ConstrainedBox(
                 constraints:
@@ -614,22 +633,35 @@ class _ResourceFormState extends State<ResourceForm> {
       );
     }
 
-    final cancel = OutlinedButton(
+    final cancelText = _locked ? 'Close' : 'Cancel';
+    final cancel = GuideTarget.button(
+      key: 'form.${widget.slug}.cancel',
+      label: cancelText,
+      safe: true,
       onPressed: _close,
-      child: Text(_locked ? 'Close' : 'Cancel'),
+      builder: (_, onPressed) => OutlinedButton(
+        onPressed: onPressed,
+        child: Text(cancelText),
+      ),
     );
+    final saveText = _isAction
+        ? '${widget.action!['label'] ?? 'Run'}'
+        : (_isEdit ? tr('Save changes') : 'Create');
     final save = !_locked && _payload != null
-        ? FilledButton(
-            key: const Key('form-save'),
+        ? GuideTarget.button(
+            key: 'form.${widget.slug}.save',
+            label: saveText,
             onPressed: _saving ? null : _save,
-            child: _saving
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2))
-                : Text(_isAction
-                    ? '${widget.action!['label'] ?? 'Run'}'
-                    : (_isEdit ? tr('Save changes') : 'Create')),
+            builder: (_, onPressed) => FilledButton(
+              key: const Key('form-save'),
+              onPressed: onPressed,
+              child: _saving
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2))
+                  : Text(saveText),
+            ),
           )
         : null;
 
@@ -830,7 +862,8 @@ class _ResourceFormState extends State<ResourceForm> {
 
     switch ('${node['kind']}') {
       case 'field':
-        return _field(context, node);
+        final editor = _field(context, node);
+        return editor == null ? null : _mark(node, editor);
       case 'section':
         return titled(
             node['heading'] as String?,
@@ -878,7 +911,9 @@ class _ResourceFormState extends State<ResourceForm> {
         );
       case 'repeater':
         final name = '${node['name']}';
-        return RepeaterEditor(
+        return _mark(
+            node,
+            RepeaterEditor(
           fileEditor: _isAction
               ? null
               : (field, value, enabled, onChanged) => _fileEditor(field, value,
@@ -895,9 +930,91 @@ class _ResourceFormState extends State<ResourceForm> {
                 en.key.substring(name.length).replaceFirst('.', ''): en.value
           },
           onChanged: (items) => _values[name] = items,
-        );
+        ));
     }
     return null;
+  }
+
+  /// Field [f]'s [editor] marked for walkthroughs as
+  /// `form.<slug>.<name>`: a text-like field as `text`, `number` or
+  /// `textarea` (a password as private), a toggle as a checkbox, a select
+  /// or radio with its options as a choice. Any other editor, a select
+  /// searched on the server and a field the user cannot change are marked
+  /// for pointing only.
+  Widget _mark(Map<String, dynamic> f, Widget editor) {
+    final name = '${f['name']}';
+    final type = '${f['type']}';
+    final key = 'form.${widget.slug}.$name';
+    final label = '${f['label'] ?? humanize(name)}';
+    final text = _text[name];
+    if (_locked || f['disabled'] == true) {
+      return GuideTarget.custom(key: key, label: label, child: editor);
+    }
+    if (text != null && _textTypes.contains(type)) {
+      return GuideTarget.text(
+        key: key,
+        controller: text,
+        label: label,
+        kind: switch (type) {
+          'number' => 'number',
+          'textarea' || 'markdown' || 'code' || 'rich_text' => 'textarea',
+          _ => 'text',
+        },
+        private: type == 'password',
+        // as typing does: the field's limits hold (a number the field
+        // would not take is refused, a longer text is cut to max_length,
+        // as pasting does) and its error clears
+        onFill: (value) {
+          if (type == 'number' && !RegExp(r'^[0-9.\-]*$').hasMatch(value)) {
+            return false;
+          }
+          final max = (f['max_length'] as num?)?.toInt() ?? 0;
+          final v = max > 0 && value.characters.length > max
+              ? value.characters.take(max).toString()
+              : value;
+          text.value = TextEditingValue(
+              text: v, selection: TextSelection.collapsed(offset: v.length));
+          _clearError(name);
+          return true;
+        },
+        child: editor,
+      );
+    }
+    if (type == 'toggle') {
+      return GuideTarget.checkbox(
+        key: key,
+        label: label,
+        value: _values[name] == true,
+        onChanged: (v) {
+          setState(() => _values[name] = v);
+          _clearError(name);
+        },
+        child: editor,
+      );
+    }
+    if ((type == 'select' || type == 'radio') && f['remote'] != true) {
+      final options =
+          FieldOption.listFrom(f['options']).where((o) => o.value.isNotEmpty);
+      final value = _values[name] as String?;
+      final chosen = options.where((o) => o.value == value);
+      return GuideTarget.choice(
+        key: key,
+        label: label,
+        kind: type,
+        choices: [for (final o in options) o.label],
+        value: chosen.isEmpty ? null : chosen.first.label,
+        onChoose: (choice) {
+          final o = options.firstWhere((o) => o.label == choice);
+          setState(() {
+            _values[name] = o.value;
+            _labels[name] = o.label;
+          });
+          _clearError(name);
+        },
+        child: editor,
+      );
+    }
+    return GuideTarget.custom(key: key, label: label, child: editor);
   }
 
   /// The stored files the form was loaded with, from every file field

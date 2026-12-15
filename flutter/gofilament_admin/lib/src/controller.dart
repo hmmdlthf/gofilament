@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'api.dart';
 import 'download_stub.dart' if (dart.library.js_interop) 'download_web.dart'
     as platform;
+import 'help/help_chat.dart';
 import 'i18n.dart';
 import 'components.dart';
 import 'theme.dart';
@@ -127,6 +129,36 @@ class AdminController extends ChangeNotifier {
   void attachLocationOpener(void Function(String location)? opener) =>
       _locationOpener = opener;
 
+  /// The panel's path (`schema['path']`, e.g. `/admin`) without a trailing
+  /// slash; empty when the panel sits at the root.
+  String get panelPath {
+    var base = '${schema['path'] ?? ''}';
+    while (base.endsWith('/')) {
+      base = base.substring(0, base.length - 1);
+    }
+    return base;
+  }
+
+  /// [path] without [panelPath] in front, matched as whole segments.
+  String withoutPanelPath(String path) {
+    final base = panelPath;
+    if (base.isNotEmpty && (path == base || path.startsWith('$base/'))) {
+      return path.substring(base.length);
+    }
+    return path;
+  }
+
+  final _location = ValueNotifier<String>('/');
+
+  /// The screen the shell shows, as it publishes it to the address bar:
+  /// `/`, `/resources/<slug>`, `/pages/<id>` or `/maps/<id>` (list-level;
+  /// routes pushed above the shell are not included).
+  ValueListenable<String> get location => _location;
+
+  /// Used by the shell: the screen it now shows.
+  // ignore: use_setters_to_change_properties
+  void showLocation(String location) => _location.value = location;
+
   /// Used by the shell: `open` goes to [opener] while it is shown.
   // ignore: use_setters_to_change_properties
   void attachOpener(void Function(String url)? opener) => _opener = opener;
@@ -184,6 +216,34 @@ class AdminController extends ChangeNotifier {
     return schema['snapshot'] != true &&
         listed is List &&
         listed.any((p) => p is Map && p['id'] == page.id);
+  }
+
+  /// Where the panel serves the help chat (schema `support.chat_url`),
+  /// resolved against the server; null when the panel has none.
+  Uri? get helpChatUrl => _supportUrl('chat_url');
+
+  /// Where the panel serves walkthroughs (schema `support.guide_url`),
+  /// resolved against the server; null when walkthroughs are off.
+  Uri? get helpGuideUrl => _supportUrl('guide_url');
+
+  Uri? _supportUrl(String key) {
+    final s = schema['support'];
+    final v = s is Map ? s[key] : null;
+    final url = v is String && v.isNotEmpty ? Uri.tryParse(v) : null;
+    return url == null ? null : Uri.parse(api.baseUrl).resolveUri(url);
+  }
+
+  HelpController? _help;
+
+  /// The help chat: its window, client and conversation, one per signed-in
+  /// user and tenant. Made on first use.
+  HelpController get help => _help ??= HelpController(admin: this);
+
+  @override
+  void dispose() {
+    _help?.dispose();
+    _location.dispose();
+    super.dispose();
   }
 
   /// The workflow maps the signed-in user can see (schema `workflow_maps`).

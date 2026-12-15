@@ -11,6 +11,8 @@
 //	lee      lead of those conversations (My work, Team)
 //	fin      approver at the finance stage (Approvals)
 //	dev      the developer (Developer, Boundaries, Refusals)
+//	cara     a customer of the shop panel (http://localhost:8098/shop,
+//	         bearer token tok-cara); her help chat escalates to the desk
 //
 // The chat has no AI provider here, so every message is handed to a
 // person and lands on the desk. Set one with support.WithProvider.
@@ -46,6 +48,9 @@ import (
 // panelID is the panel conversations are handed to.
 const panelID = "admin"
 
+// shopID is the customer panel, whose help chat escalates to panelID.
+const shopID = "shop"
+
 var (
 	// conversations is the pool of the conversations handed to the panel,
 	// for every tenant ("" = all tenants: this app has none).
@@ -67,6 +72,11 @@ var users = map[string]*user{
 	"lee": {ID: "lee", Name: "Lee", Works: []desk.Pool{conversations}, Leads: []desk.Pool{conversations}},
 	"fin": {ID: "fin", Name: "Fin", Approver: &requests.Approver{ID: "fin", Name: "Fin", Stage: finance.Name}},
 	"dev": {ID: "dev", Name: "Dev", Approver: &requests.Approver{ID: "dev", Name: "Dev", Developer: true}},
+}
+
+// shopUsers are the shop panel's customers.
+var shopUsers = map[string]*user{
+	"cara": {ID: "cara", Name: "Cara"},
 }
 
 // hook answers the desk's "who is who" from users.
@@ -172,14 +182,6 @@ func newApp(ctx context.Context, db *sql.DB) (*exampleApp, error) {
 		return nil, err
 	}
 
-	// The guide has no way to add a listener later: pass the desk's
-	// GuideEvent as its OnEvent so the walks show on the conversation.
-	g, err := guide.New(guide.Config{Store: walks, Support: svc, OnEvent: d.GuideEvent})
-	if err != nil {
-		return nil, err
-	}
-	svc.SetGuide(g)
-
 	// Ana starts available (English, up to 5 at once). The others set
 	// "My status" on My work, or a lead sets it on Team.
 	if _, err := s.Desk().Agent(ctx, "ana"); errors.Is(err, desk.ErrNotFound) {
@@ -189,6 +191,7 @@ func newApp(ctx context.Context, db *sql.DB) (*exampleApp, error) {
 	}
 
 	p := filament.NewPanel(panelID).Path("/admin").BrandName("Agent desk").Login().
+		EnableSupport(). // mounts the help chat at /admin/api/help
 		AuthValidator(func(_ *filament.Context, email, password string) (auth.Authenticatable, string, error) {
 			id, ok := strings.CutSuffix(email, "@desk.test")
 			if u := users[id]; ok && u != nil && password == "secret" {
@@ -214,9 +217,49 @@ func newApp(ctx context.Context, db *sql.DB) (*exampleApp, error) {
 	// The desk screens, the support and queue subscriptions, the sweep.
 	desk.Attach(ctx, p, d)
 
-	app := golaravel.New()
-	if err := p.Register(app); err != nil {
+	// The shop panel is the customer side: its help chat escalates to the
+	// agent desk. Cara signs in with a token (tok-cara), as the Flutter admin
+	// does.
+	shop := filament.NewPanel(shopID).Path("/shop").BrandName("Shop").Login().
+		EnableSupport().
+		EscalateTo(panelID).
+		AuthValidator(func(_ *filament.Context, email, password string) (auth.Authenticatable, string, error) {
+			id, ok := strings.CutSuffix(email, "@desk.test")
+			if u := shopUsers[id]; ok && u != nil && password == "secret" {
+				return panelUser(u), "tok-" + u.ID, nil
+			}
+			return nil, "", errors.New("bad credentials")
+		}).
+		TokenValidator(func(_ *filament.Context, token string) (auth.Authenticatable, error) {
+			id, _ := strings.CutPrefix(token, "tok-")
+			if u := shopUsers[id]; u != nil {
+				return panelUser(u), nil
+			}
+			return nil, errors.New("bad token")
+		})
+
+	// One guide for both panels: it needs their screens, so it is built
+	// after them. The guide has no way to add a listener later: pass the
+	// desk's GuideEvent as its OnEvent so the walks show on the conversation.
+	g, err := guide.New(guide.Config{
+		Store:   walks,
+		Support: svc,
+		Screens: filament.GuideScreens(p, shop),
+		CanOpen: filament.GuideCanOpen,
+		OnEvent: d.GuideEvent,
+	})
+	if err != nil {
 		return nil, err
+	}
+	svc.SetGuide(g)
+	p.SupportGuide(g)
+	shop.SupportGuide(g)
+
+	app := golaravel.New()
+	for _, panel := range []*filament.Panel{p, shop} {
+		if err := panel.Register(app); err != nil {
+			return nil, err
+		}
 	}
 	app.GET("/", func(c *gcontext.Context) error { return c.Redirect(http.StatusFound, "/admin") })
 	return &exampleApp{app: app, support: svc, tickets: tickets, queue: queue}, nil

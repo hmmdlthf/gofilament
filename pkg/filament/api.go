@@ -119,6 +119,7 @@ func (p *Panel) RegisterAPIRoutes(r *router.Router) {
 	}
 
 	p.registerClientRoutes(r)
+	p.mountHelp(r)
 
 	// Register CORS preflight handlers
 	r.OPTIONS(apiPrefix+"/schema", corsPreflight)
@@ -554,6 +555,12 @@ func (p *Panel) RegisterAPIRoutes(r *router.Router) {
 				"super_admin_panel_id": p.GetSupportSuperAdminPanelID(),
 				"supported_languages":  []string{"en", "si", "ta", "ar", "es", "de"},
 			},
+		}
+		if p.helpChatURL != "" {
+			schema["support"].(map[string]any)["chat_url"] = p.helpChatURL
+		}
+		if p.helpGuideURL != "" {
+			schema["support"].(map[string]any)["guide_url"] = p.helpGuideURL
 		}
 
 		p.featureSchema(ctx, schema)

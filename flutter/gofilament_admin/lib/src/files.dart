@@ -23,17 +23,34 @@ Future<List<PickedFile>> Function({bool multiple, List<String> extensions})
 
 Future<List<PickedFile>> _pickWithFilePicker(
     {bool multiple = false, List<String> extensions = const []}) async {
-  final result = await FilePicker.platform.pickFiles(
-    allowMultiple: multiple,
-    withData: true,
-    type: extensions.isEmpty ? FileType.any : FileType.custom,
-    allowedExtensions: extensions.isEmpty ? null : extensions,
-  );
-  if (result == null) return const [];
-  return [
-    for (final f in result.files)
-      if (f.bytes != null) (name: f.name, bytes: f.bytes!),
-  ];
+  final type = extensions.isEmpty ? FileType.any : FileType.custom;
+  final allowed = extensions.isEmpty ? null : extensions;
+  final List<PlatformFile> files;
+  if (multiple) {
+    files = await FilePicker.pickFiles(type: type, allowedExtensions: allowed);
+  } else {
+    final one =
+        await FilePicker.pickFile(type: type, allowedExtensions: allowed);
+    files = one == null ? const [] : [one];
+  }
+  return readPickedFiles(
+      [for (final f in files) (name: f.name, read: f.readAsBytes)]);
+}
+
+/// Reads the chosen [files]; one whose bytes cannot be read (gone, or
+/// unreadable) is left out rather than failing the others.
+@visibleForTesting
+Future<List<PickedFile>> readPickedFiles(
+    Iterable<({String name, Future<Uint8List> Function() read})> files) async {
+  final out = <PickedFile>[];
+  for (final f in files) {
+    try {
+      out.add((name: f.name, bytes: await f.read()));
+    } catch (_) {
+      // skipped, as a file the picker returned without bytes was
+    }
+  }
+  return out;
 }
 
 /// Takes a photo with the camera (phones). Replace it in tests.
@@ -815,10 +832,8 @@ class _FileFieldEditorState extends State<FileFieldEditor> {
       onDragExited: (_) => setState(() => _dragging = false),
       onDragDone: (d) async {
         setState(() => _dragging = false);
-        final picked = <PickedFile>[];
-        for (final f in d.files) {
-          picked.add((name: f.name, bytes: await f.readAsBytes()));
-        }
+        final picked = await readPickedFiles(
+            [for (final f in d.files) (name: f.name, read: f.readAsBytes)]);
         await _add(picked);
       },
       child: child,
