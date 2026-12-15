@@ -30,9 +30,8 @@ Widget adminCell(
   final name = '${column['name']}';
   final value = valueAt(row, name);
   final displays = meta?['display'];
-  final display = displays is Map && displays[name] != null
-      ? '${displays[name]}'
-      : null;
+  final display =
+      displays is Map && displays[name] != null ? '${displays[name]}' : null;
   final type = '${column['type']}';
 
   switch (type) {
@@ -42,8 +41,9 @@ Widget adminCell(
       if (source is! Map || admin == null) return const SizedBox.shrink();
       final url = '${source['url'] ?? ''}';
       if (url.isEmpty) return const SizedBox.shrink();
-      return SizedBox(
-        width: 260,
+      // at most 260 wide; narrower where the card or cell is narrower
+      return ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 260),
         child: AudioPlayerTile(
           key: Key('cell-$name-${recordId(row)}'),
           url: url,
@@ -99,9 +99,7 @@ Widget adminCell(
       if (text.isEmpty) return const SizedBox.shrink();
       final role = colors is Map ? '${colors[text] ?? 'gray'}' : 'gray';
       final label = display ??
-          (options is Map && options[text] != null
-              ? '${options[text]}'
-              : text);
+          (options is Map && options[text] != null ? '${options[text]}' : text);
       final color = palette.color(role, dark ? 300 : 700);
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),

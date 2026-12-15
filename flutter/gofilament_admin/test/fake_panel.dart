@@ -63,6 +63,7 @@ class FakePanel {
     'actions': ['assign'],
     'links': {'customer': '/admin/resources/users/9'},
   };
+
   /// The tickets table's action definitions (`resource_meta.table.actions`).
   List<Map<String, dynamic>> ticketActions = [
     {'name': 'view'},
@@ -89,6 +90,9 @@ class FakePanel {
 
   /// Columns added after the tickets' subject and status columns.
   List<Map<String, dynamic>> ticketExtraColumns = [];
+
+  /// Extra keys of the tickets resource's schema entry (e.g. content_grid).
+  Map<String, dynamic> ticketsResourceExtras = {};
 
   /// Awaited before a tickets list answer is built (tests hold an answer
   /// in flight with it).
@@ -1157,6 +1161,7 @@ class FakePanel {
                 ...ticketExtraColumns,
               ],
               'filters': [],
+              ...ticketsResourceExtras,
             },
         ],
         'resource_meta': {

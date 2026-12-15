@@ -1646,9 +1646,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
         for (final r in _rows)
           (
             id: recordId(r),
-            title: columns.isEmpty
-                ? recordId(r)
-                : displayValue(valueAt(r, '${columns.first['name']}')),
+            title: _title(r, columns),
           ),
       ],
     );
@@ -1812,7 +1810,10 @@ class _ResourceListPageState extends State<ResourceListPage> {
         final cardWidth = (usable - gap * (cols - 1)) / cols;
         final pictureHeight = imageColumn == null ? 0.0 : cardWidth * 3 / 4;
         final extra = columns.length > 1 ? (columns.length > 2 ? 2 : 1) : 0;
-        final extent = pictureHeight + 74 + extra * 20 + 44;
+        // an audio player is a 48px button, not a 20px line of text
+        final players =
+            columns.skip(1).take(2).where((c) => c['type'] == 'audio').length;
+        final extent = pictureHeight + 74 + extra * 20 + players * 28 + 44;
         return GridView.builder(
           key: const Key('resource-grid'),
           padding: EdgeInsets.fromLTRB(gap, gap, gap, _canCreate ? 84 : gap),
@@ -1825,9 +1826,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
           itemCount: rows.length,
           itemBuilder: (context, i) {
             final row = rows[i];
-            final title = columns.isEmpty
-                ? recordId(row)
-                : displayValue(valueAt(row, '${columns.first['name']}'));
+            final title = _title(row, columns);
             final open = _actions.contains('edit') &&
                     _hasForm &&
                     _rowAllows(row, 'update')
@@ -2270,9 +2269,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
         final entry = entries[i];
         if (entry.row == null) return _extraCard(context, entry);
         final row = entry.row!;
-        final title = columns.isEmpty
-            ? recordId(row)
-            : displayValue(valueAt(row, '${columns.first['name']}'));
+        final title = _title(row, columns);
         return InkWell(
           onTap:
               _actions.contains('edit') && _hasForm && _rowAllows(row, 'update')
@@ -2323,7 +2320,10 @@ class _ResourceListPageState extends State<ResourceListPage> {
                                     color: theme.colorScheme.onSurfaceVariant,
                                   ),
                                 ),
-                                _cell(context, c, row),
+                                // bounded by the card, so a wide cell (an
+                                // audio player) shrinks instead of
+                                // overflowing a phone's width
+                                Flexible(child: _cell(context, c, row)),
                               ],
                             ),
                         ],
@@ -2472,6 +2472,17 @@ class _ResourceListPageState extends State<ResourceListPage> {
     );
   }
 
+  /// A record's title in cards, the grid and the reorder dialog: the first
+  /// column's computed label (`row_meta[id].display`) when the server sent
+  /// one, else its value; the id without columns.
+  String _title(Map<String, dynamic> row, List<Map<String, dynamic>> columns) {
+    if (columns.isEmpty) return recordId(row);
+    final name = '${columns.first['name']}';
+    final display = _rowMeta[recordId(row)]?['display'];
+    if (display is Map && display[name] != null) return '${display[name]}';
+    return displayValue(valueAt(row, name));
+  }
+
   Widget _cell(
     BuildContext context,
     Map<String, dynamic> column,
@@ -2520,51 +2531,63 @@ class _ResourceListPageState extends State<ResourceListPage> {
               ),
             ),
           ),
-          DropdownButton<int>(
-            value: _perPage,
-            underline: const SizedBox.shrink(),
-            isDense: true,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurface,
+          // the paging controls shrink rather than overflow a small phone
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerEnd,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  DropdownButton<int>(
+                    value: _perPage,
+                    underline: const SizedBox.shrink(),
+                    isDense: true,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurface,
+                    ),
+                    items: [
+                      for (final o in options)
+                        DropdownMenuItem(
+                          value: o,
+                          child: Text(tr('{n} / page', {'n': o})),
+                        ),
+                    ],
+                    onChanged: (v) {
+                      if (v == null) return;
+                      setState(() {
+                        _perPage = v;
+                        _page = 1;
+                      });
+                      _load();
+                    },
+                  ),
+                  IconButton(
+                    key: const Key('list-prev'),
+                    tooltip: tr('Previous page'),
+                    icon: const Icon(Icons.chevron_left),
+                    onPressed: _page > 1
+                        ? () {
+                            setState(() => _page--);
+                            _load();
+                          }
+                        : null,
+                  ),
+                  Text('$_page / $pages', style: theme.textTheme.bodySmall),
+                  IconButton(
+                    key: const Key('list-next'),
+                    tooltip: tr('Next page'),
+                    icon: const Icon(Icons.chevron_right),
+                    onPressed: _page < pages
+                        ? () {
+                            setState(() => _page++);
+                            _load();
+                          }
+                        : null,
+                  ),
+                ],
+              ),
             ),
-            items: [
-              for (final o in options)
-                DropdownMenuItem(
-                  value: o,
-                  child: Text(tr('{n} / page', {'n': o})),
-                ),
-            ],
-            onChanged: (v) {
-              if (v == null) return;
-              setState(() {
-                _perPage = v;
-                _page = 1;
-              });
-              _load();
-            },
-          ),
-          IconButton(
-            key: const Key('list-prev'),
-            tooltip: tr('Previous page'),
-            icon: const Icon(Icons.chevron_left),
-            onPressed: _page > 1
-                ? () {
-                    setState(() => _page--);
-                    _load();
-                  }
-                : null,
-          ),
-          Text('$_page / $pages', style: theme.textTheme.bodySmall),
-          IconButton(
-            key: const Key('list-next'),
-            tooltip: tr('Next page'),
-            icon: const Icon(Icons.chevron_right),
-            onPressed: _page < pages
-                ? () {
-                    setState(() => _page++);
-                    _load();
-                  }
-                : null,
           ),
         ],
       ),

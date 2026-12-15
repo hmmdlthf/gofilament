@@ -24,8 +24,9 @@ Future<void> _open(
   WidgetTester tester,
   FakePanel panel, {
   ValueChanged<String>? onBadge,
+  Size size = const Size(1400, 1000),
 }) async {
-  tester.view.physicalSize = const Size(1400, 1000);
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final api = panel.api()..token = 'token-1';
@@ -46,8 +47,7 @@ List<http.Request> _listRequests(FakePanel panel) => [
 bool _isPoll(http.Request r) => r.headers['X-Filament-Poll'] == '1';
 
 /// Unmounts the list so its poll timer is cancelled before the test ends.
-Future<void> _close(WidgetTester tester) =>
-    tester.pumpWidget(const SizedBox());
+Future<void> _close(WidgetTester tester) => tester.pumpWidget(const SizedBox());
 
 void main() {
   testWidgets('poll refetches with the header', (tester) async {
@@ -128,8 +128,7 @@ void main() {
     await _close(tester);
   });
 
-  testWidgets('poll skips while the app is in the background',
-      (tester) async {
+  testWidgets('poll skips while the app is in the background', (tester) async {
     final panel = FakePanel()
       ..withTickets = true
       ..ticketsPoll = '15s';
@@ -294,8 +293,8 @@ void main() {
     await _open(tester, panel);
 
     expect(find.byType(AudioPlayerTile), findsOneWidget); // only row 1
-    expect(panel.requests.where((r) => r.url.path.contains('/audio/')),
-        isEmpty);
+    expect(
+        panel.requests.where((r) => r.url.path.contains('/audio/')), isEmpty);
   });
 
   testWidgets('onBadge receives the list badge', (tester) async {
@@ -312,5 +311,62 @@ void main() {
     await tester.pumpAndSettle();
     expect(badges, ['4', '5']); // polls included
     await _close(tester);
+  });
+
+  group('narrow screens', () {
+    final audio = <Map<String, dynamic>>[
+      {'name': 'voice', 'label': 'Voice note', 'type': 'audio'},
+    ];
+
+    for (final size in const [Size(375, 812), Size(320, 640)]) {
+      testWidgets('audio column fits a phone card at ${size.width}',
+          (tester) async {
+        final panel = FakePanel()
+          ..withTickets = true
+          ..ticketExtraColumns = audio;
+        await _open(tester, panel, size: size);
+
+        expect(find.byType(DataTable), findsNothing); // the card layout
+        expect(find.byType(AudioPlayerTile), findsOneWidget);
+        expect(tester.takeException(), isNull); // no RenderFlex overflow
+      });
+
+      testWidgets('audio column fits a grid card at ${size.width}',
+          (tester) async {
+        final panel = FakePanel()
+          ..withTickets = true
+          ..ticketsResourceExtras = {'content_grid': 240}
+          ..ticketExtraColumns = audio;
+        await _open(tester, panel, size: size);
+
+        expect(find.byKey(const Key('resource-grid')), findsOneWidget);
+        expect(find.byType(AudioPlayerTile), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('card title uses the display label', (tester) async {
+      final panel = FakePanel()
+        ..withTickets = true
+        ..ticketDisplay = {'subject': 'Ticket #1: Cannot log in'};
+      await _open(tester, panel, size: const Size(375, 812));
+
+      expect(find.byType(DataTable), findsNothing);
+      expect(find.text('Ticket #1: Cannot log in'), findsOneWidget);
+      expect(find.text('Cannot log in'), findsNothing);
+      expect(find.text('Refund please'), findsOneWidget); // no display
+    });
+
+    testWidgets('grid title uses the display label', (tester) async {
+      final panel = FakePanel()
+        ..withTickets = true
+        ..ticketsResourceExtras = {'content_grid': 240}
+        ..ticketDisplay = {'subject': 'Ticket #1: Cannot log in'};
+      await _open(tester, panel, size: const Size(375, 812));
+
+      expect(find.byKey(const Key('resource-grid')), findsOneWidget);
+      expect(find.text('Ticket #1: Cannot log in'), findsOneWidget);
+      expect(find.text('Cannot log in'), findsNothing);
+    });
   });
 }
