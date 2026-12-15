@@ -270,6 +270,9 @@ func TestBoundariesEdit(t *testing.T) {
 	if edit.Code != http.StatusOK || !strings.Contains(edit.Body.String(), "Reports") || !strings.Contains(edit.Body.String(), "Be kind") {
 		t.Fatalf("edit page: %d\n%s", edit.Code, edit.Body.String())
 	}
+	if !strings.Contains(edit.Body.String(), "What the app turns away, one rule per line.") {
+		t.Errorf("edit page should show the fields' hints")
+	}
 
 	code, out = relDo(t, r.app, "PUT", "/admin/api/resources/desk-boundaries/developer", "tok-dev", map[string]any{
 		"allowed": "Reports\n  Exports  \n\n", "refused": "Games\nCrypto", "notes": " Ask first ",

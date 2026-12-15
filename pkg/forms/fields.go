@@ -392,6 +392,12 @@ func (f *TextareaField) Disabled(d ...bool) *TextareaField {
 	return f
 }
 
+// HelperText shows a hint under the field.
+func (f *TextareaField) HelperText(h string) *TextareaField {
+	f.BaseField.HelperText(h)
+	return f
+}
+
 func (f *TextareaField) Render(ctx context.Context, state map[string]any, errors map[string]string) string {
 	val := ""
 	if v, ok := state[f.name]; ok && v != nil {
@@ -403,6 +409,10 @@ func (f *TextareaField) Render(ctx context.Context, state map[string]any, errors
 	if err, exists := errors[f.name]; exists {
 		errHTML = fmt.Sprintf(`<p class="form-error">%s</p>`, html.EscapeString(err))
 	}
+	helperHTML := ""
+	if f.helperText != "" {
+		helperHTML = fmt.Sprintf(`<p class="form-helper">%s</p>`, html.EscapeString(f.helperText))
+	}
 	colClass := ""
 	if f.columnSpan > 0 {
 		colClass = fmt.Sprintf("col-span-%d", f.columnSpan)
@@ -412,10 +422,11 @@ func (f *TextareaField) Render(ctx context.Context, state map[string]any, errors
   <label class="form-label" for="%s">%s</label>
   <textarea id="%s" name="%s" rows="%d" placeholder="%s" class="form-control">%s</textarea>
   %s
+  %s
 </div>`,
 		colClass, f.name, html.EscapeString(f.formatLabel()),
 		f.name, f.name, f.rows, html.EscapeString(f.placeholder), html.EscapeString(val),
-		errHTML,
+		helperHTML, errHTML,
 	)
 }
 

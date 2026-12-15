@@ -40,11 +40,11 @@ func (d *Desk) boundaries() *filament.BaseResource[*BoundariesRow] {
 		CanDeleteAny(func(*filament.Context) bool { return false })
 
 	res.Form(func(f *forms.Form) *forms.Form {
-		allowed := forms.Textarea("allowed").Label("Allowed").Rows(5)
-		allowed.HelperText("What the app takes as requests, one rule per line.") // BaseField.HelperText: not chainable here
-		refused := forms.Textarea("refused").Label("Refused").Rows(5)
-		refused.HelperText("What the app turns away, one rule per line.")
-		return f.Schema(allowed, refused, forms.Textarea("notes").Label("Notes").Rows(3))
+		return f.Schema(
+			forms.Textarea("allowed").Label("Allowed").Rows(5).HelperText("What the app takes as requests, one rule per line."),
+			forms.Textarea("refused").Label("Refused").Rows(5).HelperText("What the app turns away, one rule per line."),
+			forms.Textarea("notes").Label("Notes").Rows(3),
+		)
 	})
 	res.Table(func(t *tables.Table[*BoundariesRow]) *tables.Table[*BoundariesRow] {
 		return t.Columns(
