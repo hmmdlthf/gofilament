@@ -12,7 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **Agent desk (`pkg/desk`)**: assigns support conversations handed off to staff, and request-queue work waiting at a stage, to the agents of a pool. It picks the least-loaded available agent who speaks the conversation's language, and drops the language rule after `LanguageWait` (2 minutes). Agents set their availability, languages and cap. Every move is logged.
   - Set it up with `desk.New(desk.Config{Store, Hook, Support, Queue, QueueStore, Guide, Approver, LanguageWait, SweepEvery, Now})`, then `desk.Attach(ctx, panel, d)`. Attach registers the "Desk" screens, follows the support and queue events, and starts the sweep (on start and every `SweepEvery`, 3 minutes). Pass `d.GuideEvent` as the guide's `OnEvent`.
-  - Web screens: **My work** (`desk-work`: Mine / Waiting, Take, My status), **Team** (`desk-team`, for leads: edit_status, reassign_all), **Approvals** (`desk-approvals`: approve, reject, merge, quote, pass_on, pay, decline), **Developer** (`desk-developer`, with Failed sends and retry), **Boundaries** and **Refusals**.
+  - Web screens: **My work** (`desk-work`: Mine / Waiting, Take, hand_over, reassign, My status), **Team** (`desk-team`, for leads: edit_status, reassign_all), **Approvals** (`desk-approvals`: approve, reject, merge, quote, pass_on, pay, decline), **Developer** (`desk-developer`: accept, quote, done, reject, reopen, with Failed sends and retry), **Boundaries** and **Refusals**.
+  - A pool with `TenantID: ""` covers its panel's or stage's work of every tenant (Waiting, Take, reassign).
+  - The sweep also catches up on work the desk never heard of (a hand-off through another service, a lost event, a restart): live conversations and pending or developer items with nothing open are assigned, and a conversation sent to another panel moves to that pool.
   - The support ticket screen gets Assigned to, Assignment history, Walks, and the hand_over / reassign actions through `support.WithExtension(d.Extension())`.
   - Assignment never grants rights: queue actions run with the user's own `Approver`, and a record the user may not open is not found.
   - `sqlstore.Store.Desk()` is the SQL desk store, and `pkg/desk/desktest` is the shared suite for custom stores.
@@ -27,11 +29,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`Table.Poll(interval)`**: a list refreshes itself every interval. The web list swaps only the table and keeps its tab, search, sort, filters and page; the client API list answer (and table meta) carries `"poll"`.
 - **`filament.ActionNotice(message)`** (`*filament.ActionNoticeError`): an action's `Handle` returns it when it ran and has a message for this run (e.g. "Moved 3 of 4; 1 couldn't move."). The web panel goes back to the list and shows it once as an info notice; the client API answers `200` with it as the `"message"`, in place of the `SuccessMessage`.
 - **`filament.ActionConflict(message)`** (`*filament.ActionConflictError`): an action that lost a race returns it; the web panel goes back to the list and shows the message once as a notice (`303`), the client API answers `409` with `{"message": ...}`.
+- **`support.WithService(svc)`**: the support resource's row actions (Escalate to Live, Escalate to Super Admin, Resolve) run on `svc`, the service your app (and the agent desk) listens to. Without it they use the default service when it keeps the resource's store.
+- **`forms.TextareaField.HelperText`**: textareas now show their helper text.
 - **`support.WithProvider` and `support.WithSpeechProcessor`**: options of `support.NewSupportResource` that set the AI provider and the speech processor of the support chat. They are set on the default service, which the panel's chat routes use, and on the resource's own service.
 - `pkg/support` re-exports `Provider` (GoLaravel's `ai.Provider`), `NewHTTPSpeechProcessor`, `HTTPSpeechConfig`, `HTTPSpeechProcessor`, `NewDefaultSpeechProcessor`, `ErrorEvent`, `ErrVoiceNotConfigured` and `ErrEmptyTranscript`.
 
 ### Changed
-- Requires GoLaravel v1.39.0.
+- Requires GoLaravel v1.43.0.
+- **Web lists of resources with `Tabs` or `EnableTabs` now show the tab bar**, and the active tab's `Query` reaches `OnList` as filters (before, only the Flutter client applied it). A resource with `EnableTabs` (its own or the panel's) gets the default All / Active / Inactive tabs, whose `status=active|inactive` filter now applies on the web too; for example, on a panel with `EnableTabs` the support resource's "Active" tab filters by a status no ticket has. Give such resources their own `Tabs(...)` or check the `status` filter in `OnList`.
+- **The support resource's Escalate to Live, Escalate to Super Admin and Resolve buttons now run.** They used the legacy `TableAction.Action` handler, which no route runs, so they did nothing; they are now `Handle` actions on the service from `support.WithService` (see Added), reachable from the web list and the client API by anyone who may open the ticket.
+- `sqlstore`'s ticket store wraps GoLaravel's `support.ErrTicketNotFound` for an unknown ticket, and indexes `support_intakes(created_at)`.
 - **The support chat now needs an AI provider and a speech processor.** GoLaravel v1.39.0 replaced the keyword replies and sample voice transcriptions with a real AI chat, and neither has a default. **If you use the support chat, set both:**
   ```go
   claude, _ := anthropic.New(anthropic.Config{APIKey: os.Getenv("ANTHROPIC_API_KEY")})
