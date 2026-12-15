@@ -44,7 +44,6 @@ class HelpController extends ChangeNotifier {
   Object? _session;
 
   bool _open = false;
-  bool _collapsed = false;
   bool _disposed = false;
 
   /// Talks to the panel's help chat; null when there is no chat to show.
@@ -59,9 +58,6 @@ class HelpController extends ChangeNotifier {
   /// [open] as a listenable value (for `SupportGuide.chatOpen`).
   late final ValueListenable<bool> openState = _OpenState(this);
 
-  /// The chat was open when a walkthrough hid it ([collapseForWalk]).
-  bool get collapsedForWalk => _collapsed;
-
   /// The chat's language: the admin's when the chat speaks it, else
   /// English.
   String get language =>
@@ -71,7 +67,6 @@ class HelpController extends ChangeNotifier {
   void show() {
     if (_client == null || _open) return;
     _open = true;
-    _collapsed = false;
     notifyListeners();
   }
 
@@ -79,21 +74,6 @@ class HelpController extends ChangeNotifier {
   void hide() {
     if (!_open) return;
     _open = false;
-    notifyListeners();
-  }
-
-  /// Hides the chat for a walkthrough, remembering whether it was open.
-  void collapseForWalk() {
-    _collapsed = _open;
-    hide();
-  }
-
-  /// After a walkthrough: reopens the chat if [collapseForWalk] hid it.
-  void restoreAfterWalk() {
-    if (!_collapsed) return;
-    _collapsed = false;
-    if (_client == null) return;
-    _open = true;
     notifyListeners();
   }
 
@@ -125,7 +105,6 @@ class HelpController extends ChangeNotifier {
     _chat = null;
     _client = null;
     _open = false;
-    _collapsed = false;
   }
 
   @override

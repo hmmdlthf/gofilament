@@ -197,40 +197,39 @@ void main() {
     expect(config.headers['X-Tenant-ID'], 'globex');
   });
 
-  testWidgets('collapseAndRestore', (tester) async {
-    final admin = await pumpSignedIn(tester, helpPanel());
+  // The walk's runner hides the chat with closeChat while it walks and,
+  // when the walk ends, opens it again with openChat if it hid it.
+  FakePanel guidePanel() => helpPanel()
+    ..support = {
+      'chat_url': '/app/api/help',
+      'guide_url': '/app/api/help/guide',
+    };
+
+  testWidgets('a walk hides the chat window and reopens it', (tester) async {
+    final admin = await pumpSignedIn(tester, guidePanel());
     await openHelp(tester);
-    final help = admin.help;
+    final guide = tester.widget<SupportGuide>(find.byType(SupportGuide));
 
-    help.collapseForWalk();
+    guide.closeChat!();
     await tester.pumpAndSettle();
-    expect(help.open, isFalse);
-    expect(help.collapsedForWalk, isTrue);
+    expect(admin.help.open, isFalse);
+    expect(guide.chatOpen!.value, isFalse);
     expect(find.byKey(const Key('help-window')), findsNothing);
-    help.restoreAfterWalk();
+    guide.openChat!();
     await tester.pumpAndSettle();
-    expect(help.open, isTrue);
-    expect(help.collapsedForWalk, isFalse);
+    expect(admin.help.open, isTrue);
+    expect(guide.chatOpen!.value, isTrue);
     expect(find.byKey(const Key('help-window')), findsOneWidget);
-
-    // closed before the walk: stays closed
-    help.hide();
-    help.collapseForWalk();
-    expect(help.collapsedForWalk, isFalse);
-    help.restoreAfterWalk();
-    await tester.pumpAndSettle();
-    expect(help.open, isFalse);
-    expect(find.byKey(const Key('help-window')), findsNothing);
   });
 
-  testWidgets('a walk collapses and reopens the phone sheet', (tester) async {
-    final admin =
-        await pumpSignedIn(tester, helpPanel(), size: const Size(375, 812));
+  testWidgets('a walk hides the phone sheet and reopens it', (tester) async {
+    await pumpSignedIn(tester, guidePanel(), size: const Size(375, 812));
     await openHelp(tester);
-    admin.help.collapseForWalk();
+    final guide = tester.widget<SupportGuide>(find.byType(SupportGuide));
+    guide.closeChat!();
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('help-sheet')), findsNothing);
-    admin.help.restoreAfterWalk();
+    guide.openChat!();
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('help-sheet')), findsOneWidget);
   });

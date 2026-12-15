@@ -173,7 +173,8 @@ class _GoFilamentAdminState extends State<GoFilamentAdmin>
           chat: chat,
           navigator: _guideNavigator,
           openChat: help.show,
-          closeChat: help.collapseForWalk,
+          // the walk's runner reopens the chat when the walk ends
+          closeChat: help.hide,
           chatOpen: help.openState,
           child: app,
         );
