@@ -45,6 +45,9 @@ class FakePanel {
   /// Its schema entry shows only when [withTickets] is on; its routes
   /// always answer.
   bool withTickets = false;
+
+  /// The panel's path in the schema (`schema['path']`).
+  String panelPath = '/app';
   final List<Map<String, dynamic>> tickets = [
     {'id': 1, 'subject': 'Cannot log in', 'status': 'open'},
     {'id': 2, 'subject': 'Refund please', 'status': 'closed'},
@@ -1096,7 +1099,7 @@ class FakePanel {
       ];
 
   Map<String, dynamic> _schema() => {
-        'path': '/app',
+        'path': panelPath,
         'global_search': {'enabled': globalSearch},
         if (sidebar != null) 'sidebar': sidebar,
         if (tenants.isNotEmpty) 'tenancy': true,

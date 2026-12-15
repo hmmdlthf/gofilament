@@ -70,11 +70,13 @@ class _AdminShellState extends State<AdminShell> {
     super.initState();
     _restoreFromLocation();
     admin.attachOpener(openUrl);
+    admin.attachLocationOpener(_openPushed);
   }
 
   @override
   void dispose() {
     admin.attachOpener(null);
+    admin.attachLocationOpener(null);
     _badges.dispose();
     super.dispose();
   }
@@ -141,13 +143,53 @@ class _AdminShellState extends State<AdminShell> {
   /// opens as a row tap does (its view page when it has one); `/edit` opens
   /// its form. Returns false when the app has no screen for the URL.
   bool openUrl(String url) {
-    final uri = Uri.tryParse(url);
-    var path = uri?.path ?? url;
-    final query = uri?.queryParameters ?? const <String, String>{};
-    final base = '${admin.schema['path'] ?? ''}';
-    if (base.isNotEmpty && path.startsWith(base)) {
-      path = path.substring(base.length);
+    final open = _target(url);
+    if (open == null) return false;
+    open();
+    return true;
+  }
+
+  /// A location the platform pushed (on the web: the URL hash changed
+  /// through back/forward, a typed hash or a link). It is a deliberate
+  /// navigation, as the web panel's back button is: everything above the
+  /// shell (a record view, a full-screen page, a dialog; unsaved form input
+  /// is discarded) closes before the screen opens. A path the app has no
+  /// screen for changes nothing and puts the current screen's hash back,
+  /// except while the shell is drawn from the schema snapshot: then it is
+  /// kept and opened, if it can be, once the live schema arrives.
+  void _openPushed(String location) {
+    final open = _target(location);
+    if (open == null) {
+      if (!admin.schemaIsLive) {
+        admin.initialLocation =
+            _withoutPanelPath(Uri.tryParse(location)?.path ?? location);
+      } else {
+        _publishLocation();
+      }
+      return;
     }
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    open();
+  }
+
+  /// [path] without the panel's path (`schema['path']`, e.g. `/admin`) in
+  /// front, matched as whole segments.
+  String _withoutPanelPath(String path) {
+    var base = '${admin.schema['path'] ?? ''}';
+    while (base.endsWith('/')) {
+      base = base.substring(0, base.length - 1);
+    }
+    if (base.isNotEmpty && (path == base || path.startsWith('$base/'))) {
+      return path.substring(base.length);
+    }
+    return path;
+  }
+
+  /// What opening [url] does, or null when the app has no screen for it.
+  VoidCallback? _target(String url) {
+    final uri = Uri.tryParse(url);
+    final path = _withoutPanelPath(uri?.path ?? url);
+    final query = uri?.queryParameters ?? const <String, String>{};
     final parts = path.split('/').where((p) => p.isNotEmpty).toList();
     if (parts.isNotEmpty && parts[0] == 'resources') {
       parts.removeAt(0);
@@ -156,35 +198,31 @@ class _AdminShellState extends State<AdminShell> {
         admin.resource('pages') == null) {
       parts.removeAt(0); // `#/pages/<id>`, as the shell publishes it
     }
-    if (parts.isEmpty) {
-      _go(_dashboard);
-      return true;
-    }
+    if (parts.isEmpty) return () => _go(_dashboard);
     if (parts.length >= 2 &&
         parts[0] == 'maps' &&
         admin.workflowMap(parts[1]) != null) {
-      _go('map:${parts[1]}');
-      return true;
+      return () => _go('map:${parts[1]}');
     }
     if (admin.resource(parts[0]) != null) {
-      setState(() {
-        _current = 'resource:${parts[0]}';
-        _pendingRecord = parts.length >= 2 && parts[1] != 'create'
-            ? (parts[1] == 'new' ? 'new' : parts[1])
-            : null;
-        _pendingEdit = parts.length >= 3 && parts[2] == 'edit';
-        _pendingQuery = query;
-        _listGeneration++;
-        _listKey = '${parts[0]}#$_listGeneration';
-      });
-      _publishLocation();
-      return true;
+      return () {
+        setState(() {
+          _current = 'resource:${parts[0]}';
+          _pendingRecord = parts.length >= 2 && parts[1] != 'create'
+              ? (parts[1] == 'new' ? 'new' : parts[1])
+              : null;
+          _pendingEdit = parts.length >= 3 && parts[2] == 'edit';
+          _pendingQuery = query;
+          _listGeneration++;
+          _listKey = '${parts[0]}#$_listGeneration';
+        });
+        _publishLocation();
+      };
     }
     final page =
         admin.pages.where((p) => p.id == parts[0] && admin.canOpenPage(p));
-    if (page.isEmpty) return false;
-    _go('page:${page.first.id}');
-    return true;
+    if (page.isEmpty) return null;
+    return () => _go('page:${page.first.id}');
   }
 
   void _setBadge(String slug, String badge) {

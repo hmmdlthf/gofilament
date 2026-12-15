@@ -29,8 +29,10 @@ class _FakeBackend {
 /// Records the URLs the player was asked to stream.
 class _FakeUrlBackend {
   final played = <(String, String)>[];
+  bool fail = false;
 
   Future<AudioPlayback> call(String url, String mime) async {
+    if (fail) throw Exception('format not supported');
     played.add((url, mime));
     return _FakePlayback();
   }
@@ -404,6 +406,34 @@ void main() {
     expect(find.byKey(const Key('audio-pause-$_voice')), findsOneWidget);
   });
 
+  testWidgets('Download of a linked recording opens its URL', (tester) async {
+    final opened = <String>[];
+    final previous = openLink;
+    openLink = (url) async {
+      opened.add(url);
+      return true;
+    };
+    addTearDown(() => openLink = previous);
+    urlBackend.fail = true;
+    final panel = FakePanel()
+      ..withTickets = true
+      ..audioLink = 'https://cdn.example.com/a.mp3';
+    final api = panel.api()..token = 'token-1';
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: AudioPlayerTile(url: _voice, label: 'Voice note', api: api),
+      ),
+    ));
+    await tester.tap(find.byKey(const Key('audio-play-$_voice')));
+    await tester.pumpAndSettle();
+    expect(find.text("Can't play this recording here"), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('audio-download-$_voice')));
+    await tester.pumpAndSettle();
+    expect(opened, ['https://cdn.example.com/a.mp3']);
+    expect(find.text('Could not download the recording.'), findsNothing);
+  });
+
   testWidgets('player streams a recording the server links to', (tester) async {
     final panel = FakePanel()
       ..withTickets = true
@@ -478,6 +508,30 @@ void main() {
       await tester.pumpAndSettle();
 
       _errorNoticeShown(tester, ResourceListPage);
+      expect(find.text('Cannot log in'), findsOneWidget);
+      expect(find.text('Refund please'), findsOneWidget);
+      expect(find.text('Server unavailable'), findsNothing);
+    });
+
+    testWidgets('list: a failed reload after the view closes keeps the rows',
+        (tester) async {
+      tester.view.physicalSize = const Size(1400, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final admin = await _admin(_reloadPanel());
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(body: ResourceListPage(admin: admin, slug: 'tickets')),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cannot log in'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('view-action-resolve')));
+      await tester.pumpAndSettle();
+      expect(find.byType(RecordView), findsOneWidget);
+
+      await tester.pageBack(); // closes with changes: the list reloads
+      await tester.pumpAndSettle();
+      expect(find.byType(RecordView), findsNothing);
       expect(find.text('Cannot log in'), findsOneWidget);
       expect(find.text('Refund please'), findsOneWidget);
       expect(find.text('Server unavailable'), findsNothing);

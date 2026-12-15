@@ -89,6 +89,8 @@ class _GoFilamentAdminState extends State<GoFilamentAdmin>
   /// The browser's URL hash changed from outside the app (back/forward, a
   /// typed hash, a link): move the shell to that screen. Always handled, so
   /// an unknown path never reaches the navigator.
+  // An outer WidgetsApp that embeds the admin registers its observer first
+  // and handles pushed routes itself; this one is then not asked.
   @override
   Future<bool> didPushRouteInformation(
       RouteInformation routeInformation) async {

@@ -111,13 +111,21 @@ class AdminController extends ChangeNotifier {
   /// unknown path leaves it where it is. Before the shell is shown the
   /// location is kept, as a start-up deep link is, for after sign-in.
   void openLocation(String location) {
-    final opener = _opener;
+    final opener = _locationOpener;
     if (opener != null) {
       opener(location);
       return;
     }
     initialLocation = Uri.tryParse(location)?.path ?? location;
   }
+
+  /// Set by the shell while it is shown: handles [openLocation].
+  void Function(String location)? _locationOpener;
+
+  /// Used by the shell: [openLocation] goes to [opener] while it is shown.
+  // ignore: use_setters_to_change_properties
+  void attachLocationOpener(void Function(String location)? opener) =>
+      _locationOpener = opener;
 
   /// Used by the shell: `open` goes to [opener] while it is shown.
   // ignore: use_setters_to_change_properties

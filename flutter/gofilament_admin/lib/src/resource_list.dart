@@ -676,7 +676,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
         ),
       ),
     );
-    if (changed == true && mounted) _load();
+    if (changed == true && mounted) _reload();
   }
 
   /// Cancels the reload a refresh-on-return link action waits for.
