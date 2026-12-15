@@ -96,8 +96,8 @@ void main() {
         .fetchAudio('/app/api/resources/tickets/1/audio/voice?index=0');
     expect(audio.url, 'https://cdn.example.com/a.mp3');
     expect(audio.bytes, isEmpty);
-    expect(panel.requests.where((r) => r.url.host == 'cdn.example.com'),
-        isEmpty);
+    expect(
+        panel.requests.where((r) => r.url.host == 'cdn.example.com'), isEmpty);
   });
 
   test('fetchAudio never follows a redirect (no credentials leave the panel)',

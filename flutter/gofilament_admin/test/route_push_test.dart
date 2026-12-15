@@ -38,8 +38,7 @@ void main() {
       expect(find.byType(RecordView), findsOneWidget);
     });
 
-    testWidgets('an unknown path does not throw and stays put',
-        (tester) async {
+    testWidgets('an unknown path does not throw and stays put', (tester) async {
       await pumpApp(tester, FakePanel()..withTickets = true);
       await signIn(tester);
       await _push(tester, '/resources/tickets');
