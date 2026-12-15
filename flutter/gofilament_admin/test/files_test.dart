@@ -17,6 +17,16 @@ void main() {
     openLink = _noLink;
   });
 
+  test('a chosen file that cannot be read is left out', () async {
+    final got = await readPickedFiles([
+      (name: 'a.pdf', read: () async => Uint8List.fromList([1, 2])),
+      (name: 'gone.pdf', read: () => Future.error(Exception('unreadable'))),
+      (name: 'b.pdf', read: () async => Uint8List.fromList([3])),
+    ]);
+    expect([for (final f in got) f.name], ['a.pdf', 'b.pdf']);
+    expect(got.last.bytes, [3]);
+  });
+
   testWidgets('file fields upload the chosen files and save their values',
       (tester) async {
     final panel = FakePanel()
