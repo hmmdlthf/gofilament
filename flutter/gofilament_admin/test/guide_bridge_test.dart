@@ -431,5 +431,31 @@ void main() {
         _expectClear(tester, find.byKey(const Key('list-prev')));
       });
     }
+
+    for (final size in const [
+      Size(900, 1000),
+      Size(1024, 768),
+      Size(800, 600),
+    ]) {
+      testWidgets('of the form Save and Cancel at ${size.width}x${size.height}',
+          (tester) async {
+        await _pump(tester, _guidePanel(), size: size);
+        if (find.byTooltip('Menu').evaluate().isNotEmpty) {
+          await tester.tap(find.byTooltip('Menu'));
+          await tester.pumpAndSettle();
+        }
+        // the items form is long: its dialog reaches the screen's bottom
+        await tester.tap(find.byKey(const Key('nav-resource:items')));
+        await tester.pumpAndSettle();
+        // a narrow window scrolls the table sideways to its row actions
+        await tester.ensureVisible(find.byKey(const Key('row-edit-1')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('row-edit-1')));
+        await tester.pumpAndSettle();
+        expect(find.byType(Dialog), findsOneWidget);
+        _expectClear(tester, find.byKey(const Key('form-save')));
+        _expectClear(tester, find.widgetWithText(OutlinedButton, 'Cancel'));
+      });
+    }
   });
 }

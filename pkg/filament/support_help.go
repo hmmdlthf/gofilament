@@ -171,7 +171,9 @@ func (p *Panel) mountHelp(r *router.Router) {
 
 // SupportGuide mounts g, GoLaravel's walkthrough guide, at
 // <panel path>/api/help/guide next to the help chat, and sends its URL to the
-// Flutter client as support.guide_url. It is mounted only when the chat is.
+// Flutter client as support.guide_url. It is mounted only when the chat is,
+// and only when called before the panel is registered: the routes are mounted
+// at registration, so a later call mounts nothing.
 //
 // The app builds one guide for the support service, with the screens of its
 // panels and the panels' own rule for who may open them:

@@ -17,10 +17,10 @@ import 'format.dart';
 import 'relations.dart';
 
 /// Opens the create / edit / view form of a resource. Resolves to true when a
-/// record was saved. Its route is named after its location
-/// (`/resources/<slug>/new`, `/resources/<slug>/<id>` read-only,
-/// `/resources/<slug>/<id>/edit`), so walkthroughs see it; a relation or
-/// action form's is not.
+/// record was saved. Its route carries its location as an
+/// [AdminRouteLocation] (`/resources/<slug>/new`, `/resources/<slug>/<id>`
+/// read-only, `/resources/<slug>/<id>/edit`), so walkthroughs see it; a
+/// relation or action form's carries none.
 Future<bool?> showResourceForm(
   BuildContext context, {
   required AdminController admin,
@@ -58,7 +58,12 @@ Future<bool?> showResourceForm(
         arguments: location == null ? null : AdminRouteLocation(location)),
     builder: (ctx) => wide
         ? Dialog(
-            insetPadding: const EdgeInsets.all(24),
+            // With a help chat, the help button's column (16 + 56 + a gap)
+            // stays free on both sides, so a tall form's Save is never
+            // under the button.
+            insetPadding: EdgeInsets.symmetric(
+                horizontal: admin.helpChatUrl == null ? 24 : 88,
+                vertical: 24),
             clipBehavior: Clip.antiAlias,
             child: ConstrainedBox(
                 constraints:
