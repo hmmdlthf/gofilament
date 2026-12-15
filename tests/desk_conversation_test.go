@@ -60,6 +60,7 @@ type convRig struct {
 	walks  *guide.MemoryStore
 	ctx    context.Context
 	ticket map[string]string // ticket ID -> its assignment ID
+	sstore *support.MemorySupportStore
 }
 
 // newConvRig puts the support resource, extended by a desk, on a web
@@ -97,7 +98,7 @@ func newConvRig(t *testing.T, withGuide bool, configure ...func(*desk.Config)) *
 		names: map[string]string{"ana": "Ana", "bo": "Bo", "cy": "Cy", "dana": "Dana"},
 	}
 	cfg := desk.Config{Store: store, Hook: hook, Support: support.NewService(sstore)}
-	r := &convRig{hook: hook, store: store, ctx: ctx, ticket: map[string]string{}}
+	r := &convRig{hook: hook, store: store, ctx: ctx, ticket: map[string]string{}, sstore: sstore}
 	if withGuide {
 		r.walks = guide.NewMemoryStore()
 		cfg.Guide = r.walks
