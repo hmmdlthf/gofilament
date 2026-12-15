@@ -16,11 +16,12 @@ import '../controller.dart';
 /// (`/resources/<slug>/new`, `/resources/<slug>/<id>`,
 /// `/resources/<slug>/<id>/edit`, `/pages/<id>`), or else the shell's
 /// screen ([AdminController.location]). Other popups (dialogs, menus,
-/// sheets) keep the page's path. [changes] notifies after the frame in which the
-/// shell moved or a route was pushed, popped, replaced or removed. [open]
-/// opens a path under the panel's path the way a pushed browser location
-/// does ([AdminController.openLocation]); the path shown now, any other
-/// path, or one the admin has no screen for, changes nothing.
+/// sheets) keep the page's path. [changes] notifies after the frame in
+/// which the shell moved or a route was pushed, popped, replaced or
+/// removed. [open] opens a path under the panel's path the way a pushed
+/// browser location does ([AdminController.openLocation]); the path shown
+/// now, any other path, or one the admin has no screen for, changes
+/// nothing.
 class AdminGuideNavigator extends NavigatorObserver implements GuideNavigator {
   AdminGuideNavigator({required this.admin}) {
     admin.location.addListener(_changed);
