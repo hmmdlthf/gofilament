@@ -414,8 +414,12 @@ func NewSupportResource(opts ...SupportResourceOption) *filament.BaseResource[*T
 					Icon("arrow-circle-up").
 					Color("danger").
 					RequiresConfirmation().
+					// Only on an open ticket not already with the super admin
+					// panel: escalating a resolved or closed one would reopen it.
 					Visible(func(record *Ticket) bool {
-						return cfg.Scope == ScopeTenantAdmin || cfg.AllowEscalateToSuperAdmin
+						return record != nil && (cfg.Scope == ScopeTenantAdmin || cfg.AllowEscalateToSuperAdmin) &&
+							record.Status != StatusResolved && record.Status != StatusClosed &&
+							record.TargetPanel != cfg.SuperAdminPanelID
 					}).
 					Handle(func(ctx context.Context, record *Ticket, _ map[string]any) error {
 						return service.EscalateToSuperAdmin(ctx, record.ID, cfg.SuperAdminPanelID, "Tenant admin requested platform support")
