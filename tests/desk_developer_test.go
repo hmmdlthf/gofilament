@@ -374,3 +374,40 @@ func TestBoundariesRefusedForOthers(t *testing.T) {
 		t.Errorf("dev opened boundaries record owner: %d", code)
 	}
 }
+
+// TestDeveloperQuotes: with pricing on and no tracker, the developer
+// quotes from their own screen (their Approvals tabs are always empty).
+func TestDeveloperQuotes(t *testing.T) {
+	r := newApprRig(t, true)
+	id := r.ingest(t, "Dark mode", "dark please", nil)
+	r.toDeveloper(t, id)
+
+	w := r.login(t, "dev")
+	link := `href="/admin/desk-developer/` + id + `/actions/quote"`
+	if list := w.do("GET", "/admin/desk-developer", nil).Body.String(); !strings.Contains(list, link) {
+		t.Fatalf("the developer list should offer Quote (%s):\n%s", link, list)
+	}
+	path := "/admin/desk-developer/" + id + "/actions/quote"
+	page := w.do("GET", path, nil)
+	if page.Code != http.StatusOK {
+		t.Fatalf("quote page: %d\n%s", page.Code, page.Body.String())
+	}
+	rec := w.do("POST", path, url.Values{"_token": {w.csrfFrom(page.Body.String())}, "amount": {"50"}})
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("quote: %d\n%s", rec.Code, rec.Body.String())
+	}
+	if it := r.item(t, id); it.State != requests.StateQuoted || it.Quote == nil || *it.Quote != 5000 {
+		t.Fatalf("item after quote = %s %v", it.State, it.Quote)
+	}
+	if a := r.open(t, id); a == nil || a.Step != desk.StepPrice {
+		t.Fatalf("after the quote the price work should wait at a stage: %+v", a)
+	}
+
+	// Pricing off: no Quote on the developer screen.
+	off := newApprRig(t, false)
+	other := off.ingest(t, "Dark mode", "dark please", nil)
+	off.toDeveloper(t, other)
+	if list := off.login(t, "dev").do("GET", "/admin/desk-developer", nil).Body.String(); strings.Contains(list, "/actions/quote") {
+		t.Errorf("Quote shown with pricing off")
+	}
+}

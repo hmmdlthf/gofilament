@@ -185,11 +185,6 @@ func actionShown(fn func(ctx context.Context, r *ApprovalRow) bool) func(context
 func (d *Desk) approvalActions() []*tables.TableAction[*ApprovalRow] {
 	canAct := actionShown(func(_ context.Context, r *ApprovalRow) bool { return r.View.CanAct })
 	priceWaits := actionShown(func(_ context.Context, r *ApprovalRow) bool { return r.above != nil })
-	mayQuote := actionShown(func(ctx context.Context, r *ApprovalRow) bool {
-		a := d.approver(filament.FromContext(ctx))
-		return a != nil && a.Developer && d.pricingOn() && r.Item.Kind == support.IntakeFeature &&
-			requests.CanMove(r.Item.Kind, r.Item.State, requests.StateQuoted, true)
-	})
 
 	return []*tables.TableAction[*ApprovalRow]{
 		tables.Action[*ApprovalRow]("approve").Label("Approve").Color("success").
@@ -224,20 +219,7 @@ func (d *Desk) approvalActions() []*tables.TableAction[*ApprovalRow] {
 					return d.cfg.Queue.Merge(ctx, a, r.Item.ID, text(data["into"]))
 				}, "into")
 			}),
-		tables.Action[*ApprovalRow]("quote").Label("Quote").
-			ModalDescription("Set the price of this feature, or make it free.").
-			SuccessMessage("Quoted").
-			VisibleUsing(mayQuote).
-			Form(func(f *forms.Form) *forms.Form {
-				return f.Schema(
-					forms.TextInput("amount").Label("Amount").Placeholder("500.00").
-						HelperText("Turn on Free for a free feature."),
-					forms.Toggle("free").Label("Free"),
-				)
-			}).
-			Handle(func(ctx context.Context, r *ApprovalRow, data map[string]any) error {
-				return d.quote(ctx, r, data)
-			}),
+		d.quoteAction(d.mayQuote),
 		tables.Action[*ApprovalRow]("pass_on").Label("Pass on").
 			ModalDescription("Pass the price on to the stage below, or to the requester.").
 			SuccessMessage("Passed on").
@@ -278,6 +260,35 @@ func (d *Desk) approvalActions() []*tables.TableAction[*ApprovalRow] {
 				return d.decidePrice(ctx, r, "decline", 0)
 			}),
 	}
+}
+
+// mayQuote is the quote action's visibility: the developer, with pricing
+// on, on a feature that may be quoted now.
+func (d *Desk) mayQuote(ctx context.Context, r *ApprovalRow) bool {
+	return actionShown(func(ctx context.Context, r *ApprovalRow) bool {
+		a := d.approver(filament.FromContext(ctx))
+		return r.Item != nil && a != nil && a.Developer && d.pricingOn() && r.Item.Kind == support.IntakeFeature &&
+			requests.CanMove(r.Item.Kind, r.Item.State, requests.StateQuoted, true)
+	})(ctx, r)
+}
+
+// quoteAction is the quote row action (Approvals and the developer
+// screen): an amount, or free.
+func (d *Desk) quoteAction(visible func(context.Context, *ApprovalRow) bool) *tables.TableAction[*ApprovalRow] {
+	return tables.Action[*ApprovalRow]("quote").Label("Quote").
+		ModalDescription("Set the price of this feature, or make it free.").
+		SuccessMessage("Quoted").
+		VisibleUsing(visible).
+		Form(func(f *forms.Form) *forms.Form {
+			return f.Schema(
+				forms.TextInput("amount").Label("Amount").Placeholder("500.00").
+					HelperText("Turn on Free for a free feature."),
+				forms.Toggle("free").Label("Free"),
+			)
+		}).
+		Handle(func(ctx context.Context, r *ApprovalRow, data map[string]any) error {
+			return d.quote(ctx, r, data)
+		})
 }
 
 // running reports whether the request runs an action (a submit) rather

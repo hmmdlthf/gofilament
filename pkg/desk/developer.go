@@ -36,8 +36,8 @@ var developerTabs = []struct {
 // Approver, like Approvals; an item the user may not open is not found.
 //
 // Row actions, each shown only when the item's state allows it: accept,
-// done, reject (a reason) and reopen (a finished or developer-rejected
-// item). A submit always goes to the queue; one that comes after the item
+// quote (with pricing on: an amount, or free), done, reject (a reason) and
+// reopen (a finished or developer-rejected item). A submit always goes to the queue; one that comes after the item
 // moved shows the notice "Someone else already decided this." After a
 // move the user's assignments are reconciled, so the developer-stage work
 // follows the item.
@@ -199,6 +199,11 @@ func (d *Desk) developerActions() []*tables.TableAction[*ApprovalRow] {
 			return requests.CanMove(r.Item.Kind, r.Item.State, to, d.pricingOn())
 		})
 	}
+	// Quote needs pricing on; the queue then also lets the developer quote
+	// from Approvals, but their Approvals tabs are always empty.
+	mayQuote := func(ctx context.Context, r *ApprovalRow) bool {
+		return r != nil && r.Job == nil && r.Item != nil && d.mayQuote(ctx, r)
+	}
 	mayReopen := itemMay(func(r *ApprovalRow) bool {
 		return r.Item.State == requests.StateDone ||
 			(r.Item.State == requests.StateRejected && r.Item.RejectedBy == requests.StageDeveloper)
@@ -220,6 +225,7 @@ func (d *Desk) developerActions() []*tables.TableAction[*ApprovalRow] {
 			Handle(func(ctx context.Context, r *ApprovalRow, _ map[string]any) error {
 				return move(ctx, func(a *requests.Approver) error { return d.cfg.Queue.Accept(ctx, a, r.Item.ID) }, "")
 			}),
+		d.quoteAction(mayQuote),
 		tables.Action[*ApprovalRow]("done").Label("Done").Color("success").
 			RequiresConfirmation().
 			ModalDescription("Mark this request finished; the requesters are told.").
