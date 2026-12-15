@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'api.dart';
 import 'download_stub.dart' if (dart.library.js_interop) 'download_web.dart'
     as platform;
+import 'help/help_chat.dart';
 import 'i18n.dart';
 import 'components.dart';
 import 'theme.dart';
@@ -184,6 +185,33 @@ class AdminController extends ChangeNotifier {
     return schema['snapshot'] != true &&
         listed is List &&
         listed.any((p) => p is Map && p['id'] == page.id);
+  }
+
+  /// Where the panel serves the help chat (schema `support.chat_url`),
+  /// resolved against the server; null when the panel has none.
+  Uri? get helpChatUrl => _supportUrl('chat_url');
+
+  /// Where the panel serves walkthroughs (schema `support.guide_url`),
+  /// resolved against the server; null when walkthroughs are off.
+  Uri? get helpGuideUrl => _supportUrl('guide_url');
+
+  Uri? _supportUrl(String key) {
+    final s = schema['support'];
+    final v = s is Map ? s[key] : null;
+    final url = v is String && v.isNotEmpty ? Uri.tryParse(v) : null;
+    return url == null ? null : Uri.parse(api.baseUrl).resolveUri(url);
+  }
+
+  HelpController? _help;
+
+  /// The help chat: its window, client and conversation, one per signed-in
+  /// user and tenant. Made on first use.
+  HelpController get help => _help ??= HelpController(admin: this);
+
+  @override
+  void dispose() {
+    _help?.dispose();
+    super.dispose();
   }
 
   /// The workflow maps the signed-in user can see (schema `workflow_maps`).

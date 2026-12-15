@@ -6,6 +6,7 @@ import 'i18n.dart';
 import 'account_hub.dart';
 import 'controller.dart';
 import 'global_search.dart';
+import 'help/help_chat.dart';
 import 'dashboard.dart';
 import 'delegation.dart';
 import 'icons.dart';
@@ -389,7 +390,7 @@ class _AdminShellState extends State<AdminShell> {
         );
     final sidebar = sidebarFor(compact: false);
     if (admin.layout == 'storefront') {
-      return StorefrontLayout(
+      return _withHelp(StorefrontLayout(
         admin: admin,
         entries: [
           NavEntry(
@@ -400,10 +401,10 @@ class _AdminShellState extends State<AdminShell> {
         onSelect: _go,
         title: _title(),
         child: _body(),
-      );
+      ));
     }
 
-    return Scaffold(
+    return _withHelp(Scaffold(
       drawer: wide ? null : Drawer(width: 288, child: SafeArea(child: sidebar)),
       body: SafeArea(
         child: Row(
@@ -438,7 +439,24 @@ class _AdminShellState extends State<AdminShell> {
           ],
         ),
       ),
-    );
+    ));
+  }
+
+  /// The help button over the layout, bottom corner, when the panel has a
+  /// help chat. Always a stack, so the layout keeps its state when the
+  /// button comes or goes (the live schema replacing a snapshot).
+  Widget _withHelp(Widget layout) {
+    final padding = MediaQuery.paddingOf(context);
+    return Stack(children: [
+      Positioned.fill(child: layout),
+      if (admin.helpChatUrl != null)
+        PositionedDirectional(
+          end: 16 +
+              (padding.left > padding.right ? padding.left : padding.right),
+          bottom: 16 + padding.bottom,
+          child: HelpButton(help: admin.help),
+        ),
+    ]);
   }
 }
 

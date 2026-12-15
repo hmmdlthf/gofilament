@@ -216,6 +216,9 @@ class FakePanel {
   /// Read after the route runs, so a route can set its own status.
   Map<String, int> extraStatus = {};
 
+  /// The schema's support entry (chat_url, guide_url), if any.
+  Map<String, dynamic>? support;
+
   /// The schema's workflow_maps entries (filament.WorkflowMap).
   List<Map<String, dynamic>> workflowMaps = [];
 
@@ -1108,6 +1111,7 @@ class FakePanel {
         if (tenantSettings != null) 'tenant_settings': tenantSettings,
         if (aiConnector != null) 'ai_connector': aiConnector,
         if (featuresAdmin != null) 'tenant_features_admin': featuresAdmin,
+        if (support != null) 'support': support,
         'workflow_maps': workflowMaps,
         'notifications': notificationsOn,
         'saved_views': savedViews,

@@ -23,16 +23,18 @@ Future<List<PickedFile>> Function({bool multiple, List<String> extensions})
 
 Future<List<PickedFile>> _pickWithFilePicker(
     {bool multiple = false, List<String> extensions = const []}) async {
-  final result = await FilePicker.platform.pickFiles(
-    allowMultiple: multiple,
-    withData: true,
-    type: extensions.isEmpty ? FileType.any : FileType.custom,
-    allowedExtensions: extensions.isEmpty ? null : extensions,
-  );
-  if (result == null) return const [];
+  final type = extensions.isEmpty ? FileType.any : FileType.custom;
+  final allowed = extensions.isEmpty ? null : extensions;
+  final List<PlatformFile> files;
+  if (multiple) {
+    files = await FilePicker.pickFiles(type: type, allowedExtensions: allowed);
+  } else {
+    final one =
+        await FilePicker.pickFile(type: type, allowedExtensions: allowed);
+    files = one == null ? const [] : [one];
+  }
   return [
-    for (final f in result.files)
-      if (f.bytes != null) (name: f.name, bytes: f.bytes!),
+    for (final f in files) (name: f.name, bytes: await f.readAsBytes()),
   ];
 }
 

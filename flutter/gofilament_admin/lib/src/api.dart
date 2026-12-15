@@ -195,6 +195,9 @@ class AdminApi {
   final http.Client _http;
   final SessionStore _store;
 
+  /// The HTTP client every request goes through (also the help chat's).
+  http.Client get httpClient => _http;
+
   String? token;
   Map<String, dynamic>? user;
 

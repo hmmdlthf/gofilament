@@ -8,11 +8,12 @@ import 'package:file_picker/file_picker.dart';
 /// cancels or the platform cannot save.
 Future<bool> saveFile(String filename, Uint8List bytes, String mimeType) async {
   try {
-    final path =
-        await FilePicker.platform.saveFile(fileName: filename, bytes: bytes);
-    if (path == null) return false;
-    // Desktop pickers only return the chosen path.
-    final file = File(path);
+    final saved = await FilePicker.saveFile(
+        fileName: filename, bytes: bytes, mimeType: mimeType);
+    if (saved == null) return false;
+    if (saved.scheme != 'file') return true;
+    // Make sure a desktop picker's chosen path holds the bytes.
+    final file = File(saved.toFilePath());
     if (!await file.exists() || await file.length() != bytes.length) {
       await file.writeAsBytes(bytes, flush: true);
     }
