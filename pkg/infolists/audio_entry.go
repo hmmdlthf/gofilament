@@ -1,6 +1,7 @@
 package infolists
 
 import (
+	"context"
 	"fmt"
 	"html"
 )
@@ -31,13 +32,20 @@ func (e *AudioEntryDef) Source(fn func(record any) (src, mime string)) *AudioEnt
 	return e
 }
 
-func (e *AudioEntryDef) Render(record any) string {
-	src, mime := "", ""
+// AudioSource returns the recording's source and MIME type. index is
+// ignored: an audio entry holds one recording.
+func (e *AudioEntryDef) AudioSource(_ context.Context, record any, _ int) (src, mime string) {
 	if e.source != nil {
-		src, mime = e.source(record)
-	} else if raw := extractValue(record, e.name); raw != nil {
+		return e.source(record)
+	}
+	if raw := extractValue(record, e.name); raw != nil {
 		src = fmt.Sprint(raw)
 	}
+	return src, ""
+}
+
+func (e *AudioEntryDef) Render(record any) string {
+	src, mime := e.AudioSource(context.Background(), record, -1)
 	if src == "" {
 		return ""
 	}

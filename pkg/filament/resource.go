@@ -1139,6 +1139,38 @@ func (r *BaseResource[T]) checkIsTrashed(record T) bool {
 	return false
 }
 
+// NavigationBadgeFor returns the navigation badge text for the user, or "".
+func (r *BaseResource[T]) NavigationBadgeFor(ctx *Context) string {
+	if r.navBadge == nil {
+		return ""
+	}
+	return r.navBadge(ctx)
+}
+
+// HasInfolist reports whether the resource defines an infolist.
+func (r *BaseResource[T]) HasInfolist() bool {
+	return r.infolistBuilder != nil
+}
+
+// RecordInfolist builds the infolist for record and describes it as data
+// for API clients. audioURL gives the audio endpoint of an entry (see
+// infolists.APIContext).
+func (r *BaseResource[T]) RecordInfolist(ctx *Context, record any, audioURL func(name string, index int) string) []map[string]any {
+	il := r.buildInfolist(record)
+	return infolists.APIEntries(infolists.APIContext{Ctx: ctx.GoContext(), AudioURL: audioURL}, il, record)
+}
+
+// buildInfolist builds the resource's infolist for record, the way the web
+// view and the API both show it.
+func (r *BaseResource[T]) buildInfolist(record any) *infolists.Infolist {
+	il := infolists.New()
+	if r.infolistBuilder != nil {
+		il = r.infolistBuilder(il)
+	}
+	il.SetRecord(record)
+	return il
+}
+
 func (r *BaseResource[T]) NavigationItem(ctx *Context) *NavigationItem {
 	if !r.featureGate.Allows(ctx) {
 		return nil
@@ -1146,10 +1178,7 @@ func (r *BaseResource[T]) NavigationItem(ctx *Context) *NavigationItem {
 	if r.canViewAny != nil && !r.canViewAny(ctx) {
 		return nil
 	}
-	badge := ""
-	if r.navBadge != nil {
-		badge = r.navBadge(ctx)
-	}
+	badge := r.NavigationBadgeFor(ctx)
 	return &NavigationItem{
 		Label: r.pluralModelName,
 		Icon:  r.navIcon,

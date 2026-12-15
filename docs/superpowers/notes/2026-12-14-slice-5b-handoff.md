@@ -1,5 +1,7 @@
 # Slice 5b hand-off: the agent desk on Flutter panels
 
+> **Done.** Slice 5b is built: see `docs/superpowers/specs/2026-12-15-flutter-desk-design.md` and `docs/superpowers/plans/2026-12-15-flutter-desk.md`. The chat and walkthrough part of section 1 moved to slice 5c (`2026-12-15-slice-5c-handoff.md`). The rest of this note is kept as the record of what 5b had to close.
+
 Slice 5 built the agent desk (`pkg/desk`) for **web panels only**. This note
 lists what slice 5b has to build so Flutter panels get the same desk. Spec:
 `docs/superpowers/specs/2026-12-14-agent-desk-design.md` ("Handed to 5b").

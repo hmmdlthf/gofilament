@@ -26,6 +26,7 @@ Future<bool?> showResourceForm(
   String? parentId,
   String? title,
   Map<String, dynamic>? action,
+  VoidCallback? onView,
 }) {
   final wide = AdminFormFactor.of(context) != AdminFormFactor.phone;
   final form = ResourceForm(
@@ -36,7 +37,8 @@ Future<bool?> showResourceForm(
       relation: relation,
       parentId: parentId,
       title: title,
-      action: action);
+      action: action,
+      onView: onView);
   return showDialog<bool>(
     context: context,
     barrierDismissible: false,
@@ -98,7 +100,8 @@ class ResourceForm extends StatefulWidget {
       this.title,
       this.action,
       this.createOptionField,
-      this.prefill});
+      this.prefill,
+      this.onView});
 
   final AdminController admin;
   final String slug;
@@ -126,6 +129,10 @@ class ResourceForm extends StatefulWidget {
 
   /// Text for the first text field of a new record (create option).
   final String? prefill;
+
+  /// When set, an edit form shows View in its toolbar: it closes the form,
+  /// then calls this to open the record's view page.
+  final VoidCallback? onView;
 
   @override
   State<ResourceForm> createState() => _ResourceFormState();
@@ -213,8 +220,8 @@ class _ResourceFormState extends State<ResourceForm> {
               ? (_isRelation
                   ? await api.relationActionForm(widget.slug, widget.parentId!,
                       widget.relation!, widget.id!, '${widget.action!['name']}')
-                  : await api.actionForm(
-                      widget.slug, widget.id ?? '', '${widget.action!['name']}'))
+                  : await api.actionForm(widget.slug, widget.id ?? '',
+                      '${widget.action!['name']}'))
               : _isRelation
                   ? await api.relationForm(
                       widget.slug, widget.parentId!, widget.relation!,
@@ -666,6 +673,19 @@ class _ResourceFormState extends State<ResourceForm> {
                     icon: const Icon(Icons.history),
                     onPressed: () => showRecordHistory(context,
                         api: widget.admin.api, slug: widget.slug, id: _id!),
+                  ),
+                if (_isEdit &&
+                    !_isRelation &&
+                    !_isAction &&
+                    widget.onView != null)
+                  IconButton(
+                    key: const Key('form-view'),
+                    tooltip: tr('View'),
+                    icon: const Icon(Icons.visibility_outlined),
+                    onPressed: () {
+                      _close();
+                      widget.onView!();
+                    },
                   ),
                 IconButton(
                   key: const Key('form-close'),

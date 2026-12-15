@@ -52,26 +52,38 @@ var timelineColors = map[string]string{
 
 var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{3,8}$`)
 
-func timelineColor(name string) string {
-	if c, ok := timelineColors[name]; ok {
-		return c
-	}
-	if hexColor.MatchString(name) {
+// timelineColorName is the color as a known name or a #hex value; anything
+// else is gray.
+func timelineColorName(name string) string {
+	if _, ok := timelineColors[name]; ok || hexColor.MatchString(name) {
 		return name
 	}
-	return timelineColors["gray"]
+	return "gray"
 }
 
-func (e *TimelineEntryDef) Render(record any) string {
+func timelineColor(name string) string {
+	if c, ok := timelineColors[timelineColorName(name)]; ok {
+		return c
+	}
+	return timelineColorName(name)
+}
+
+// sortedItems returns the record's events, newest first, without
+// reordering the caller's slice.
+func (e *TimelineEntryDef) sortedItems(record any) []TimelineItem {
 	var items []TimelineItem
 	if e.items != nil {
 		items = e.items(record)
 	} else if v, ok := extractValue(record, e.name).([]TimelineItem); ok {
 		items = v
 	}
-	// newest first, without reordering the caller's slice
 	items = slices.Clone(items)
 	slices.SortStableFunc(items, func(a, b TimelineItem) int { return b.At.Compare(a.At) })
+	return items
+}
+
+func (e *TimelineEntryDef) Render(record any) string {
+	items := e.sortedItems(record)
 
 	var sb strings.Builder
 	fmt.Fprintf(&sb, `<div style="margin-bottom: 1rem;"><div style="font-size: 0.75rem; font-weight: 500; color: var(--gray-500); text-transform: uppercase;">%s</div>`,

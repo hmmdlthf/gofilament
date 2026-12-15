@@ -1644,6 +1644,49 @@ When a panel runs with `.Engine(filament.EngineFlutter)`, it powers native mobil
    - Root application wraps tree with `Directionality(textDirection: isRTL ? TextDirection.rtl : TextDirection.ltr)`.
    - Layout automatically mirrors AppBars, icons, grids, padding, and dialogs when switching between English and Arabic.
 
+### Infolists in the client API
+
+A resource with an infolist sends it as data, and the client draws it. `GET /admin/api/resources/{slug}/{id}` answers `data` and `relations` as before, plus:
+
+- `"infolist"`: a list of entry maps, built for this record and this user (an entry hidden for the record is left out).
+- `"row"`: the row meta of this one record (`update`, `delete`, `actions`, `links`), so a view page shows the same actions the list does.
+
+`/api/schema` adds `has_infolist: true` to each resource that has an infolist, and `badge` (the navigation badge text for the signed-in user) to a resource that has one. A list answer adds `badge` next to `poll`, so the client can refresh the badge without reloading the schema. `row_meta[id]` adds `display` (`{column: text}` for columns whose text is computed by `Value(...)` or a format function) and `audio` (`{column: {url, mime}}` for `tables.AudioColumn` columns that have a source).
+
+Every entry map has `name`, `type` and `label`:
+
+| `type` | Go | Other fields |
+| :--- | :--- | :--- |
+| `text` | `TextEntry` | `value` (already formatted), `weight`, `copyable` |
+| `badge` | `BadgeEntry` | `value`, `color` |
+| `icon` | `IconEntry` | `value` (bool with `Boolean()`, else the icon name), `boolean` |
+| `image` | `ImageEntry` | `url` (the field value as is; it is not signed for private disks), `circular` |
+| `repeatable` | `RepeatableEntry` | `columns`, `items` (a list of lists of entry maps) |
+| `section` | `Section` | `heading`, `columns`, `entries` (a list of entry maps) |
+| `audio` | `AudioEntry` | `url` (the audio endpoint below), `mime` |
+| `timeline` | `TimelineEntry` | `items`: `[{at (RFC 3339), title, body, color}]`, newest first. A timeline with an `Items` func always sends `items` (`[]` when empty); one with no `Items` func and no items is left out |
+| `assignee` | desk "Assigned to" | `agent` (name), or `waiting: true` |
+| `sources` | desk Approvals sources | `items`: `[{words, audio_url}]`. There is no MIME type; the client reads it from the audio response's `Content-Type` |
+
+An entry describes itself by implementing `infolists.APIEntry` (`APIData(ctx, record) (map[string]any, bool)`; `false` hides it for that record). An entry that does not (a custom entry of your own) is sent as a `text` entry with the record's field of the same name, and left out when that is empty. The API never sends HTML.
+
+**Audio endpoint.** `GET /admin/api/resources/{slug}/{id}/audio/{name}` (with `?index=i` for an entry with several recordings, such as `sources`) serves one recording. It finds the record with the resource's own Find as the signed-in user, then the infolist `audio` or `sources` entry, or the table `audio` column, called `name`, and calls its `Source`. A record the user may not open, an unknown entry and an empty source all answer `404`.
+
+- A `data:` URI is decoded and served as bytes; an `http(s)` URL answers `302` to it.
+- Only `audio/*` types are served; any other type goes out as `application/octet-stream`. Every answer carries `X-Content-Type-Options: nosniff` and `Content-Security-Policy: sandbox`.
+- An id or entry name that contains `/` is not supported (the router splits on it).
+- The list answer's `data` array still serialises the whole record. Keep recording bytes out of JSON-visible fields (tag them `json:"-"`), or every list poll carries them.
+
+### Flutter admin: view page, tabs, polling and notices
+
+- **View page.** A resource with an infolist (`has_infolist`) opens a record view from a row tap in the table, the card list, the grid and the board. The page draws the infolist by entry `type` (cards in a grid by `columns`, a player for `audio`, a newest-first list for `timeline`, "Assigned to: name" or "Waiting" for `assignee`, quoted words with a player for `sources`; an unknown type shows its `value`). The app bar has Edit (when `row.update`), the row actions and Delete (when `row.delete`); the record reloads after an action. A resource whose entries are all hidden for the record shows "No details", and a record that is gone or no longer allowed shows "This record is no longer available" and goes back to the list, which refreshes. A resource without an infolist keeps the read-only form. `/edit` always opens the form, and the edit form has a View button when the resource has an infolist.
+- **Recordings.** The player fetches nothing until play is pressed, then plays the bytes it fetched with the client's own authenticated connection. When it cannot play (a network error, webm on Safari, a recording that is gone), it shows "Can't play this recording here" and offers Download when it has a URL.
+- **Tabs.** A resource with `Tabs(...)` shows a tab bar with each tab's label and badge. The first tab is applied from the very first fetch (`filter_<key>=<value>`), switching resets to page 1 and keeps search and sort, and the active tab is saved with the saved views.
+- **Polling.** When the list answer carries `poll` (for example `"15s"`), the list refetches itself on that interval with the header `X-Filament-Poll: 1`. A round is skipped while rows are selected, while a dialog or another route is above the list, and while the app is in the background. An answer that arrives after a tab or search change is dropped.
+- **Notices.** An action's `200 {"success": true, "message"}` shows the message as an info notice. A `409 {"message"}` (`filament.ActionConflict`) shows the message as a notice, not an error, and reloads the list or the view.
+- **Computed labels and badges.** Cells use `row_meta[id].display[column]` when it is there. The side navigation shows each resource's `badge` and updates it from every list answer, polls included.
+- **Links.** A link in `row_meta[id].links` that points at `/admin/{slug}/{id}` (optionally `/view` or `/edit`) of a known resource opens that record in the app (the view page when the resource has an infolist, else the form). My work's `open` action is one. Any other link opens externally.
+
 ---
 
 ## 14. Artisan CLI Generator Reference (`pkg/commands`)
@@ -2227,7 +2270,7 @@ The full JSON reference is in [`pkg/presentations/README.md`](pkg/presentations/
 
 The agent desk hands work to people. A support conversation handed off to staff, and a request-queue item waiting at a stage, goes to an agent of the right pool. The desk balances load across agents and logs every move. It gives web panels a "Desk" navigation group of ordinary GoFilament resources. Try it with `go run ./examples/desk`; the example keeps everything in SQLite.
 
-Web panels only for now. The Flutter screens are planned for slice 5b (`docs/superpowers/notes/2026-12-14-slice-5b-handoff.md`).
+The desk works on web and Flutter panels. On Flutter, My work, Team, Approvals and the rest are ordinary resources: the list tabs, polling, notices, view page and recording player described in "Infolists in the client API" and "Flutter admin: view page, tabs, polling and notices" are all they need. The support chat and walkthroughs in the Flutter admin are slice 5c (`docs/superpowers/notes/2026-12-15-slice-5c-handoff.md`).
 
 ### Pools, agents and assignments
 

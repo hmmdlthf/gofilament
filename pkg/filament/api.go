@@ -103,7 +103,7 @@ func (p *Panel) setCorsHeaders(c *gcontext.Context) {
 	}
 	c.SetHeader("Access-Control-Allow-Origin", allow)
 	c.SetHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS, PATCH")
-	c.SetHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Tenant-ID, X-Delegation-Token, Accept, Origin, X-Requested-With")
+	c.SetHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Tenant-ID, X-Delegation-Token, X-Filament-Poll, Accept, Origin, X-Requested-With")
 	if credentials {
 		c.SetHeader("Access-Control-Allow-Credentials", "true")
 	}
@@ -340,6 +340,10 @@ func (p *Panel) RegisterAPIRoutes(r *router.Router) {
 			MobilePaginationPosition string             `json:"mobile_pagination_position"`
 			// ContentGrid > 0 lists the records as cards at least this wide.
 			ContentGrid int `json:"content_grid,omitempty"`
+			// HasInfolist: the record view has an infolist (sent with Find).
+			HasInfolist bool `json:"has_infolist,omitempty"`
+			// Badge is the navigation badge text for this user.
+			Badge string `json:"badge,omitempty"`
 		}
 
 		var resourceDTOs []resourceDTO
@@ -396,6 +400,10 @@ func (p *Panel) RegisterAPIRoutes(r *router.Router) {
 				if g, ok := res.(interface{ GetGroups() ([]string, string) }); ok {
 					groups, defaultGroup = g.GetGroups()
 				}
+				hasInfolist := false
+				if h, ok := res.(interface{ HasInfolist() bool }); ok {
+					hasInfolist = h.HasInfolist()
+				}
 				tabsEnabled := p.IsTabsEnabled() || res.IsTabsEnabled()
 				tabsDTO := res.GetTabs()
 				if tabsEnabled {
@@ -444,6 +452,8 @@ func (p *Panel) RegisterAPIRoutes(r *router.Router) {
 					PerPageOptions:           perPageOpts,
 					MobilePaginationPosition: string(mobPos),
 					ContentGrid:              contentGridOf(res),
+					HasInfolist:              hasInfolist,
+					Badge:                    item.Badge,
 				})
 			}
 		}
@@ -1301,6 +1311,7 @@ func (p *Panel) registerResourceAPI(res ResourceInterface, apiPrefix string, r *
 	r.OPTIONS(resPath, corsPreflight)
 	r.OPTIONS(resPath+"/:id", corsPreflight)
 	r.OPTIONS(resPath+"/:id/cell", corsPreflight)
+	r.OPTIONS(resPath+"/:id/audio/:name", corsPreflight)
 	p.mountHistoryAPI(r, res, resPath, corsPreflight)
 	p.mountBulkEditAPI(r, res, resPath, corsPreflight)
 	p.mountKanbanAPI(r, res, resPath, corsPreflight)
@@ -1390,6 +1401,11 @@ func (p *Panel) registerResourceAPI(res ResourceInterface, apiPrefix string, r *
 			if lp, ok := res.(interface{ ListPoll() string }); ok {
 				if poll := lp.ListPoll(); poll != "" {
 					out["poll"] = poll
+				}
+			}
+			if nb, ok := res.(interface{ NavigationBadgeFor(ctx *Context) string }); ok {
+				if badge := nb.NavigationBadgeFor(ctx); badge != "" {
+					out["badge"] = badge
 				}
 			}
 			return c.JSON(http.StatusOK, out)
@@ -1744,11 +1760,74 @@ func (p *Panel) registerResourceAPI(res ResourceInterface, apiPrefix string, r *
 					out["files"] = files
 				}
 			}
+			if h, ok := res.(interface {
+				HasInfolist() bool
+				RecordInfolist(ctx *Context, record any, audioURL func(name string, index int) string) []map[string]any
+			}); ok && h.HasInfolist() {
+				audioURL := func(name string, index int) string {
+					return recordAudioURL(resPath, id, name, index)
+				}
+				out["infolist"] = h.RecordInfolist(ctx, record, audioURL)
+			}
+			row := map[string]any{"update": false, "delete": false, "actions": []string{}}
+			if rr, ok := res.(interface {
+				RecordRow(ctx *Context, record any) map[string]any
+			}); ok {
+				if meta := rr.RecordRow(ctx, record); meta != nil {
+					row = meta
+				}
+			}
+			out["row"] = row
 			return c.JSON(http.StatusOK, out)
 		}
 
 		return c.JSON(http.StatusNotFound, map[string]string{"error": "Record not found"})
 	})
+
+	// GET /admin/api/resources/:slug/:id/audio/:name[?index=i] - a recording
+	// (the link recordAudioURL builds), loaded with the user's own Find.
+	if af, ok := res.(interface {
+		AudioFor(ctx *Context, id, name string, index int) (src, mime string, err error)
+	}); ok {
+		r.GET(resPath+"/:id/audio/:name", func(c *gcontext.Context) error {
+			p.setCorsHeaders(c)
+			ctx, err := p.AuthorizeAccess(c)
+			if err != nil {
+				return err
+			}
+			index := -1
+			if v, convErr := strconv.Atoi(c.Query("index")); convErr == nil && v >= 0 {
+				index = v
+			}
+			src, mime, err := af.AudioFor(ctx, c.Param("id"), c.Param("name"), index)
+			if err != nil {
+				return c.NoContent(http.StatusNotFound)
+			}
+			if strings.HasPrefix(src, "data:") {
+				data, dataMime, ok := decodeDataURI(src)
+				if !ok {
+					return c.NoContent(http.StatusNotFound)
+				}
+				if mime == "" {
+					mime = dataMime
+				}
+				// only ever serve audio, so a recording cannot become an
+				// HTML page on this origin
+				mime = strings.ToLower(strings.TrimSpace(mime))
+				if !strings.HasPrefix(mime, "audio/") || strings.ContainsAny(mime, "\r\n") {
+					mime = "application/octet-stream"
+				}
+				c.SetHeader("X-Content-Type-Options", "nosniff")
+				c.SetHeader("Content-Security-Policy", "sandbox")
+				c.SetHeader("Cache-Control", "private, no-store")
+				return c.Bytes(http.StatusOK, mime, data)
+			}
+			if lower := strings.ToLower(src); strings.HasPrefix(lower, "https://") || strings.HasPrefix(lower, "http://") {
+				return c.Redirect(http.StatusFound, src)
+			}
+			return c.NoContent(http.StatusNotFound)
+		})
+	}
 
 	// POST /admin/api/resources/:slug - Create
 	r.POST(resPath, func(c *gcontext.Context) error {

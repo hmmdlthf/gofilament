@@ -44,4 +44,33 @@ void main() {
             .onPressed,
         isNull);
   });
+
+  testWidgets('not on a tab that filters the list', (tester) async {
+    tester.view.physicalSize = const Size(1400, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final panel = FakePanel()
+      ..reorderable = true
+      ..itemsResourceExtras = {
+        'tabs_enabled': true,
+        'tabs': [
+          {
+            'key': 'active',
+            'label': 'Active',
+            'query': {'status': 'active'},
+          },
+        ],
+      };
+    await tester.pumpWidget(GoFilamentAdmin(api: panel.api()));
+    await tester.pumpAndSettle();
+    await signIn(tester);
+    await openItems(tester);
+
+    expect(find.byKey(const Key('list-tab-active')), findsOneWidget);
+    final reorder =
+        tester.widget<IconButton>(find.byKey(const Key('list-reorder')));
+    expect(reorder.onPressed, isNull);
+    expect(reorder.tooltip,
+        'Clear search, filters, sorting and grouping to reorder');
+  });
 }

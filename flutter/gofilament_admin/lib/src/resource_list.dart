@@ -4,7 +4,6 @@ import 'dart:convert';
 import 'i18n.dart';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import 'api.dart';
 import 'board.dart';
@@ -17,7 +16,9 @@ import 'icons.dart';
 import 'import_dialog.dart';
 import 'links.dart';
 import 'list_tools.dart';
+import 'record_view.dart';
 import 'reorder_dialog.dart';
+import 'row_actions.dart';
 import 'resource_form.dart';
 import 'responsive.dart';
 import 'theme.dart';
@@ -27,6 +28,21 @@ import 'theme.dart';
 /// How often a running background job is checked (tests shorten it).
 Duration jobPollInterval = const Duration(seconds: 1);
 
+/// The interval of a list answer's `poll` ("15s", "1m", "500ms", "1h");
+/// null when it is empty, zero or not understood (no polling).
+Duration? parsePollInterval(String spec) {
+  final m = RegExp(r'^\s*(\d+)\s*(ms|s|m|h)\s*$').firstMatch(spec);
+  if (m == null) return null;
+  final n = int.parse(m.group(1)!);
+  if (n <= 0) return null;
+  return switch (m.group(2)) {
+    'ms' => Duration(milliseconds: n),
+    's' => Duration(seconds: n),
+    'm' => Duration(minutes: n),
+    _ => Duration(hours: n),
+  };
+}
+
 class ResourceListPage extends StatefulWidget {
   const ResourceListPage({
     super.key,
@@ -35,6 +51,9 @@ class ResourceListPage extends StatefulWidget {
     this.openRecord,
     this.initialFilters = const {},
     this.initialSearch = '',
+    this.onBadge,
+    this.openRecordEdit = false,
+    this.onOpenUrl,
   });
 
   final AdminController admin;
@@ -45,8 +64,22 @@ class ResourceListPage extends StatefulWidget {
   final Map<String, String> initialFilters;
   final String initialSearch;
 
-  /// Opens this record's form once the list is shown ("new" = create form).
+  /// Opens this record once the list is shown, as a row tap does: its view
+  /// page when the resource has one, else its form ("new" = create form).
   final String? openRecord;
+
+  /// Opens [openRecord] in its form even when the resource has a view page
+  /// (a `<slug>/<id>/edit` link).
+  final bool openRecordEdit;
+
+  /// Opens a link to a screen of this panel in the app (a row link action
+  /// whose URL starts with the panel path). Returns false when the app has
+  /// no screen for it; the link then opens as any other.
+  final bool Function(String url)? onOpenUrl;
+
+  /// Receives the resource's navigation badge from each list answer, polls
+  /// included ('' when it has none).
+  final ValueChanged<String>? onBadge;
 
   @override
   State<ResourceListPage> createState() => _ResourceListPageState();
@@ -67,6 +100,11 @@ class _ResourceListPageState extends State<ResourceListPage> {
   String _sort = '';
   bool _descending = false;
   final Map<String, String> _filters = {};
+
+  /// Key of the active resource tab ('' without tabs). The tab's query is
+  /// merged into the request by [_requestFilters], never into [_filters], so
+  /// it leaves no chips and no stale filters behind when the tab changes.
+  String _activeTab = '';
   AdvancedSearch _advanced = AdvancedSearch();
 
   /// The column rows are grouped by ("" for none).
@@ -97,12 +135,43 @@ class _ResourceListPageState extends State<ResourceListPage> {
   bool _loading = true;
   bool _exporting = false;
   String? _error;
+
+  /// The generation of the latest user-started load: [_load] bumps it, and
+  /// any answer (a poll's included) from an older generation is dropped.
   int _requestId = 0;
+
+  /// The list answer's `poll` the timer runs on ('' for none).
+  String _poll = '';
+  Timer? _pollTimer;
+  bool _polling = false;
 
   AdminController get admin => widget.admin;
   AdminApi get api => admin.api;
   Map<String, dynamic> get _resource => admin.resource(widget.slug) ?? const {};
   Map<String, dynamic> get _meta => admin.resourceMeta(widget.slug);
+
+  /// The resource's tabs (`ResourceTab`: key, label, badge, query).
+  List<Map<String, dynamic>> get _tabs {
+    final t = _resource['tabs'];
+    return t is List
+        ? [
+            for (final m in t)
+              if (m is Map && '${m['key'] ?? ''}'.isNotEmpty)
+                Map<String, dynamic>.from(m),
+          ]
+        : const [];
+  }
+
+  /// The active tab's query merged under the user's own filters.
+  Map<String, String> get _requestFilters {
+    final out = <String, String>{};
+    for (final t in _tabs) {
+      if ('${t['key']}' != _activeTab) continue;
+      final q = t['query'];
+      if (q is Map) q.forEach((k, v) => out['$k'] = '$v');
+    }
+    return {...out, ..._filters};
+  }
 
   /// Columns the user chose to show (null: the server's defaults).
   Set<String>? _shown;
@@ -220,6 +289,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
         if (_sort.isNotEmpty) 'sort': _sort,
         if (_sort.isNotEmpty) 'direction': _descending ? 'desc' : 'asc',
         if (_filters.isNotEmpty) 'filters': {..._filters},
+        if (_activeTab.isNotEmpty) 'tab': _activeTab,
         if (!_advanced.isEmpty) 'advanced_search': _advanced.encode(),
         if (_shown != null) 'columns': _shown!.toList()..sort(),
         if (_group.isNotEmpty) 'group': _group,
@@ -243,6 +313,10 @@ class _ResourceListPageState extends State<ResourceListPage> {
               : const {},
         );
       _advanced = AdvancedSearch.decode('${st['advanced_search'] ?? ''}');
+      final tab = '${st['tab'] ?? ''}';
+      _activeTab = _tabs.any((t) => '${t['key']}' == tab)
+          ? tab
+          : (_tabs.isEmpty ? '' : '${_tabs.first['key']}');
       final cols = st['columns'];
       if (cols is List && cols.isNotEmpty) {
         _shown = {for (final c in cols) '$c'};
@@ -422,15 +496,20 @@ class _ResourceListPageState extends State<ResourceListPage> {
     Map<String, dynamic> action,
   ) async {
     final id = recordId(row);
-    final name = '${action['name']}';
-    if (action['link'] == true) {
-      final links = _rowMeta[id]?['links'];
-      final url = links is Map ? links[name]?.toString() : null;
-      if (url == null || url.isEmpty) return;
-      if (!await openLink(url)) {
-        await Clipboard.setData(ClipboardData(text: url));
-        _toast(tr('Link copied'));
-      } else if (action['refresh_on_return'] == true) {
+    final links = _rowMeta[id]?['links'];
+    try {
+      final done = await runRowAction(
+        context,
+        admin: admin,
+        slug: widget.slug,
+        id: id,
+        action: action,
+        links: links is Map ? links : null,
+        onOpenUrl: widget.onOpenUrl,
+      );
+      if (done == null) return;
+      if (done.message != null) _toast(done.message!);
+      if (done.refreshOnReturn) {
         // e.g. a gateway's onboarding: show its outcome on return
         _cancelResume?.call();
         _cancelResume = whenAppResumes(() {
@@ -438,52 +517,14 @@ class _ResourceListPageState extends State<ResourceListPage> {
           if (mounted) _load();
         });
       }
-      return;
-    }
-    if (action['has_form'] == true) {
-      final done = await showResourceForm(
-        context,
-        admin: admin,
-        slug: widget.slug,
-        id: id,
-        action: action,
-      );
-      if (done == true) {
-        _toast('${action['label'] ?? 'Done'}');
-        _load();
-      }
-      return;
-    }
-    if (action['requires_confirmation'] == true) {
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(
-            '${action['modal_heading'] ?? '${action['label'] ?? name}?'}',
-          ),
-          content: Text(
-            '${action['modal_description'] ?? 'Do you want to continue?'}',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(tr('Cancel')),
-            ),
-            FilledButton(
-              key: const Key('confirm-action'),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text('${action['label'] ?? 'Continue'}'),
-            ),
-          ],
-        ),
-      );
-      if (ok != true) return;
-    }
-    try {
-      final message = await api.runAction(widget.slug, id, name);
-      _toast(message);
-      _load();
+      if (done.changed) _load();
     } on ApiException catch (e) {
+      if (e.isConflict) {
+        // someone else got there first: a notice, then the current list
+        _toast(e.message);
+        _load();
+        return;
+      }
       _toast(e.message, error: true);
     }
   }
@@ -575,22 +616,67 @@ class _ResourceListPageState extends State<ResourceListPage> {
     _group = '${_resource['default_group'] ?? ''}';
     if (!_groups.contains(_group)) _group = '';
     _filters.addAll(widget.initialFilters);
+    if (_tabs.isNotEmpty) _activeTab = '${_tabs.first['key']}';
     if (widget.initialSearch.isNotEmpty) _search.text = widget.initialSearch;
     _loadColumnChoice();
     _loadWidths();
     _loadViews();
     _load();
     final open = widget.openRecord;
-    if (open != null && _hasForm) {
+    if (open != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         if (open == 'new') {
           if (_canCreate) _openForm();
-        } else {
+        } else if (!widget.openRecordEdit && _canView()) {
+          _openView(open);
+        } else if (_hasForm) {
           _openForm(id: open, readOnly: !_actions.contains('edit'));
         }
       });
     }
+  }
+
+  /// The resource has a view page (an infolist), and [row] (when given)
+  /// does not deny view. A `view` table action is not needed: the server
+  /// sends `has_infolist` only for resources with one and checks access
+  /// when the record loads.
+  bool _canView([Map<String, dynamic>? row]) =>
+      _resource['has_infolist'] == true &&
+      (row == null || _rowAllows(row, 'view'));
+
+  /// What tapping [row] does: its view page when there is one, else its
+  /// edit form, else its read-only form; null when none applies.
+  VoidCallback? _rowOpener(Map<String, dynamic> row) {
+    final id = recordId(row);
+    if (_canView(row)) return () => _openView(id);
+    if (_actions.contains('edit') && _hasForm && _rowAllows(row, 'update')) {
+      return () => _openForm(id: id);
+    }
+    if (_actions.contains('view') && _hasForm) {
+      return () => _openForm(id: id, readOnly: true);
+    }
+    return null;
+  }
+
+  /// Opens record [id]'s view page as a route above the list (so polls
+  /// pause while it is open); the list reloads when it reports a change.
+  Future<void> _openView(String id) async {
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => RecordView(
+          admin: admin,
+          slug: widget.slug,
+          id: id,
+          onEdit: _hasForm
+              ? () => _openForm(
+                  id: id, readOnly: !_actions.contains('edit'), inView: true)
+              : null,
+          onOpenUrl: widget.onOpenUrl,
+        ),
+      ),
+    );
+    if (changed == true && mounted) _load();
   }
 
   /// Cancels the reload a refresh-on-return link action waits for.
@@ -600,6 +686,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
   void dispose() {
     _cancelResume?.call();
     _debounce?.cancel();
+    _pollTimer?.cancel();
     _search.dispose();
     _hScroll.dispose();
     _vScroll.dispose();
@@ -613,26 +700,9 @@ class _ResourceListPageState extends State<ResourceListPage> {
       _error = null;
     });
     try {
-      final page = await api.list(
-        widget.slug,
-        page: _page,
-        perPage: _perPage,
-        search: _search.text.trim(),
-        sort: _group.isNotEmpty ? _group : _sort,
-        descending: _group.isNotEmpty ? false : _descending,
-        filters: _filters,
-        advancedSearch: _advanced.encode(),
-      );
+      final page = await _fetch();
       if (!mounted || request != _requestId) return;
-      setState(() {
-        _rows = page.rows;
-        _rowMeta = page.rowMeta;
-        _total = page.total;
-        _totals = page.summaries;
-        _facets = page.facets;
-        _loading = false;
-        _selected.removeWhere((id) => !_rows.any((r) => recordId(r) == id));
-      });
+      _show(page);
     } on ApiException catch (e) {
       if (!mounted || request != _requestId) return;
       setState(() {
@@ -645,6 +715,64 @@ class _ResourceListPageState extends State<ResourceListPage> {
         _error = tr('Could not load the records. Please try again.');
         _loading = false;
       });
+    }
+  }
+
+  /// Fetches the list as it stands: tab, search, sort, filters and page.
+  Future<ListPage> _fetch({bool background = false}) => api.list(
+        widget.slug,
+        page: _page,
+        perPage: _perPage,
+        search: _search.text.trim(),
+        sort: _group.isNotEmpty ? _group : _sort,
+        descending: _group.isNotEmpty ? false : _descending,
+        filters: _requestFilters,
+        advancedSearch: _advanced.encode(),
+        background: background,
+      );
+
+  /// Shows a list answer and follows its `poll` and `badge`.
+  void _show(ListPage page) {
+    setState(() {
+      _rows = page.rows;
+      _rowMeta = page.rowMeta;
+      _total = page.total;
+      _totals = page.summaries;
+      _facets = page.facets;
+      _loading = false;
+      _error = null; // a poll can bring a failed list back
+      _selected.removeWhere((id) => !_rows.any((r) => recordId(r) == id));
+    });
+    widget.onBadge?.call(page.badge);
+    if (page.poll != _poll) {
+      _poll = page.poll;
+      _pollTimer?.cancel();
+      final every = parsePollInterval(_poll);
+      _pollTimer =
+          every == null ? null : Timer.periodic(every, (_) => _pollRound());
+    }
+  }
+
+  /// One background refetch of the current list. Skipped while the user is
+  /// busy with it (rows selected, a dialog, sheet or page above it, a load
+  /// or poll already running) or the app is not in front. A failure is
+  /// silent: the next round tries again.
+  Future<void> _pollRound() async {
+    if (!mounted || _loading || _polling || _selected.isNotEmpty) return;
+    if (ModalRoute.of(context)?.isCurrent == false) return;
+    final life = WidgetsBinding.instance.lifecycleState;
+    if (life != null && life != AppLifecycleState.resumed) return;
+    final generation = _requestId;
+    _polling = true;
+    try {
+      final page = await _fetch(background: true);
+      // a user-started load since then wins: drop this answer
+      if (!mounted || generation != _requestId) return;
+      _show(page);
+    } catch (_) {
+      // silent: no error toast every round
+    } finally {
+      _polling = false;
     }
   }
 
@@ -669,13 +797,20 @@ class _ResourceListPageState extends State<ResourceListPage> {
       );
   }
 
-  Future<void> _openForm({String? id, bool readOnly = false}) async {
+  /// Opens the create form, or record [id]'s form. An edit form shows View
+  /// when the record has a view page; [inView] when the form was opened from
+  /// that page, so View just goes back to it.
+  Future<void> _openForm(
+      {String? id, bool readOnly = false, bool inView = false}) async {
     final saved = await showResourceForm(
       context,
       admin: admin,
       slug: widget.slug,
       id: id,
       readOnly: readOnly,
+      onView: id != null && _canView()
+          ? (inView ? () {} : () => _openView(id))
+          : null,
     );
     if (saved == true) {
       _toast(id == null ? 'Created' : 'Saved');
@@ -826,7 +961,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
       search: _search.text.trim(),
       sort: _sort,
       descending: _descending,
-      filters: _filters,
+      filters: _requestFilters,
       advancedSearch: _advanced.encode(),
       ids: _selected.toList(),
       columns: columns,
@@ -899,7 +1034,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
             search: _search.text.trim(),
             sort: _sort,
             descending: _descending,
-            filters: _filters,
+            filters: _requestFilters,
           );
           rows.addAll(chunk.rows);
           if (chunk.rows.isEmpty || rows.length >= chunk.total) break;
@@ -959,6 +1094,10 @@ class _ResourceListPageState extends State<ResourceListPage> {
         children: [
           _toolbar(context),
           SizedBox(height: sizes.gap + 2),
+          if (_tabs.isNotEmpty) ...[
+            _tabBar(context),
+            SizedBox(height: sizes.gap),
+          ],
           if (_selected.isNotEmpty) _selectionBar(context),
           Expanded(
             child: Card(
@@ -1507,16 +1646,64 @@ class _ResourceListPageState extends State<ResourceListPage> {
     return t is Map && t['totals_only'] == true;
   }
 
+  void _selectTab(String key) {
+    if (key == _activeTab) return;
+    setState(() {
+      _activeTab = key;
+      _page = 1;
+      _selected.clear();
+    });
+    _load();
+  }
+
+  Widget _tabBar(BuildContext context) {
+    return SingleChildScrollView(
+      key: const Key('list-tabs'),
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (final t in _tabs)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 8),
+              child: ChoiceChip(
+                key: Key('list-tab-${t['key']}'),
+                selected: '${t['key']}' == _activeTab,
+                onSelected: (_) => _selectTab('${t['key']}'),
+                label: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(tr(_tabLabel(t))),
+                    if ('${t['badge'] ?? ''}'.isNotEmpty) ...[
+                      const SizedBox(width: 6),
+                      Text(
+                        '${t['badge']}',
+                        key: Key('list-tab-badge-${t['key']}'),
+                        style: Theme.of(context).textTheme.labelSmall,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// The tab's label as the server sent it; tr() translates it when the
+  /// panel knows the words.
+  String _tabLabel(Map<String, dynamic> t) => '${t['label'] ?? t['key']}';
+
   bool get _reorderable {
     final t = _meta['table'];
     return t is Map && t['reorderable'] == true;
   }
 
   /// Rows can be reordered on the plain list only, where they are shown in
-  /// their real order.
+  /// their real order: no tab query either.
   bool get _canReorderNow =>
       _search.text.trim().isEmpty &&
-      _filters.isEmpty &&
+      _requestFilters.isEmpty &&
       _advanced.isEmpty &&
       _sort.isEmpty &&
       _group.isEmpty;
@@ -1529,9 +1716,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
         for (final r in _rows)
           (
             id: recordId(r),
-            title: columns.isEmpty
-                ? recordId(r)
-                : displayValue(valueAt(r, '${columns.first['name']}')),
+            title: _title(r, columns),
           ),
       ],
     );
@@ -1626,7 +1811,9 @@ class _ResourceListPageState extends State<ResourceListPage> {
         api: api,
         slug: widget.slug,
         search: _search.text.trim(),
-        onOpen: _hasForm ? (id) => _openForm(id: id) : null,
+        onOpen: _canView()
+            ? _openView
+            : (_hasForm ? (id) => _openForm(id: id) : null),
       );
     }
     if (_error != null) {
@@ -1642,7 +1829,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
       );
     }
     if (_rows.isEmpty && !_loading) {
-      final filtered = _search.text.isNotEmpty || _filters.isNotEmpty;
+      final filtered = _search.text.isNotEmpty || _requestFilters.isNotEmpty;
       return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1695,7 +1882,10 @@ class _ResourceListPageState extends State<ResourceListPage> {
         final cardWidth = (usable - gap * (cols - 1)) / cols;
         final pictureHeight = imageColumn == null ? 0.0 : cardWidth * 3 / 4;
         final extra = columns.length > 1 ? (columns.length > 2 ? 2 : 1) : 0;
-        final extent = pictureHeight + 74 + extra * 20 + 44;
+        // an audio player is a 48px button, not a 20px line of text
+        final players =
+            columns.skip(1).take(2).where((c) => c['type'] == 'audio').length;
+        final extent = pictureHeight + 74 + extra * 20 + players * 28 + 44;
         return GridView.builder(
           key: const Key('resource-grid'),
           padding: EdgeInsets.fromLTRB(gap, gap, gap, _canCreate ? 84 : gap),
@@ -1708,16 +1898,8 @@ class _ResourceListPageState extends State<ResourceListPage> {
           itemCount: rows.length,
           itemBuilder: (context, i) {
             final row = rows[i];
-            final title = columns.isEmpty
-                ? recordId(row)
-                : displayValue(valueAt(row, '${columns.first['name']}'));
-            final open = _actions.contains('edit') &&
-                    _hasForm &&
-                    _rowAllows(row, 'update')
-                ? () => _openForm(id: recordId(row))
-                : (_actions.contains('view') && _hasForm
-                    ? () => _openForm(id: recordId(row), readOnly: true)
-                    : null);
+            final title = _title(row, columns);
+            final open = _rowOpener(row);
             return Card(
               key: Key('grid-card-${recordId(row)}'),
               margin: EdgeInsets.zero,
@@ -1916,11 +2098,19 @@ class _ResourceListPageState extends State<ResourceListPage> {
   Widget _table(BuildContext context) {
     final columns = _columns;
     final sortIndex = columns.indexWhere((c) => c['name'] == _sort);
+    // custom actions (e.g. the desk's Take / Hand over / Open) count too:
+    // a resource whose only row actions are custom still gets the column
     final hasRowActions = _actions.intersection({
-      'view',
-      'edit',
-      'delete',
-    }).isNotEmpty;
+          'view',
+          'edit',
+          'delete',
+        }).isNotEmpty ||
+        _customActions.isNotEmpty ||
+        _canView();
+    // Rows are keyed by id; a row whose id is missing or repeats goes
+    // unkeyed, since a table with two rows keyed alike fails (a null check
+    // in release builds).
+    final keyed = <String>{};
 
     // Horizontal outside, vertical inside: the sideways scrollbar sits at
     // the bottom of the visible area (not after the last row), and mouse
@@ -1990,7 +2180,9 @@ class _ResourceListPageState extends State<ResourceListPage> {
                         else ...[
                           for (final row in [entry.row!])
                             DataRow(
-                              key: ValueKey(recordId(row)),
+                              key: keyed.add(recordId(row))
+                                  ? ValueKey(recordId(row))
+                                  : null,
                               selected: _selected.contains(recordId(row)),
                               onSelectChanged: _selectable
                                   ? (v) => setState(
@@ -2006,6 +2198,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
                                       _widths['${c['name']}'],
                                       _cell(context, c, row),
                                     ),
+                                    onTap: _rowOpener(row),
                                   ),
                                 if (hasRowActions)
                                   DataCell(_rowActions(context, row)),
@@ -2153,16 +2346,9 @@ class _ResourceListPageState extends State<ResourceListPage> {
         final entry = entries[i];
         if (entry.row == null) return _extraCard(context, entry);
         final row = entry.row!;
-        final title = columns.isEmpty
-            ? recordId(row)
-            : displayValue(valueAt(row, '${columns.first['name']}'));
+        final title = _title(row, columns);
         return InkWell(
-          onTap:
-              _actions.contains('edit') && _hasForm && _rowAllows(row, 'update')
-                  ? () => _openForm(id: recordId(row))
-                  : (_actions.contains('view') && _hasForm
-                      ? () => _openForm(id: recordId(row), readOnly: true)
-                      : null),
+          onTap: _rowOpener(row),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Row(
@@ -2200,13 +2386,20 @@ class _ResourceListPageState extends State<ResourceListPage> {
                             Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Text(
-                                  '${c['label'] ?? humanize('${c['name']}')}: ',
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant,
+                                // a long label wraps instead of pushing
+                                // the value past the card's edge
+                                Flexible(
+                                  child: Text(
+                                    '${c['label'] ?? humanize('${c['name']}')}: ',
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
                                   ),
                                 ),
-                                _cell(context, c, row),
+                                // bounded by the card, so a wide cell (an
+                                // audio player) shrinks instead of
+                                // overflowing a phone's width
+                                Flexible(child: _cell(context, c, row)),
                               ],
                             ),
                         ],
@@ -2285,7 +2478,15 @@ class _ResourceListPageState extends State<ResourceListPage> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (_actions.contains('view') && _hasForm)
+        if (_canView(row))
+          IconButton(
+            key: Key('row-view-$id'),
+            tooltip: tr('View'),
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.visibility_outlined, size: 19),
+            onPressed: () => _openView(id),
+          )
+        else if (_actions.contains('view') && _hasForm)
           IconButton(
             key: Key('row-view-$id'),
             tooltip: tr('View'),
@@ -2355,6 +2556,17 @@ class _ResourceListPageState extends State<ResourceListPage> {
     );
   }
 
+  /// A record's title in cards, the grid and the reorder dialog: the first
+  /// column's computed label (`row_meta[id].display`) when the server sent
+  /// one, else its value; the id without columns.
+  String _title(Map<String, dynamic> row, List<Map<String, dynamic>> columns) {
+    if (columns.isEmpty) return recordId(row);
+    final name = '${columns.first['name']}';
+    final display = _rowMeta[recordId(row)]?['display'];
+    if (display is Map && display[name] != null) return '${display[name]}';
+    return displayValue(valueAt(row, name));
+  }
+
   Widget _cell(
     BuildContext context,
     Map<String, dynamic> column,
@@ -2368,6 +2580,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
       onNotice: _toast,
       currency: '${admin.schema['currency'] ?? ''}',
       admin: admin,
+      meta: _rowMeta[recordId(row)],
     );
   }
 
@@ -2385,68 +2598,80 @@ class _ResourceListPageState extends State<ResourceListPage> {
     }.toList()
       ..sort();
 
+    // count and controls share a line when both fit at their natural size;
+    // otherwise the count goes above the controls, which shrink only when
+    // they are wider than the screen on their own
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-      child: Row(
+      child: OverflowBar(
+        alignment: MainAxisAlignment.spaceBetween,
+        overflowAlignment: OverflowBarAlignment.end,
         children: [
-          Expanded(
-            child: Text(
-              tr('{from}–{to} of {total}', {
-                'from': from,
-                'to': to,
-                'total': _total,
-              }),
-              key: const Key('list-count'),
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          DropdownButton<int>(
-            value: _perPage,
-            underline: const SizedBox.shrink(),
-            isDense: true,
+          Text(
+            tr('{from}–{to} of {total}', {
+              'from': from,
+              'to': to,
+              'total': _total,
+            }),
+            key: const Key('list-count'),
             style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurface,
+              color: theme.colorScheme.onSurfaceVariant,
             ),
-            items: [
-              for (final o in options)
-                DropdownMenuItem(
-                  value: o,
-                  child: Text(tr('{n} / page', {'n': o})),
+          ),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerEnd,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButton<int>(
+                  value: _perPage,
+                  underline: const SizedBox.shrink(),
+                  isDense: true,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurface,
+                  ),
+                  items: [
+                    for (final o in options)
+                      DropdownMenuItem(
+                        value: o,
+                        child: Text(tr('{n} / page', {'n': o})),
+                      ),
+                  ],
+                  onChanged: (v) {
+                    if (v == null) return;
+                    setState(() {
+                      _perPage = v;
+                      _page = 1;
+                    });
+                    _load();
+                  },
                 ),
-            ],
-            onChanged: (v) {
-              if (v == null) return;
-              setState(() {
-                _perPage = v;
-                _page = 1;
-              });
-              _load();
-            },
-          ),
-          IconButton(
-            key: const Key('list-prev'),
-            tooltip: tr('Previous page'),
-            icon: const Icon(Icons.chevron_left),
-            onPressed: _page > 1
-                ? () {
-                    setState(() => _page--);
-                    _load();
-                  }
-                : null,
-          ),
-          Text('$_page / $pages', style: theme.textTheme.bodySmall),
-          IconButton(
-            key: const Key('list-next'),
-            tooltip: tr('Next page'),
-            icon: const Icon(Icons.chevron_right),
-            onPressed: _page < pages
-                ? () {
-                    setState(() => _page++);
-                    _load();
-                  }
-                : null,
+                IconButton(
+                  key: const Key('list-prev'),
+                  tooltip: tr('Previous page'),
+                  icon: const Icon(Icons.chevron_left),
+                  onPressed: _page > 1
+                      ? () {
+                          setState(() => _page--);
+                          _load();
+                        }
+                      : null,
+                ),
+                Text('$_page / $pages', style: theme.textTheme.bodySmall),
+                IconButton(
+                  key: const Key('list-next'),
+                  tooltip: tr('Next page'),
+                  icon: const Icon(Icons.chevron_right),
+                  onPressed: _page < pages
+                      ? () {
+                          setState(() => _page++);
+                          _load();
+                        }
+                      : null,
+                ),
+              ],
+            ),
           ),
         ],
       ),

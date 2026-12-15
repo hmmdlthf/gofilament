@@ -30,8 +30,8 @@ func (e *IconEntryDef) Label(l string) *IconEntryDef {
 	return e
 }
 
-func (e *IconEntryDef) Render(record any) string {
-	val := ""
+// icon is the entry's value and whether it counts as on.
+func (e *IconEntryDef) icon(record any) (val string, on bool) {
 	raw := extractValue(record, e.name)
 	if e.valueFunc != nil {
 		raw = e.valueFunc(record)
@@ -39,10 +39,14 @@ func (e *IconEntryDef) Render(record any) string {
 	if raw != nil {
 		val = fmt.Sprintf("%v", raw)
 	}
+	return val, !(val == "false" || val == "0" || val == "")
+}
 
+func (e *IconEntryDef) Render(record any) string {
+	_, on := e.icon(record)
 	icon := "✓"
 	color := "#10b981"
-	if val == "false" || val == "0" || val == "" {
+	if !on {
 		icon = "✕"
 		color = "#ef4444"
 	}
@@ -76,15 +80,20 @@ func (e *ImageEntryDef) Circular(circ ...bool) *ImageEntryDef {
 	return e
 }
 
-func (e *ImageEntryDef) Render(record any) string {
-	url := ""
+// url is the image address the entry shows.
+func (e *ImageEntryDef) url(record any) string {
 	raw := extractValue(record, e.name)
 	if e.valueFunc != nil {
 		raw = e.valueFunc(record)
 	}
 	if raw != nil {
-		url = fmt.Sprintf("%v", raw)
+		return fmt.Sprintf("%v", raw)
 	}
+	return ""
+}
+
+func (e *ImageEntryDef) Render(record any) string {
+	url := e.url(record)
 
 	radius := "0.375rem"
 	if e.circular {
@@ -128,28 +137,37 @@ func (e *RepeatableEntryDef) Schema(entries ...Entry) *RepeatableEntryDef {
 	return e
 }
 
-func (e *RepeatableEntryDef) Render(record any) string {
+// itemList returns the record's repeated items, or nil when there are none.
+func (e *RepeatableEntryDef) itemList(record any) []any {
 	raw := extractValue(record, e.name)
 	if e.valueFunc != nil {
 		raw = e.valueFunc(record)
 	}
+	if raw == nil {
+		return nil
+	}
+	v := reflect.ValueOf(raw)
+	if v.Kind() != reflect.Slice && v.Kind() != reflect.Array {
+		return nil
+	}
+	items := make([]any, v.Len())
+	for i := range items {
+		items[i] = v.Index(i).Interface()
+	}
+	return items
+}
 
+func (e *RepeatableEntryDef) Render(record any) string {
 	var sb strings.Builder
 	sb.WriteString(fmt.Sprintf(`<div style="margin-bottom: 1.5rem;"><div style="font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--gray-500); margin-bottom: 0.5rem;">%s</div>`, html.EscapeString(e.FormatLabel())))
 
-	if raw != nil {
-		v := reflect.ValueOf(raw)
-		if v.Kind() == reflect.Slice || v.Kind() == reflect.Array {
-			for i := 0; i < v.Len(); i++ {
-				item := v.Index(i).Interface()
-				colClass := fmt.Sprintf("grid-cols-%d", e.columns)
-				sb.WriteString(fmt.Sprintf(`<div class="grid %s" style="border: 1px solid var(--gray-200); border-radius: 0.5rem; padding: 0.75rem; margin-bottom: 0.5rem; background-color: var(--gray-50);">`, colClass))
-				for _, sub := range e.schema {
-					sb.WriteString(sub.Render(item))
-				}
-				sb.WriteString(`</div>`)
-			}
+	for _, item := range e.itemList(record) {
+		colClass := fmt.Sprintf("grid-cols-%d", e.columns)
+		sb.WriteString(fmt.Sprintf(`<div class="grid %s" style="border: 1px solid var(--gray-200); border-radius: 0.5rem; padding: 0.75rem; margin-bottom: 0.5rem; background-color: var(--gray-50);">`, colClass))
+		for _, sub := range e.schema {
+			sb.WriteString(sub.Render(item))
 		}
+		sb.WriteString(`</div>`)
 	}
 
 	sb.WriteString(`</div>`)

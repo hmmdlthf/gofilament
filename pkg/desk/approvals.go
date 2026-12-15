@@ -168,7 +168,7 @@ func (d *Desk) itemInfolist(il *infolists.Infolist) *infolists.Infolist {
 		rowText("askers", "Askers", func(r *ApprovalRow) string { return strconv.Itoa(r.View.Count) }),
 		rowText("assigned_to", "Assigned to", func(r *ApprovalRow) string { return d.assigneeLabel(r.Assignment) }),
 		infolists.TimelineEntry("history").Label("History").Items(d.historyItems),
-		renderedEntry{name: "sources", render: d.renderSources},
+		renderedEntry{name: "sources", render: d.renderSources, api: d.apiSources, audio: d.sourceAudio},
 	)
 }
 
@@ -597,16 +597,25 @@ type approvalSource struct {
 	HasRecording         bool
 }
 
-// renderSources draws each requester's original words, with their
-// recording when the user's stage may hear it.
-func (d *Desk) renderSources(record any) string {
+// approvalSources are the requesters of an approval row, or nil.
+func approvalSources(record any) []*approvalSource {
 	r, _ := record.(*ApprovalRow)
 	if r == nil || r.View == nil || len(r.View.Sources) == 0 {
-		return ""
+		return nil
 	}
 	list := make([]*approvalSource, len(r.View.Sources))
 	for i, s := range r.View.Sources {
 		list[i] = &approvalSource{ItemID: r.Item.ID, ID: s.ID, Original: s.Original, HasRecording: s.HasRecording}
+	}
+	return list
+}
+
+// renderSources draws each requester's original words, with their
+// recording when the user's stage may hear it.
+func (d *Desk) renderSources(record any) string {
+	list := approvalSources(record)
+	if len(list) == 0 {
+		return ""
 	}
 	entry := infolists.RepeatableEntry("sources").Schema(
 		infolists.TextEntry("original").Label("Original words"),
@@ -623,6 +632,39 @@ func (d *Desk) renderSources(record any) string {
 // store's RecordingStore (Support.OpenRecording), which must hold it for
 // the source's own ticket. Only audio types play.
 func (d *Desk) recordingSource(record any) (src, mime string) {
+	return d.openRecording(context.Background(), record)
+}
+
+// sourceAudio is the recording of requester index, for the audio endpoint.
+func (d *Desk) sourceAudio(ctx context.Context, record any, index int) (src, mime string) {
+	list := approvalSources(record)
+	if index < 0 || index >= len(list) {
+		return "", ""
+	}
+	return d.openRecording(ctx, list[index])
+}
+
+// apiSources sends each requester's original words, with the recording's
+// audio URL when the user's stage may hear it. The recording is not opened
+// here: HasRecording decides, and the audio endpoint opens it on demand.
+func (d *Desk) apiSources(ac infolists.APIContext, record any) (map[string]any, bool) {
+	list := approvalSources(record)
+	if len(list) == 0 {
+		return nil, false
+	}
+	items := make([]map[string]any, len(list))
+	for i, s := range list {
+		item := map[string]any{"words": s.Original}
+		if s.HasRecording && ac.AudioURL != nil {
+			item["audio_url"] = ac.AudioURL("sources", i)
+		}
+		items[i] = item
+	}
+	return map[string]any{"name": "sources", "type": "sources", "label": "Requesters", "items": items}, true
+}
+
+// openRecording is recordingSource under ctx.
+func (d *Desk) openRecording(ctx context.Context, record any) (src, mime string) {
 	s, _ := record.(*approvalSource)
 	if s == nil || !s.HasRecording || d.cfg.QueueStore == nil {
 		return "", ""
@@ -630,7 +672,6 @@ func (d *Desk) recordingSource(record any) (src, mime string) {
 	if _, ok := d.cfg.Support.Store().(support.RecordingStore); !ok {
 		return "", ""
 	}
-	ctx := context.Background()
 	sources, err := d.cfg.QueueStore.Sources(ctx, s.ItemID)
 	if err != nil {
 		log.Printf("desk: sources of item %s: %v", s.ItemID, err)

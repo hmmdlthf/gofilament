@@ -40,6 +40,84 @@ class FakePanel {
     {'id': 10, 'item_id': 1, 'sku': 'RING-S', 'price': 1500},
     {'id': 11, 'item_id': 2, 'sku': 'CHAIN-L', 'price': 800},
   ];
+
+  /// The `tickets` resource (record view, tabs, polling and audio tests).
+  /// Its schema entry shows only when [withTickets] is on; its routes
+  /// always answer.
+  bool withTickets = false;
+  final List<Map<String, dynamic>> tickets = [
+    {'id': 1, 'subject': 'Cannot log in', 'status': 'open'},
+    {'id': 2, 'subject': 'Refund please', 'status': 'closed'},
+  ];
+
+  /// The record's infolist entries and `row` (abilities, actions, links).
+  List<Map<String, dynamic>> ticketInfolist = [
+    {'name': 'subject', 'type': 'text', 'label': 'Subject'},
+    {'name': 'status', 'type': 'badge', 'label': 'Status'},
+    {'name': 'voice', 'type': 'audio', 'label': 'Voice note'},
+    {'name': 'timeline', 'type': 'timeline', 'label': 'Timeline'},
+  ];
+  Map<String, dynamic> ticketRow = {
+    'update': true,
+    'delete': false,
+    'actions': ['assign'],
+    'links': {'customer': '/admin/resources/users/9'},
+  };
+
+  /// The tickets table's action definitions (`resource_meta.table.actions`).
+  List<Map<String, dynamic>> ticketActions = [
+    {'name': 'view'},
+    {'name': 'edit'},
+    {'name': 'delete'},
+    {'name': 'assign', 'label': 'Assign', 'custom': true},
+  ];
+  String ticketsPoll = '';
+  String ticketsBadge = '';
+  bool ticketsHasInfolist = true;
+  List<Map<String, dynamic>> ticketsTabs = [];
+
+  /// The tickets table's header actions (`resource_meta.table.header_actions`).
+  List<Map<String, dynamic>> ticketHeaderActions = [];
+
+  /// `row_meta[id].display` and `.audio` of the first tickets list row.
+  Map<String, dynamic> ticketDisplay = {'status': 'Open'};
+  Map<String, dynamic> ticketAudio = {
+    'voice': {
+      'url': '/app/api/resources/tickets/1/audio/voice?index=0',
+      'mime': 'audio/ogg'
+    },
+  };
+
+  /// `row_meta[id].actions` and `.links` of every tickets list row.
+  List<String> ticketRowActions = ['assign'];
+  Map<String, dynamic> ticketLinks = {};
+
+  /// `row_meta[id].update` of every tickets list row.
+  bool ticketRowUpdate = true;
+
+  /// `row_meta[id].view` of every tickets list row (null: not sent).
+  bool? ticketRowView;
+
+  /// The tickets table's bulk actions (rows are selectable when non-empty).
+  List<Map<String, dynamic>> ticketBulkActions = [];
+
+  /// Columns added after the tickets' subject and status columns.
+  List<Map<String, dynamic>> ticketExtraColumns = [];
+
+  /// Extra keys of the tickets' `resource_meta` entry (e.g. board).
+  Map<String, dynamic> ticketsMetaExtras = {};
+
+  /// Extra keys of the tickets resource's schema entry (e.g. content_grid).
+  Map<String, dynamic> ticketsResourceExtras = {};
+
+  /// Awaited before a tickets list answer is built (tests hold an answer
+  /// in flight with it).
+  Future<void> Function(http.Request req)? beforeTicketsList;
+
+  /// What the audio route serves (the Content-Type is [audioMime]).
+  List<int> audioBytes = [1, 2, 3, 4];
+  String audioMime = 'audio/ogg';
+
   bool canCreate = true;
   bool canDelete = true;
   String? failNextSaveWith;
@@ -158,6 +236,9 @@ class FakePanel {
 
   /// The receipt link action reloads the list when the app resumes.
   bool receiptRefreshOnReturn = false;
+
+  /// Where item 1's receipt link action points.
+  String itemReceiptLink = 'https://example.test/receipt/1';
 
   /// The items list has header actions: archive all (confirmed) and a
   /// discount on all (with a form).
@@ -418,6 +499,13 @@ class FakePanel {
     }
     if (path == '/schema') return _json(_schema());
     if (path == '/widgets') return _json({'widgets': _widgets()});
+
+    final hold = beforeTicketsList;
+    if (hold != null && path == '/resources/tickets' && req.method == 'GET') {
+      await hold(req);
+    }
+    final ticket = _tickets(req, path);
+    if (ticket != null) return ticket;
 
     if (path == '/resources/items/import') {
       final body = utf8.decode(req.bodyBytes, allowMalformed: true);
@@ -738,6 +826,9 @@ class FakePanel {
     if (one != null) {
       final index = items.indexWhere((i) => '${i['id']}' == one.group(1));
       if (index < 0) return _json({'error': 'Record not found'}, 404);
+      if (req.method == 'GET') {
+        return _json({'data': items[index], 'relations': []});
+      }
       if (req.method == 'DELETE') {
         items.removeAt(index);
         return _json({'success': true});
@@ -759,6 +850,71 @@ class FakePanel {
       }
     }
     return _json({'error': 'Not found: ${req.method} $path'}, 404);
+  }
+
+  http.Response? _tickets(http.Request req, String path) {
+    if (path == '/resources/tickets' && req.method == 'GET') {
+      return _json({
+        'data': tickets,
+        'total': tickets.length,
+        'page': 1,
+        'per_page': 25,
+        if (ticketsPoll.isNotEmpty) 'poll': ticketsPoll,
+        if (ticketsBadge.isNotEmpty) 'badge': ticketsBadge,
+        'row_meta': {
+          for (final t in tickets)
+            '${t['id']}': {
+              'update': ticketRowUpdate,
+              if (ticketRowView != null) 'view': ticketRowView,
+              'delete': false,
+              'actions': ticketRowActions,
+              if (ticketLinks.isNotEmpty) 'links': ticketLinks,
+              if (t == tickets.first && ticketDisplay.isNotEmpty)
+                'display': ticketDisplay,
+              if (t == tickets.first && ticketAudio.isNotEmpty)
+                'audio': ticketAudio,
+            },
+        },
+      });
+    }
+    if (path == '/resources/tickets/form' && req.method == 'GET') {
+      final id = req.url.queryParameters['id'];
+      final found = tickets.where((t) => '${t['id']}' == id);
+      return _json({
+        'mode': id == null ? 'create' : 'edit',
+        'schema': [
+          {
+            'kind': 'field',
+            'type': 'text',
+            'name': 'subject',
+            'label': 'Subject',
+          }
+        ],
+        'state': found.isEmpty ? {} : found.first,
+        'abilities': {'update': true},
+      });
+    }
+    final audio =
+        RegExp(r'^/resources/tickets/(\d+)/audio/(\w+)$').firstMatch(path);
+    if (audio != null) {
+      if (!tickets.any((t) => '${t['id']}' == audio.group(1))) {
+        return _json({'error': 'Record not found'}, 404);
+      }
+      return http.Response.bytes(audioBytes, 200,
+          headers: {'content-type': audioMime});
+    }
+    final one = RegExp(r'^/resources/tickets/(\d+)$').firstMatch(path);
+    if (one != null && req.method == 'GET') {
+      final found = tickets.where((t) => '${t['id']}' == one.group(1));
+      if (found.isEmpty) return _json({'error': 'Record not found'}, 404);
+      return _json({
+        'data': found.first,
+        'relations': [],
+        'infolist': ticketInfolist,
+        'row': ticketRow,
+      });
+    }
+    return null;
   }
 
   Map<String, dynamic> _list(Map<String, String> q) {
@@ -797,8 +953,7 @@ class FakePanel {
               'discount',
               if (r['id'] == 1) 'receipt',
             ],
-            if (r['id'] == 1)
-              'links': {'receipt': 'https://example.test/receipt/1'},
+            if (r['id'] == 1) 'links': {'receipt': itemReceiptLink},
           },
       },
       'data': start >= rows.length
@@ -1024,8 +1179,42 @@ class FakePanel {
             ],
             ...itemsResourceExtras,
           },
+          if (withTickets)
+            {
+              'slug': 'tickets',
+              'model_name': 'Ticket',
+              'plural_model_name': 'Tickets',
+              'icon': 'inbox',
+              'group': 'Catalogue',
+              'relations': [],
+              'per_page': 25,
+              'per_page_options': [25],
+              'has_infolist': ticketsHasInfolist,
+              if (ticketsBadge.isNotEmpty) 'badge': ticketsBadge,
+              if (ticketsTabs.isNotEmpty) 'tabs_enabled': true,
+              if (ticketsTabs.isNotEmpty) 'tabs': ticketsTabs,
+              'columns': [
+                {'name': 'subject', 'label': 'Subject', 'type': 'text'},
+                {'name': 'status', 'label': 'Status', 'type': 'text'},
+                ...ticketExtraColumns,
+              ],
+              'filters': [],
+              ...ticketsResourceExtras,
+            },
         ],
         'resource_meta': {
+          if (withTickets)
+            'tickets': {
+              'has_form': true,
+              ...ticketsMetaExtras,
+              'table': {
+                'actions': ticketActions,
+                if (ticketHeaderActions.isNotEmpty)
+                  'header_actions': ticketHeaderActions,
+                if (ticketBulkActions.isNotEmpty)
+                  'bulk_actions': ticketBulkActions,
+              },
+            },
           'items': {
             'has_form': true,
             if (editAfterCreate) 'after_create': 'edit',

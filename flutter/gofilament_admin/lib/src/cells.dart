@@ -2,13 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'api.dart' show imageLinksKey;
+import 'audio_player.dart';
 import 'components.dart';
 import 'controller.dart';
 import 'format.dart';
 import 'theme.dart';
 
 /// Renders one table cell according to its column type (text, money, date,
-/// badge, toggle, icon, image, colour).
+/// badge, toggle, icon, image, colour, audio).
+///
+/// [meta] is the row's `row_meta` entry: its `display[column]` (a computed
+/// label) is shown in place of the raw value, and an audio column plays
+/// `audio[column]` (`{url, mime}`).
 Widget adminCell(
   BuildContext context,
   Map<String, dynamic> column,
@@ -17,14 +22,35 @@ Widget adminCell(
   void Function(String message)? onNotice,
   String currency = '',
   AdminController? admin,
+  Map<String, dynamic>? meta,
 }) {
   final theme = Theme.of(context);
   final palette = AdminPalette.of(context);
   final dark = theme.brightness == Brightness.dark;
   final name = '${column['name']}';
   final value = valueAt(row, name);
+  final displays = meta?['display'];
+  final display =
+      displays is Map && displays[name] != null ? '${displays[name]}' : null;
+  final type = '${column['type']}';
 
-  switch ('${column['type']}') {
+  switch (type) {
+    case 'audio':
+      final sources = meta?['audio'];
+      final source = sources is Map ? sources[name] : null;
+      if (source is! Map || admin == null) return const SizedBox.shrink();
+      final url = '${source['url'] ?? ''}';
+      if (url.isEmpty) return const SizedBox.shrink();
+      // at most 260 wide; narrower where the card or cell is narrower
+      return ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 260),
+        child: AudioPlayerTile(
+          key: Key('cell-$name-${recordId(row)}'),
+          url: url,
+          mime: '${source['mime'] ?? ''}',
+          api: admin.api,
+        ),
+      );
     case 'custom':
       final builder = admin?.components.cells['${column['component']}'];
       if (builder != null) {
@@ -70,11 +96,14 @@ Widget adminCell(
       final text = value is bool
           ? '$value'
           : (value == null && expectsBool ? 'false' : displayValue(value));
-      if (text.isEmpty) return const SizedBox.shrink();
+      // a computed column (row_meta display) may have no raw value: show
+      // its label in gray
+      if (text.isEmpty && (display == null || display.isEmpty)) {
+        return const SizedBox.shrink();
+      }
       final role = colors is Map ? '${colors[text] ?? 'gray'}' : 'gray';
-      final label = options is Map && options[text] != null
-          ? '${options[text]}'
-          : text;
+      final label = display ??
+          (options is Map && options[text] != null ? '${options[text]}' : text);
       final color = palette.color(role, dark ? 300 : 700);
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
@@ -91,6 +120,8 @@ Widget adminCell(
           ),
         ),
       );
+    case 'money' || 'datetime' when display != null:
+      break;
     case 'money':
       final code = '${column['currency'] ?? ''}';
       return Text(
@@ -143,7 +174,7 @@ Widget adminCell(
       );
   }
 
-  var text = displayValue(value);
+  var text = display ?? displayValue(value);
   final limit = (column['limit'] as num?)?.toInt() ?? 0;
   if (limit > 0 && text.length > limit) text = '${text.substring(0, limit)}…';
   final label = Text(

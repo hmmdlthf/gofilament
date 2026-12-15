@@ -79,6 +79,11 @@ func (i *Infolist) Append(entries ...Entry) *Infolist {
 	return i
 }
 
+// Entries returns the schema's entries in order.
+func (i *Infolist) Entries() []Entry {
+	return i.schema
+}
+
 func (i *Infolist) SetRecord(rec any) *Infolist {
 	i.record = rec
 	return i

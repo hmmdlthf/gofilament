@@ -170,7 +170,8 @@ func (e *TextEntryDef) Money(currency string) *TextEntryDef {
 	return e
 }
 
-func (e *TextEntryDef) Render(record any) string {
+// text is the entry's value as shown: date-time and money applied.
+func (e *TextEntryDef) text(record any) string {
 	val := ""
 	raw := extractValue(record, e.name)
 	if e.valueFunc != nil {
@@ -185,6 +186,11 @@ func (e *TextEntryDef) Render(record any) string {
 	if e.currency != "" && val != "" {
 		val = fmt.Sprintf("%s %s", e.currency, val)
 	}
+	return val
+}
+
+func (e *TextEntryDef) Render(record any) string {
+	val := e.text(record)
 
 	style := ""
 	if e.weight == "bold" {
@@ -226,8 +232,8 @@ func (e *BadgeEntryDef) Colors(c map[string]string) *BadgeEntryDef {
 	return e
 }
 
-func (e *BadgeEntryDef) Render(record any) string {
-	val := ""
+// badge is the entry's value and the color name it resolves to.
+func (e *BadgeEntryDef) badge(record any) (val, colorName string) {
 	raw := extractValue(record, e.name)
 	if e.valueFunc != nil {
 		raw = e.valueFunc(record)
@@ -235,10 +241,15 @@ func (e *BadgeEntryDef) Render(record any) string {
 	if raw != nil {
 		val = fmt.Sprintf("%v", raw)
 	}
-	colorName := "gray"
+	colorName = "gray"
 	if col, ok := e.colors[val]; ok {
 		colorName = col
 	}
+	return val, colorName
+}
+
+func (e *BadgeEntryDef) Render(record any) string {
+	val, colorName := e.badge(record)
 
 	return fmt.Sprintf(`
 <div style="margin-bottom: 1rem;">

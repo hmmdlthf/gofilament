@@ -54,6 +54,41 @@ class ListPage {
   Map<String, Map<String, int>> facets = const {};
   final int page;
   final int perPage;
+
+  /// How often the resource wants its list refreshed ("15s"); '' when it
+  /// does not poll.
+  String poll = '';
+
+  /// The navigation badge of the resource; '' when none.
+  String badge = '';
+}
+
+/// One record as the view page needs it: its data, the infolist entries the
+/// server describes and what the user may do with the record.
+class RecordAnswer {
+  RecordAnswer(
+      {required this.data,
+      required this.infolist,
+      required this.row,
+      required this.relations});
+
+  final Map<String, dynamic> data;
+
+  /// Entry maps (`name`, `type`, `label` and type fields); [] when the
+  /// resource has no infolist.
+  final List<Map<String, dynamic>> infolist;
+
+  /// `{update, delete, actions: [...], links?: {name: url}}`.
+  final Map<String, dynamic> row;
+  final List<Map<String, dynamic>> relations;
+}
+
+/// A fetched recording: its bytes and the content type the server answered.
+class AudioBytes {
+  AudioBytes(this.bytes, this.mime);
+
+  final Uint8List bytes;
+  final String mime;
 }
 
 /// A resource form: its component tree, the record being edited and what the
@@ -253,8 +288,10 @@ class AdminApi {
         body is Map ? Map<String, dynamic>.from(body) : null);
   }
 
-  Future<dynamic> _get(String path, [Map<String, String>? query]) async =>
-      _decode(await _http.get(_uri(path, query), headers: _headers));
+  Future<dynamic> _get(String path,
+          [Map<String, String>? query, Map<String, String>? headers]) async =>
+      _decode(await _http
+          .get(_uri(path, query), headers: {..._headers, ...?headers}));
 
   Future<dynamic> _send(String method, String path, [Object? body]) async {
     final req = http.Request(method, _uri(path))..headers.addAll(_headers);
@@ -576,17 +613,24 @@ class AdminApi {
     bool descending = false,
     Map<String, String> filters = const {},
     String advancedSearch = '',
+
+    /// A refresh the user did not ask for: sends X-Filament-Poll so the
+    /// server can tell it from a user's own load.
+    bool background = false,
   }) async {
-    final data = _map(await _get('/resources/$slug', {
-      if (advancedSearch.isNotEmpty) 'advanced_search': advancedSearch,
-      'page': '$page',
-      'per_page': '$perPage',
-      if (search.isNotEmpty) 'search': search,
-      if (sort.isNotEmpty) 'sort': sort,
-      if (sort.isNotEmpty) 'direction': descending ? 'desc' : 'asc',
-      for (final e in filters.entries)
-        if (e.value.isNotEmpty) 'filter_${e.key}': e.value,
-    }));
+    final data = _map(await _get(
+        '/resources/$slug',
+        {
+          if (advancedSearch.isNotEmpty) 'advanced_search': advancedSearch,
+          'page': '$page',
+          'per_page': '$perPage',
+          if (search.isNotEmpty) 'search': search,
+          if (sort.isNotEmpty) 'sort': sort,
+          if (sort.isNotEmpty) 'direction': descending ? 'desc' : 'asc',
+          for (final e in filters.entries)
+            if (e.value.isNotEmpty) 'filter_${e.key}': e.value,
+        },
+        background ? const {'X-Filament-Poll': '1'} : null));
     final rows = (data['data'] is List ? data['data'] as List : const [])
         .whereType<Map>()
         .map((m) => Map<String, dynamic>.from(m))
@@ -599,6 +643,8 @@ class AdminApi {
       page: (data['page'] as num?)?.toInt() ?? page,
       perPage: (data['per_page'] as num?)?.toInt() ?? perPage,
     )
+      ..poll = '${data['poll'] ?? ''}'
+      ..badge = '${data['badge'] ?? ''}'
       ..rowMeta = meta.map((k, v) => MapEntry(k, _map(v)))
       ..summaries = _map(data['summaries']).map((col, v) => MapEntry(col,
           _map(v).map((k, n) => MapEntry(k, (n is num) ? n.toDouble() : 0.0))))
@@ -619,6 +665,57 @@ class AdminApi {
   /// One record, as the resource's Go type serializes it.
   Future<Map<String, dynamic>> find(String slug, String id) async =>
       _map(_map(await _get('/resources/$slug/$id'))['data']);
+
+  /// One record with its infolist and row abilities (the view page).
+  Future<RecordAnswer> record(String slug, String id) async {
+    final data = _map(await _get('/resources/$slug/$id'));
+    return RecordAnswer(
+      data: _map(data['data']),
+      infolist: _maps(data['infolist']),
+      row: _map(data['row']),
+      relations: _maps(data['relations']),
+    );
+  }
+
+  static List<Map<String, dynamic>> _maps(dynamic v) =>
+      (v is List ? v : const [])
+          .whereType<Map>()
+          .map((m) => Map<String, dynamic>.from(m))
+          .toList();
+
+  /// Fetches a recording by the URL the server sent (a path on the panel's
+  /// host, bearer auth needed). Throws [ApiException] when it can't be had.
+  ///
+  /// A recording stored elsewhere answers with a redirect: it is followed
+  /// once, by hand and without the credentials, so the sign-in, delegation
+  /// and tenant headers never reach another host.
+  Future<AudioBytes> fetchAudio(String url) async {
+    final uri = Uri.parse(baseUrl).resolve(url);
+    final req = http.Request('GET', uri)
+      ..followRedirects = false
+      ..headers.addAll({
+        ...authHeaders,
+        if (locale != null && locale!.isNotEmpty) 'Accept-Language': locale!
+      });
+    var res = await http.Response.fromStream(await _http.send(req));
+    final location = res.headers['location'];
+    if (res.statusCode >= 300 &&
+        res.statusCode < 400 &&
+        location != null &&
+        location.isNotEmpty) {
+      res = await _http.get(uri.resolve(location));
+      if (res.statusCode < 200 || res.statusCode >= 300) {
+        // the other host's answer, not the panel's: no sign-out on a 401
+        throw ApiException(
+            res.statusCode, 'Request failed (${res.statusCode})');
+      }
+    }
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      _decode(res); // throws the ApiException (and handles a 401)
+    }
+    return AudioBytes(res.bodyBytes,
+        res.headers['content-type'] ?? 'application/octet-stream');
+  }
 
   Future<FormPayload> form(String slug, {String? id}) async {
     final data =

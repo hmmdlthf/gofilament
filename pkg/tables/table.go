@@ -6,6 +6,7 @@ import (
 	"html"
 	neturl "net/url"
 	"reflect"
+	"regexp"
 	"strings"
 )
 
@@ -528,7 +529,7 @@ func (t *Table[T]) extractRecordID(record T) string {
 // column name (columns without a value are left out).
 func (t *Table[T]) ImageURLs(rec T) map[string]string {
 	var out map[string]string
-	for _, col := range t.columns {
+	for _, col := range t.GetColumns() {
 		ic, ok := col.(*ImageColumnDef[T])
 		if !ok {
 			continue
@@ -583,9 +584,10 @@ func (t *Table[T]) ctxOrBg() context.Context {
 	return context.Background()
 }
 
-// HasContextColumns reports whether any column uses ValueUsing.
+// HasContextColumns reports whether any column the request may see uses
+// ValueUsing (feature-gated-off columns are left out).
 func (t *Table[T]) HasContextColumns() bool {
-	for _, col := range t.columns {
+	for _, col := range t.GetColumns() {
 		if hc, ok := col.(interface{ HasContextValue() bool }); ok && hc.HasContextValue() {
 			return true
 		}
@@ -593,10 +595,11 @@ func (t *Table[T]) HasContextColumns() bool {
 	return false
 }
 
-// ContextColumnValues evaluates all ValueUsing columns for record.
+// ContextColumnValues evaluates the ValueUsing columns the request may see
+// for record (feature-gated-off columns are left out).
 func (t *Table[T]) ContextColumnValues(ctx context.Context, record T) map[string]any {
 	var out map[string]any
-	for _, col := range t.columns {
+	for _, col := range t.GetColumns() {
 		if ec, ok := col.(interface {
 			EvalContextValue(ctx context.Context, record T) (any, bool)
 		}); ok {
@@ -607,6 +610,66 @@ func (t *Table[T]) ContextColumnValues(ctx context.Context, record T) map[string
 				out[col.GetName()] = v
 			}
 		}
+	}
+	return out
+}
+
+var htmlTag = regexp.MustCompile(`<[^>]*>`)
+
+// DisplayValues returns, for columns that compute their value with Value or
+// ValueUsing, the cell's text as the web table shows it, when it differs from
+// the record's field of the same name. Clients draw these instead of the
+// field's raw value.
+func (t *Table[T]) DisplayValues(ctx context.Context, record T) map[string]string {
+	var out map[string]string
+	for _, col := range t.GetColumns() {
+		if hc, ok := col.(interface{ HasComputedValue() bool }); !ok || !hc.HasComputedValue() {
+			continue
+		}
+		if _, isAudio := col.(interface{ AudioSource(T, any) (string, string) }); isAudio {
+			continue
+		}
+		raw := t.extractFieldValue(record, col.GetName())
+		if ec, ok := col.(interface {
+			EvalContextValue(ctx context.Context, record T) (any, bool)
+		}); ok {
+			if v, ok := ec.EvalContextValue(ctx, record); ok {
+				raw = v
+			}
+		}
+		text := strings.TrimSpace(html.UnescapeString(htmlTag.ReplaceAllString(col.RenderCell(record, raw), "")))
+		field := ""
+		if v := t.extractFieldValue(record, col.GetName()); v != nil {
+			field = fmt.Sprint(v)
+		}
+		if text == field {
+			continue
+		}
+		if out == nil {
+			out = map[string]string{}
+		}
+		out[col.GetName()] = text
+	}
+	return out
+}
+
+// AudioColumns returns, for audio columns that have a recording, the column
+// name mapped to its source (URL or data: URI) and MIME type.
+func (t *Table[T]) AudioColumns(record T) map[string][2]string {
+	var out map[string][2]string
+	for _, col := range t.GetColumns() {
+		ac, ok := col.(interface{ AudioSource(T, any) (string, string) })
+		if !ok {
+			continue
+		}
+		src, mime := ac.AudioSource(record, t.extractFieldValue(record, col.GetName()))
+		if src == "" {
+			continue
+		}
+		if out == nil {
+			out = map[string][2]string{}
+		}
+		out[col.GetName()] = [2]string{src, mime}
 	}
 	return out
 }

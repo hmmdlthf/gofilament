@@ -1,10 +1,15 @@
 package filament
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
+	neturl "net/url"
+	"reflect"
+	"strings"
 
 	gcontext "github.com/golaravel/golaravel/pkg/context"
 	"github.com/golaravel/golaravel/pkg/router"
@@ -48,18 +53,22 @@ func (r *BaseResource[T]) table(ctx *Context) *tables.Table[T] {
 	return tbl
 }
 
-// SerializeList enriches serialized JSON rows with any context-aware column
-// values (ValueUsing) when the table defines them.
+// SerializeList prepares list rows for clients: it adds context-aware
+// column values (ValueUsing), and, for rows whose JSON lacks the keys a
+// client reads, the row's id under "id" (the id row_meta is keyed by) and
+// each column's value under the column's name. Rows that already carry
+// those keys are answered as the records marshal.
 func (r *BaseResource[T]) SerializeList(ctx *Context, records any) any {
 	withSelf(ctx)
 	tbl := r.table(ctx)
-	if tbl == nil || !tbl.HasContextColumns() {
+	if tbl == nil {
 		return records
 	}
 	list, ok := records.([]T)
 	if !ok {
 		return records
 	}
+	changed := tbl.HasContextColumns()
 	out := make([]map[string]any, 0, len(list))
 	goCtx := ctx.GoContext()
 	for _, rec := range list {
@@ -68,15 +77,109 @@ func (r *BaseResource[T]) SerializeList(ctx *Context, records any) any {
 			continue
 		}
 		var m map[string]any
-		if err := json.Unmarshal(raw, &m); err != nil || m == nil {
+		dec := json.NewDecoder(bytes.NewReader(raw))
+		dec.UseNumber()
+		if err := dec.Decode(&m); err != nil || m == nil {
 			m = map[string]any{}
 		}
 		for k, v := range tbl.ContextColumnValues(goCtx, rec) {
 			m[k] = v
 		}
+		if r.addClientKeys(goCtx, tbl, rec, m) {
+			changed = true
+		}
 		out = append(out, m)
 	}
+	if !changed {
+		return records
+	}
 	return out
+}
+
+// addClientKeys fills in what a client can't read from a serialized row:
+// "id" when the row has no id key, and the value of each column whose name
+// is not a key of the row (zero values, recordings and computed columns
+// whose text row_meta display already carries are left out). It reports
+// whether it added anything.
+func (r *BaseResource[T]) addClientKeys(goCtx context.Context, tbl *tables.Table[T], rec T, m map[string]any) bool {
+	added := false
+	var display map[string]string
+	if !hasAnyKey(m, "id", "ID", "uuid") {
+		id := ""
+		if r.idExtractor != nil {
+			id = r.idExtractor(rec)
+		} else {
+			id = tbl.ExtractRecordID(rec)
+		}
+		if id != "" {
+			m["id"] = id
+			added = true
+		}
+	}
+	for _, col := range tbl.GetColumns() {
+		name := col.GetName()
+		if name == "" || clientReads(m, name) {
+			continue
+		}
+		// recordings are fetched on demand, never sent in the list
+		if _, isAudio := col.(interface{ AudioSource(T, any) (string, string) }); isAudio {
+			continue
+		}
+		if hc, ok := col.(interface{ HasComputedValue() bool }); ok && hc.HasComputedValue() {
+			// row_meta display carries the text when it differs from the
+			// field; the field is only needed when they match
+			if display == nil {
+				display = tbl.DisplayValues(goCtx, rec)
+				if display == nil {
+					display = map[string]string{}
+				}
+			}
+			if _, shown := display[name]; shown {
+				continue
+			}
+		}
+		v := tbl.ExtractFieldValue(rec, name)
+		if v == nil {
+			continue
+		}
+		if reflect.ValueOf(v).IsZero() {
+			continue
+		}
+		m[name] = v
+		added = true
+	}
+	return added
+}
+
+func hasAnyKey(m map[string]any, keys ...string) bool {
+	for _, k := range keys {
+		if _, ok := m[k]; ok {
+			return true
+		}
+	}
+	return false
+}
+
+// clientReads reports whether a client finds a column's value in a row: the
+// name is a key, or a dotted name walks nested objects.
+func clientReads(m map[string]any, name string) bool {
+	if _, ok := m[name]; ok {
+		return true
+	}
+	if !strings.Contains(name, ".") {
+		return false
+	}
+	var cur any = m
+	for _, part := range strings.Split(name, ".") {
+		obj, ok := cur.(map[string]any)
+		if !ok {
+			return false
+		}
+		if cur, ok = obj[part]; !ok {
+			return false
+		}
+	}
+	return true
 }
 
 // RowMeta reports, for each record of a list page, which edit / delete and
@@ -139,6 +242,20 @@ func (r *BaseResource[T]) RowMeta(ctx *Context, records any) map[string]map[stri
 				meta["images"] = urls
 			}
 		}
+		if tbl != nil {
+			if display := tbl.DisplayValues(ctx.GoContext(), rec); len(display) > 0 {
+				meta["display"] = display
+			}
+			// recordings are fetched on demand: send the link, never the data
+			if audio := tbl.AudioColumns(rec); len(audio) > 0 && ctx.Panel() != nil {
+				resPath := ctx.Panel().GetPath() + "/api/resources/" + r.Slug()
+				links := make(map[string]map[string]string, len(audio))
+				for name, sm := range audio {
+					links[name] = map[string]string{"url": recordAudioURL(resPath, id, name, -1), "mime": sm[1]}
+				}
+				meta["audio"] = links
+			}
+		}
 		if r.versionOf != nil {
 			meta["version"] = r.versionOf(rec)
 		}
@@ -155,6 +272,19 @@ func (r *BaseResource[T]) RowMeta(ctx *Context, records any) map[string]map[stri
 		out[id] = meta
 	}
 	return out
+}
+
+// RecordRow returns the row meta (update, delete, available actions...) of
+// one record, or nil when it has none.
+func (r *BaseResource[T]) RecordRow(ctx *Context, record any) map[string]any {
+	rec, ok := record.(T)
+	if !ok {
+		return nil
+	}
+	for _, meta := range r.RowMeta(ctx, []T{rec}) {
+		return meta
+	}
+	return nil
 }
 
 func (r *BaseResource[T]) findForAction(ctx *Context, id, name string) (T, *tables.TableAction[T], error) {
@@ -349,4 +479,15 @@ func (p *Panel) registerActionRoutes(r *router.Router, res ResourceInterface, re
 func (p *Panel) CurrencyUsing(fn func(ctx *Context) string) *Panel {
 	p.currencyResolver = fn
 	return p
+}
+
+// recordAudioURL is the API link to a record's recording: the audio endpoint
+// of the resource at resPath. index picks one of several recordings when it
+// is not negative. id and name are escaped for use in a path.
+func recordAudioURL(resPath, id, name string, index int) string {
+	u := fmt.Sprintf("%s/%s/audio/%s", resPath, neturl.PathEscape(id), neturl.PathEscape(name))
+	if index >= 0 {
+		u += fmt.Sprintf("?index=%d", index)
+	}
+	return u
 }

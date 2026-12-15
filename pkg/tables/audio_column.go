@@ -41,13 +41,20 @@ func (c *AudioColumnDef[T]) ToggledHiddenByDefault(h ...bool) *AudioColumnDef[T]
 	return c
 }
 
-func (c *AudioColumnDef[T]) RenderCell(record T, rawValue any) string {
-	src, mime := "", ""
+// AudioSource returns the recording's source and MIME type for record, from
+// Source or, without one, the column's field value rawValue.
+func (c *AudioColumnDef[T]) AudioSource(record T, rawValue any) (src, mime string) {
 	if c.source != nil {
-		src, mime = c.source(record)
-	} else if rawValue != nil {
+		return c.source(record)
+	}
+	if rawValue != nil {
 		src = fmt.Sprint(rawValue)
 	}
+	return src, ""
+}
+
+func (c *AudioColumnDef[T]) RenderCell(record T, rawValue any) string {
+	src, mime := c.AudioSource(record, rawValue)
 	if src == "" {
 		return ""
 	}

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'i18n.dart';
@@ -19,12 +20,15 @@ import 'theme.dart';
 import 'workflow_map.dart';
 
 class NavEntry {
-  NavEntry(this.id, this.label, this.icon, this.group);
+  NavEntry(this.id, this.label, this.icon, this.group, {this.badge = ''});
 
   final String id;
   final String label;
   final IconData icon;
   final String group;
+
+  /// Count or label shown beside the entry ('' for none).
+  final String badge;
 }
 
 /// The signed-in layout: grouped sidebar, top bar and the current page.
@@ -50,6 +54,17 @@ class _AdminShellState extends State<AdminShell> {
   Map<String, String> _pendingQuery = const {};
   int _listGeneration = 0;
 
+  /// [_pendingRecord] came from a `<slug>/<id>/edit` link: open its form.
+  bool _pendingEdit = false;
+
+  /// Key of the list a link opened (a fresh list per link, kept across
+  /// rebuilds); null for the plain list of the current resource.
+  String? _listKey;
+
+  /// Navigation badges the lists reported (nav id -> badge), newer than the
+  /// schema's; '' hides one.
+  final _badges = ValueNotifier<Map<String, String>>(const {});
+
   @override
   void initState() {
     super.initState();
@@ -60,6 +75,7 @@ class _AdminShellState extends State<AdminShell> {
   @override
   void dispose() {
     admin.attachOpener(null);
+    _badges.dispose();
     super.dispose();
   }
 
@@ -87,6 +103,7 @@ class _AdminShellState extends State<AdminShell> {
         admin.resource(parts[1]) != null) {
       _current = 'resource:${parts[1]}';
       if (parts.length >= 3) _pendingRecord = parts[2];
+      _pendingEdit = parts.length >= 4 && parts[3] == 'edit';
     } else if (parts.length >= 2 &&
         parts[0] == 'maps' &&
         admin.workflowMap(parts[1]) != null) {
@@ -119,9 +136,11 @@ class _AdminShellState extends State<AdminShell> {
     if (url != null && mounted) openUrl(url);
   }
 
-  /// Opens a panel URL from the server (`<panel>/<slug>[/<id>[/edit]]` or a
-  /// page): global search results, notifications.
-  void openUrl(String url) {
+  /// Opens a panel URL from the server (`<panel>/<slug>[/<id>[/view|/edit]]`
+  /// or a page): global search results, notifications, row links. A record
+  /// opens as a row tap does (its view page when it has one); `/edit` opens
+  /// its form. Returns false when the app has no screen for the URL.
+  bool openUrl(String url) {
     final uri = Uri.tryParse(url);
     var path = uri?.path ?? url;
     final query = uri?.queryParameters ?? const <String, String>{};
@@ -133,13 +152,13 @@ class _AdminShellState extends State<AdminShell> {
     if (parts.isNotEmpty && parts[0] == 'resources') parts.removeAt(0);
     if (parts.isEmpty) {
       _go(_dashboard);
-      return;
+      return true;
     }
     if (parts.length >= 2 &&
         parts[0] == 'maps' &&
         admin.workflowMap(parts[1]) != null) {
       _go('map:${parts[1]}');
-      return;
+      return true;
     }
     if (admin.resource(parts[0]) != null) {
       setState(() {
@@ -147,15 +166,26 @@ class _AdminShellState extends State<AdminShell> {
         _pendingRecord = parts.length >= 2 && parts[1] != 'create'
             ? (parts[1] == 'new' ? 'new' : parts[1])
             : null;
+        _pendingEdit = parts.length >= 3 && parts[2] == 'edit';
         _pendingQuery = query;
         _listGeneration++;
+        _listKey = '${parts[0]}#$_listGeneration';
       });
       _publishLocation();
-      return;
+      return true;
     }
     final page =
         admin.pages.where((p) => p.id == parts[0] && admin.canOpenPage(p));
-    if (page.isNotEmpty) _go('page:${page.first.id}');
+    if (page.isEmpty) return false;
+    _go('page:${page.first.id}');
+    return true;
+  }
+
+  void _setBadge(String slug, String badge) {
+    final id = 'resource:$slug';
+    final current = _badges.value;
+    if (current[id] == badge) return;
+    _badges.value = {...current, id: badge};
   }
 
   void _publishLocation() {
@@ -197,6 +227,7 @@ class _AdminShellState extends State<AdminShell> {
         '${r['plural_model_name'] ?? r['model_name'] ?? r['slug']}',
         adminIcon(r['icon'] as String?),
         '${r['group'] ?? ''}',
+        badge: '${r['badge'] ?? ''}',
       ));
     }
 
@@ -236,6 +267,8 @@ class _AdminShellState extends State<AdminShell> {
     setState(() {
       _current = id;
       _pendingRecord = null;
+      _pendingEdit = false;
+      _listKey = null;
     });
     _publishLocation();
   }
@@ -259,15 +292,20 @@ class _AdminShellState extends State<AdminShell> {
       if (admin.resource(slug) != null) {
         final open = _pendingRecord;
         _pendingRecord = null;
+        final edit = _pendingEdit;
+        _pendingEdit = false;
         final query = _pendingQuery;
         _pendingQuery = const {};
         return ResourceListPage(
-            key: ValueKey(query.isEmpty ? slug : '$slug#$_listGeneration'),
+            key: ValueKey(_listKey ?? slug),
             admin: admin,
             slug: slug,
             openRecord: open,
+            openRecordEdit: edit,
             initialFilters: linkFilters(query),
-            initialSearch: query['search'] ?? '');
+            initialSearch: query['search'] ?? '',
+            onBadge: (badge) => _setBadge(slug, badge),
+            onOpenUrl: openUrl);
       }
     }
     if (_current.startsWith('page:')) {
@@ -301,6 +339,7 @@ class _AdminShellState extends State<AdminShell> {
           admin: admin,
           groups: _groups(),
           current: _current,
+          badges: _badges,
           compact: compact,
           onSelect: (id) => _go(id, closeDrawer: !wide),
         );
@@ -365,6 +404,7 @@ class _Sidebar extends StatelessWidget {
       required this.groups,
       required this.current,
       required this.onSelect,
+      required this.badges,
       this.compact = false});
 
   final AdminController admin;
@@ -372,11 +412,19 @@ class _Sidebar extends StatelessWidget {
   final String current;
   final ValueChanged<String> onSelect;
 
+  /// Badges the lists reported since the schema (nav id -> badge).
+  final ValueListenable<Map<String, String>> badges;
+
   /// Icon rail: icons only, labels as tooltips, groups as dividers.
   final bool compact;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder(
+      valueListenable: badges, builder: (context, _, __) => _build(context));
+
+  String _badge(NavEntry e) => badges.value[e.id] ?? e.badge;
+
+  Widget _build(BuildContext context) {
     final theme = Theme.of(context);
     if (compact) return _rail(context);
     final children = <Widget>[
@@ -455,6 +503,13 @@ class _Sidebar extends StatelessWidget {
     final theme = Theme.of(context);
     final palette = AdminPalette.of(context);
     final selected = e.id == current;
+    final badge = _badge(e);
+    final icon = Icon(e.icon,
+        size: 22,
+        semanticLabel: e.label,
+        color: selected
+            ? theme.colorScheme.primary
+            : theme.colorScheme.onSurfaceVariant);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
       child: Tooltip(
@@ -473,12 +528,12 @@ class _Sidebar extends StatelessWidget {
             child: SizedBox(
               height: 44,
               child: Center(
-                child: Icon(e.icon,
-                    size: 22,
-                    semanticLabel: e.label,
-                    color: selected
-                        ? theme.colorScheme.primary
-                        : theme.colorScheme.onSurfaceVariant),
+                child: badge.isEmpty
+                    ? icon
+                    : Badge(
+                        key: Key('nav-badge-${e.id}'),
+                        label: Text(badge),
+                        child: icon),
               ),
             ),
           ),
@@ -493,6 +548,7 @@ class _Sidebar extends StatelessWidget {
     final selected = e.id == current;
     final color =
         selected ? theme.colorScheme.primary : theme.colorScheme.onSurface;
+    final badge = _badge(e);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
       child: Material(
@@ -520,6 +576,22 @@ class _Sidebar extends StatelessWidget {
                         fontWeight:
                             selected ? FontWeight.w600 : FontWeight.w500)),
               ),
+              if (badge.isNotEmpty)
+                Container(
+                  key: Key('nav-badge-${e.id}'),
+                  margin: const EdgeInsets.only(left: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color:
+                        palette.color('primary', 500).withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(badge,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.primary,
+                          fontWeight: FontWeight.w700)),
+                ),
             ]),
           ),
         ),
