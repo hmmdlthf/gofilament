@@ -1,5 +1,7 @@
 # Slice 5c hand-off: support chat and walkthroughs in the Flutter admin
 
+**Done.** Built as specified in [`2026-12-15-flutter-support-chat-design.md`](../specs/2026-12-15-flutter-support-chat-design.md); this note is the original hand-off.
+
 Slice 5b ([`2026-12-15-flutter-desk-design.md`](../specs/2026-12-15-flutter-desk-design.md)) gave the Flutter admin the agent
 desk, a record view page, tabs, polling, notices and an audio player. The
 support chat and the walkthrough overlay were left out. 5c adds them.
