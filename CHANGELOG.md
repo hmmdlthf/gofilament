@@ -32,7 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - **Flutter admin requirements**: the package now needs Flutter 3.38 or later and Dart 3.10 or later; `file_picker` moved to ^12, forced by GoLaravel's `flutter_secure_storage`. The Linux desktop build needs the gstreamer development packages. The Android build was not checked in this slice.
-- **Deprecated**: the `<panel>/api/support/*` routes keep working unchanged; new clients should use `<panel>/api/help`.
+- **Deprecated**: the `<panel>/api/support/*` routes keep working; new clients should use `<panel>/api/help`. On a panel whose help chat is mounted, their escalations now also go through `SupportParent`, so they reach the panel's escalation target (a `TenantAdminSupport(id)` panel's escalations go to `id`).
 - **Flutter: on desktop tables, tapping a cell now opens the record** (the view page or the form); the checkbox selects. Resources with an infolist open the new view page from a row tap (table, cards, grid and board), a panel link or a deep link instead of the read-only form, unless the row denies view (`row_meta[id].view: false`); no `view` table action is needed. `/edit` always opens the form. The view page leaves out a link action that points at the page itself (e.g. the desk's Reply).
 
 ### Fixed

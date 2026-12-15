@@ -1719,7 +1719,7 @@ admin.SupportGuide(g)
 shop.SupportGuide(g)
 ```
 
-- **Order matters.** `support.SetDefaultService` must be called before the panels are registered, because each panel captures the default service at registration. A support-enabled panel with no default service mounts nothing and sends no `chat_url`.
+- **Order matters.** `support.SetDefaultService` must be called before the panels are registered, because each panel captures the default service at registration. A support-enabled panel with no default service mounts nothing and sends no `chat_url`. Likewise `Panel.SupportGuide(g)` must be called before the panel is registered: called later, no guide is mounted and no `guide_url` is sent.
 - **Mounts.** Each support-enabled panel mounts GoLaravel's chat at `<panel>/api/help`. `Panel.SupportGuide(g)` mounts the guide at `<panel>/api/help/guide`, and only when the chat mounts.
 - **Bearer only.** Both mounts accept the panel's bearer token, never a session cookie (the panel ignores cookies under `<panel>/api`, so a browser session cannot reach them). They send the same CORS headers and answer the same `OPTIONS` preflight as the rest of the panel API. Every refusal (signed out, or a panel access refusal) answers `401`.
 - **Identity.** The chat user's key is `<panelID>:<user identifier>`, so one person's tickets in two panels stay apart; a ticket opened through one panel's `/help` is not listed or opened through another's. The tenant is the panel's active tenant and the panel is the panel ID.
