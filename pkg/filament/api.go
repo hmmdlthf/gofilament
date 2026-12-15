@@ -1787,6 +1787,50 @@ func (p *Panel) registerResourceAPI(res ResourceInterface, apiPrefix string, r *
 		return c.JSON(http.StatusNotFound, map[string]string{"error": "Record not found"})
 	})
 
+	// GET /admin/api/resources/:slug/:id/audio/:name[?index=i] - a recording
+	// (the link recordAudioURL builds), loaded with the user's own Find.
+	if af, ok := res.(interface {
+		AudioFor(ctx *Context, id, name string, index int) (src, mime string, err error)
+	}); ok {
+		r.GET(resPath+"/:id/audio/:name", func(c *gcontext.Context) error {
+			p.setCorsHeaders(c)
+			ctx, err := p.AuthorizeAccess(c)
+			if err != nil {
+				return err
+			}
+			index := -1
+			if v, convErr := strconv.Atoi(c.Query("index")); convErr == nil && v >= 0 {
+				index = v
+			}
+			src, mime, err := af.AudioFor(ctx, c.Param("id"), c.Param("name"), index)
+			if err != nil {
+				return c.NoContent(http.StatusNotFound)
+			}
+			if strings.HasPrefix(src, "data:") {
+				data, dataMime, ok := decodeDataURI(src)
+				if !ok {
+					return c.NoContent(http.StatusNotFound)
+				}
+				if mime == "" {
+					mime = dataMime
+				}
+				// only ever serve audio, so a recording cannot become an
+				// HTML page on this origin
+				mime = strings.ToLower(strings.TrimSpace(mime))
+				if !strings.HasPrefix(mime, "audio/") || strings.ContainsAny(mime, "\r\n") {
+					mime = "application/octet-stream"
+				}
+				c.SetHeader("X-Content-Type-Options", "nosniff")
+				c.SetHeader("Content-Security-Policy", "sandbox")
+				return c.Bytes(http.StatusOK, mime, data)
+			}
+			if lower := strings.ToLower(src); strings.HasPrefix(lower, "https://") || strings.HasPrefix(lower, "http://") {
+				return c.Redirect(http.StatusFound, src)
+			}
+			return c.NoContent(http.StatusNotFound)
+		})
+	}
+
 	// POST /admin/api/resources/:slug - Create
 	r.POST(resPath, func(c *gcontext.Context) error {
 		p.setCorsHeaders(c)

@@ -1156,12 +1156,19 @@ func (r *BaseResource[T]) HasInfolist() bool {
 // for API clients. audioURL gives the audio endpoint of an entry (see
 // infolists.APIContext).
 func (r *BaseResource[T]) RecordInfolist(ctx *Context, record any, audioURL func(name string, index int) string) []map[string]any {
+	il := r.buildInfolist(record)
+	return infolists.APIEntries(infolists.APIContext{Ctx: ctx.GoContext(), AudioURL: audioURL}, il, record)
+}
+
+// buildInfolist builds the resource's infolist for record, the way the web
+// view and the API both show it.
+func (r *BaseResource[T]) buildInfolist(record any) *infolists.Infolist {
 	il := infolists.New()
 	if r.infolistBuilder != nil {
 		il = r.infolistBuilder(il)
 	}
 	il.SetRecord(record)
-	return infolists.APIEntries(infolists.APIContext{Ctx: ctx.GoContext(), AudioURL: audioURL}, il, record)
+	return il
 }
 
 func (r *BaseResource[T]) NavigationItem(ctx *Context) *NavigationItem {
