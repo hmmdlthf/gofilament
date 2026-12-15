@@ -876,6 +876,19 @@ body.sidebar-mobile-open {
   border-color: #1f2937;
 }
 
+.dark .filament-resource-tab {
+  color: var(--gray-300);
+}
+
+.dark .filament-resource-tab:hover {
+  color: #ffffff;
+}
+
+.dark .filament-resource-tab.active {
+  color: var(--primary-400);
+  border-bottom-color: var(--primary-400);
+}
+
 .dark .filament-resource-tab-badge {
   background-color: #1f2937;
 }

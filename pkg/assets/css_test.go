@@ -39,3 +39,21 @@ func TestResponsiveGridClassesExist(t *testing.T) {
 		}
 	}
 }
+
+// The web list's tab bar stays readable in dark mode: the light theme's
+// gray-900 hover would be dark text on a dark page.
+func TestResourceTabsReadableInDarkMode(t *testing.T) {
+	css, err := fs.ReadFile(DistFS(), "filament.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, rule := range []string{
+		".dark .filament-resource-tab {",
+		".dark .filament-resource-tab:hover {",
+		".dark .filament-resource-tab.active {",
+	} {
+		if !strings.Contains(string(css), rule) {
+			t.Errorf("filament.css has no %s rule", rule)
+		}
+	}
+}
