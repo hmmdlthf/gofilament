@@ -23,7 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Flutter admin dependency: `audioplayers`.
 
 ### Changed
-- **Flutter: on desktop tables, tapping a cell now opens the record** (the view page or the form); the checkbox selects. Resources with an infolist open the new view page from a row tap (table, cards, grid and board) instead of the read-only form. `/edit` always opens the form.
+- **Flutter: on desktop tables, tapping a cell now opens the record** (the view page or the form); the checkbox selects. Resources with an infolist open the new view page from a row tap (table, cards, grid and board), a panel link or a deep link instead of the read-only form, unless the row denies view (`row_meta[id].view: false`); no `view` table action is needed. `/edit` always opens the form. The view page leaves out a link action that points at the page itself (e.g. the desk's Reply).
 
 ### Fixed
 - **Client-API list rows carry the keys clients read**: a row whose JSON has no `id` (or `ID`/`uuid`) now gets `id` set to the id `row_meta` is keyed by, and a column whose name is not a key of the row gets the record's value under that name (zero values, recordings and computed columns whose text is in `row_meta[id].display` are left out). Rows that already carry these keys answer as before. Fixes blank rows for the desk screens (My work, Team, ...) in the Flutter admin.

@@ -92,6 +92,12 @@ class FakePanel {
   List<String> ticketRowActions = ['assign'];
   Map<String, dynamic> ticketLinks = {};
 
+  /// `row_meta[id].update` of every tickets list row.
+  bool ticketRowUpdate = true;
+
+  /// `row_meta[id].view` of every tickets list row (null: not sent).
+  bool? ticketRowView;
+
   /// The tickets table's bulk actions (rows are selectable when non-empty).
   List<Map<String, dynamic>> ticketBulkActions = [];
 
@@ -230,6 +236,9 @@ class FakePanel {
 
   /// The receipt link action reloads the list when the app resumes.
   bool receiptRefreshOnReturn = false;
+
+  /// Where item 1's receipt link action points.
+  String itemReceiptLink = 'https://example.test/receipt/1';
 
   /// The items list has header actions: archive all (confirmed) and a
   /// discount on all (with a form).
@@ -855,7 +864,8 @@ class FakePanel {
         'row_meta': {
           for (final t in tickets)
             '${t['id']}': {
-              'update': true,
+              'update': ticketRowUpdate,
+              if (ticketRowView != null) 'view': ticketRowView,
               'delete': false,
               'actions': ticketRowActions,
               if (ticketLinks.isNotEmpty) 'links': ticketLinks,
@@ -943,8 +953,7 @@ class FakePanel {
               'discount',
               if (r['id'] == 1) 'receipt',
             ],
-            if (r['id'] == 1)
-              'links': {'receipt': 'https://example.test/receipt/1'},
+            if (r['id'] == 1) 'links': {'receipt': itemReceiptLink},
           },
       },
       'data': start >= rows.length

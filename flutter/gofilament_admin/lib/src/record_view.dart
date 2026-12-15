@@ -100,18 +100,43 @@ class _RecordViewState extends State<RecordView> {
   }
 
   /// The row actions this record allows, as the resource's table defines
-  /// them.
+  /// them. A link action to this very page (e.g. the desk's Reply, which on
+  /// the web opens the ticket) is left out: here it would only reopen it.
   List<Map<String, dynamic>> _actions(Map<String, dynamic> row) {
     final allowed = row['actions'];
     if (allowed is! List) return const [];
     final table = widget.admin.resourceMeta(widget.slug)['table'];
     final defined = table is Map ? table['actions'] : null;
     if (defined is! List) return const [];
+    final links = row['links'];
     return defined
         .whereType<Map>()
         .map((a) => Map<String, dynamic>.from(a))
         .where((a) => a['custom'] == true && allowed.contains(a['name']))
+        .where((a) =>
+            a['link'] != true ||
+            links is! Map ||
+            !_isThisPage('${links[a['name']] ?? ''}'))
         .toList();
+  }
+
+  /// Whether panel URL [url] is this record's view page:
+  /// `<panel>[/resources]/<slug>/<id>[/view]`.
+  bool _isThisPage(String url) {
+    if (!isPanelUrl(widget.admin, url)) return false;
+    var base = '${widget.admin.schema['path'] ?? ''}';
+    while (base.endsWith('/')) {
+      base = base.substring(0, base.length - 1);
+    }
+    final parts = (Uri.tryParse(url.substring(base.length))?.pathSegments ??
+            const <String>[])
+        .where((p) => p.isNotEmpty)
+        .toList();
+    if (parts.isNotEmpty && parts[0] == 'resources') parts.removeAt(0);
+    if (parts.length == 3 && parts[2] == 'view') parts.removeLast();
+    return parts.length == 2 &&
+        parts[0] == widget.slug &&
+        parts[1] == widget.id;
   }
 
   Future<void> _run(Map<String, dynamic> action) async {

@@ -637,11 +637,12 @@ class _ResourceListPageState extends State<ResourceListPage> {
     }
   }
 
-  /// The resource has a view page (an infolist) the user may open, for
-  /// [row] when given.
+  /// The resource has a view page (an infolist), and [row] (when given)
+  /// does not deny view. A `view` table action is not needed: the server
+  /// sends `has_infolist` only for resources with one and checks access
+  /// when the record loads.
   bool _canView([Map<String, dynamic>? row]) =>
       _resource['has_infolist'] == true &&
-      _actions.contains('view') &&
       (row == null || _rowAllows(row, 'view'));
 
   /// What tapping [row] does: its view page when there is one, else its
@@ -2104,7 +2105,8 @@ class _ResourceListPageState extends State<ResourceListPage> {
           'edit',
           'delete',
         }).isNotEmpty ||
-        _customActions.isNotEmpty;
+        _customActions.isNotEmpty ||
+        _canView();
     // Rows are keyed by id; a row whose id is missing or repeats goes
     // unkeyed, since a table with two rows keyed alike fails (a null check
     // in release builds).

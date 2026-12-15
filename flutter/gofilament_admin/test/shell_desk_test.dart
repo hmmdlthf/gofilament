@@ -45,6 +45,29 @@ FakePanel _withLink(String url) => FakePanel()
   ..ticketRowActions = ['open']
   ..ticketLinks = {'open': url};
 
+/// Tickets as the desk's agent sees them: custom row actions only (no
+/// `view` or `edit` table action), rows that deny update, and a `reply`
+/// link to the record's own page.
+FakePanel _deskTickets() => FakePanel()
+  ..withTickets = true
+  ..ticketActions = [
+    {'name': 'reply', 'label': 'Reply', 'custom': true, 'link': true},
+    {'name': 'escalate_live', 'label': 'Escalate', 'custom': true},
+    {'name': 'escalate_super_admin', 'label': 'Escalate up', 'custom': true},
+    {'name': 'resolve', 'label': 'Resolve', 'custom': true},
+    {'name': 'hand_over', 'label': 'Hand over', 'custom': true},
+    {'name': 'reassign', 'label': 'Reassign', 'custom': true},
+  ]
+  ..ticketRowActions = ['reply', 'resolve', 'hand_over']
+  ..ticketLinks = {'reply': '/app/tickets/1'}
+  ..ticketRowUpdate = false
+  ..ticketRow = {
+    'update': false,
+    'delete': false,
+    'actions': ['reply', 'resolve', 'hand_over'],
+    'links': {'reply': '/app/tickets/1'},
+  };
+
 List<String> _captureLinks() {
   final opened = <String>[];
   final previous = openLink;
@@ -277,6 +300,71 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(RecordView), findsNothing);
     expect(find.byType(ResourceForm), findsOneWidget);
+  });
+
+  group('desk tickets (no view action)', () {
+    testWidgets('card tap opens RecordView', (tester) async {
+      await _openList(tester, _deskTickets());
+      await tester.tap(find.text('Cannot log in'));
+      await tester.pumpAndSettle();
+      expect(find.byType(RecordView), findsOneWidget);
+      expect(find.byType(ResourceForm), findsNothing);
+    });
+
+    testWidgets('desktop table row tap opens RecordView', (tester) async {
+      await _openList(tester, _deskTickets(), size: const Size(1400, 900));
+      await tester.tap(find.text('Cannot log in'));
+      await tester.pumpAndSettle();
+      expect(find.byType(RecordView), findsOneWidget);
+      expect(tester.widget<RecordView>(find.byType(RecordView)).id, '1');
+    });
+
+    testWidgets('a row that denies view opens no RecordView', (tester) async {
+      await _openList(tester, _deskTickets()..ticketRowView = false,
+          size: const Size(1400, 900));
+      await tester.tap(find.text('Cannot log in'));
+      await tester.pumpAndSettle();
+      expect(find.byType(RecordView), findsNothing);
+    });
+
+    testWidgets('panel link from another list opens its RecordView',
+        (tester) async {
+      final panel = _deskTickets()..itemReceiptLink = '/app/tickets/1';
+      final opened = _captureLinks();
+      await pumpApp(tester, panel);
+      await signIn(tester);
+      await tester.tap(find.byKey(const Key('nav-resource:items')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('row-action-receipt-1')));
+      await tester.pumpAndSettle();
+      expect(opened, isEmpty);
+      expect(find.byType(RecordView), findsOneWidget);
+      expect(tester.widget<RecordView>(find.byType(RecordView)).id, '1');
+    });
+
+    testWidgets('startup deep link opens RecordView', (tester) async {
+      final admin = AdminController(api: _deskTickets().api())
+        ..initialLocation = '/resources/tickets/1';
+      tester.view.physicalSize = const Size(1400, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(GoFilamentAdmin(controller: admin));
+      await tester.pumpAndSettle();
+      await signIn(tester);
+      expect(find.byType(RecordView), findsOneWidget);
+    });
+
+    testWidgets('RecordView shows the row\'s actions but not a link to itself',
+        (tester) async {
+      await _openList(tester, _deskTickets());
+      await tester.tap(find.text('Cannot log in'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('view-action-resolve')), findsOneWidget);
+      expect(find.byKey(const Key('view-action-hand_over')), findsOneWidget);
+      expect(find.byKey(const Key('view-action-reply')), findsNothing);
+      expect(find.byKey(const Key('view-action-reassign')), findsNothing);
+    });
   });
 
   group('board card', () {
