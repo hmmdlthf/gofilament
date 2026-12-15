@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'api.dart';
 import 'export.dart' show saveFile;
 import 'i18n.dart';
+import 'links.dart' show openLink;
 
 /// A recording being played (see [AudioBackend]).
 abstract class AudioPlayback {
@@ -35,6 +36,25 @@ Future<AudioPlayback> playWithAudioplayers(Uint8List bytes, String mime) async {
   return _AudioplayersPlayback(player);
 }
 
+/// Starts streaming the recording at an http(s) [url] of type [mime] (may be
+/// empty); throws when the platform can't. [AudioPlayerTile.urlBackend] uses
+/// [playUrlWithAudioplayers]; tests swap it.
+typedef AudioUrlBackend = Future<AudioPlayback> Function(
+    String url, String mime);
+
+/// Streams from a URL with `audioplayers` (`UrlSource`), sending no panel
+/// credentials.
+Future<AudioPlayback> playUrlWithAudioplayers(String url, String mime) async {
+  final player = ap.AudioPlayer();
+  try {
+    await player.play(ap.UrlSource(url, mimeType: mime.isEmpty ? null : mime));
+  } catch (_) {
+    unawaited(player.dispose());
+    rethrow;
+  }
+  return _AudioplayersPlayback(player);
+}
+
 class _AudioplayersPlayback implements AudioPlayback {
   _AudioplayersPlayback(this._player);
 
@@ -54,7 +74,8 @@ enum _State { idle, loading, playing, paused, failed }
 
 /// Plays one recording on demand: nothing is downloaded until play is
 /// pressed. [url] is a panel path (fetched with the user's session) or a
-/// `data:` URI. When the recording can't be fetched or played the tile says
+/// `data:` URI; a recording the server links to (stored at an http(s) URL)
+/// is streamed from there. When the recording can't be fetched or played the tile says
 /// so and offers Download; it never throws.
 class AudioPlayerTile extends StatefulWidget {
   const AudioPlayerTile({
@@ -74,6 +95,10 @@ class AudioPlayerTile extends StatefulWidget {
 
   /// What plays the fetched bytes.
   static AudioBackend backend = playWithAudioplayers;
+
+  /// What streams a recording the server links to (stored at an http(s)
+  /// URL).
+  static AudioUrlBackend urlBackend = playUrlWithAudioplayers;
 
   @override
   State<AudioPlayerTile> createState() => _AudioPlayerTileState();
@@ -145,8 +170,10 @@ class _AudioPlayerTileState extends State<AudioPlayerTile> {
     _set(_State.loading);
     try {
       final audio = await _bytes();
-      final playback =
-          await AudioPlayerTile.backend(audio.bytes, _mimeOf(audio));
+      final link = audio.url;
+      final playback = link != null
+          ? await AudioPlayerTile.urlBackend(link, widget.mime)
+          : await AudioPlayerTile.backend(audio.bytes, _mimeOf(audio));
       if (!mounted) {
         unawaited(_quietly(playback.dispose));
         return;
@@ -180,6 +207,12 @@ class _AudioPlayerTileState extends State<AudioPlayerTile> {
     final messenger = ScaffoldMessenger.maybeOf(context);
     try {
       final audio = await _bytes();
+      final link = audio.url;
+      if (link != null) {
+        // stored elsewhere: the browser or OS downloads it from there
+        if (!await openLink(link)) throw StateError('not opened');
+        return;
+      }
       final type = _mimeOf(audio).split(';').first.trim();
       final ext = type.startsWith('audio/') ? type.substring(6) : 'bin';
       final name = widget.label.isEmpty ? 'recording' : widget.label;

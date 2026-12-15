@@ -26,6 +26,16 @@ class _FakeBackend {
   }
 }
 
+/// Records the URLs the player was asked to stream.
+class _FakeUrlBackend {
+  final played = <(String, String)>[];
+
+  Future<AudioPlayback> call(String url, String mime) async {
+    played.add((url, mime));
+    return _FakePlayback();
+  }
+}
+
 class _FakePlayback implements AudioPlayback {
   @override
   Stream<void> get onComplete => const Stream.empty();
@@ -78,11 +88,17 @@ bool _audioFetched(FakePanel panel) =>
 
 void main() {
   late _FakeBackend backend;
+  late _FakeUrlBackend urlBackend;
   setUp(() {
     backend = _FakeBackend();
+    urlBackend = _FakeUrlBackend();
     AudioPlayerTile.backend = backend.call;
+    AudioPlayerTile.urlBackend = urlBackend.call;
   });
-  tearDown(() => AudioPlayerTile.backend = playWithAudioplayers);
+  tearDown(() {
+    AudioPlayerTile.backend = playWithAudioplayers;
+    AudioPlayerTile.urlBackend = playUrlWithAudioplayers;
+  });
 
   testWidgets('view draws each entry type', (tester) async {
     final panel = FakePanel()
@@ -347,7 +363,36 @@ void main() {
     expect(backend.played, hasLength(1));
     expect(backend.played.first.$1, Uint8List.fromList([1, 2, 3, 4]));
     expect(backend.played.first.$2, 'audio/ogg; codecs=opus');
+    expect(urlBackend.played, isEmpty);
     expect(find.byKey(const Key('audio-pause-$_voice')), findsOneWidget);
+  });
+
+  testWidgets('player streams a recording the server links to',
+      (tester) async {
+    final panel = FakePanel()
+      ..withTickets = true
+      ..audioLink = 'https://cdn.example.com/a.mp3';
+    final api = panel.api()..token = 'token-1';
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: AudioPlayerTile(
+            url: _voice, label: 'Voice note', mime: 'audio/mpeg', api: api),
+      ),
+    ));
+    expect(_audioFetched(panel), isFalse);
+    expect(urlBackend.played, isEmpty);
+
+    await tester.tap(find.byKey(const Key('audio-play-$_voice')));
+    await tester.pumpAndSettle();
+
+    final fetches = panel.requests.where((r) => r.url.path.contains('/audio/'));
+    expect(fetches, hasLength(1));
+    expect(fetches.single.url.queryParameters['link'], '1');
+    expect(fetches.single.url.queryParameters['index'], '0');
+    expect(urlBackend.played, [('https://cdn.example.com/a.mp3', 'audio/mpeg')]);
+    expect(backend.played, isEmpty);
+    expect(find.byKey(const Key('audio-pause-$_voice')), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('player shows a message when the fetch fails', (tester) async {

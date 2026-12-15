@@ -118,6 +118,10 @@ class FakePanel {
   List<int> audioBytes = [1, 2, 3, 4];
   String audioMime = 'audio/ogg';
 
+  /// When set, the audio route answers `link=1` with `{"url": audioLink}`,
+  /// as the server does for a recording stored at an http(s) URL.
+  String? audioLink;
+
   bool canCreate = true;
   bool canDelete = true;
   String? failNextSaveWith;
@@ -899,6 +903,10 @@ class FakePanel {
     if (audio != null) {
       if (!tickets.any((t) => '${t['id']}' == audio.group(1))) {
         return _json({'error': 'Record not found'}, 404);
+      }
+      final link = audioLink;
+      if (link != null && req.url.queryParameters['link'] == '1') {
+        return _json({'url': link});
       }
       return http.Response.bytes(audioBytes, 200,
           headers: {'content-type': audioMime});
