@@ -25,6 +25,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - **Flutter: on desktop tables, tapping a cell now opens the record** (the view page or the form); the checkbox selects. Resources with an infolist open the new view page from a row tap (table, cards, grid and board) instead of the read-only form. `/edit` always opens the form.
 
+### Fixed
+- **Client-API list rows carry the keys clients read**: a row whose JSON has no `id` (or `ID`/`uuid`) now gets `id` set to the id `row_meta` is keyed by, and a column whose name is not a key of the row gets the record's value under that name (zero values, recordings and computed columns whose text is in `row_meta[id].display` are left out). Rows that already carry these keys answer as before. Fixes blank rows for the desk screens (My work, Team, ...) in the Flutter admin.
+
 ---
 
 ## [v1.88.0] - 2026-12-15

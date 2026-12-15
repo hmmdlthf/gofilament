@@ -579,3 +579,44 @@ func TestTakeOnlyForPoolMembers(t *testing.T) {
 		t.Errorf("a pool member should get Take's confirm page: %d", code)
 	}
 }
+
+// clientRowsReadable checks that each row of a client-API list carries its
+// row_meta id under "id" and has text for column col, in the row or in
+// row_meta display, as the Flutter client reads them.
+func clientRowsReadable(t *testing.T, out map[string]any, col string) {
+	t.Helper()
+	rows, _ := out["data"].([]any)
+	if len(rows) == 0 {
+		t.Fatalf("no rows: %v", out)
+	}
+	meta, _ := out["row_meta"].(map[string]any)
+	for _, raw := range rows {
+		row := raw.(map[string]any)
+		id, _ := row["id"].(string)
+		m, ok := meta[id].(map[string]any)
+		if id == "" || !ok {
+			t.Errorf("row has no id matching row_meta (id %q): %v", id, row)
+			continue
+		}
+		text := ""
+		if d, ok := m["display"].(map[string]any); ok && d[col] != nil {
+			text = fmt.Sprint(d[col])
+		} else if row[col] != nil {
+			text = fmt.Sprint(row[col])
+		}
+		if strings.TrimSpace(text) == "" {
+			t.Errorf("row %s has no %s for the client: %v", id, col, row)
+		}
+	}
+}
+
+func TestMyWorkClientRows(t *testing.T) {
+	r := newDeskRig(t)
+	r.take(t, "ana", "tk1")
+	code, out := relDo(t, r.app, "GET", "/admin/api/resources/desk-work", "tok-ana", nil)
+	if code != http.StatusOK {
+		t.Fatalf("list: %d %v", code, out)
+	}
+	clientRowsReadable(t, out, "title")
+	clientRowsReadable(t, out, "kind")
+}

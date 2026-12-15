@@ -95,3 +95,109 @@ func TestRowMetaAudio(t *testing.T) {
 		t.Errorf("list answer carries the recording: %s", raw)
 	}
 }
+
+// wrapped is a row type whose JSON keys are Go field names, and whose id
+// lives in a nested struct, like the desk's rows.
+type wrapped struct {
+	Inner  *struct{ ID string }
+	Title  string
+	Count  int
+	Stage  string
+	Secret string `json:"-"`
+}
+
+// tagged already answers with the keys the client reads.
+type tagged struct {
+	ID    int    `json:"id"`
+	Title string `json:"title"`
+	Note  string `json:"note,omitempty"`
+}
+
+func newClientRowsApp(t *testing.T) *golaravel.Engine {
+	t.Helper()
+	w := &wrapped{Inner: &struct{ ID string }{ID: "w-1"}, Title: "Wrapped row", Stage: "draft", Secret: "s3cret"}
+	wres := filament.NewResource[*wrapped]("wrapped")
+	wres.RecordID(func(r *wrapped) string { return r.Inner.ID })
+	wres.OnList(func(ctx *filament.Context, search, sortCol, sortDir string, page, perPage int, filters map[string]string) ([]*wrapped, int, error) {
+		return []*wrapped{w}, 1, nil
+	})
+	wres.Table(func(tb *tables.Table[*wrapped]) *tables.Table[*wrapped] {
+		return tb.Columns(
+			tables.TextColumn[*wrapped]("title"),
+			tables.TextColumn[*wrapped]("count"), // zero: nothing to add
+			// computed, text equal to the field: the client needs the field
+			tables.TextColumn[*wrapped]("stage").Value(func(r *wrapped) any { return r.Stage }),
+			// computed, text in row_meta display: the field is never copied
+			tables.TextColumn[*wrapped]("secret").Value(func(r *wrapped) any { return "hidden" }),
+		)
+	})
+
+	tg := &tagged{ID: 7, Title: "Tagged row"}
+	tres := filament.NewResource[*tagged]("tagged")
+	tres.OnList(func(ctx *filament.Context, search, sortCol, sortDir string, page, perPage int, filters map[string]string) ([]*tagged, int, error) {
+		return []*tagged{tg}, 1, nil
+	})
+	tres.Table(func(tb *tables.Table[*tagged]) *tables.Table[*tagged] {
+		return tb.Columns(tables.TextColumn[*tagged]("title"), tables.TextColumn[*tagged]("note"))
+	})
+
+	p := filament.NewPanel("admin").Path("/admin").
+		Engine(filament.EngineFlutter).Flutter(t.TempDir()).
+		TokenValidator(func(ctx *filament.Context, token string) (auth.Authenticatable, error) {
+			if token == "good" {
+				return &filament.PanelUser{ID: "1", Login: "admin", Name: "Admin"}, nil
+			}
+			return nil, fmt.Errorf("bad token")
+		}).
+		Resource(wres).Resource(tres)
+	app := golaravel.New()
+	if err := p.Register(app); err != nil {
+		t.Fatal(err)
+	}
+	return app
+}
+
+// A list row whose JSON has no "id" or column keys still reaches the client
+// with the row_meta id under "id" and each column's value under its name.
+func TestListRowsCarryClientKeys(t *testing.T) {
+	app := newClientRowsApp(t)
+	code, out := clientGet(t, app, "example.com", "/admin/api/resources/wrapped", "good")
+	if code != 200 {
+		t.Fatalf("list: %d %v", code, out)
+	}
+	row := out["data"].([]any)[0].(map[string]any)
+	if row["id"] != "w-1" {
+		t.Errorf("id = %v, want w-1: %v", row["id"], row)
+	}
+	if _, ok := out["row_meta"].(map[string]any)["w-1"]; !ok {
+		t.Errorf("row_meta not keyed by w-1: %v", out["row_meta"])
+	}
+	if row["title"] != "Wrapped row" {
+		t.Errorf("title = %v, want Wrapped row: %v", row["title"], row)
+	}
+	if _, has := row["count"]; has {
+		t.Errorf("a zero value needs no copy: %v", row)
+	}
+	if row["stage"] != "draft" {
+		t.Errorf("stage = %v, want draft: %v", row["stage"], row)
+	}
+	if _, has := row["secret"]; has {
+		t.Errorf("a column shown through display must not copy its field: %v", row)
+	}
+	if row["Title"] != "Wrapped row" {
+		t.Errorf("the record's own keys stay: %v", row)
+	}
+}
+
+// Rows that already carry the client's keys answer exactly as before.
+func TestListRowsWithClientKeysUnchanged(t *testing.T) {
+	app := newClientRowsApp(t)
+	code, out := clientGet(t, app, "example.com", "/admin/api/resources/tagged", "good")
+	if code != 200 {
+		t.Fatalf("list: %d %v", code, out)
+	}
+	row := out["data"].([]any)[0].(map[string]any)
+	if len(row) != 2 || row["id"] != float64(7) || row["title"] != "Tagged row" {
+		t.Errorf("tagged row changed: %v", row)
+	}
+}

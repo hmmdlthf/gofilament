@@ -359,3 +359,13 @@ func TestOtherPoolIsNotFound(t *testing.T) {
 		t.Errorf("ana opening her own a3 by API: %d, want 200", code)
 	}
 }
+
+func TestTeamClientRows(t *testing.T) {
+	r := newTeamRig(t)
+	code, out := relDo(t, r.app, "GET", "/admin/api/resources/desk-team", "tok-lee", nil)
+	if code != http.StatusOK {
+		t.Fatalf("list: %d %v", code, out)
+	}
+	clientRowsReadable(t, out, "name")
+	clientRowsReadable(t, out, "load")
+}
