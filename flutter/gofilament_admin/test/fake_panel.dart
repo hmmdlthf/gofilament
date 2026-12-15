@@ -115,6 +115,9 @@ class FakePanel {
   /// Extra keys of the tickets' `resource_meta` entry (e.g. board).
   Map<String, dynamic> ticketsMetaExtras = {};
 
+  /// More resources' schema entries, after the others.
+  List<Map<String, dynamic>> extraResources = [];
+
   /// Extra keys of the tickets resource's schema entry (e.g. content_grid).
   Map<String, dynamic> ticketsResourceExtras = {};
 
@@ -1214,6 +1217,7 @@ class FakePanel {
               'filters': [],
               ...ticketsResourceExtras,
             },
+          ...extraResources,
         ],
         'resource_meta': {
           if (withTickets)

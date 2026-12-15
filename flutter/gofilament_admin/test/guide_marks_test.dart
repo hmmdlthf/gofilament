@@ -41,6 +41,14 @@ FakePanel _panel() => FakePanel()
       ],
     },
     {'kind': 'field', 'type': 'password', 'name': 'pin', 'label': 'PIN'},
+    {
+      'kind': 'field',
+      'type': 'text',
+      'name': 'code',
+      'label': 'Code',
+      'max_length': 4,
+    },
+    {'kind': 'field', 'type': 'number', 'name': 'hours', 'label': 'Hours'},
   ];
 
 final _pages = [
@@ -182,6 +190,95 @@ void main() {
     expect(find.byType(ResourceListPage), findsOneWidget);
   });
 
+  group('with walkthroughs on, a tap runs the app\'s own navigation', () {
+    FakePanel guidePanel() => helpPanel()
+      ..withTickets = true
+      ..ticketsMetaExtras = {
+        'abilities': {'create': true},
+      }
+      ..support = {
+        'chat_url': '/app/api/help',
+        'guide_url': '/app/api/help/guide',
+      };
+
+    Future<void> pumpGuide(WidgetTester tester, FakePanel panel) async {
+      await pumpApp(tester, panel, pages: _pages);
+      await signIn(tester);
+      expect(find.byType(SupportGuide), findsOneWidget);
+    }
+
+    Future<void> search(WidgetTester tester, String text) async {
+      await tester.enterText(find.byKey(const Key('list-search')), text);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+    }
+
+    String searchText(WidgetTester tester) => tester
+        .widget<TextField>(find.byKey(const Key('list-search')))
+        .controller!
+        .text;
+
+    testWidgets('create keeps the list', (tester) async {
+      await pumpGuide(tester, guidePanel());
+      await _openTickets(tester);
+      await search(tester, 'jam');
+      final list = tester.state(find.byType(ResourceListPage));
+
+      await tester.tap(find.byKey(const Key('list-create')));
+      await tester.pumpAndSettle();
+      expect(find.byType(ResourceForm), findsOneWidget);
+      await tester.tap(find.byKey(const Key('form-close')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ResourceForm), findsNothing);
+      expect(tester.state(find.byType(ResourceListPage)), same(list));
+      expect(searchText(tester), 'jam');
+      expect(find.text('Cannot log in'), findsOneWidget);
+      expect(find.text('Refund please'), findsOneWidget);
+    });
+
+    testWidgets('a walk\'s press opens the create form', (tester) async {
+      await pumpGuide(tester, guidePanel());
+      await _openTickets(tester);
+      final marks = tester
+          .widget<GuideMarksScope>(find.byType(GuideMarksScope))
+          .marks;
+      expect(marks.find('list.tickets.create')!.press(), isTrue);
+      await tester.pumpAndSettle();
+      expect(find.byType(ResourceForm), findsOneWidget);
+    });
+
+    testWidgets('the current nav item keeps the list', (tester) async {
+      await pumpGuide(tester, guidePanel());
+      await _openTickets(tester);
+      await search(tester, 'jam');
+      final list = tester.state(find.byType(ResourceListPage));
+
+      await _openTickets(tester);
+      expect(tester.state(find.byType(ResourceListPage)), same(list));
+      expect(searchText(tester), 'jam');
+    });
+
+    testWidgets('a page opens beside a resource slugged pages', (tester) async {
+      await pumpGuide(
+        tester,
+        guidePanel()
+          ..extraResources = [
+            {
+              'slug': 'pages',
+              'model_name': 'Page',
+              'plural_model_name': 'Pages',
+              'columns': [],
+              'filters': [],
+            },
+          ],
+      );
+      await tester.tap(find.byKey(const Key('nav-page:reports')));
+      await tester.pumpAndSettle();
+      expect(find.text('REPORTS'), findsOneWidget);
+    });
+  });
+
   testWidgets('listMarks', (tester) async {
     final marks = await _pump(tester);
     await _openTickets(tester);
@@ -296,6 +393,51 @@ void main() {
     await tester.pumpAndSettle();
     expect(marks.find('form.tickets.priority')!.shownValue(), 'High');
     expect(find.text('High'), findsOneWidget);
+  });
+
+  testWidgets('a fill keeps to the field\'s limits', (tester) async {
+    final marks = await _pump(tester);
+    await _openTickets(tester);
+    await tester.tap(find.byKey(const Key('list-create')));
+    await tester.pumpAndSettle();
+
+    final code = marks.find('form.tickets.code')!;
+    expect(
+      await code.write(
+        const GuideStep(
+          control: 'form.tickets.code',
+          verb: 'fill',
+          value: 'ABCDEF',
+        ),
+      ),
+      '',
+    );
+    expect(code.shownValue(), 'ABCD');
+
+    final hours = marks.find('form.tickets.hours')!;
+    expect(hours.kind, 'number');
+    expect(
+      await hours.write(
+        const GuideStep(
+          control: 'form.tickets.hours',
+          verb: 'fill',
+          value: 'two',
+        ),
+      ),
+      'refused',
+    );
+    expect(hours.shownValue(), '');
+    expect(
+      await hours.write(
+        const GuideStep(
+          control: 'form.tickets.hours',
+          verb: 'fill',
+          value: '2.5',
+        ),
+      ),
+      '',
+    );
+    expect(hours.shownValue(), '2.5');
   });
 
   testWidgets('viewMarks', (tester) async {

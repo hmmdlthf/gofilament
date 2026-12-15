@@ -954,8 +954,17 @@ class _ResourceFormState extends State<ResourceForm> {
           _ => 'text',
         },
         private: type == 'password',
-        // as typing does: the field's error clears
-        onFill: (v) {
+        // as typing does: the field's limits hold (a number the field
+        // would not take is refused, a longer text is cut to max_length,
+        // as pasting does) and its error clears
+        onFill: (value) {
+          if (type == 'number' && !RegExp(r'^[0-9.\-]*$').hasMatch(value)) {
+            return false;
+          }
+          final max = (f['max_length'] as num?)?.toInt() ?? 0;
+          final v = max > 0 && value.characters.length > max
+              ? value.characters.take(max).toString()
+              : value;
           text.value = TextEditingValue(
               text: v, selection: TextSelection.collapsed(offset: v.length));
           _clearError(name);

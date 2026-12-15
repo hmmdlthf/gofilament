@@ -18,8 +18,8 @@ import '../controller.dart';
 /// keep the page's path. [changes] notifies after the frame in which the
 /// shell moved or a route was pushed, popped, replaced or removed. [open]
 /// opens a path under the panel's path the way a pushed browser location
-/// does ([AdminController.openLocation]); any other path, or one the admin
-/// has no screen for, changes nothing.
+/// does ([AdminController.openLocation]); the path shown now, any other
+/// path, or one the admin has no screen for, changes nothing.
 class AdminGuideNavigator extends NavigatorObserver implements GuideNavigator {
   AdminGuideNavigator({required this.admin}) {
     admin.location.addListener(_changed);
@@ -52,6 +52,9 @@ class AdminGuideNavigator extends NavigatorObserver implements GuideNavigator {
     final base = admin.panelPath;
     // another panel's path (or an app route): not a screen of this panel
     if (base.isNotEmpty && p != base && !p.startsWith('$base/')) return;
+    // already there (a marked link's own tap got there first): the screen
+    // stays as it is
+    if (p == this.path) return;
     // the shell strips the panel path itself
     admin.openLocation(p);
   }

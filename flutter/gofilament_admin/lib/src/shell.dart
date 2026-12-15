@@ -602,8 +602,6 @@ class _Sidebar extends StatelessWidget {
       path: '${admin.panelPath}${mark.location}',
       label: e.label,
       onTap: select,
-      // the walkthrough opens the screen: close the phone's drawer first
-      beforeOpen: (context) => Scaffold.maybeOf(context)?.closeDrawer(),
       builder: (_, onTap) => build(onTap),
     );
   }

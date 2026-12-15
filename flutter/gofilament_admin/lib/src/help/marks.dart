@@ -13,29 +13,29 @@ import 'package:flutter/widgets.dart';
 import 'package:golaravel/golaravel.dart';
 
 /// A [GuideTarget.link] to [path] (the panel's path and a screen's
-/// location) that keeps working without walkthroughs: [builder] gets the
-/// link's tap, which opens [path] through the walkthrough navigator, when
-/// `SupportGuide` set one, and [onTap] (the app's own navigation)
-/// otherwise. [beforeOpen] runs before the navigator opens [path] (e.g. to
-/// close the drawer the link sits in).
+/// location) whose tap, given to [builder], is the app's own navigation
+/// ([onTap]) whether walkthroughs are on or not. With a walkthrough
+/// navigator (set by `SupportGuide`), the link's own tap runs after it, so
+/// the walk sees the press; it opens [path] only if [onTap] did not get
+/// there (`AdminGuideNavigator.open` leaves the screen it is on). A walk's
+/// "Take me there" opens [path] through the navigator.
 Widget guideLink({
   required String key,
   required String path,
   required VoidCallback onTap,
   required Widget Function(BuildContext context, VoidCallback onTap) builder,
-  void Function(BuildContext context)? beforeOpen,
   String? label,
 }) => GuideTarget.link(
   key: key,
   path: path,
   label: label,
-  builder: (context, open) {
+  builder: (context, done) {
     if (GuideMarksScope.of(context)?.navigator == null) {
       return builder(context, onTap);
     }
     return builder(context, () {
-      beforeOpen?.call(context);
-      open();
+      onTap();
+      done();
     });
   },
 );
