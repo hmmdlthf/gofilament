@@ -24,7 +24,10 @@ const (
 )
 
 // Pool is a group of agents who share work. A conversation pool sets Panel,
-// a stage pool sets Stage; TenantID "" means all tenants.
+// a stage pool sets Stage; TenantID "" means all tenants: a user whose
+// pool (from Hook.Me or their Approver) or led pool has no tenant sees,
+// takes and reassigns the panel's or stage's work of every tenant. Work
+// itself always carries its ticket's or stage's tenant.
 type Pool struct {
 	Kind     PoolKind
 	Panel    string
@@ -40,6 +43,23 @@ func (p Pool) Key() string {
 		name = p.Stage
 	}
 	return string(p.Kind) + ":" + name + ":" + p.TenantID
+}
+
+// covers reports whether the users of pool p work pool w: the same kind
+// and panel or stage, and p's tenant is w's or "" (all tenants).
+func (p Pool) covers(w Pool) bool {
+	return p.Kind == w.Kind && p.Panel == w.Panel && p.Stage == w.Stage &&
+		(p.TenantID == "" || p.TenantID == w.TenantID)
+}
+
+// coversAny reports whether any of pools covers w.
+func coversAny(pools []Pool, w Pool) bool {
+	for _, p := range pools {
+		if p.covers(w) {
+			return true
+		}
+	}
+	return false
 }
 
 // Agent is a user's desk record.

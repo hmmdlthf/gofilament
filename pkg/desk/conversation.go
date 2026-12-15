@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"log"
-	"slices"
 	"strings"
 
 	"github.com/golaravel/gofilament/pkg/filament"
@@ -256,7 +255,7 @@ func (d *Desk) reassignAction() *tables.TableAction[*support.Ticket] {
 		if t == nil || userID(fc) == "" {
 			return nil
 		}
-		if a := d.openChat(ctx, t.ID); a != nil && slices.Contains(d.cfg.Hook.Me(fc).Leads, a.Pool) {
+		if a := d.openChat(ctx, t.ID); a != nil && coversAny(d.cfg.Hook.Me(fc).Leads, a.Pool) {
 			return a
 		}
 		return nil

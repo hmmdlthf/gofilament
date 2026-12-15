@@ -20,6 +20,7 @@ import (
 var deskPoolC = desk.Pool{Kind: desk.PoolConversation, Panel: "admin", TenantID: "t3"}
 
 type teamRig struct {
+	hook   *convHook
 	app    *golaravel.Engine
 	d      *desk.Desk
 	store  *desk.MemoryStore
@@ -60,7 +61,7 @@ func newTeamRig(t *testing.T) *teamRig {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := &teamRig{d: d, store: store, ctx: ctx, ticket: map[string]string{}}
+	r := &teamRig{hook: hook, d: d, store: store, ctx: ctx, ticket: map[string]string{}}
 	for _, a := range []*desk.Agent{
 		{UserID: "ana", Name: "Ana", Languages: []string{"si"}},
 		{UserID: "bo", Name: "Bo"},

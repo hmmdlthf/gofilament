@@ -122,9 +122,7 @@ func (d *Desk) myWork(p *filament.Panel) *filament.BaseResource[*WorkRow] {
 		var list []*Assignment
 		var err error
 		if filters["tab"] == tabWaiting {
-			if pools := d.myPools(ctx); len(pools) > 0 {
-				list, err = d.cfg.Store.Assignments(c, AssignmentFilter{Pools: pools, Waiting: true})
-			}
+			list, err = d.waitingIn(c, d.myPools(ctx))
 		} else {
 			list, err = d.cfg.Store.Assignments(c, AssignmentFilter{AgentID: me, OpenOnly: true})
 		}
@@ -155,13 +153,36 @@ func (d *Desk) myWork(p *filament.Panel) *filament.BaseResource[*WorkRow] {
 		if err != nil {
 			return nil, err
 		}
-		if !a.Open || (a.AgentID != me && !slices.Contains(d.myPools(ctx), a.Pool)) {
+		if !a.Open || (a.AgentID != me && !coversAny(d.myPools(ctx), a.Pool) && !coversAny(d.myLeads(ctx), a.Pool)) {
 			return nil, filament.ErrRecordNotFound
 		}
 		return d.workRow(ctx, p, a), nil
 	})
 
 	return res
+}
+
+// waitingIn lists the waiting work pools cover, oldest first. A pool for
+// all tenants ("") covers its panel's or stage's work of every tenant, so
+// such pools are matched here rather than by the store.
+func (d *Desk) waitingIn(ctx context.Context, pools []Pool) ([]*Assignment, error) {
+	if len(pools) == 0 {
+		return nil, nil
+	}
+	if !slices.ContainsFunc(pools, func(p Pool) bool { return p.TenantID == "" }) {
+		return d.cfg.Store.Assignments(ctx, AssignmentFilter{Pools: pools, Waiting: true})
+	}
+	all, err := d.cfg.Store.Assignments(ctx, AssignmentFilter{Waiting: true})
+	if err != nil {
+		return nil, err
+	}
+	out := all[:0]
+	for _, a := range all {
+		if coversAny(pools, a.Pool) {
+			out = append(out, a)
+		}
+	}
+	return out, nil
 }
 
 // take runs the Take row action for the signed-in user.

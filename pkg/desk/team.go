@@ -196,9 +196,15 @@ func (d *Desk) reassignAll(ctx context.Context, r *TeamRow, toUserID string) err
 	if toUserID == "" || toUserID == from {
 		return &forms.ValidationError{Errors: map[string]string{"to": "Choose a colleague."}}
 	}
-	list, err := d.cfg.Store.Assignments(ctx, AssignmentFilter{Pools: leads, AgentID: from, OpenOnly: true})
+	held, err := d.cfg.Store.Assignments(ctx, AssignmentFilter{AgentID: from, OpenOnly: true})
 	if err != nil {
 		return err
+	}
+	var list []*Assignment
+	for _, a := range held {
+		if coversAny(leads, a.Pool) {
+			list = append(list, a)
+		}
 	}
 	moved := 0
 	for _, a := range list {

@@ -45,7 +45,7 @@ func (h *convHook) Members(_ context.Context, p desk.Pool) ([]desk.Member, error
 	defer h.mu.Unlock()
 	var out []desk.Member
 	for _, id := range []string{"ana", "bo", "cy", "dana"} {
-		if slices.Contains(h.pools[id], p) {
+		if slices.ContainsFunc(h.pools[id], func(q desk.Pool) bool { return poolCovers(q, p) || poolCovers(p, q) }) {
 			out = append(out, desk.Member{UserID: id, Name: h.names[id]})
 		}
 	}
@@ -53,6 +53,7 @@ func (h *convHook) Members(_ context.Context, p desk.Pool) ([]desk.Member, error
 }
 
 type convRig struct {
+	hook   *convHook
 	app    *golaravel.Engine
 	d      *desk.Desk
 	store  *desk.MemoryStore
@@ -96,7 +97,7 @@ func newConvRig(t *testing.T, withGuide bool, configure ...func(*desk.Config)) *
 		names: map[string]string{"ana": "Ana", "bo": "Bo", "cy": "Cy", "dana": "Dana"},
 	}
 	cfg := desk.Config{Store: store, Hook: hook, Support: support.NewService(sstore)}
-	r := &convRig{store: store, ctx: ctx, ticket: map[string]string{}}
+	r := &convRig{hook: hook, store: store, ctx: ctx, ticket: map[string]string{}}
 	if withGuide {
 		r.walks = guide.NewMemoryStore()
 		cfg.Guide = r.walks

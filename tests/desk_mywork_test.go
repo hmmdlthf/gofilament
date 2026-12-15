@@ -47,7 +47,7 @@ func (h *deskHook) Members(_ context.Context, p desk.Pool) ([]desk.Member, error
 	defer h.mu.Unlock()
 	var out []desk.Member
 	for id, ps := range h.pools {
-		if slices.Contains(ps, p) {
+		if slices.ContainsFunc(ps, func(q desk.Pool) bool { return poolCovers(q, p) }) {
 			out = append(out, desk.Member{UserID: id, Name: id})
 		}
 	}
@@ -59,7 +59,15 @@ func (h *deskHook) Members(_ context.Context, p desk.Pool) ([]desk.Member, error
 	return out, nil
 }
 
+// poolCovers reports whether a user of pool mine works pool work: the same
+// pool, or the same panel or stage with mine for all tenants ("").
+func poolCovers(mine, work desk.Pool) bool {
+	same := mine.Kind == work.Kind && mine.Panel == work.Panel && mine.Stage == work.Stage
+	return same && (mine.TenantID == "" || mine.TenantID == work.TenantID)
+}
+
 type deskRig struct {
+	hook    *deskHook
 	app     *golaravel.Engine
 	d       *desk.Desk
 	store   *desk.MemoryStore
@@ -107,7 +115,7 @@ func newDeskRig(t *testing.T) *deskRig {
 		t.Fatal(err)
 	}
 
-	r := &deskRig{d: d, store: store, ctx: ctx, tickets: sstore, ticket: map[string]string{}}
+	r := &deskRig{hook: hook, d: d, store: store, ctx: ctx, tickets: sstore, ticket: map[string]string{}}
 	for _, id := range []string{"ana", "bo", "cy", "fin"} {
 		if err := store.SaveAgent(ctx, &desk.Agent{UserID: id, Name: id}); err != nil { // unavailable
 			t.Fatal(err)

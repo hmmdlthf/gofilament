@@ -2231,7 +2231,7 @@ Web panels only for now. The Flutter screens are planned for slice 5b (`docs/sup
 
 ### Pools, agents and assignments
 
-- A **pool** is a group of agents who share work. A conversation pool is the panel a conversation was handed to, plus its tenant (`desk.Pool{Kind: desk.PoolConversation, Panel: "admin", TenantID: "t1"}`). A stage pool is a request-queue stage, plus its tenant (`desk.PoolStage`, `Stage`). `TenantID: ""` means all tenants.
+- A **pool** is a group of agents who share work. A conversation pool is the panel a conversation was handed to, plus its tenant (`desk.Pool{Kind: desk.PoolConversation, Panel: "admin", TenantID: "t1"}`). A stage pool is a request-queue stage, plus its tenant (`desk.PoolStage`, `Stage`). `TenantID: ""` means all tenants: work always carries its ticket's or stage's tenant, and a user whose pool (from `Me` or their `Approver`) or led pool has no tenant sees, takes and reassigns that panel's or stage's work of every tenant. Your `Members` hook should list such users for each tenant's pool too, or the desk can't assign them work.
 - An **agent** is a user's desk record: `Available`, `Languages` (the support languages, `support.SupportedLanguages`) and `Cap`, the most open work they hold at once (0 = no cap). Agents set their own status with "My status" on My work, and a lead can set it from Team.
 - An **assignment** is one piece of work (a ticket, or an item at one step: chat, approve, price, developer) in a pool. It is either held by an agent or waiting for one.
 
