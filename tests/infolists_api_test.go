@@ -123,12 +123,26 @@ func TestAPIEntriesTypes(t *testing.T) {
 func TestAPIEntriesHidden(t *testing.T) {
 	il := infolists.New().Schema(
 		infolists.AudioEntry("Voice"),
-		infolists.TimelineEntry("Events").Items(func(any) []infolists.TimelineItem { return nil }),
+		infolists.TimelineEntry("x"),
 		infolists.TextEntry("Title"),
 	)
 	got := infolists.APIEntries(stubAC(), il, &apiRec{})
 	if len(got) != 1 || got[0]["name"] != "Title" || got[0]["value"] != "" {
 		t.Errorf("want only the empty text entry, got %v", got)
+	}
+}
+
+func TestAPIEntriesEmptyTimelineSent(t *testing.T) {
+	il := infolists.New().Schema(
+		infolists.TimelineEntry("Events").Items(func(any) []infolists.TimelineItem { return nil }),
+	)
+	got := infolists.APIEntries(stubAC(), il, &apiRec{})
+	if len(got) != 1 || got[0]["type"] != "timeline" {
+		t.Fatalf("want the timeline sent, got %v", got)
+	}
+	b, _ := json.Marshal(got[0])
+	if !strings.Contains(string(b), `"items":[]`) {
+		t.Errorf("want an empty items array, got %s", b)
 	}
 }
 
@@ -182,6 +196,10 @@ func TestFindAudio(t *testing.T) {
 	}
 	if _, ok := infolists.FindAudio(il, "Sources"); !ok {
 		t.Error("repeatable not found")
+	}
+	nested := infolists.New().Schema(infolists.Section("S").Schema(infolists.AudioEntry("Inner")))
+	if _, ok := infolists.FindAudio(nested, "Inner"); !ok {
+		t.Error("audio entry inside a section not found")
 	}
 	if _, ok := infolists.FindAudio(il, "Title"); ok {
 		t.Error("text entry must not be found")

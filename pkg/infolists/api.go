@@ -34,9 +34,21 @@ func APIEntries(ac APIContext, il *Infolist, record any) []map[string]any {
 	return describeEntries(ac, il.Entries(), record)
 }
 
-// FindAudio returns the top-level entry named name that is an AudioSourcer.
+// FindAudio returns the entry named name that is an AudioSourcer, looking
+// inside sections too.
 func FindAudio(il *Infolist, name string) (AudioSourcer, bool) {
-	for _, e := range il.Entries() {
+	return findAudio(il.Entries(), name)
+}
+
+// findAudio searches entries, and the children of sections, for name.
+func findAudio(entries []Entry, name string) (AudioSourcer, bool) {
+	for _, e := range entries {
+		if sec, ok := e.(*SectionComponent); ok {
+			if a, found := findAudio(sec.schema, name); found {
+				return a, true
+			}
+			continue
+		}
 		if e.GetName() != name {
 			continue
 		}
@@ -175,7 +187,9 @@ func (e *AudioEntryDef) APIData(ac APIContext, record any) (map[string]any, bool
 
 func (e *TimelineEntryDef) APIData(_ APIContext, record any) (map[string]any, bool) {
 	items := e.sortedItems(record)
-	if len(items) == 0 {
+	// With an Items func, an empty timeline is sent (the client says
+	// "Nothing yet"); without one, nothing to show means hidden.
+	if e.items == nil && len(items) == 0 {
 		return nil, false
 	}
 	out := make([]map[string]any, 0, len(items))
