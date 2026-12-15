@@ -27,6 +27,21 @@ import 'theme.dart';
 /// How often a running background job is checked (tests shorten it).
 Duration jobPollInterval = const Duration(seconds: 1);
 
+/// The interval of a list answer's `poll` ("15s", "1m", "500ms", "1h");
+/// null when it is empty, zero or not understood (no polling).
+Duration? parsePollInterval(String spec) {
+  final m = RegExp(r'^\s*(\d+)\s*(ms|s|m|h)\s*$').firstMatch(spec);
+  if (m == null) return null;
+  final n = int.parse(m.group(1)!);
+  if (n <= 0) return null;
+  return switch (m.group(2)) {
+    'ms' => Duration(milliseconds: n),
+    's' => Duration(seconds: n),
+    'm' => Duration(minutes: n),
+    _ => Duration(hours: n),
+  };
+}
+
 class ResourceListPage extends StatefulWidget {
   const ResourceListPage({
     super.key,
@@ -35,6 +50,7 @@ class ResourceListPage extends StatefulWidget {
     this.openRecord,
     this.initialFilters = const {},
     this.initialSearch = '',
+    this.onBadge,
   });
 
   final AdminController admin;
@@ -47,6 +63,10 @@ class ResourceListPage extends StatefulWidget {
 
   /// Opens this record's form once the list is shown ("new" = create form).
   final String? openRecord;
+
+  /// Receives the resource's navigation badge from each list answer, polls
+  /// included ('' when it has none).
+  final ValueChanged<String>? onBadge;
 
   @override
   State<ResourceListPage> createState() => _ResourceListPageState();
@@ -102,7 +122,15 @@ class _ResourceListPageState extends State<ResourceListPage> {
   bool _loading = true;
   bool _exporting = false;
   String? _error;
+
+  /// The generation of the latest user-started load: [_load] bumps it, and
+  /// any answer (a poll's included) from an older generation is dropped.
   int _requestId = 0;
+
+  /// The list answer's `poll` the timer runs on ('' for none).
+  String _poll = '';
+  Timer? _pollTimer;
+  bool _polling = false;
 
   AdminController get admin => widget.admin;
   AdminApi get api => admin.api;
@@ -477,6 +505,12 @@ class _ResourceListPageState extends State<ResourceListPage> {
       }
       if (done.changed) _load();
     } on ApiException catch (e) {
+      if (e.isConflict) {
+        // someone else got there first: a notice, then the current list
+        _toast(e.message);
+        _load();
+        return;
+      }
       _toast(e.message, error: true);
     }
   }
@@ -594,6 +628,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
   void dispose() {
     _cancelResume?.call();
     _debounce?.cancel();
+    _pollTimer?.cancel();
     _search.dispose();
     _hScroll.dispose();
     _vScroll.dispose();
@@ -607,26 +642,9 @@ class _ResourceListPageState extends State<ResourceListPage> {
       _error = null;
     });
     try {
-      final page = await api.list(
-        widget.slug,
-        page: _page,
-        perPage: _perPage,
-        search: _search.text.trim(),
-        sort: _group.isNotEmpty ? _group : _sort,
-        descending: _group.isNotEmpty ? false : _descending,
-        filters: _requestFilters,
-        advancedSearch: _advanced.encode(),
-      );
+      final page = await _fetch();
       if (!mounted || request != _requestId) return;
-      setState(() {
-        _rows = page.rows;
-        _rowMeta = page.rowMeta;
-        _total = page.total;
-        _totals = page.summaries;
-        _facets = page.facets;
-        _loading = false;
-        _selected.removeWhere((id) => !_rows.any((r) => recordId(r) == id));
-      });
+      _show(page);
     } on ApiException catch (e) {
       if (!mounted || request != _requestId) return;
       setState(() {
@@ -639,6 +657,63 @@ class _ResourceListPageState extends State<ResourceListPage> {
         _error = tr('Could not load the records. Please try again.');
         _loading = false;
       });
+    }
+  }
+
+  /// Fetches the list as it stands: tab, search, sort, filters and page.
+  Future<ListPage> _fetch({bool background = false}) => api.list(
+        widget.slug,
+        page: _page,
+        perPage: _perPage,
+        search: _search.text.trim(),
+        sort: _group.isNotEmpty ? _group : _sort,
+        descending: _group.isNotEmpty ? false : _descending,
+        filters: _requestFilters,
+        advancedSearch: _advanced.encode(),
+        background: background,
+      );
+
+  /// Shows a list answer and follows its `poll` and `badge`.
+  void _show(ListPage page) {
+    setState(() {
+      _rows = page.rows;
+      _rowMeta = page.rowMeta;
+      _total = page.total;
+      _totals = page.summaries;
+      _facets = page.facets;
+      _loading = false;
+      _selected.removeWhere((id) => !_rows.any((r) => recordId(r) == id));
+    });
+    widget.onBadge?.call(page.badge);
+    if (page.poll != _poll) {
+      _poll = page.poll;
+      _pollTimer?.cancel();
+      final every = parsePollInterval(_poll);
+      _pollTimer =
+          every == null ? null : Timer.periodic(every, (_) => _pollRound());
+    }
+  }
+
+  /// One background refetch of the current list. Skipped while the user is
+  /// busy with it (rows selected, a dialog, sheet or page above it, a load
+  /// or poll already running) or the app is not in front. A failure is
+  /// silent: the next round tries again.
+  Future<void> _pollRound() async {
+    if (!mounted || _loading || _polling || _selected.isNotEmpty) return;
+    if (ModalRoute.of(context)?.isCurrent == false) return;
+    final life = WidgetsBinding.instance.lifecycleState;
+    if (life != null && life != AppLifecycleState.resumed) return;
+    final generation = _requestId;
+    _polling = true;
+    try {
+      final page = await _fetch(background: true);
+      // a user-started load since then wins: drop this answer
+      if (!mounted || generation != _requestId) return;
+      _show(page);
+    } catch (_) {
+      // silent: no error toast every round
+    } finally {
+      _polling = false;
     }
   }
 
@@ -1510,6 +1585,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
     setState(() {
       _activeTab = key;
       _page = 1;
+      _selected.clear();
     });
     _load();
   }
@@ -2409,6 +2485,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
       onNotice: _toast,
       currency: '${admin.schema['currency'] ?? ''}',
       admin: admin,
+      meta: _rowMeta[recordId(row)],
     );
   }
 

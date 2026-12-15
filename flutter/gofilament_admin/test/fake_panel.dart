@@ -84,6 +84,16 @@ class FakePanel {
     },
   };
 
+  /// The tickets table's bulk actions (rows are selectable when non-empty).
+  List<Map<String, dynamic>> ticketBulkActions = [];
+
+  /// Columns added after the tickets' subject and status columns.
+  List<Map<String, dynamic>> ticketExtraColumns = [];
+
+  /// Awaited before a tickets list answer is built (tests hold an answer
+  /// in flight with it).
+  Future<void> Function(http.Request req)? beforeTicketsList;
+
   /// What the audio route serves (the Content-Type is [audioMime]).
   List<int> audioBytes = [1, 2, 3, 4];
   String audioMime = 'audio/ogg';
@@ -467,6 +477,10 @@ class FakePanel {
     if (path == '/schema') return _json(_schema());
     if (path == '/widgets') return _json({'widgets': _widgets()});
 
+    final hold = beforeTicketsList;
+    if (hold != null && path == '/resources/tickets' && req.method == 'GET') {
+      await hold(req);
+    }
     final ticket = _tickets(req, path);
     if (ticket != null) return ticket;
 
@@ -1140,6 +1154,7 @@ class FakePanel {
               'columns': [
                 {'name': 'subject', 'label': 'Subject', 'type': 'text'},
                 {'name': 'status', 'label': 'Status', 'type': 'text'},
+                ...ticketExtraColumns,
               ],
               'filters': [],
             },
@@ -1148,7 +1163,11 @@ class FakePanel {
           if (withTickets)
             'tickets': {
               'has_form': true,
-              'table': {'actions': ticketActions},
+              'table': {
+                'actions': ticketActions,
+                if (ticketBulkActions.isNotEmpty)
+                  'bulk_actions': ticketBulkActions,
+              },
             },
           'items': {
             'has_form': true,
