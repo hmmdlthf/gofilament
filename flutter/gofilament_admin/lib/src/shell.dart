@@ -595,20 +595,11 @@ class _Sidebar extends StatelessWidget {
   /// [build] gets the tap to give the item. Workflow maps are not marked.
   Widget _navLink(NavEntry e, Widget Function(VoidCallback onTap) build) {
     void select() => onSelect(e.id);
-    final (key, location) = switch (e.id) {
-      'dashboard' => ('nav.dashboard', '/'),
-      final id when id.startsWith('resource:') => (
-          'nav.resources.${id.substring(9)}',
-          '/resources/${id.substring(9)}'
-        ),
-      final id when id.startsWith('page:') =>
-        ('nav.pages.${id.substring(5)}', '/pages/${id.substring(5)}'),
-      _ => ('', ''),
-    };
-    if (key.isEmpty) return build(select);
+    final mark = navMark(e.id);
+    if (mark == null) return build(select);
     return guideLink(
-      key: key,
-      path: '${admin.panelPath}$location',
+      key: mark.key,
+      path: '${admin.panelPath}${mark.location}',
       label: e.label,
       onTap: select,
       // the walkthrough opens the screen: close the phone's drawer first

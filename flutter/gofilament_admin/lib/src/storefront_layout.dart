@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'account_hub.dart';
 import 'controller.dart';
 import 'delegation.dart';
+import 'help/marks.dart';
 import 'i18n.dart';
 import 'login.dart';
 import 'responsive.dart';
@@ -62,15 +63,35 @@ class StorefrontLayout extends StatelessWidget {
       // at most four tabs plus the account
       final shown = tabs.take(4).toList();
       final index = shown.indexWhere((e) => e.id == current);
+      // each destination's tap, as its walkthrough mark hands it over
+      final taps = <VoidCallback>[
+        for (final e in shown) () => onSelect(e.id),
+      ];
+      Widget destination(int i) {
+        final e = shown[i];
+        final item = NavigationDestination(icon: Icon(e.icon), label: e.label);
+        final mark = navMark(e.id);
+        if (mark == null) return item;
+        return guideLink(
+          key: mark.key,
+          path: '${admin.panelPath}${mark.location}',
+          label: e.label,
+          onTap: taps[i],
+          builder: (_, onTap) {
+            taps[i] = onTap;
+            return item;
+          },
+        );
+      }
+
       bottom = NavigationBar(
         key: const Key('storefront-bottom-nav'),
         selectedIndex: index < 0 ? shown.length : index,
         onDestinationSelected: (i) => i == shown.length
             ? showAccountHub(context, admin)
-            : onSelect(shown[i].id),
+            : taps[i](),
         destinations: [
-          for (final e in shown)
-            NavigationDestination(icon: Icon(e.icon), label: e.label),
+          for (var i = 0; i < shown.length; i++) destination(i),
           NavigationDestination(
               icon: const Icon(Icons.person_outline), label: tr('Account')),
         ],

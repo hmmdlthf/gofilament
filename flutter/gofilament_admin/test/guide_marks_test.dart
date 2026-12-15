@@ -159,6 +159,29 @@ void main() {
     expect(find.byType(Drawer), findsNothing);
   });
 
+  testWidgets('navMarks in the storefront bottom navigation', (tester) async {
+    final marks = await _pump(
+      tester,
+      panel: _panel()..layout = 'storefront',
+      size: _phone,
+    );
+    expect(find.byKey(const Key('storefront-bottom-nav')), findsOneWidget);
+    _expectMarks(marks, ['nav.dashboard', 'nav.resources.tickets']);
+    final tickets = marks.find('nav.resources.tickets')!;
+    expect(tickets.kind, 'link');
+    expect(tickets.path, '/app/resources/tickets');
+
+    // without a walkthrough navigator, a tap still opens the screen
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('storefront-bottom-nav')),
+        matching: find.text('Tickets'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(ResourceListPage), findsOneWidget);
+  });
+
   testWidgets('listMarks', (tester) async {
     final marks = await _pump(tester);
     await _openTickets(tester);

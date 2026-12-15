@@ -39,3 +39,21 @@ Widget guideLink({
     });
   },
 );
+
+/// The walkthrough mark of navigation entry [id] (`dashboard`,
+/// `resource:<slug>`, `page:<id>`) and the screen location it opens:
+/// `nav.dashboard` and `/`, `nav.resources.<slug>` and
+/// `/resources/<slug>`, `nav.pages.<id>` and `/pages/<id>`. Null for an
+/// entry with no mark (workflow maps).
+({String key, String location})? navMark(String id) => switch (id) {
+  'dashboard' => (key: 'nav.dashboard', location: '/'),
+  _ when id.startsWith('resource:') => (
+    key: 'nav.resources.${id.substring(9)}',
+    location: '/resources/${id.substring(9)}',
+  ),
+  _ when id.startsWith('page:') => (
+    key: 'nav.pages.${id.substring(5)}',
+    location: '/pages/${id.substring(5)}',
+  ),
+  _ => null,
+};
