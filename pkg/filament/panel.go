@@ -99,6 +99,7 @@ type Panel struct {
 	hasSupport                      bool
 	supportScope                    string
 	supportSuperAdminPanelID        string
+	supportEscalationTarget         string
 	hasTenantScoping                bool
 	tenantConfig                    *TenantConfig
 	hasLogin                        bool
@@ -700,6 +701,7 @@ func (p *Panel) TenantAdminSupport(superAdminPanelID ...string) *Panel {
 	p.hasSupport = true
 	if len(superAdminPanelID) > 0 && superAdminPanelID[0] != "" {
 		p.supportSuperAdminPanelID = superAdminPanelID[0]
+		p.supportEscalationTarget = superAdminPanelID[0]
 	}
 	return p
 }
