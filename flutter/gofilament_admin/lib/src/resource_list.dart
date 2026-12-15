@@ -67,6 +67,11 @@ class _ResourceListPageState extends State<ResourceListPage> {
   String _sort = '';
   bool _descending = false;
   final Map<String, String> _filters = {};
+
+  /// Key of the active resource tab ('' without tabs). The tab's query is
+  /// merged into the request by [_requestFilters], never into [_filters], so
+  /// it leaves no chips and no stale filters behind when the tab changes.
+  String _activeTab = '';
   AdvancedSearch _advanced = AdvancedSearch();
 
   /// The column rows are grouped by ("" for none).
@@ -103,6 +108,29 @@ class _ResourceListPageState extends State<ResourceListPage> {
   AdminApi get api => admin.api;
   Map<String, dynamic> get _resource => admin.resource(widget.slug) ?? const {};
   Map<String, dynamic> get _meta => admin.resourceMeta(widget.slug);
+
+  /// The resource's tabs (`ResourceTab`: key, label, badge, query).
+  List<Map<String, dynamic>> get _tabs {
+    final t = _resource['tabs'];
+    return t is List
+        ? [
+            for (final m in t)
+              if (m is Map && '${m['key'] ?? ''}'.isNotEmpty)
+                Map<String, dynamic>.from(m),
+          ]
+        : const [];
+  }
+
+  /// The active tab's query merged under the user's own filters.
+  Map<String, String> get _requestFilters {
+    final out = <String, String>{};
+    for (final t in _tabs) {
+      if ('${t['key']}' != _activeTab) continue;
+      final q = t['query'];
+      if (q is Map) q.forEach((k, v) => out['$k'] = '$v');
+    }
+    return {...out, ..._filters};
+  }
 
   /// Columns the user chose to show (null: the server's defaults).
   Set<String>? _shown;
@@ -220,6 +248,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
         if (_sort.isNotEmpty) 'sort': _sort,
         if (_sort.isNotEmpty) 'direction': _descending ? 'desc' : 'asc',
         if (_filters.isNotEmpty) 'filters': {..._filters},
+        if (_activeTab.isNotEmpty) 'tab': _activeTab,
         if (!_advanced.isEmpty) 'advanced_search': _advanced.encode(),
         if (_shown != null) 'columns': _shown!.toList()..sort(),
         if (_group.isNotEmpty) 'group': _group,
@@ -243,6 +272,10 @@ class _ResourceListPageState extends State<ResourceListPage> {
               : const {},
         );
       _advanced = AdvancedSearch.decode('${st['advanced_search'] ?? ''}');
+      final tab = '${st['tab'] ?? ''}';
+      _activeTab = _tabs.any((t) => '${t['key']}' == tab)
+          ? tab
+          : (_tabs.isEmpty ? '' : '${_tabs.first['key']}');
       final cols = st['columns'];
       if (cols is List && cols.isNotEmpty) {
         _shown = {for (final c in cols) '$c'};
@@ -535,6 +568,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
     _group = '${_resource['default_group'] ?? ''}';
     if (!_groups.contains(_group)) _group = '';
     _filters.addAll(widget.initialFilters);
+    if (_tabs.isNotEmpty) _activeTab = '${_tabs.first['key']}';
     if (widget.initialSearch.isNotEmpty) _search.text = widget.initialSearch;
     _loadColumnChoice();
     _loadWidths();
@@ -580,7 +614,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
         search: _search.text.trim(),
         sort: _group.isNotEmpty ? _group : _sort,
         descending: _group.isNotEmpty ? false : _descending,
-        filters: _filters,
+        filters: _requestFilters,
         advancedSearch: _advanced.encode(),
       );
       if (!mounted || request != _requestId) return;
@@ -786,7 +820,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
       search: _search.text.trim(),
       sort: _sort,
       descending: _descending,
-      filters: _filters,
+      filters: _requestFilters,
       advancedSearch: _advanced.encode(),
       ids: _selected.toList(),
       columns: columns,
@@ -859,7 +893,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
             search: _search.text.trim(),
             sort: _sort,
             descending: _descending,
-            filters: _filters,
+            filters: _requestFilters,
           );
           rows.addAll(chunk.rows);
           if (chunk.rows.isEmpty || rows.length >= chunk.total) break;
@@ -919,6 +953,10 @@ class _ResourceListPageState extends State<ResourceListPage> {
         children: [
           _toolbar(context),
           SizedBox(height: sizes.gap + 2),
+          if (_tabs.isNotEmpty) ...[
+            _tabBar(context),
+            SizedBox(height: sizes.gap),
+          ],
           if (_selected.isNotEmpty) _selectionBar(context),
           Expanded(
             child: Card(
@@ -1465,6 +1503,49 @@ class _ResourceListPageState extends State<ResourceListPage> {
   bool get _totalsOnly {
     final t = _meta['table'];
     return t is Map && t['totals_only'] == true;
+  }
+
+  void _selectTab(String key) {
+    if (key == _activeTab) return;
+    setState(() {
+      _activeTab = key;
+      _page = 1;
+    });
+    _load();
+  }
+
+  Widget _tabBar(BuildContext context) {
+    return SingleChildScrollView(
+      key: const Key('list-tabs'),
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (final t in _tabs)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 8),
+              child: ChoiceChip(
+                key: Key('list-tab-${t['key']}'),
+                selected: '${t['key']}' == _activeTab,
+                onSelected: (_) => _selectTab('${t['key']}'),
+                label: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(tr('${t['label'] ?? t['key']}')),
+                    if ('${t['badge'] ?? ''}'.isNotEmpty) ...[
+                      const SizedBox(width: 6),
+                      Text(
+                        '${t['badge']}',
+                        key: Key('list-tab-badge-${t['key']}'),
+                        style: Theme.of(context).textTheme.labelSmall,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   bool get _reorderable {
