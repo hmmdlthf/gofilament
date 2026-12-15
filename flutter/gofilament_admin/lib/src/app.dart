@@ -118,13 +118,29 @@ class _GoFilamentAdminState extends State<GoFilamentAdmin>
           PositionedDirectional(
             end: 16 +
                 (padding.left > padding.right ? padding.left : padding.right),
-            bottom: 16 + padding.bottom,
+            bottom: _helpLift(context) + padding.bottom,
             child: HelpButton(help: _admin.help, navigatorKey: _navigatorKey),
           ),
         ]);
       },
     ),
   );
+
+  /// How far above the bottom edge the help button sits. On phones it is
+  /// raised above the bottom-end controls every screen may have there: a
+  /// full-screen form's Save and Cancel row, the list's New button over its
+  /// pagination bar and, in the storefront layout, the bottom navigation
+  /// bar. (On wide screens forms are centred dialogs and the list's New
+  /// button is in its toolbar, so the corner is free.)
+  double _helpLift(BuildContext context) {
+    if (AdminFormFactor.of(context) != AdminFormFactor.phone) return 16;
+    // the list's New button: 12 page padding + 60 pagination + 56 button
+    const aboveListButton = 140.0;
+    // NavigationBar's height
+    const bottomNavigation = 80.0;
+    return aboveListButton +
+        (_admin.layout == 'storefront' ? bottomNavigation : 0);
+  }
 
   /// The guide routes' client for [url]; the same instance while it stays.
   GuideClient _guide(Uri url) {

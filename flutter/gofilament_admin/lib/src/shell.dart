@@ -302,6 +302,8 @@ class _AdminShellState extends State<AdminShell> {
       if (page.fullscreen) {
         Navigator.of(context).push(MaterialPageRoute<void>(
           fullscreenDialog: true,
+          // named after its location, so walkthroughs see it
+          settings: RouteSettings(name: '/pages/${page.id}'),
           builder: (ctx) => page.builder(ctx, admin),
         ));
         return;

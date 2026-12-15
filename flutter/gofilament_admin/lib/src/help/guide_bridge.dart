@@ -52,7 +52,8 @@ class AdminGuideNavigator extends NavigatorObserver implements GuideNavigator {
     final base = admin.panelPath;
     // another panel's path (or an app route): not a screen of this panel
     if (base.isNotEmpty && p != base && !p.startsWith('$base/')) return;
-    admin.openLocation(admin.withoutPanelPath(p));
+    // the shell strips the panel path itself
+    admin.openLocation(p);
   }
 
   @override

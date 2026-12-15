@@ -270,7 +270,11 @@ class _HelpHostState extends State<_HelpHost> {
 
   @override
   Widget build(BuildContext context) {
-    if (help.client == null) return const SizedBox.shrink();
+    // On phones the open chat is a sheet that covers the button's corner
+    // (its Send among it): the button waits for it to close.
+    if (help.client == null || (widget.phone && help.open)) {
+      return const SizedBox.shrink();
+    }
     final media = MediaQuery.sizeOf(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
