@@ -3,6 +3,7 @@ package sqlstore_test
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -217,6 +218,29 @@ func TestTickets(t *testing.T) {
 	}
 	if err := k2.AddMessage(ctx, "missing", &gsupport.SupportMessage{}); err == nil || !strings.Contains(err.Error(), "not found") {
 		t.Fatalf("missing ticket: %v", err)
+	}
+	// An unknown ticket is GoLaravel's ErrTicketNotFound, which callers
+	// (the support routes, the agent desk) test for.
+	if _, err := k2.GetTicket(ctx, "missing"); !errors.Is(err, gsupport.ErrTicketNotFound) {
+		t.Fatalf("GetTicket of a missing ticket = %v, want ErrTicketNotFound", err)
+	}
+	if err := k2.UpdateTicketStatus(ctx, "missing", "open"); !errors.Is(err, gsupport.ErrTicketNotFound) {
+		t.Fatalf("UpdateTicketStatus of a missing ticket = %v, want ErrTicketNotFound", err)
+	}
+}
+
+// TestIntakesIndexedByCreatedAt: the queue's catch-up reads intakes by
+// created_at on every run, so the column is indexed.
+func TestIntakesIndexedByCreatedAt(t *testing.T) {
+	_, path := open(t)
+	db, err := sql.Open("sqlite3", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var n int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name LIKE '%support_intakes_created_at_idx'`).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("support_intakes(created_at) index: %d, %v", n, err)
 	}
 }
 

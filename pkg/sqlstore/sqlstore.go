@@ -131,6 +131,7 @@ func (s *Store) Migrate(ctx context.Context) error {
 		{"tickets", "updated_at"},
 		{"support_intakes", "ticket_id"},
 		{"support_intakes", "tenant_id, status"},
+		{"support_intakes", "created_at"}, // the queue's intake catch-up reads by created_at
 		{"support_recordings", "ticket_id"},
 		{"saved_views", "panel, resource"},
 		{"user_roles", "role"},

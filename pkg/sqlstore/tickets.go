@@ -22,7 +22,11 @@ type Tickets struct{ s *Store }
 // Tickets returns the support ticket store (support.SetDefaultStore).
 func (s *Store) Tickets() *Tickets { return &Tickets{s: s} }
 
-func notFound(id string) error { return fmt.Errorf("ticket %s not found", id) }
+// notFound is an unknown ticket: GoLaravel's ErrTicketNotFound, which the
+// support routes and the agent desk test for.
+func notFound(id string) error {
+	return fmt.Errorf("ticket %s not found: %w", id, gsupport.ErrTicketNotFound)
+}
 
 func ticketSearch(t *gsupport.Ticket) string {
 	return strings.ToLower(strings.Join([]string{t.Subject, t.UserName, t.UserEmail, t.UserKey, t.ID}, " "))
