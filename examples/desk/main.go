@@ -208,6 +208,7 @@ func newApp(ctx context.Context, db *sql.DB) (*exampleApp, error) {
 	// and the Hand over / Reassign actions.
 	p.Resource(support.NewSupportResource(
 		support.WithStore(tickets),
+		support.WithService(svc), // its escalate buttons fire on the service the desk listens to
 		support.WithExtension(d.Extension()),
 	))
 	// The desk screens, the support and queue subscriptions, the sweep.

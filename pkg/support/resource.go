@@ -32,6 +32,9 @@ type SupportResourceConfig struct {
 	Provider                  Provider                                    // set by WithProvider
 	SpeechProcessor           SpeechProcessor                             // set by WithSpeechProcessor
 	Extensions                []func(res *filament.BaseResource[*Ticket]) // set by WithExtension
+	Service                   *Service                                    // set by WithService; nil = see WithService
+
+	storeSet bool // WithStore was given
 }
 
 // configure sets the provider and the speech processor on svc, when given.
@@ -48,7 +51,35 @@ func (cfg *SupportResourceConfig) configure(svc *Service) {
 func WithStore(s Store) SupportResourceOption {
 	return func(cfg *SupportResourceConfig) {
 		cfg.Store = s
+		cfg.storeSet = true
 	}
+}
+
+// WithService sets the support service the resource's row actions
+// (Escalate to Live, Escalate to Super Admin, Resolve) run on. Pass the
+// service your app listens to, the one the agent desk is attached to, so
+// a hand-off made from this screen fires its events there and lands in the
+// pool of that service's default panel. Without WithStore the resource
+// also lists that service's store.
+//
+// Without WithService the row actions use the default service
+// (GetDefaultService) when it keeps the resource's store, and a service of
+// their own on that store otherwise.
+func WithService(svc *Service) SupportResourceOption {
+	return func(cfg *SupportResourceConfig) {
+		cfg.Service = svc
+	}
+}
+
+// sameStore reports whether a and b are the same store, without panicking
+// on a store type that can't be compared.
+func sameStore(a, b Store) (same bool) {
+	defer func() {
+		if recover() != nil {
+			same = false
+		}
+	}()
+	return a != nil && a == b
 }
 
 // WithScope sets the hierarchy scope (ScopeSuperAdmin, ScopeTenantAdmin, ScopeStandard).
@@ -122,12 +153,24 @@ func NewSupportResource(opts ...SupportResourceOption) *filament.BaseResource[*T
 		opt(cfg)
 	}
 
-	// The resource's row actions use this service. The panel's chat routes
-	// use the default service, so a provider and a speech processor given
-	// here are set on both.
-	service := NewService(cfg.Store)
+	// The resource's row actions use this service (see WithService). The
+	// panel's chat routes use the default service, so a provider and a
+	// speech processor given here are set on both.
+	service := cfg.Service
+	if service != nil && !cfg.storeSet {
+		cfg.Store = service.Store()
+	}
+	if service == nil {
+		if def := GetDefaultService(); sameStore(def.Store(), cfg.Store) {
+			service = def
+		} else {
+			service = NewService(cfg.Store)
+		}
+	}
 	cfg.configure(service)
-	cfg.configure(GetDefaultService())
+	if def := GetDefaultService(); def != service {
+		cfg.configure(def)
+	}
 
 	res := filament.NewResource[*Ticket]("support-tickets")
 	res.ModelName("Support & Feature Request").
@@ -361,8 +404,8 @@ func NewSupportResource(opts ...SupportResourceOption) *filament.BaseResource[*T
 					Visible(func(record *Ticket) bool {
 						return record != nil && record.Mode == ModeAI
 					}).
-					Action(func(record *Ticket) error {
-						return service.EscalateToLive(context.Background(), record.ID, "Escalated by panel operator")
+					Handle(func(ctx context.Context, record *Ticket, _ map[string]any) error {
+						return service.EscalateToLive(ctx, record.ID, "Escalated by panel operator")
 					}),
 
 				// Action 3: Escalate to Super Admin (for Tenant Admins)
@@ -374,8 +417,8 @@ func NewSupportResource(opts ...SupportResourceOption) *filament.BaseResource[*T
 					Visible(func(record *Ticket) bool {
 						return cfg.Scope == ScopeTenantAdmin || cfg.AllowEscalateToSuperAdmin
 					}).
-					Action(func(record *Ticket) error {
-						return service.EscalateToSuperAdmin(context.Background(), record.ID, cfg.SuperAdminPanelID, "Tenant admin requested platform support")
+					Handle(func(ctx context.Context, record *Ticket, _ map[string]any) error {
+						return service.EscalateToSuperAdmin(ctx, record.ID, cfg.SuperAdminPanelID, "Tenant admin requested platform support")
 					}),
 
 				// Action 4: Resolve Ticket
@@ -387,8 +430,8 @@ func NewSupportResource(opts ...SupportResourceOption) *filament.BaseResource[*T
 					Visible(func(record *Ticket) bool {
 						return record != nil && record.Status != StatusResolved && record.Status != StatusClosed
 					}).
-					Action(func(record *Ticket) error {
-						return service.ResolveTicket(context.Background(), record.ID, "Resolved via administrative action")
+					Handle(func(ctx context.Context, record *Ticket, _ map[string]any) error {
+						return service.ResolveTicket(ctx, record.ID, "Resolved via administrative action")
 					}),
 			)
 	})

@@ -161,7 +161,7 @@ func newConvRig(t *testing.T, withGuide bool, configure ...func(*desk.Config)) *
 			}
 			return nil, errors.New("bad token")
 		})
-	p.Resources(fsupport.NewSupportResource(fsupport.WithStore(sstore), fsupport.WithExtension(d.Extension())))
+	p.Resources(fsupport.NewSupportResource(fsupport.WithStore(sstore), fsupport.WithService(cfg.Support), fsupport.WithExtension(d.Extension())))
 	r.app = golaravel.New()
 	if err := p.Register(r.app); err != nil {
 		t.Fatal(err)
@@ -525,5 +525,105 @@ func TestLatestWalkWithoutRecords(t *testing.T) {
 	_, walks, ok := strings.Cut(page, ">Walks</div>")
 	if !ok || !strings.Contains(walks[:min(len(walks), 200)], "Nothing yet") {
 		t.Errorf("tk2 Walks should be empty:\n%s", page)
+	}
+}
+
+// deskWebPanel is a web panel at /admin that signs in "<id>@desk.test"
+// with password "secret".
+func deskWebPanel() *filament.Panel {
+	user := func(id string) auth.Authenticatable { return &filament.PanelUser{ID: id, Login: id} }
+	return filament.NewPanel("admin").Path("/admin").Login().
+		AuthValidator(func(_ *filament.Context, email, password string) (auth.Authenticatable, string, error) {
+			id, ok := strings.CutSuffix(email, "@desk.test")
+			if !ok || password != "secret" {
+				return nil, "", errors.New("bad credentials")
+			}
+			return user(id), "tok-" + id, nil
+		})
+}
+
+func deskLogin(t *testing.T, app *golaravel.Engine, userID string) *webClient {
+	t.Helper()
+	w := newWebClient(t, app)
+	token := w.csrfFrom(w.do("GET", "/admin/login", nil).Body.String())
+	rec := w.do("POST", "/admin/login", url.Values{"_token": {token}, "email": {userID + "@desk.test"}, "password": {"secret"}})
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("login %s: %d", userID, rec.Code)
+	}
+	return w
+}
+
+// TestSupportScreenEscalateReachesDesk: the support screen's own "Escalate
+// to Live" button runs on the service given with WithService, so the desk
+// attached to that service puts the conversation in the pool of that
+// service's default panel at once (waiting: nobody there speaks English).
+func TestSupportScreenEscalateReachesDesk(t *testing.T) {
+	r := newConvRig(t, false, func(c *desk.Config) { c.Support.SetDefaultPanel("admin") })
+	r.d.Attach()
+	if res := runAction(t, r.login(t, "lee"), "tk4", "escalate_live", url.Values{}); res.StatusCode != http.StatusSeeOther {
+		t.Fatalf("escalate_live: %d", res.StatusCode)
+	}
+	a, err := r.store.OpenFor(r.ctx, desk.WorkTicket, "tk4")
+	if err != nil {
+		t.Fatalf("tk4 was not assigned: %v", err)
+	}
+	if a.Pool != deskPoolA || a.AgentID != "" {
+		t.Fatalf("tk4's assignment = %+v, want waiting in pool A", a)
+	}
+}
+
+// TestSupportScreenDefaultsToTheDefaultService: without WithService the
+// support screen's buttons use the default service when it keeps the
+// screen's store, and a service of their own otherwise.
+func TestSupportScreenDefaultsToTheDefaultService(t *testing.T) {
+	prev := support.GetDefaultService()
+	t.Cleanup(func() { support.SetDefaultService(prev) })
+	ctx := context.Background()
+
+	for _, tc := range []struct {
+		name      string
+		sameStore bool
+	}{{"default service's store", true}, {"another store", false}} {
+		t.Run(tc.name, func(t *testing.T) {
+			sstore := support.NewMemorySupportStore()
+			tk := &support.Ticket{ID: "tk-ai", TenantID: "t1", Subject: "Help", Mode: support.ModeAI, Status: support.StatusOpen}
+			if err := sstore.CreateTicket(ctx, tk); err != nil {
+				t.Fatal(err)
+			}
+			defStore := sstore
+			if !tc.sameStore {
+				defStore = support.NewMemorySupportStore()
+			}
+			svc := support.NewService(defStore)
+			svc.SetDefaultPanel("admin")
+			support.SetDefaultService(svc)
+			var heard []string
+			svc.OnEvent(func(e any) {
+				if ev, ok := e.(*support.TicketEscalatedEvent); ok {
+					heard = append(heard, ev.Ticket.ID+"→"+ev.TargetPanel)
+				}
+			})
+
+			p := deskWebPanel()
+			p.Resources(fsupport.NewSupportResource(fsupport.WithStore(sstore)))
+			app := golaravel.New()
+			if err := p.Register(app); err != nil {
+				t.Fatal(err)
+			}
+			if res := runAction(t, deskLogin(t, app, "ana"), "tk-ai", "escalate_live", url.Values{}); res.StatusCode != http.StatusSeeOther {
+				t.Fatalf("escalate_live: %d", res.StatusCode)
+			}
+			got, err := sstore.GetTicket(ctx, "tk-ai")
+			if err != nil || got.Mode != support.ModeLive {
+				t.Fatalf("ticket after escalate = %+v, %v", got, err)
+			}
+			want := []string(nil)
+			if tc.sameStore {
+				want = []string{"tk-ai→admin"}
+			}
+			if !slices.Equal(heard, want) {
+				t.Fatalf("default service heard %v, want %v", heard, want)
+			}
+		})
 	}
 }
