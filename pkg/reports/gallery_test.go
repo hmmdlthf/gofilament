@@ -22,7 +22,13 @@ func TestGallery(t *testing.T) {
 		Tile{Label: "Collected", Value: "LKR 207.1M", Delta: "-8.1%", DeltaGood: -1, Caption: "vs October"},
 		Tile{Label: "Receivables", Value: "LKR 260.3M", Caption: "165M over 90 days", URL: "#"},
 		Tile{Label: "Paid ahead", Value: "LKR 199.2M", Caption: "not yet earned"},
+		Tile{Label: "Collection rate", Value: "95.2%", Caption: "of 12 months' billing, paid", URL: "#",
+			Info: HTML(`<p>Money received in the last twelve months as a share of what was invoiced in them.</p><table><tr><td>Money received</td><td>231,412,560</td></tr><tr><td>less refunds</td><td>−2,104,000</td></tr><tr><td>÷ invoices raised</td><td>240,901,330</td></tr><tr class="rp-strong"><td>Collection rate</td><td>95.2%</td></tr></table>`)},
+		Tile{Label: "Students", Value: "748", Info: HTML(`<p>Students earning tuition this month.</p>`)},
 	) +
+		NewTable(Col{Title: "Code"}, Col{Title: "Account"}, Col{Title: "At the end", Num: true}).
+			AddRow("1000", Popover(HTML(`<a href="#">Bank and cash</a>`), "Bank and cash", HTML(`<p>Two receipts.</p>`)), Popover("+300,000", "Bank and cash", HTML(`<table><tr><td>RC-1</td><td>150,000</td></tr><tr><td>RC-2</td><td>150,000</td></tr><tr class="rp-strong"><td>Total</td><td>300,000</td></tr></table>`))).
+			AddRow("2100", "Fees received in advance", PopoverURL("−50,000", "Fees received in advance", "/no-such-snippet")).Render() +
 		NewFilters("/x").Select("period", "Period", "2026-11", Option{"2026-11", "November 2026"}, Option{"2026-10", "October 2026"}).
 			Select("campus", "Campus", "", Option{"", "All campuses"}, Option{"1", "Colombo"}).Extra(`<a class="btn btn-secondary btn-sm">Export</a>`).Render() +
 		Grid(2,

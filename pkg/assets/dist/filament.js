@@ -505,7 +505,7 @@
     function go(el, e) {
       var href = el.getAttribute('data-href');
       if (!href) return;
-      if (e.target.closest('a, button, input, select')) return;
+      if (e.target.closest('a, button, input, select, .rp-pop-trigger, .rp-pop')) return;
       window.location.href = href;
     }
     document.addEventListener('click', function(e) {
@@ -530,6 +530,118 @@
     document.addEventListener('change', function(e) {
       if (e.target.matches && e.target.matches('[data-rp-submit]') && e.target.form) e.target.form.submit();
     });
+  })();
+
+  // Reports kit popovers (reports.Info, Popover, PopoverURL): one panel open
+  // at a time. An ⓘ opens on click; a trigger also opens when the mouse
+  // rests on it. Panels are position: fixed next to their trigger, so a
+  // scrolling table doesn't clip them. A data-rp-pop-src panel is fetched
+  // the first time it opens and kept.
+  (function() {
+    var open = null, openTimer = 0, closeTimer = 0;
+    function panelOf(t) { return document.getElementById(t.getAttribute('data-rp-pop')); }
+    function place(t, p) {
+      var r = t.getBoundingClientRect(), m = 8;
+      p.style.left = '0px'; p.style.top = '0px';
+      var w = p.offsetWidth, h = p.offsetHeight;
+      var left = Math.min(Math.max(m, r.left), window.innerWidth - w - m);
+      var top = r.bottom + 6;
+      if (top + h > window.innerHeight - m && r.top - h - 6 >= m) top = r.top - h - 6;
+      p.style.left = Math.max(m, left) + 'px';
+      p.style.top = Math.max(m, top) + 'px';
+    }
+    function fail(t, p, body) {
+      body.textContent = '';
+      var msg = document.createElement('p'); msg.className = 'rp-pop-error'; msg.textContent = "Couldn't load this. ";
+      var again = document.createElement('button'); again.type = 'button'; again.className = 'rp-pop-retry'; again.textContent = 'Try again';
+      again.addEventListener('click', function(e) { e.stopPropagation(); t.removeAttribute('data-rp-pop-loaded'); load(t, p); });
+      msg.appendChild(again); body.appendChild(msg);
+      place(t, p);
+    }
+    function load(t, p) {
+      var src = t.getAttribute('data-rp-pop-src');
+      if (!src || t.hasAttribute('data-rp-pop-loaded')) return;
+      t.setAttribute('data-rp-pop-loaded', '');
+      var body = p.querySelector('.rp-pop-body');
+      body.textContent = 'Loading…';
+      var url;
+      try { url = new URL(src, window.location.href); } catch (e) { fail(t, p, body); return; }
+      if (url.origin !== window.location.origin) { fail(t, p, body); return; }
+      fetch(url.href, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } }).then(function(res) {
+        var type = res.headers.get('Content-Type') || '';
+        if (!res.ok || res.redirected || type.indexOf('text/html') !== 0) throw new Error('bad answer');
+        return res.text();
+      }).then(function(html) {
+        body.innerHTML = html;
+        if (open === t) place(t, p);
+      }).catch(function() { fail(t, p, body); });
+    }
+    function show(t) {
+      clearTimeout(closeTimer);
+      if (open === t) return;
+      hide();
+      var p = panelOf(t);
+      if (!p) return;
+      open = t;
+      p.hidden = false;
+      t.setAttribute('aria-expanded', 'true');
+      load(t, p);
+      place(t, p);
+    }
+    function hide(focusBack) {
+      clearTimeout(openTimer); clearTimeout(closeTimer);
+      if (!open) return;
+      var t = open, p = panelOf(t);
+      open = null;
+      if (p) p.hidden = true;
+      t.setAttribute('aria-expanded', 'false');
+      if (focusBack) t.focus();
+    }
+    function triggerOf(e) { return e.target.closest ? e.target.closest('[data-rp-pop]') : null; }
+    function inPanel(e) { return e.target.closest ? e.target.closest('.rp-pop') : null; }
+    document.addEventListener('pointerover', function(e) {
+      if (e.pointerType !== 'mouse') return;
+      var t = triggerOf(e);
+      if (t && t.classList.contains('rp-pop-trigger')) {
+        clearTimeout(closeTimer); clearTimeout(openTimer);
+        if (open !== t) openTimer = setTimeout(function() { show(t); }, 250);
+      } else if (open && (inPanel(e) === panelOf(open))) {
+        clearTimeout(closeTimer);
+      }
+    });
+    document.addEventListener('pointerout', function(e) {
+      if (e.pointerType !== 'mouse') return;
+      var t = triggerOf(e), p = inPanel(e);
+      if (t && t.classList.contains('rp-pop-trigger')) clearTimeout(openTimer);
+      if (open && open.classList.contains('rp-pop-trigger') && (t === open || p === panelOf(open))) {
+        closeTimer = setTimeout(function() { hide(); }, 200);
+      }
+    });
+    var lastPointer = 'mouse';
+    document.addEventListener('pointerdown', function(e) { lastPointer = e.pointerType || 'mouse'; }, true);
+    document.addEventListener('click', function(e) {
+      if (!e.target.closest) return;
+      if (inPanel(e)) return;
+      var t = triggerOf(e);
+      if (!t) { hide(); return; }
+      var link = e.target.closest('a');
+      if (link && t.contains(link) && lastPointer === 'mouse') return; // a mouse click follows the link
+      e.preventDefault();
+      e.stopPropagation();
+      if (open === t) hide(); else show(t);
+    }, true);
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape' && open) { hide(true); return; }
+      var t = e.target.matches && e.target.matches('.rp-pop-trigger[tabindex]') ? e.target : null;
+      if (t && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        if (open === t) hide(); else show(t);
+      }
+    });
+    window.addEventListener('resize', function() { hide(); });
+    document.addEventListener('scroll', function(e) {
+      if (open && !(e.target.closest && e.target.closest('.rp-pop'))) hide();
+    }, true);
   })();
 
   // Boosted navigation: after the first page load, same-panel links and
