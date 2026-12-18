@@ -1691,7 +1691,7 @@ a.rp-tile:hover { border-color: var(--primary-500); }
 .rp-info:focus-visible, .rp-pop-trigger:focus-visible { outline: 2px solid var(--primary-500); outline-offset: 2px; }
 .rp-pop-trigger { cursor: help; border-bottom: 1px dotted var(--rp-ink2); }
 .rp-pop-trigger a { border-bottom: none; }
-.rp-pop { position: fixed; z-index: 1001; background: var(--rp-surface); color: var(--rp-ink); border: 1px solid var(--rp-border); border-radius: 0.625rem; box-shadow: 0 10px 30px rgba(15, 23, 42, 0.18); padding: 0.75rem 0.875rem; font-size: 0.8125rem; line-height: 1.45; width: max-content; max-width: min(26rem, calc(100vw - 1rem)); max-height: 60vh; overflow: auto; text-align: left; white-space: normal; font-weight: 400; font-style: normal; }
+.rp-pop { position: fixed; z-index: 1001; background: var(--rp-surface); color: var(--rp-ink); border: 1px solid var(--rp-border); border-radius: 0.625rem; box-shadow: 0 10px 30px rgba(15, 23, 42, 0.18); padding: 0.75rem 0.875rem; font-size: 0.8125rem; line-height: 1.45; width: max-content; max-width: min(26rem, calc(100% - 1rem)); max-height: 60vh; overflow: auto; text-align: left; white-space: normal; font-weight: 400; font-style: normal; }
 .rp-pop[hidden] { display: none; }
 .rp-pop-title { font-weight: 600; margin-bottom: 0.375rem; color: var(--rp-ink); }
 .rp-pop-body p { margin: 0 0 0.5rem; }
