@@ -23,6 +23,9 @@ type Tile struct {
 	URL     string
 	// Hint explains the figure on hover.
 	Hint string
+	// Info, when set, adds an ⓘ button that opens this explanation (HTML):
+	// how the figure is worked out. The button sits outside the tile's link.
+	Info HTML
 }
 
 // Tiles lays stat tiles out in a row that wraps.
@@ -37,24 +40,38 @@ func Tiles(tiles ...Tile) string {
 		if t.Hint != "" {
 			attrs += fmt.Sprintf(` title="%s"`, esc(t.Hint))
 		}
-		fmt.Fprintf(&b, `<%s class="rp-tile"%s><div class="rp-tile-label">%s</div><div class="rp-tile-row"><div class="rp-tile-value">%s</div>%s</div>`,
-			tag, attrs, esc(t.Label), esc(t.Value), Sparkline(t.Spark))
+		cls := "rp-tile"
+		if t.Info != "" {
+			// The tile becomes a box; its link (if any) holds the figures and
+			// the ⓘ follows it, since a button may not sit inside a link.
+			b.WriteString(`<div class="rp-tile rp-tile-info">`)
+			cls = "rp-tile-link"
+			if tag == "div" {
+				cls = "rp-tile-body"
+			}
+		}
+		fmt.Fprintf(&b, `<%s class="%s"%s><div class="rp-tile-label">%s</div><div class="rp-tile-row"><div class="rp-tile-value">%s</div>%s</div>`,
+			tag, cls, attrs, esc(t.Label), esc(t.Value), Sparkline(t.Spark))
 		if t.Delta != "" || t.Caption != "" {
 			b.WriteString(`<div class="rp-tile-foot">`)
 			if t.Delta != "" {
-				cls := "rp-delta"
+				dc := "rp-delta"
 				switch {
 				case t.DeltaGood > 0:
-					cls += " rp-good"
+					dc += " rp-good"
 				case t.DeltaGood < 0:
-					cls += " rp-bad"
+					dc += " rp-bad"
 				}
-				fmt.Fprintf(&b, `<span class="%s">%s</span> `, cls, esc(t.Delta))
+				fmt.Fprintf(&b, `<span class="%s">%s</span> `, dc, esc(t.Delta))
 			}
 			b.WriteString(esc(t.Caption))
 			b.WriteString(`</div>`)
 		}
 		fmt.Fprintf(&b, `</%s>`, tag)
+		if t.Info != "" {
+			b.WriteString(string(Info(t.Label, t.Info)))
+			b.WriteString(`</div>`)
+		}
 	}
 	b.WriteString(`</div>`)
 	return b.String()

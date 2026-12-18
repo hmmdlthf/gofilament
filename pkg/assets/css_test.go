@@ -57,3 +57,23 @@ func TestResourceTabsReadableInDarkMode(t *testing.T) {
 		}
 	}
 }
+
+// The popover's classes have rules, and filament.js drives them.
+func TestPopoverClassesHaveRules(t *testing.T) {
+	css, err := fs.ReadFile(DistFS(), "filament.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, sel := range []string{".rp-info", ".rp-pop", ".rp-pop-title", ".rp-pop-trigger", ".rp-tile-info", ".rp-tile-link", ".rp-pop-error"} {
+		if !regexp.MustCompile(`(?m)^` + regexp.QuoteMeta(sel) + `[\s{,:.\[]`).Match(css) {
+			t.Errorf("filament.css has no rule for %s", sel)
+		}
+	}
+	js, err := fs.ReadFile(DistFS(), "filament.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(js), "data-rp-pop-src") {
+		t.Error("filament.js does not fetch popover content")
+	}
+}

@@ -9,7 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v1.89.0] - 2026-12-18
+
 ### Added
+- **Report popovers** (`pkg/reports`): `Info(title, body)` is an ⓘ button that opens an explanation on click; `Popover(trigger, title, body)` opens one when the mouse rests on any text, on a tap or on Enter; `PopoverURL(trigger, title, url)` fetches its panel from the server the first time it opens, with "Couldn't load this." and a retry when that fails. `Tile.Info` gives a stat tile its ⓘ, outside the tile's link. See "Report popovers" in `DOCUMENTATION.md`.
 - **The agent desk on Flutter panels (slice 5b)**: My work, Team, Approvals, Developer, Boundaries, Refusals and the assignment entries on the support ticket screen now work in the Flutter admin, as ordinary resources. The support chat and walkthroughs in the Flutter admin follow in slice 5c (below).
 - **Infolists in the client API**: `GET /api/resources/{slug}/{id}` now answers `infolist` (entry maps: text, badge, icon, image, repeatable, section, audio, timeline, assignee, sources; no HTML) and `row` (`update`, `delete`, `actions`, `links`). Entries describe themselves through the optional `infolists.APIEntry` interface; entries that don't are sent as `text` from the record field of the same name. See "Infolists in the client API" in `DOCUMENTATION.md`.
 - **`GET /api/resources/{slug}/{id}/audio/{name}`**: serves a recording on demand (`?index=i` for several). Rights are the resource's Find as the user, so a record the user may not open is `404`. `data:` sources are decoded and served, `http(s)` sources answer `302`, only `audio/*` is served (else `application/octet-stream`), with `nosniff` and `Content-Security-Policy: sandbox`.

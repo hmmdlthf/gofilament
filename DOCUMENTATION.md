@@ -1366,6 +1366,28 @@ adminPanel.Widgets(
 - **Links** (stat `URL`, table rows, quick actions, banner actions) are panel URLs such as `/app/resources/orders?filter_status=paid&search=rice` or `orders/42`. The Flutter admin opens the resource with those filters (`filter_<name>=` or `filters[<name>]=`) and the search.
 - **Every widget** has `Span`, `Order` and `Visible(fn)`, and most have `Key(id)`. In the Flutter admin, tables, breakdowns, progress meters, quick actions and banners are drawn as well as stats and charts. A dismissible banner can be closed for the visit.
 
+### Report popovers: explaining a figure in place
+
+`pkg/reports` can put "how this was worked out" next to any figure. `Info` is a small ⓘ button that opens a panel on click; `Popover` opens a panel when the mouse rests on any text (a table cell, a name), on a tap, or on Enter; `PopoverURL` does the same with a panel fetched from your server the first time it opens.
+
+```go
+reports.Tiles(reports.Tile{
+    Label: "Collection rate", Value: "95.2%", URL: "/receivables",
+    Info: reports.HTML(`<p>Money received in the last twelve months as a share of what was invoiced in them.</p>…`),
+})
+
+t.AddRow("1000", "Bank and cash",
+    reports.PopoverURL(reports.HTML(esc(amount)), "Bank and cash", "/app/journal/breakdown?account=1000&col=end"))
+
+reports.Popover(reports.HTML(`<a href="/students/view?id=7">Ann Perera</a>`), "Ann Perera", cardHTML)
+```
+
+- A tile with `Info` keeps its link; the ⓘ sits beside the link, not inside it, so clicking the ⓘ never follows the link.
+- The trigger passed to `Popover` and `PopoverURL` is HTML: escape plain text yourself. A trigger holding a link keeps it: a mouse click follows the link, a tap on a phone opens the panel.
+- One panel is open at a time. Escape or a click outside closes it, and focus returns to the trigger.
+- A `PopoverURL` source must be on the same origin and answer `200` with `Content-Type: text/html` and an HTML fragment (no page layout). The request carries the session cookie and `X-Requested-With: XMLHttpRequest`. Anything else (an error status, a redirect such as an expired session's login page, another content type) shows "Couldn't load this." with a "Try again" button. A panel that loaded is kept for the rest of the page's life.
+- Inside a panel, a `<table>` is laid out as label and right-aligned figure, and a row with `class="rp-strong"` is a total.
+
 ### Share widget
 
 `widgets.NewShareWidget` shows links for the user to pass on (referral links, invites, a public page), each with **Copy link**, **Share** and a **QR code** to scan:
