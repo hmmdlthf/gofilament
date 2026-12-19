@@ -541,12 +541,25 @@
     var open = null, openTimer = 0, closeTimer = 0;
     function panelOf(t) { return document.getElementById(t.getAttribute('data-rp-pop')); }
     function place(t, p) {
+      // The page's own width and height: innerWidth counts the scrollbar.
       var r = t.getBoundingClientRect(), m = 8;
-      p.style.left = '0px'; p.style.top = '0px';
+      var vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+      p.style.left = '0px'; p.style.top = '0px'; p.style.maxWidth = '';
+      // A table too wide for the panel widens it to the table's natural
+      // width, up to the page, rather than scrolling sideways or squeezing
+      // its first column a word to a line.
+      if (p.scrollWidth > p.clientWidth) {
+        var need = 0;
+        p.querySelectorAll('table').forEach(function(tb) {
+          tb.style.width = 'max-content'; need = Math.max(need, tb.offsetWidth); tb.style.width = '';
+        });
+        var cs = getComputedStyle(p), pad = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+        p.style.maxWidth = Math.min(Math.max(need + pad, p.scrollWidth) + (p.offsetWidth - p.clientWidth) + 1, vw - 2 * m) + 'px';
+      }
       var w = p.offsetWidth, h = p.offsetHeight;
-      var left = Math.min(Math.max(m, r.left), window.innerWidth - w - m);
+      var left = Math.min(Math.max(m, r.left), vw - w - m);
       var top = r.bottom + 6;
-      if (top + h > window.innerHeight - m && r.top - h - 6 >= m) top = r.top - h - 6;
+      if (top + h > vh - m && r.top - h - 6 >= m) top = r.top - h - 6;
       p.style.left = Math.max(m, left) + 'px';
       p.style.top = Math.max(m, top) + 'px';
     }

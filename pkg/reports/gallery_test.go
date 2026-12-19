@@ -28,7 +28,8 @@ func TestGallery(t *testing.T) {
 	) +
 		NewTable(Col{Title: "Code"}, Col{Title: "Account"}, Col{Title: "At the end", Num: true}).
 			AddRow("1000", Popover(HTML(`<a href="#">Bank and cash</a>`), "Bank and cash", HTML(`<p>Two receipts.</p>`)), Popover("+300,000", "Bank and cash", HTML(`<table><tr><td>RC-1</td><td>150,000</td></tr><tr><td>RC-2</td><td>150,000</td></tr><tr class="rp-strong"><td>Total</td><td>300,000</td></tr></table>`))).
-			AddRow("2100", "Fees received in advance", PopoverURL("−50,000", "Fees received in advance", "/no-such-snippet")).Render() +
+			AddRow("2100", "Fees received in advance", PopoverURL("−50,000", "Fees received in advance", "/no-such-snippet")).
+			AddRow("1000", "Bank and cash (a year)", Popover("+6,778,875,781", "Bank and cash: at the end of May 2026", HTML(`<p>How the balance moved over the year. Debit balances are positive.</p><table><tr><td></td><td>Debits</td><td>Credits</td><td></td></tr><tr><td>Dec 25</td><td>1,209,057,181.25</td><td>1,235,433.00</td><td>6,778,875,781.41</td></tr><tr><td>Jan 26</td><td>1,209,057,181.25</td><td>1,235,433.00</td><td>6,778,875,781.41</td></tr><tr><td>Feb</td><td>1,209,057,181.25</td><td>1,235,433.00</td><td>6,778,875,781.41</td></tr><tr><td>Mar</td><td>1,209,057,181.25</td><td>1,235,433.00</td><td>6,778,875,781.41</td></tr><tr><td>Apr</td><td>1,209,057,181.25</td><td>1,235,433.00</td><td>6,778,875,781.41</td></tr><tr><td>May</td><td>1,209,057,181.25</td><td>1,235,433.00</td><td>6,778,875,781.41</td></tr><tr class="rp-strong"><td>At the end of May 2026</td><td></td><td></td><td>6,778,875,781.41</td></tr></table>`))).Render() +
 		NewFilters("/x").Select("period", "Period", "2026-11", Option{"2026-11", "November 2026"}, Option{"2026-10", "October 2026"}).
 			Select("campus", "Campus", "", Option{"", "All campuses"}, Option{"1", "Colombo"}).Extra(`<a class="btn btn-secondary btn-sm">Export</a>`).Render() +
 		Grid(2,
