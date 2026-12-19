@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v1.89.1] - 2026-12-19
+
 ### Fixed
 - **Report popovers with wide tables**: a table too wide for the panel now widens it to the table's natural width, up to the page, instead of scrolling sideways or squeezing its first column a word to a line. Panels are placed within the page's own width, so they no longer sit under its scrollbar.
 
