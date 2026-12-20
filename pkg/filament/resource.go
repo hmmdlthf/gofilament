@@ -1194,22 +1194,30 @@ func (r *BaseResource[T]) RegisterRoutes(p *Panel, router *router.Router) {
 	p.mountSavedViewWeb(router, r, basePath)
 
 	// 1. List Records
-	router.GET(basePath, func(c *gcontext.Context) error {
+	listHandler := func(c *gcontext.Context) error {
 		ctx, err := p.AuthorizeAccess(c)
 		if err != nil {
 			return err
 		}
 		return r.handleList(ctx, basePath)
-	})
+	}
+	router.GET(basePath, listHandler)
 
 	// 2. Static routes first (before wildcard :id)
-	router.GET(basePath+"/create", func(c *gcontext.Context) error {
+	createViewHandler := func(c *gcontext.Context) error {
 		ctx, err := p.AuthorizeAccess(c)
 		if err != nil {
 			return err
 		}
 		return r.handleCreateView(ctx, basePath)
-	})
+	}
+	router.GET(basePath+"/create", createViewHandler)
+
+	// The walkthrough screens' addresses (GuideScreens), the same pages.
+	if p.webScreenAliases() {
+		router.GET(p.GetPath()+"/resources/"+r.slug, listHandler)
+		router.GET(p.GetPath()+"/resources/"+r.slug+"/new", createViewHandler)
+	}
 
 	router.POST(basePath+"/create", func(c *gcontext.Context) error {
 		ctx, err := p.AuthorizeAccess(c)

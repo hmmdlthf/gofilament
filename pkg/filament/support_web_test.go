@@ -274,3 +274,75 @@ func TestWebHelpNoWidgetWithoutSupport(t *testing.T) {
 		t.Error("support panel without a service has the widget")
 	}
 }
+
+// h1 returns the page's first <h1> element.
+func h1(body string) string {
+	i := strings.Index(body, "<h1")
+	if i < 0 {
+		return ""
+	}
+	j := strings.Index(body[i:], "</h1>")
+	if j < 0 {
+		return body[i:]
+	}
+	return body[i : i+j]
+}
+
+func TestWebScreenAliases(t *testing.T) {
+	useSupportService(t, gosupport.NewService(gosupport.NewMemorySupportStore()))
+	app, panels := newWebHelpApp(t, func(p *Panel) {
+		withTickets(p)
+		p.Resources(NewResource[guideRow]("locked").ModelName("Lock").PluralModelName("Locks").
+			Form(func(f *forms.Form) *forms.Form { return f }).
+			CanCreate(func(ctx *Context) bool { return false }))
+	}, "admin")
+	cookie := webCookie(panels["admin"])
+
+	code, alias := webGet(t, app, "/admin/resources/tickets", cookie)
+	_, orig := webGet(t, app, "/admin/tickets", cookie)
+	if code != http.StatusOK || h1(alias) == "" || h1(alias) != h1(orig) {
+		t.Errorf("GET /admin/resources/tickets = %d, h1 %q, want 200 and %q", code, h1(alias), h1(orig))
+	}
+	code, body := webGet(t, app, "/admin/resources/tickets/new", cookie)
+	if code != http.StatusOK || !strings.Contains(body, `action="/admin/tickets/create"`) {
+		t.Errorf("GET /admin/resources/tickets/new = %d, want 200 with the create form", code)
+	}
+	origCode, _ := webGet(t, app, "/admin/locked/create", cookie)
+	if code, _ := webGet(t, app, "/admin/resources/locked/new", cookie); code != origCode || code == http.StatusOK {
+		t.Errorf("denied create: alias = %d, original = %d", code, origCode)
+	}
+	origCode, _ = webGet(t, app, "/admin/tickets", "")
+	if code, _ := webGet(t, app, "/admin/resources/tickets", ""); code != origCode || code == http.StatusOK {
+		t.Errorf("signed out: alias = %d, original = %d", code, origCode)
+	}
+}
+
+func TestWebScreenAliasesSkipSlugResources(t *testing.T) {
+	useSupportService(t, gosupport.NewService(gosupport.NewMemorySupportStore()))
+	app, panels := newWebHelpApp(t, func(p *Panel) {
+		withTickets(p)
+		p.Resources(NewResource[guideRow]("resources").ModelName("Asset").PluralModelName("Assets"))
+	}, "admin")
+	code, body := webGet(t, app, "/admin/resources", webCookie(panels["admin"]))
+	if code != http.StatusOK || !strings.Contains(h1(body), "Assets") {
+		t.Errorf("GET /admin/resources = %d, h1 %q, want the Assets list", code, h1(body))
+	}
+}
+
+func TestGuideScreenPathsServedOnWeb(t *testing.T) {
+	useSupportService(t, gosupport.NewService(gosupport.NewMemorySupportStore()))
+	app, panels := newWebHelpApp(t, withTickets, "admin")
+	p := panels["admin"]
+	for _, s := range GuideScreens(p) {
+		if strings.Contains(s.Key, ".pages.") {
+			continue
+		}
+		path := s.Path
+		if s.Key == "admin.dashboard" {
+			path = strings.TrimRight(path, "/") // guide.js ignores a trailing slash; /admin/ redirects to /admin
+		}
+		if code, _ := webGet(t, app, path, webCookie(p)); code != http.StatusOK {
+			t.Errorf("screen %s: GET %s = %d, want 200", s.Key, path, code)
+		}
+	}
+}

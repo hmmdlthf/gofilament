@@ -72,3 +72,25 @@ func (p *Panel) helpWidgetHTML(ctx *Context) string {
 	}
 	return buf.String()
 }
+
+// webScreenAliases reports whether the web panel also answers the walkthrough
+// screens' addresses (<panel>/resources/<slug> and .../new, the Flutter
+// admin's locations that GuideScreens lists). guide.js checks the page
+// address, so these are the pages themselves, not redirects. Off for Flutter
+// panels and when a resource or page is itself slugged "resources".
+func (p *Panel) webScreenAliases() bool {
+	if p.IsFlutter() {
+		return false
+	}
+	for _, res := range p.resources {
+		if res.Slug() == "resources" {
+			return false
+		}
+	}
+	for _, pg := range p.pages {
+		if pg.Slug() == "resources" {
+			return false
+		}
+	}
+	return true
+}
