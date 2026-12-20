@@ -1,6 +1,8 @@
 package filament
 
 import (
+	"bytes"
+	"html"
 	"net/http"
 
 	gcontext "github.com/golaravel/golaravel/pkg/context"
@@ -40,4 +42,33 @@ func (p *Panel) mountWebHelp(r *router.Router, svc *gosupport.Service) {
 		p.helpWebGuideURL = p.helpWebURL + "/guide"
 		guide.Mount(web, p.helpWebGuideURL, p.supportGuide, guide.Options{User: p.helpIdentity})
 	}
+}
+
+// helpWidgetOn reports whether the page shows the help chat: the web mount is
+// on and someone is signed in.
+func (p *Panel) helpWidgetOn(ctx *Context) bool {
+	return p.helpWebURL != "" && ctx != nil && ctx.User() != nil
+}
+
+// helpHeadHTML is the csrf-token meta tag widget.js and guide.js read, on
+// pages that show the help chat.
+func (p *Panel) helpHeadHTML(ctx *Context) string {
+	if !p.helpWidgetOn(ctx) {
+		return ""
+	}
+	return `<meta name="csrf-token" content="` + html.EscapeString(p.CSRFToken(ctx.Context)) + `">`
+}
+
+// helpWidgetHTML is GoLaravel's chat widget (a floating button and its panel),
+// in the page's language, with the guide's endpoint when the panel has one.
+func (p *Panel) helpWidgetHTML(ctx *Context) string {
+	if !p.helpWidgetOn(ctx) {
+		return ""
+	}
+	var buf bytes.Buffer
+	w := gosupport.Widget(gosupport.WidgetProps{Endpoint: p.helpWebURL, Lang: ctx.Locale(), Guide: p.helpWebGuideURL})
+	if err := w.Render(ctx.GoContext(), &buf); err != nil {
+		return ""
+	}
+	return buf.String()
 }

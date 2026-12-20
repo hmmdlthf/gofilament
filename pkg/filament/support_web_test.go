@@ -4,11 +4,16 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
+
+	"github.com/golaravel/gofilament/pkg/forms"
 
 	"github.com/golaravel/golaravel/pkg/auth"
 	"github.com/golaravel/golaravel/pkg/golaravel"
 	"github.com/golaravel/golaravel/pkg/guide"
+	"github.com/golaravel/golaravel/pkg/privacy"
 	gosupport "github.com/golaravel/golaravel/pkg/support"
 )
 
@@ -172,5 +177,100 @@ func TestWebHelpGuideMount(t *testing.T) {
 	}
 	if code, _ := helpDo(t, bare, helpReq{method: "GET", path: "/admin/help/guide/walk", cookie: webCookie(bp["admin"])}); code == http.StatusOK {
 		t.Errorf("no guide: GET guide walk = 200")
+	}
+}
+
+// webGet fetches a web page with the given cookie and returns the status and
+// body.
+func webGet(t *testing.T, app http.Handler, path, cookie string) (int, string) {
+	t.Helper()
+	req := httptest.NewRequest("GET", path, nil)
+	req = req.WithContext(privacy.WithTenantID(req.Context(), "acme"))
+	if cookie != "" {
+		req.Header.Set("Cookie", cookie)
+	}
+	w := httptest.NewRecorder()
+	app.ServeHTTP(w, req)
+	return w.Code, w.Body.String()
+}
+
+// withTickets adds a "tickets" resource with a form to a test panel.
+func withTickets(p *Panel) {
+	p.Resources(NewResource[guideRow]("tickets").ModelName("Ticket").PluralModelName("Tickets").
+		Form(func(f *forms.Form) *forms.Form { return f.Schema(forms.TextInput("subject")) }).
+		OnCreate(func(ctx *Context, data map[string]any) error { return nil }))
+}
+
+func TestWebHelpWidgetOnSignedInPages(t *testing.T) {
+	useSupportService(t, gosupport.NewService(gosupport.NewMemorySupportStore()))
+	app, panels := newWebHelpApp(t, withTickets, "admin")
+
+	code, body := webGet(t, app, "/admin/tickets", webCookie(panels["admin"]))
+	if code != http.StatusOK {
+		t.Fatalf("GET /admin/tickets = %d", code)
+	}
+	for _, want := range []string{`<meta name="csrf-token" content="tok">`, `id="gl-support"`, `data-endpoint="/admin/help"`, `/admin/help/widget.js`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("page lacks %s", want)
+		}
+	}
+	if strings.Contains(body, "data-guide-endpoint") {
+		t.Error("page has data-guide-endpoint without a guide")
+	}
+}
+
+func TestWebHelpWidgetGuideEndpoint(t *testing.T) {
+	svc := gosupport.NewService(gosupport.NewMemorySupportStore())
+	useSupportService(t, svc)
+	g, err := guide.New(guide.Config{Support: svc, CanOpen: GuideCanOpen})
+	if err != nil {
+		t.Fatal(err)
+	}
+	app, panels := newWebHelpApp(t, func(p *Panel) { withTickets(p); p.SupportGuide(g) }, "admin")
+	_, body := webGet(t, app, "/admin/tickets", webCookie(panels["admin"]))
+	if !strings.Contains(body, `data-guide-endpoint="/admin/help/guide"`) {
+		t.Error(`page lacks data-guide-endpoint="/admin/help/guide"`)
+	}
+}
+
+func TestWebHelpWidgetLanguage(t *testing.T) {
+	useSupportService(t, gosupport.NewService(gosupport.NewMemorySupportStore()))
+	app, panels := newWebHelpApp(t, func(p *Panel) { withTickets(p); p.Locales("en", "ar") }, "admin")
+	_, body := webGet(t, app, "/admin/tickets?lang=ar", webCookie(panels["admin"]))
+	i := strings.Index(body, `id="gl-support"`)
+	if i < 0 {
+		t.Fatal("no widget")
+	}
+	tag := body[i:min(len(body), i+400)]
+	if !strings.Contains(tag, `data-lang="ar"`) || !strings.Contains(tag, `dir="rtl"`) {
+		t.Errorf("widget tag = %s, want data-lang ar and dir rtl", tag)
+	}
+}
+
+func TestWebHelpNoWidgetSignedOut(t *testing.T) {
+	useSupportService(t, gosupport.NewService(gosupport.NewMemorySupportStore()))
+	app, _ := newWebHelpApp(t, withTickets, "admin")
+	code, body := webGet(t, app, "/admin/login", "")
+	if code != http.StatusOK {
+		t.Fatalf("GET /admin/login = %d", code)
+	}
+	if strings.Contains(body, "gl-support") || strings.Contains(body, `name="csrf-token"`) {
+		t.Error("login page has the widget or the csrf-token meta tag")
+	}
+}
+
+func TestWebHelpNoWidgetWithoutSupport(t *testing.T) {
+	useSupportService(t, gosupport.NewService(gosupport.NewMemorySupportStore()))
+	app, panels := newWebHelpApp(t, func(p *Panel) { withTickets(p); p.EnableSupport(false) }, "admin")
+	if _, body := webGet(t, app, "/admin/tickets", webCookie(panels["admin"])); strings.Contains(body, "gl-support") {
+		t.Error("panel without support has the widget")
+	}
+
+	prev := defaultSupportService
+	defaultSupportService = func() *gosupport.Service { return nil }
+	t.Cleanup(func() { defaultSupportService = prev })
+	app, panels = newWebHelpApp(t, withTickets, "admin")
+	if _, body := webGet(t, app, "/admin/tickets", webCookie(panels["admin"])); strings.Contains(body, "gl-support") {
+		t.Error("support panel without a service has the widget")
 	}
 }

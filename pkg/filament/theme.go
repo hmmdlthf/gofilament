@@ -296,6 +296,9 @@ func (p *Panel) RenderHeadHTML(ctx *Context) string {
 		fav = p.path + "/assets/favicon.svg"
 	}
 	sb.WriteString(fmt.Sprintf("  <link rel=\"icon\" href=\"%s\">\n", html.EscapeString(fav)))
+	if meta := p.helpHeadHTML(ctx); meta != "" {
+		sb.WriteString("  " + meta + "\n")
+	}
 	if d := p.metaDescription; d != "" {
 		sb.WriteString(fmt.Sprintf("  <meta name=\"description\" content=\"%s\">\n  <meta property=\"og:description\" content=\"%s\">\n", html.EscapeString(d), html.EscapeString(d)))
 	}
@@ -359,6 +362,10 @@ func (p *Panel) RenderBodyEndHTML(ctx *Context) string {
 	sb.WriteString("\n")
 	if p.hasGlobalSearch {
 		sb.WriteString(globalsearch.RenderModalHTML(p.brandHTML(ctx), p.path, p.GetGlobalSearchKeyBinding()))
+		sb.WriteString("\n")
+	}
+	if w := p.helpWidgetHTML(ctx); w != "" {
+		sb.WriteString(w)
 		sb.WriteString("\n")
 	}
 	sb.WriteString(p.renderHook(PanelsRenderHookBodyEnd, ctx))
