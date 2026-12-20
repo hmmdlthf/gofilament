@@ -1802,6 +1802,38 @@ The generated client scaffold creates no native folders, so add these yourself:
 
 **Requirements and checks.** The Flutter admin now needs Flutter 3.38 or later and Dart 3.10 or later (`file_picker` moved to ^12, which GoLaravel's `flutter_secure_storage` forces). The Linux desktop build needs the gstreamer development packages (`audioplayers_linux`). The Android build was not checked in this slice. See `examples/desk` for a working two-panel setup (`admin` and `shop`, with Cara's token `tok-cara`).
 
+### Help chat and walkthroughs in the web panel
+
+A web-engine panel with support turned on shows the same help chat on every signed-in page: GoLaravel's chat widget, a floating button in the corner, in the page's language and text direction. With `SupportGuide(g)` the assistant's walkthroughs run on the web pages too. The setup is the one above; nothing else is needed.
+
+**Mounts.** Next to `<panel>/api/help`, a web panel mounts the chat at `<panel>/help` and, with a guide, the guide at `<panel>/help/guide`. These sign in with the panel's session cookie, not a bearer token, and send no CORS headers: only the panel's own pages call them. A request that changes something must come from the panel's own origin and carry the panel's CSRF token, as `X-XSRF-TOKEN` (what the widget sends, read from the page's `<meta name="csrf-token">`) or `X-CSRF-TOKEN`; otherwise it is refused with `403`. Signed out, every call is `401`. Flutter-engine panels do not get these mounts.
+
+**One ticket for both admins.** The web mount resolves the same user as `<panel>/api/help` (user key `<panelID>:<user>`, the same tenant), so a conversation started in the Flutter admin continues on the web pages and back.
+
+**The page.** Signed-in pages carry the `csrf-token` meta tag and the widget; sign-in, password-reset and other signed-out pages carry neither.
+
+**Screen addresses.** Walkthrough screens (`GuideScreens`) use the Flutter admin's addresses. A web panel answers them too: `<panel>/resources/<slug>` shows the same list as `<panel>/<slug>`, and `<panel>/resources/<slug>/new` the same form as `<panel>/<slug>/create`, with the same checks. They are the pages themselves, not redirects, because the guide checks the page address. A panel with a resource or page slugged `resources` does not get them.
+
+**Marks.** The guide only sees elements marked `data-guide="<key>"`. The web panel marks its own controls with the Flutter admin's names:
+
+| Where | Key |
+|---|---|
+| Sidebar | `nav.dashboard`, `nav.resources.<slug>`, `nav.pages.<id>` (a Flutter page's ID, else the page slug) |
+| List | `list.<slug>.search`, `list.<slug>.create`, `list.<slug>.header.<action>`, `list.<slug>.tab.<key>`, `list.<slug>.filter.<name>`, `list.<slug>.row.<action>` (first row only) |
+| Create and edit forms | `form.<slug>.<field>`, `form.<slug>.save`, `form.<slug>.cancel` |
+| Record view | `view.<slug>.edit` |
+
+Links (navigation, tabs, Cancel, New, Edit) are safe: the guide may follow them. Buttons, such as Save, are commits: the guide never presses one without the user's "Press it". Row action links that change data straight away (delete, restore, force-delete, or any that asks for confirmation) carry `data-guide-commit`. Password fields carry `data-guide-private`, so their values never reach the guide. A radio group is marked on its wrapper (`data-guide-kind="radio"`). A list of checkboxes, a filter with several controls (refined and range filters) and the export menu are left unmarked. Keys that the guide would refuse (more than 64 characters, or characters other than `A-Z a-z 0-9 _ . : -`, such as a repeater row's `items[0][name]`) are left unmarked.
+
+Your own pages can use the same marks: `forms.WithGuidePrefix(ctx, "form.<slug>")` marks the fields of a form rendered with that context, `table.GuidePrefix("list.<slug>")` marks a table, and `forms.ValidGuideKey` checks a key.
+
+**Known limits.**
+
+- A walk to a Flutter-only page (`FlutterPage(...)`, screen `<panel>/pages/<id>`) started on the web ends on a "not found" page after "Take me there".
+- The sidebar link of a resource (`<panel>/<slug>`) is not the screen's address (`<panel>/resources/<slug>`), so the guide offers "Take me there" instead of highlighting the link. A user already on `<panel>/<slug>` gets "Take me there" too, which reloads the same list at the screen address.
+
+Design: `docs/superpowers/specs/2026-12-20-web-help-chat-design.md`.
+
 ---
 
 ## 14. Artisan CLI Generator Reference (`pkg/commands`)
@@ -2385,7 +2417,7 @@ The full JSON reference is in [`pkg/presentations/README.md`](pkg/presentations/
 
 The agent desk hands work to people. A support conversation handed off to staff, and a request-queue item waiting at a stage, goes to an agent of the right pool. The desk balances load across agents and logs every move. It gives web panels a "Desk" navigation group of ordinary GoFilament resources. Try it with `go run ./examples/desk`; the example keeps everything in SQLite.
 
-The desk works on web and Flutter panels. On Flutter, My work, Team, Approvals and the rest are ordinary resources: the list tabs, polling, notices, view page and recording player described in "Infolists in the client API" and "Flutter admin: view page, tabs, polling and notices" are all they need. The support chat and walkthroughs in the Flutter admin are described in "Help chat and walkthroughs in the Flutter admin" (section 13; design: `docs/superpowers/specs/2026-12-15-flutter-support-chat-design.md`).
+The desk works on web and Flutter panels. On Flutter, My work, Team, Approvals and the rest are ordinary resources: the list tabs, polling, notices, view page and recording player described in "Infolists in the client API" and "Flutter admin: view page, tabs, polling and notices" are all they need. The support chat and walkthroughs are described in "Help chat and walkthroughs in the Flutter admin" and "Help chat and walkthroughs in the web panel" (section 13; designs: `docs/superpowers/specs/2026-12-15-flutter-support-chat-design.md`, `docs/superpowers/specs/2026-12-20-web-help-chat-design.md`).
 
 ### Pools, agents and assignments
 

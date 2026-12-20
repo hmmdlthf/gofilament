@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Help chat and walkthroughs in the web panel**: a web-engine panel with support turned on shows GoLaravel's chat widget on every signed-in page, in the page's language, and runs the assistant's walkthroughs on its pages when the panel has `SupportGuide(g)`. Tickets are shared with the Flutter admin's `<panel>/api/help`. See "Help chat and walkthroughs in the web panel" in `DOCUMENTATION.md`.
+- **`<panel>/help` and `<panel>/help/guide`**: the chat and guide for the panel's own pages. Session cookie sign-in, no CORS headers; a request that changes something must come from the panel's origin with its CSRF token, else `403`. Web-engine panels only.
+- **The walkthrough screens' addresses on web panels**: `<panel>/resources/<slug>` and `<panel>/resources/<slug>/new` show the list and the create form, with the same checks.
+- **Walkthrough marks (`data-guide`) on web controls**, with the Flutter admin's names: sidebar links, list search, New, header actions, tabs, filters and first-row actions, form fields, Save and Cancel, and the record view's Edit. Row action links that change data are marked as commits, password fields as private.
+- `tables.Table.GuidePrefix`, `forms.WithGuidePrefix`, `forms.MarkField`, `forms.ValidGuideKey` and `NavigationItem.GuideKey`, for marking your own pages.
+
+### Changed
+- **`Panel.VerifyCSRF` also accepts the `X-XSRF-TOKEN` header** (sent by GoLaravel's chat widget and guide), after `X-CSRF-TOKEN` and before the `_token` form field.
+- Web pages' sidebar links, resource tabs, forms and tables now carry `data-guide` attributes; tests that match their exact markup need the new attributes.
+
 ## [v1.89.1] - 2026-12-19
 
 ### Fixed

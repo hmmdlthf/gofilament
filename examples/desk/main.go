@@ -191,7 +191,7 @@ func newApp(ctx context.Context, db *sql.DB) (*exampleApp, error) {
 	}
 
 	p := filament.NewPanel(panelID).Path("/admin").BrandName("Agent desk").Login().
-		EnableSupport(). // mounts the help chat at /admin/api/help
+		EnableSupport(). // the help chat: /admin/help for the web pages, /admin/api/help for the Flutter admin
 		AuthValidator(func(_ *filament.Context, email, password string) (auth.Authenticatable, string, error) {
 			id, ok := strings.CutSuffix(email, "@desk.test")
 			if u := users[id]; ok && u != nil && password == "secret" {
