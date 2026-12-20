@@ -87,15 +87,15 @@ func TestRenderChildSkipsInvalidKeys(t *testing.T) {
 
 func TestMarkFieldSkipsHiddenAndKeepsOthers(t *testing.T) {
 	in := `<input type="hidden" name="ok" value="0"><input type="checkbox" name="ok" value="1"><input name="okay">`
-	got := markField(in, "ok", "form.t.ok", false)
+	got := MarkField(in, "ok", "form.t.ok", false)
 	want := `<input type="hidden" name="ok" value="0"><input data-guide="form.t.ok" type="checkbox" name="ok" value="1"><input name="okay">`
 	if got != want {
 		t.Errorf("markField = %s\nwant %s", got, want)
 	}
-	if got := markField(`<select name="tags[]"></select>`, "tags", "form.t.tags", false); got != `<select data-guide="form.t.tags" name="tags[]"></select>` {
+	if got := MarkField(`<select name="tags[]"></select>`, "tags", "form.t.tags", false); got != `<select data-guide="form.t.tags" name="tags[]"></select>` {
 		t.Errorf("array field: %s", got)
 	}
-	if got := markField(`<div>none</div>`, "x", "form.t.x", false); got != `<div>none</div>` {
+	if got := MarkField(`<div>none</div>`, "x", "form.t.x", false); got != `<div>none</div>` {
 		t.Errorf("no field: %s", got)
 	}
 }

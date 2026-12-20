@@ -431,3 +431,31 @@ func tagOf(body, attr string) string {
 	end := strings.Index(body[i:], ">")
 	return body[start : i+end+1]
 }
+
+func TestWebMarksList(t *testing.T) {
+	useSupportService(t, gosupport.NewService(gosupport.NewMemorySupportStore()))
+	app, panels := newWebHelpApp(t, func(p *Panel) {
+		p.Resources(NewResource[guideRow]("tickets").ModelName("Ticket").PluralModelName("Tickets").
+			Form(func(f *forms.Form) *forms.Form { return f.Schema(forms.TextInput("subject")) }).
+			Tabs(Tab("Open"), Tab("Closed")))
+	}, "admin")
+	_, body := webGet(t, app, "/admin/tickets", webCookie(panels["admin"]))
+	for key, tag := range map[string]string{
+		"list.tickets.create":   "<a",
+		"list.tickets.search":   "<input",
+		"list.tickets.tab.open": "<a",
+	} {
+		if got := tagOf(body, `data-guide="`+key+`"`); !strings.HasPrefix(got, tag) {
+			t.Errorf("mark %s on %q, want a %s tag", key, got, tag)
+		}
+	}
+}
+
+func TestWebMarksView(t *testing.T) {
+	useSupportService(t, gosupport.NewService(gosupport.NewMemorySupportStore()))
+	app, panels := newWebHelpApp(t, withEditableTickets, "admin")
+	_, body := webGet(t, app, "/admin/tickets/1", webCookie(panels["admin"]))
+	if tag := tagOf(body, `data-guide="view.tickets.edit"`); !strings.HasPrefix(tag, "<a") || !strings.Contains(tag, `href="/admin/tickets/1/edit"`) {
+		t.Errorf("view edit mark on %q, want the Edit link", tag)
+	}
+}

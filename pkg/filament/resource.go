@@ -1620,7 +1620,7 @@ func (r *BaseResource[T]) handleList(ctx *Context, basePath string) error {
 </div>
 %s%s%s`,
 		r.pluralModelName, strings.ToLower(r.pluralModelName), r.boardLink(basePath),
-		savedViewsMenu(ctx, r, basePath), renderTabBar(basePath, ctx.Request.URL.Query(), tabs, tab), tbl.Render(basePath),
+		savedViewsMenu(ctx, r, basePath), renderTabBar(basePath, ctx.Request.URL.Query(), tabs, tab, "list."+r.slug), tbl.GuidePrefix("list."+r.slug).Render(basePath),
 	)
 
 	return r.renderPage(ctx, r.pluralModelName, content)
@@ -1744,7 +1744,7 @@ func (r *BaseResource[T]) handleView(ctx *Context, basePath, id string) error {
 
 	editButton := ""
 	if r.canEdit == nil || r.canEdit(ctx, record) {
-		editButton = fmt.Sprintf(`<a href="%s/%s/edit" class="btn btn-primary">Edit</a>`, basePath, id)
+		editButton = fmt.Sprintf(`<a href="%s/%s/edit" class="btn btn-primary"%s>Edit</a>`, basePath, id, guideAttr("view."+r.slug+".edit"))
 	}
 
 	content := fmt.Sprintf(`

@@ -112,10 +112,10 @@ func TestNavigationActiveOnPathBoundary(t *testing.T) {
 	w := newPagePanel(t, filament.NewPage("revenue", "Revenue"), filament.NewPage("revenue-bridge", "Bridge"))
 	webLogin(t, w)
 	body := w.do("GET", "/admin/revenue-bridge", nil).Body.String()
-	if !strings.Contains(body, `<a href="/admin/revenue-bridge" class="nav-link active">`) {
+	if !strings.Contains(body, `<a href="/admin/revenue-bridge" class="nav-link active" data-guide="nav.pages.revenue-bridge">`) {
 		t.Fatalf("the open page is not marked active:\n%s", body)
 	}
-	if !strings.Contains(body, `<a href="/admin/revenue" class="nav-link ">`) {
+	if !strings.Contains(body, `<a href="/admin/revenue" class="nav-link " data-guide="nav.pages.revenue">`) {
 		t.Fatalf("/admin/revenue must not be active on /admin/revenue-bridge:\n%s", body)
 	}
 }

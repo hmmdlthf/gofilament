@@ -35,6 +35,7 @@ type Table[T any] struct {
 	actions                   []*TableAction[T]
 	bulkActions               []*BulkActionDef
 	headerActions             []*TableAction[T]
+	guidePrefix               string // walkthrough marks prefix, e.g. "list.tickets"; "" for none
 	records                   []T
 	totalCount                int
 	page                      int
@@ -781,7 +782,7 @@ func (t *Table[T]) Render(basePath string) string {
 
 	// Search bar
 	sb.WriteString(`<div style="display: flex; align-items: center; gap: 0.75rem; flex: 1; max-width: 24rem;">`)
-	sb.WriteString(fmt.Sprintf(`<input type="text" name="search" value="%s" placeholder="Search records..." class="form-control" />`, html.EscapeString(t.searchQuery)))
+	sb.WriteString(fmt.Sprintf(`<input type="text" name="search" value="%s" placeholder="Search records..." class="form-control"%s />`, html.EscapeString(t.searchQuery), t.guideAttr("search")))
 	if t.searchQuery != "" {
 		sb.WriteString(fmt.Sprintf(`<a href="%s" class="btn btn-secondary btn-sm" title="Clear search">&times;</a>`, basePath))
 	}
@@ -792,7 +793,7 @@ func (t *Table[T]) Render(basePath string) string {
 		sb.WriteString(`<div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">`)
 		for _, f := range t.filters {
 			currentVal := t.activeFilters[f.GetName()]
-			sb.WriteString(f.Render(currentVal))
+			sb.WriteString(t.markFilter(f.GetName(), f.Render(currentVal)))
 		}
 		sb.WriteString(`</div>`)
 	}
@@ -853,7 +854,7 @@ func (t *Table[T]) Render(basePath string) string {
 				// confirm / form page that runs it (Handle)
 				href = basePath + "/actions/" + neturl.PathEscape(ha.name)
 			}
-			sb.WriteString(fmt.Sprintf(`<a href="%s" class="btn %s">%s</a>`, html.EscapeString(href), btnClass, html.EscapeString(ha.label)))
+			sb.WriteString(fmt.Sprintf(`<a href="%s" class="btn %s"%s>%s</a>`, html.EscapeString(href), btnClass, t.headerGuideAttr(ha.name), html.EscapeString(ha.label)))
 		}
 	}
 	sb.WriteString(`</div>`)
@@ -964,6 +965,7 @@ func (t *Table[T]) Render(basePath string) string {
 				sb.WriteString(t.summaryRowHTML("Subtotal", t.summarize(groupRecs), lead, trail, "group-summary-row"))
 			}
 		}
+		markedRow := false // walkthrough marks go on the first row's actions only
 		for _, rec := range t.records {
 			if t.activeGroup != "" {
 				if k := groupKey(t.extractFieldValue(rec, t.activeGroup)); !inGroup || k != curGroup {
@@ -1054,9 +1056,10 @@ func (t *Table[T]) Render(basePath string) string {
 				} else {
 					for _, act := range t.actions {
 						if act.IsAvailable(t.ctxOrBg(), rec) {
-							sb.WriteString(act.Render(rec, recID, basePath))
+							sb.WriteString(t.markRowAction(act, act.Render(rec, recID, basePath), markedRow))
 						}
 					}
+					markedRow = true
 				}
 				sb.WriteString(`</div></td>`)
 			}

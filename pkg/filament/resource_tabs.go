@@ -58,7 +58,8 @@ func applyTabQuery(tab *ResourceTab, filters map[string]string) {
 // renderTabBar is the web list's tab bar: one link per tab that sets
 // ?tab=<key>, keeps the rest of the current query (search, sort,
 // filters...) and goes back to page 1.
-func renderTabBar(basePath string, query url.Values, tabs []*ResourceTab, active *ResourceTab) string {
+// guidePrefix ("list.<slug>") marks each tab link <prefix>.tab.<key>.
+func renderTabBar(basePath string, query url.Values, tabs []*ResourceTab, active *ResourceTab, guidePrefix string) string {
 	if len(tabs) == 0 {
 		return ""
 	}
@@ -80,8 +81,12 @@ func renderTabBar(basePath string, query url.Values, tabs []*ResourceTab, active
 		if t.Badge != "" {
 			badge = fmt.Sprintf(` <span class="filament-resource-tab-badge">%s</span>`, html.EscapeString(t.Badge))
 		}
-		fmt.Fprintf(&sb, `<a href="%s" class="%s"%s>%s%s</a>`,
-			html.EscapeString(basePath+"?"+q.Encode()), class, current, html.EscapeString(t.Label), badge)
+		mark := ""
+		if guidePrefix != "" {
+			mark = guideAttr(guidePrefix + ".tab." + t.Key)
+		}
+		fmt.Fprintf(&sb, `<a href="%s" class="%s"%s%s>%s%s</a>`,
+			html.EscapeString(basePath+"?"+q.Encode()), class, current, mark, html.EscapeString(t.Label), badge)
 	}
 	sb.WriteString(`</nav>`)
 	return sb.String()

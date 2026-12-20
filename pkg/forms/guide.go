@@ -39,11 +39,11 @@ func guidePrefix(ctx context.Context) string {
 
 var fieldTagRe = regexp.MustCompile(`<(input|select|textarea)\b[^>]*>`)
 
-// markField adds data-guide="<key>" (and data-guide-private when private) to
+// MarkField adds data-guide="<key>" (and data-guide-private when private) to
 // the first input, select or textarea tag of out whose name is name or
 // name[], skipping hidden inputs and tags already marked. out is returned
 // unchanged when there is none.
-func markField(out, name, key string, private bool) string {
+func MarkField(out, name, key string, private bool) string {
 	nameRe := regexp.MustCompile(`\sname="` + regexp.QuoteMeta(name) + `(\[\])?"`)
 	for _, loc := range fieldTagRe.FindAllStringSubmatchIndex(out, -1) {
 		tag := out[loc[0]:loc[1]]
@@ -79,9 +79,9 @@ func markComponent(ctx context.Context, c Component, out string) string {
 	case *CheckboxListField:
 		return out // guide.js has no kind for a list of checkboxes
 	case *TextInputField:
-		return markField(out, name, key, f.inputType == "password")
+		return MarkField(out, name, key, f.inputType == "password")
 	}
-	return markField(out, name, key, false)
+	return MarkField(out, name, key, false)
 }
 
 // markWrapper adds attrs to the first tag of out.
