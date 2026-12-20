@@ -109,3 +109,12 @@ func TestTableUnknownLinkActionsAreCommits(t *testing.T) {
 		}
 	}
 }
+
+// The built-in View action opens the record's page, basePath/<id>; there
+// is no basePath/<id>/view route.
+func TestViewActionLinksToTheRecord(t *testing.T) {
+	html := ViewAction[grow]().Render(grow{ID: "7"}, "7", "/admin/users")
+	if !strings.Contains(html, `href="/admin/users/7"`) {
+		t.Errorf("View link = %s, want href=\"/admin/users/7\"", html)
+	}
+}
