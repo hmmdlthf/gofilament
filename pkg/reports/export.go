@@ -30,16 +30,21 @@ func plain(v any) string {
 }
 
 // Records returns the table as plain text: its headings and its rows, the
-// totals row last. Figures in number columns lose their thousands
+// totals row last. Only the columns shown are included (see Choose). Figures in number columns lose their thousands
 // separators, and a dash for "nothing" becomes an empty cell, so that a
 // spreadsheet reads them as numbers.
 func (t *Table) Records() (headers []string, rows [][]string) {
-	for _, c := range t.cols {
-		headers = append(headers, c.Title)
+	for i, c := range t.cols {
+		if t.shown(i) {
+			headers = append(headers, c.Title)
+		}
 	}
 	conv := func(r Row) []string {
-		out := make([]string, len(r.Cells))
+		out := make([]string, 0, len(r.Cells))
 		for i, c := range r.Cells {
+			if !t.shown(i) {
+				continue
+			}
 			s := plain(c)
 			if i < len(t.cols) && t.cols[i].Num {
 				switch {
@@ -49,7 +54,7 @@ func (t *Table) Records() (headers []string, rows [][]string) {
 					s = strings.ReplaceAll(strings.ReplaceAll(s, ",", ""), "−", "-")
 				}
 			}
-			out[i] = s
+			out = append(out, s)
 		}
 		return out
 	}

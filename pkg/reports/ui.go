@@ -322,6 +322,11 @@ type Col struct {
 	// Wrap lets the column's text run onto more lines in a compact table,
 	// whose cells otherwise stay on one line: for notes and descriptions.
 	Wrap bool
+	// Key names the column for Choose and Picker. A column with no key is
+	// always shown.
+	Key string
+	// Optional hides a keyed column unless it is chosen.
+	Optional bool
 }
 
 // Row is a table row. A cell is a string (escaped) or HTML (written as is).
@@ -342,6 +347,9 @@ type Table struct {
 	foot    *Row
 	empty   string
 	compact bool
+	// chosen holds the keys picked with Choose; nil shows the defaults.
+	chosen map[string]bool
+	picker *picker
 }
 
 // NewTable starts a table.
@@ -386,8 +394,12 @@ func (t *Table) Render() string {
 	if t.compact {
 		cls += " rp-table-compact"
 	}
+	b.WriteString(t.pickerHTML())
 	fmt.Fprintf(&b, `<div class="rp-table-wrap"><table class="%s"><thead><tr>`, cls)
-	for _, c := range t.cols {
+	for i, c := range t.cols {
+		if !t.shown(i) {
+			continue
+		}
 		attrs := ""
 		if c.Num {
 			attrs = ` class="rp-num"`
@@ -399,7 +411,7 @@ func (t *Table) Render() string {
 	}
 	b.WriteString(`</tr></thead><tbody>`)
 	if len(t.rows) == 0 {
-		fmt.Fprintf(&b, `<tr><td colspan="%d" class="rp-empty">%s</td></tr>`, len(t.cols), esc(t.empty))
+		fmt.Fprintf(&b, `<tr><td colspan="%d" class="rp-empty">%s</td></tr>`, t.visibleCount(), esc(t.empty))
 	}
 	writeRow := func(r Row, tag string) {
 		var cl []string
@@ -418,7 +430,11 @@ func (t *Table) Render() string {
 			attrs += fmt.Sprintf(` class="%s"`, strings.Join(cl, " "))
 		}
 		fmt.Fprintf(&b, `<tr%s>`, attrs)
+		first := true
 		for i, c := range r.Cells {
+			if !t.shown(i) {
+				continue
+			}
 			num := ""
 			if i < len(t.cols) && t.cols[i].Num {
 				num = ` class="rp-num"`
@@ -426,9 +442,10 @@ func (t *Table) Render() string {
 				num = ` class="rp-wrap"`
 			}
 			content := cell(c)
-			if i == 0 && r.Href != "" {
+			if first && r.Href != "" {
 				content = fmt.Sprintf(`<a href="%s">%s</a>`, esc(r.Href), content)
 			}
+			first = false
 			fmt.Fprintf(&b, `<%s%s>%s</%s>`, tag, num, content, tag)
 		}
 		b.WriteString(`</tr>`)
