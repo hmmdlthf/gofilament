@@ -11,8 +11,8 @@ import (
 // (<prefix>.search), the "create" header action (<prefix>.create), other
 // header actions (<prefix>.header.<name>), each filter's control
 // (<prefix>.filter.<name>) and the first row's actions (<prefix>.row.<name>).
-// Row actions that change data straight from the link (delete, restore,
-// force-delete, or any with a confirmation) are marked as commits.
+// Links other than known navigation (view, edit, create, import, and
+// runnable actions, which open the confirm page) are marked as commits.
 func (t *Table[T]) GuidePrefix(prefix string) *Table[T] {
 	t.guidePrefix = prefix
 	return t
@@ -38,11 +38,16 @@ func (t *Table[T]) guideAttr(rest string) string {
 	return ""
 }
 
-func (t *Table[T]) headerGuideAttr(name string) string {
-	if name == "create" {
-		return t.guideAttr("create")
+func (t *Table[T]) headerGuideAttr(a *TableAction[T]) string {
+	key := "header." + a.name
+	if a.name == "create" {
+		key = "create"
 	}
-	return t.guideAttr("header." + name)
+	attr := t.guideAttr(key)
+	if attr != "" && a.changesData() {
+		attr += " data-guide-commit"
+	}
+	return attr
 }
 
 // markFilter marks a filter's control. A filter with several controls under
@@ -70,17 +75,22 @@ func (t *Table[T]) markRowAction(a *TableAction[T], out string, markedRow bool) 
 	return "<a" + attrs + out[2:]
 }
 
-// changesData reports whether following the action's link changes data
-// without a page of its own in between: delete, restore, force-delete, or a
-// link that asks for a confirmation first. A runnable action opens the
-// panel's confirm page, which is not itself a change.
+// changesData reports whether following the action's link may change
+// something without a page of its own in between. Only known navigation is
+// safe: view and edit, the create and import pages, and runnable actions,
+// which open the panel's confirm page. Any other link, including one with
+// its own URL (impersonate, a delegated link), may act on a plain GET and is
+// a commit: the guide never follows it without the user's "Press it".
 func (a *TableAction[T]) changesData() bool {
 	if a.runner != nil && a.urlFunc == nil {
 		return false
 	}
-	switch a.name {
-	case "delete", "restore", "force-delete":
+	if a.urlFunc != nil {
 		return true
 	}
-	return a.requiresConfirmation
+	switch a.name {
+	case "view", "edit", "create", "import":
+		return false
+	}
+	return true
 }

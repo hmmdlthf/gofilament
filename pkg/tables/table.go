@@ -854,7 +854,7 @@ func (t *Table[T]) Render(basePath string) string {
 				// confirm / form page that runs it (Handle)
 				href = basePath + "/actions/" + neturl.PathEscape(ha.name)
 			}
-			sb.WriteString(fmt.Sprintf(`<a href="%s" class="btn %s"%s>%s</a>`, html.EscapeString(href), btnClass, t.headerGuideAttr(ha.name), html.EscapeString(ha.label)))
+			sb.WriteString(fmt.Sprintf(`<a href="%s" class="btn %s"%s>%s</a>`, html.EscapeString(href), btnClass, t.headerGuideAttr(ha), html.EscapeString(ha.label)))
 		}
 	}
 	sb.WriteString(`</div>`)

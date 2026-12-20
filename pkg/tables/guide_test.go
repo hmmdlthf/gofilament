@@ -1,6 +1,7 @@
 package tables
 
 import (
+	"context"
 	"strings"
 	"testing"
 )
@@ -77,5 +78,34 @@ func TestTableFilterWithSeveralControlsUnmarked(t *testing.T) {
 	html := out.markFilter("tags", `<input type="checkbox" name="filter_tags" value="a"><input type="checkbox" name="filter_tags" value="b">`)
 	if strings.Contains(html, "data-guide") {
 		t.Errorf("multi-control filter marked: %s", html)
+	}
+}
+
+func TestTableUnknownLinkActionsAreCommits(t *testing.T) {
+	out := New[grow]().Columns(TextColumn[grow]("Name")).
+		HeaderActions(Action[grow]("create"), Action[grow]("import"), Action[grow]("sync"),
+			Action[grow]("recalc").Handle(func(context.Context, grow, map[string]any) error { return nil })).
+		Actions(
+			Action[grow]("view"), Action[grow]("edit"),
+			Action[grow]("impersonate").URL(func(r grow) string { return "/admin/impersonate/" + r.ID }),
+			Action[grow]("approve"),
+			Action[grow]("close").Handle(func(context.Context, grow, map[string]any) error { return nil }),
+		).
+		SetData([]grow{{ID: "1"}}, 1, 1, 10, "", "", "", nil).GuidePrefix("list.users").Render("/admin/users")
+	for key, commit := range map[string]bool{
+		"list.users.create": false, "list.users.header.import": false, "list.users.header.sync": true,
+		"list.users.header.recalc": false, // opens the confirm page
+		"list.users.row.view":      false, "list.users.row.edit": false,
+		"list.users.row.impersonate": true, "list.users.row.approve": true,
+		"list.users.row.close": false, // opens the confirm page
+	} {
+		tag := tagWith(out, `data-guide="`+key+`"`)
+		if tag == "" {
+			t.Errorf("%s not marked", key)
+			continue
+		}
+		if got := strings.Contains(tag, "data-guide-commit"); got != commit {
+			t.Errorf("%s commit = %v, want %v (%s)", key, got, commit, tag)
+		}
 	}
 }

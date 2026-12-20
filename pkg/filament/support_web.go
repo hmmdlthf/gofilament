@@ -37,7 +37,7 @@ func (p *Panel) webHelpGuard(c *gcontext.Context) error {
 // it. The API mount is always the first mount of the service, so this one
 // never broadcasts.
 func (p *Panel) mountWebHelp(r *router.Router, svc *gosupport.Service) {
-	p.helpWebURL = p.path + "/help"
+	p.helpWebURL = p.panelBase() + "/help" // "/help" for a root panel, never "//help"
 	web := r.Group("", p.webHelpGuard)
 	gosupport.Mount(web, p.helpWebURL, svc, gosupport.Options{User: p.helpIdentity, SkipBroadcast: true})
 	if p.supportGuide != nil {
@@ -47,9 +47,23 @@ func (p *Panel) mountWebHelp(r *router.Router, svc *gosupport.Service) {
 }
 
 // helpWidgetOn reports whether the page shows the help chat: the web mount is
-// on and someone is signed in.
+// on, someone is signed in, and the chat would serve them. A page may be open
+// to a user the chat refuses (the verify-email notice is exempt from the
+// verification rule, /help is not), so the panel's access rules are asked
+// for the chat's own path, as helpIdentity will ask them.
 func (p *Panel) helpWidgetOn(ctx *Context) bool {
-	return p.helpWebURL != "" && ctx != nil && ctx.User() != nil
+	if p.helpWebURL == "" || ctx == nil || ctx.User() == nil || ctx.Context == nil || ctx.Request == nil {
+		return false
+	}
+	c := ctx.Context
+	orig := c.Request
+	probe := orig.Clone(orig.Context())
+	probe.Method = http.MethodGet
+	probe.URL.Path = p.helpWebURL + "/config"
+	c.Request = probe
+	refused := p.accessRefusal(c, ctx) != nil
+	c.Request = orig
+	return !refused
 }
 
 // helpHeadHTML is the csrf-token meta tag widget.js and guide.js read, on

@@ -1810,7 +1810,7 @@ A web-engine panel with support turned on shows the same help chat on every sign
 
 **One ticket for both admins.** The web mount resolves the same user as `<panel>/api/help` (user key `<panelID>:<user>`, the same tenant), so a conversation started in the Flutter admin continues on the web pages and back.
 
-**The page.** Signed-in pages carry the `csrf-token` meta tag and the widget; sign-in, password-reset and other signed-out pages carry neither.
+**The page.** Signed-in pages carry the `csrf-token` meta tag and the widget; sign-in, password-reset and other signed-out pages carry neither, nor do pages shown to a user the chat would refuse (the verify-email notice, for example).
 
 **Screen addresses.** Walkthrough screens (`GuideScreens`) use the Flutter admin's addresses. A web panel answers them too: `<panel>/resources/<slug>` shows the same list as `<panel>/<slug>`, and `<panel>/resources/<slug>/new` the same form as `<panel>/<slug>/create`, with the same checks. They are the pages themselves, not redirects, because the guide checks the page address. A panel with a resource or page slugged `resources` does not get them.
 
@@ -1823,7 +1823,7 @@ A web-engine panel with support turned on shows the same help chat on every sign
 | Create and edit forms | `form.<slug>.<field>`, `form.<slug>.save`, `form.<slug>.cancel` |
 | Record view | `view.<slug>.edit` |
 
-Links (navigation, tabs, Cancel, New, Edit) are safe: the guide may follow them. Buttons, such as Save, are commits: the guide never presses one without the user's "Press it". Row action links that change data straight away (delete, restore, force-delete, or any that asks for confirmation) carry `data-guide-commit`. Password fields carry `data-guide-private`, so their values never reach the guide. A radio group is marked on its wrapper (`data-guide-kind="radio"`). A list of checkboxes, a filter with several controls (refined and range filters) and the export menu are left unmarked. Keys that the guide would refuse (more than 64 characters, or characters other than `A-Z a-z 0-9 _ . : -`, such as a repeater row's `items[0][name]`) are left unmarked.
+Navigation links (sidebar, tabs, Cancel, New, Import, View, Edit, and actions that open the panel's confirm page) are safe: the guide may follow them. Buttons, such as Save, are commits: the guide never presses one without the user's "Press it". Every other action link, including any with its own URL (an impersonate or delegated link, say), carries `data-guide-commit`, because following it may act straight away. Password fields carry `data-guide-private`, so their values never reach the guide. A radio group is marked on its wrapper (`data-guide-kind="radio"`). A list of checkboxes, a filter with several controls (refined and range filters) and the export menu are left unmarked. Keys that the guide would refuse (more than 64 characters, or characters other than `A-Z a-z 0-9 _ . : -`, such as a repeater row's `items[0][name]`) are left unmarked.
 
 Your own pages can use the same marks: `forms.WithGuidePrefix(ctx, "form.<slug>")` marks the fields of a form rendered with that context, `table.GuidePrefix("list.<slug>")` marks a table, and `forms.ValidGuideKey` checks a key.
 

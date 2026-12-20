@@ -459,3 +459,53 @@ func TestWebMarksView(t *testing.T) {
 		t.Errorf("view edit mark on %q, want the Edit link", tag)
 	}
 }
+
+func TestWebHelpNoWidgetWhenChatRefuses(t *testing.T) {
+	useSupportService(t, gosupport.NewService(gosupport.NewMemorySupportStore()))
+	app, panels := newWebHelpApp(t, func(p *Panel) {
+		withTickets(p)
+		p.Accounts(Accounts{
+			Verification:         VerifyRequired,
+			Profile:              func(*Context, auth.Authenticatable) (string, string, error) { return "Ann", "ann@example.com", nil },
+			EmailVerified:        func(*Context, auth.Authenticatable) (bool, error) { return false, nil },
+			MarkEmailVerified:    func(*Context, auth.Authenticatable) error { return nil },
+			SendVerificationLink: func(*Context, auth.Authenticatable, string, string) error { return nil },
+		})
+	}, "admin")
+	cookie := webCookie(panels["admin"])
+	if code, _ := helpDo(t, app, helpReq{method: "GET", path: "/admin/help/config", cookie: cookie}); code != http.StatusUnauthorized {
+		t.Fatalf("chat for an unverified user = %d, want 401", code)
+	}
+	code, body := webGet(t, app, "/admin/email/verify", cookie)
+	if code != http.StatusOK {
+		t.Fatalf("GET /admin/email/verify = %d", code)
+	}
+	if strings.Contains(body, "gl-support") || strings.Contains(body, `name="csrf-token"`) {
+		t.Error("the verify-email page shows a chat that refuses this user")
+	}
+}
+
+func TestWebHelpRootPanel(t *testing.T) {
+	useSupportService(t, gosupport.NewService(gosupport.NewMemorySupportStore()))
+	keepSupportPanels(t)
+	keepHelpMounts(t)
+	app := golaravel.New()
+	p := NewPanel("root").Path("/").EnableSupport().Login().
+		TokenValidator(func(ctx *Context, token string) (auth.Authenticatable, error) {
+			if token == "good" {
+				return &PanelUser{ID: "1", Login: "ann"}, nil
+			}
+			return nil, fmt.Errorf("bad token")
+		})
+	withTickets(p)
+	if err := p.Register(app); err != nil {
+		t.Fatal(err)
+	}
+	if p.helpWebURL != "/help" {
+		t.Errorf("root panel helpWebURL = %q, want /help", p.helpWebURL)
+	}
+	_, body := webGet(t, app, "/tickets", webCookie(p))
+	if strings.Contains(body, `"//help`) {
+		t.Error("root panel page loads the widget from a protocol-relative //help URL")
+	}
+}
