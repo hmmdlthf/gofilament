@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v1.91.0] - 2026-12-20
+
 ### Added
 - **Choosing a report table's columns**: `reports.Col` takes a `Key` and `Optional`; `Table.Choose(keys)` shows the chosen keyed columns (unknown keys are ignored; with none, every column that isn't `Optional`), `Table.Visible()` lists them, and `Table.Picker(path, param, q)` adds a Columns control above the table that keeps the page's other query values. `reports.ParseCols(q, param)` reads the choice back. Columns without a key are always shown, so existing tables are unchanged. The CSV and Excel downloads hold the shown columns only. See "Choosing a report table's columns" in `DOCUMENTATION.md`.
 
