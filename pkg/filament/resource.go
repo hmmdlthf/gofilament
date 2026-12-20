@@ -1753,13 +1753,13 @@ func (r *BaseResource[T]) handleView(ctx *Context, basePath, id string) error {
     <h1 class="filament-title">View %s #%s</h1>
   </div>
   <div style="display: flex; gap: 0.5rem;">
-    %s
+    %s%s
     <a href="%s" class="btn btn-secondary">Back</a>
   </div>
 </div>
 %s
 %s%s`,
-		r.modelName, id, editButton, basePath, infolist.Render(),
+		r.modelName, id, r.viewActionsHTML(ctx, basePath, id, record), editButton, basePath, infolist.Render(),
 		r.renderRelations(ctx, basePath, id), r.historyHTML(ctx, id),
 	)
 

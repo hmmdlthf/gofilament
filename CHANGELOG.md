@@ -14,11 +14,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`<panel>/help` and `<panel>/help/guide`**: the chat and guide for the panel's own pages. Session cookie sign-in, no CORS headers; a request that changes something must come from the panel's origin with its CSRF token, else `403`. Web-engine panels only.
 - **The walkthrough screens' addresses on web panels**: `<panel>/resources/<slug>` and `<panel>/resources/<slug>/new` show the list and the create form, with the same checks, on panels with support turned on. A panel with a resource or page slugged `help` keeps it and gets no web chat.
 - **Walkthrough marks (`data-guide`) on web controls**, with the Flutter admin's names: sidebar links, list search, New, header actions, tabs, filters and first-row actions, form fields, Save and Cancel, and the record view's Edit. Action links other than plain navigation are marked as commits, password fields as private.
+- **Agents reply from the support ticket page**: the ticket's view page shows the conversation (an infolist timeline, also on the Flutter view page), and a **Reply** row action on live, open tickets posts the signed-in agent's message to the customer's chat, which shows it live. See "Conversation and replies" in `DOCUMENTATION.md`.
+- **Runnable row actions on the web view page**: beside Edit, each opening its confirm or form page and coming back to the record.
 - `tables.Table.GuidePrefix`, `forms.WithGuidePrefix`, `forms.MarkField`, `forms.ValidGuideKey` and `NavigationItem.GuideKey`, for marking your own pages.
 
 ### Changed
+- The support resource's **"View & Reply" row link** (to a hard-coded `/admin/support-tickets/<id>`) is replaced by the built-in View action and the Reply action above.
 - **`Panel.VerifyCSRF` also accepts the `X-XSRF-TOKEN` header** (sent by GoLaravel's chat widget and guide), after `X-CSRF-TOKEN` and before the `_token` form field.
 - Web pages' sidebar links, resource tabs, forms and tables now carry `data-guide` attributes; tests that match their exact markup need the new attributes.
+
+### Fixed
+- **`tables.ViewAction` linked to `<record>/view`**, which has no route (404); it opens the record's page.
+- **Infolist text and timelines are readable in dark mode**: their colours come from `filament.css` classes (`filament-entry-value`, `filament-timeline-title`, `filament-timeline-body`) with dark-mode rules, instead of an inline dark grey.
 
 ## [v1.89.1] - 2026-12-19
 

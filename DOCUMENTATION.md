@@ -1110,7 +1110,9 @@ tables.Action[*Agent]("reassign_all").Label("Reassign all").SuccessMessage("Move
     })
 ```
 
-It is a success, not an error. The web panel goes back to the list (`303`) as after any success and shows the message there once, as an info notice (a polling table's background refresh neither shows nor uses it up). The client API answers `200` with `{"success": true, "message": "..."}`, the message in place of the `SuccessMessage`. It works for row actions, header actions and relation row actions. The type is `*filament.ActionNoticeError`.
+It is a success, not an error. The web panel goes back to the list (`303`), or to the record when the action was started from its view page, as after any success and shows the message there once, as an info notice (a polling table's background refresh neither shows nor uses it up). The client API answers `200` with `{"success": true, "message": "..."}`, the message in place of the `SuccessMessage`. It works for row actions, header actions and relation row actions. The type is `*filament.ActionNoticeError`.
+
+**On the view page.** A record's web view page shows its runnable row actions (those with a `Handle` runner that `Visible` and `Authorize` allow) as buttons beside Edit. Each opens the action's confirm or form page with `?from=view`: its Cancel and its result go back to the record instead of the list. Link actions (`URL`) and the built-in View, Edit and Delete stay on the list.
 
 ### Header actions on the list
 
@@ -1543,7 +1545,7 @@ panel.Resource(support.NewSupportResource(
 ))
 ```
 
-- **Where they are set.** The panel's chat routes (`/api/support/...`) use the default service, `support.GetDefaultService()`. The resource's row actions (Escalate to Live, Escalate to Super Admin, Resolve) run on the service given with `support.WithService(svc)`; without it, on the default service when that keeps the resource's store, else on a service of their own over that store. `WithProvider` and `WithSpeechProcessor` set both. The default service is shared by the whole process, so with several panels you need the options on one resource only; if several resources pass them, the last one built decides.
+- **Where they are set.** The panel's chat routes (`/api/support/...`) use the default service, `support.GetDefaultService()`. The resource's row actions (Reply, Escalate to Live, Escalate to Super Admin, Resolve) run on the service given with `support.WithService(svc)`; without it, on the default service when that keeps the resource's store, else on a service of their own over that store. `WithProvider` and `WithSpeechProcessor` set both. The default service is shared by the whole process, so with several panels you need the options on one resource only; if several resources pass them, the last one built decides.
 - **Without the resource**, set them on the default service yourself: `support.GetDefaultService().SetProvider(claude)` and `.SetSpeechProcessor(speech)`. A provider registered with GoLaravel's `ai.Register` is also used when the service has none of its own.
 - **Without a provider**, every message is handed to a person: the ticket goes to live mode with status `escalated`, the user gets a system notice, and `auto_escalated` is `true` in the API response.
 - **Without a speech processor**, a voice request fails with an error that wraps `support.ErrVoiceNotConfigured` (test it with `errors.Is`) and opens no ticket. `POST /api/support/voice-feature` answers `500` with `speech processing failed: support: voice is not set up`.
@@ -1552,6 +1554,12 @@ panel.Resource(support.NewSupportResource(
 - **In tests**, use GoLaravel's `ai.NewFake(&ai.Response{Text: "..."})` as the provider and a stub `SpeechProcessor`.
 
 The assistant hands a chat to a person, records a bug or records a feature request by calling tools; it no longer looks for keywords in the message. Token budgets, the product description given to the assistant and storing recordings on a disk are set on the service (`SetBudget`, `SetAbout`, `SetDisk`); see GoLaravel's `docs/support-chat.md` and `docs/ai.md`.
+
+### Conversation and replies
+
+A ticket's view page shows its **Conversation**: every message with its sender (Customer, Assistant, Agent or System) and time, newest first. It is an infolist timeline, so the Flutter admin's view page shows it too.
+
+**Reply** is a row action on live tickets that are still open (not resolved or closed). It asks for a message and posts it as the signed-in user with the service's `SendAgentMessage`: the sender name is the user's `GetName()`, or the `name` of its `ToMap()` (as `filament.PanelUser` has), else its identifier; the role is `super_admin`, `tenant_admin` or `support_agent` by the resource's scope. The ticket goes to `pending`, and the customer's open chat shows the reply live. It is on the list's rows and on the ticket page, and anyone who may open the ticket in that panel may reply; add an `Authorize` through `WithExtension` and `res.ExtendTable` to narrow it. The list's View button opens the ticket under the panel's own path.
 
 ### Extending the support resource
 
