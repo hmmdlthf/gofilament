@@ -30,9 +30,10 @@ func plain(v any) string {
 }
 
 // Records returns the table as plain text: its headings and its rows, the
-// totals row last. Only the columns shown are included (see Choose). Figures in number columns lose their thousands
-// separators, and a dash for "nothing" becomes an empty cell, so that a
-// spreadsheet reads them as numbers.
+// totals row last. Only the columns shown are included (see Choose).
+// Figures in number columns lose their thousands separators, and a dash for
+// "nothing" becomes an empty cell, so that a spreadsheet reads them as
+// numbers.
 func (t *Table) Records() (headers []string, rows [][]string) {
 	for i, c := range t.cols {
 		if t.shown(i) {

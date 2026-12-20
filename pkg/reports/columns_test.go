@@ -112,6 +112,19 @@ func TestChooseFallsBack(t *testing.T) {
 	}
 }
 
+func TestNeverZeroColumns(t *testing.T) {
+	tb := NewTable(Col{Title: "X", Key: "x", Optional: true}, Col{Title: "Y", Key: "y", Optional: true}).AddRow("1", "2")
+	if got := tb.Choose(nil).Visible(); !reflect.DeepEqual(got, []string{"x", "y"}) {
+		t.Errorf("all-optional table: Visible = %v, want [x y]", got)
+	}
+	if h, _ := tb.Records(); len(h) != 2 {
+		t.Errorf("all-optional table: headers = %v", h)
+	}
+	if got := tb.Choose([]string{"y"}).Visible(); !reflect.DeepEqual(got, []string{"y"}) {
+		t.Errorf("Choose(y).Visible = %v, want [y]", got)
+	}
+}
+
 func TestParseCols(t *testing.T) {
 	q, _ := url.ParseQuery("cols=a,b&cols=c")
 	if keys, set := ParseCols(q, "cols"); !reflect.DeepEqual(keys, []string{"a", "b", "c"}) || !set {
@@ -123,6 +136,15 @@ func TestParseCols(t *testing.T) {
 	q, _ = url.ParseQuery("cols=default")
 	if keys, set := ParseCols(q, "cols"); keys != nil || !set {
 		t.Errorf("default: ParseCols = %v %v, want nil true", keys, set)
+	}
+	// An all-unchecked picker sends only its empty hidden value.
+	q, _ = url.ParseQuery("cols=")
+	if keys, set := ParseCols(q, "cols"); keys != nil || !set {
+		t.Errorf("empty: ParseCols = %v %v, want nil true", keys, set)
+	}
+	q, _ = url.ParseQuery("cols=&cols=a")
+	if keys, set := ParseCols(q, "cols"); !reflect.DeepEqual(keys, []string{"a"}) || !set {
+		t.Errorf("ParseCols = %v %v, want [a] true", keys, set)
 	}
 	q, _ = url.ParseQuery("cols=+a+,,b")
 	if keys, _ := ParseCols(q, "cols"); !reflect.DeepEqual(keys, []string{"a", "b"}) {
@@ -139,6 +161,7 @@ func TestPickerKeepsOtherParams(t *testing.T) {
 		`type="hidden" name="month" value="2026-11"`,
 		`type="hidden" name="wpage" value="2"`,
 		`name="q" value="&lt;x&gt;&#34;"`,
+		`<input type="hidden" name="cols" value="">`,
 		`name="cols" value="a" checked`,
 		`name="cols" value="b" checked`,
 		`name="cols" value="c">`,
@@ -150,7 +173,7 @@ func TestPickerKeepsOtherParams(t *testing.T) {
 			t.Errorf("picker lacks %s:\n%s", want, out)
 		}
 	}
-	for _, bad := range []string{`name="export"`, `export=csv`, `type="hidden" name="cols"`, `<x>`} {
+	for _, bad := range []string{`name="export"`, `export=csv`, `type="hidden" name="cols" value="b"`, `<x>`} {
 		if strings.Contains(out, bad) {
 			t.Errorf("picker holds %s:\n%s", bad, out)
 		}

@@ -15,7 +15,8 @@ type picker struct {
 
 // Choose shows the keyed columns named in keys, in the table's own column
 // order; unknown keys are ignored. With nil, or no known keys, it shows
-// every column that is not Optional. A column with no key is always shown.
+// every column that is not Optional (or every column, if all are Optional).
+// A column with no key is always shown.
 func (t *Table) Choose(keys []string) *Table {
 	known := map[string]bool{}
 	for _, c := range t.cols {
@@ -46,9 +47,20 @@ func (t *Table) shown(i int) bool {
 	case c.Key == "":
 		return true
 	case t.chosen == nil:
-		return !c.Optional
+		return !c.Optional || t.allOptional()
 	}
 	return t.chosen[c.Key]
+}
+
+// allOptional reports whether every column is keyed and Optional: the
+// defaults would show nothing, so every column is shown instead.
+func (t *Table) allOptional() bool {
+	for _, c := range t.cols {
+		if c.Key == "" || !c.Optional {
+			return false
+		}
+	}
+	return true
 }
 
 // Visible returns the keys of the keyed columns shown, in column order.
@@ -76,7 +88,9 @@ func (t *Table) visibleCount() int {
 // Picker adds a Columns control above the table: a GET form to path with a
 // checkbox (named param) for each keyed column. It carries every other value
 // of q except param and export, so the page keeps its filters and a download
-// is not triggered; Reset sets param to "default".
+// is not triggered; Reset sets param to "default". An empty hidden param goes
+// first, so a submit with every box unchecked still sends param (empty: the
+// defaults, and the choice is forgotten).
 func (t *Table) Picker(path, param string, q url.Values) *Table {
 	t.picker = &picker{path: path, param: param, query: q}
 	return t
@@ -105,6 +119,7 @@ func (t *Table) pickerHTML() string {
 			fmt.Fprintf(&b, `<input type="hidden" name="%s" value="%s">`, esc(k), esc(v))
 		}
 	}
+	fmt.Fprintf(&b, `<input type="hidden" name="%s" value="">`, esc(p.param))
 	for i, c := range t.cols {
 		if c.Key == "" {
 			continue
@@ -121,8 +136,9 @@ func (t *Table) pickerHTML() string {
 }
 
 // ParseCols reads a column choice from q: repeated values and comma lists
-// both work. set reports whether param is present at all; the value
-// "default" gives nil, true (forget the choice).
+// both work, and empty values are skipped. set reports whether param is
+// present at all; the value "default", or no keys (cols=), gives nil, true:
+// show the defaults and forget the choice.
 func ParseCols(q url.Values, param string) (keys []string, set bool) {
 	vals, set := q[param]
 	if !set {
