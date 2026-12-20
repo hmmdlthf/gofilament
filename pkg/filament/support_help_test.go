@@ -81,6 +81,7 @@ func newHelpApp(t *testing.T, ids ...string) (*golaravel.Engine, map[string]*Pan
 
 type helpReq struct {
 	method, path, token, cookie, body, origin string
+	xsrf                                      string // sent as X-XSRF-TOKEN, as widget.js does
 }
 
 func helpDo(t *testing.T, app http.Handler, r helpReq) (int, map[string]any) {
@@ -104,6 +105,9 @@ func helpDo(t *testing.T, app http.Handler, r helpReq) (int, map[string]any) {
 	}
 	if r.origin != "" {
 		req.Header.Set("Origin", r.origin)
+	}
+	if r.xsrf != "" {
+		req.Header.Set("X-XSRF-TOKEN", r.xsrf)
 	}
 	w := httptest.NewRecorder()
 	app.ServeHTTP(w, req)

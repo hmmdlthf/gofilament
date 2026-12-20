@@ -163,13 +163,17 @@ func (p *Panel) CSRFToken(c *gcontext.Context) string {
 	return token
 }
 
-// VerifyCSRF checks the "_token" form field (or X-CSRF-TOKEN header) of a
-// state-changing request against the panel's CSRF cookie (double-submit).
+// VerifyCSRF checks the "_token" form field (or the X-CSRF-TOKEN or
+// X-XSRF-TOKEN header) of a state-changing request against the panel's CSRF
+// cookie (double-submit). GoLaravel's chat widget and guide send X-XSRF-TOKEN.
 func (p *Panel) VerifyCSRF(c *gcontext.Context) bool {
 	if c.Request == nil {
 		return false
 	}
 	sent := c.Header("X-CSRF-TOKEN")
+	if sent == "" {
+		sent = c.Header("X-XSRF-TOKEN")
+	}
 	if sent == "" {
 		sent = c.Request.FormValue(CSRFFormField)
 	}

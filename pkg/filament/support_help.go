@@ -167,6 +167,11 @@ func (p *Panel) mountHelp(r *router.Router) {
 		p.helpGuideURL = p.helpChatURL + "/guide"
 		guide.Mount(api, p.helpGuideURL, p.supportGuide, guide.Options{User: p.helpIdentity})
 	}
+
+	// A web panel's own pages use the cookie-signed mount at <panel>/help.
+	if !p.IsFlutter() {
+		p.mountWebHelp(r, svc)
+	}
 }
 
 // SupportGuide mounts g, GoLaravel's walkthrough guide, at

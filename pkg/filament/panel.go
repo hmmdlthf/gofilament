@@ -104,6 +104,8 @@ type Panel struct {
 	helpChatURL                     string // set when the help chat is mounted
 	supportGuide                    *guide.Guide
 	helpGuideURL                    string // set when the help guide is mounted
+	helpWebURL                      string // the web panel's cookie-signed help chat, when mounted
+	helpWebGuideURL                 string // the web panel's cookie-signed guide, when mounted
 	hasTenantScoping                bool
 	tenantConfig                    *TenantConfig
 	hasLogin                        bool
