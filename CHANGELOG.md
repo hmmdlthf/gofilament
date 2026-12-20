@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v1.90.0] - 2026-12-20
+
 ### Added
 - **Help chat and walkthroughs in the web panel**: a web-engine panel with support turned on shows GoLaravel's chat widget on every signed-in page, in the page's language, and runs the assistant's walkthroughs on its pages when the panel has `SupportGuide(g)`. Tickets are shared with the Flutter admin's `<panel>/api/help`. See "Help chat and walkthroughs in the web panel" in `DOCUMENTATION.md`.
 - **`<panel>/help` and `<panel>/help/guide`**: the chat and guide for the panel's own pages. Session cookie sign-in, no CORS headers; a request that changes something must come from the panel's origin with its CSRF token, else `403`. Web-engine panels only.
