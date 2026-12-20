@@ -10,7 +10,11 @@ type NavigationItem struct {
 	Group      string
 	Sort       int
 	Active     bool
-	Visible    func(ctx *Context) bool
+	// GuideKey is the walkthrough mark of the sidebar link (data-guide), e.g.
+	// nav.resources.tickets. BuildNavigation sets it for the dashboard,
+	// resources and pages.
+	GuideKey string
+	Visible  func(ctx *Context) bool
 	// Feature hides the item unless the Condition holds for the request,
 	// e.g. filament.FeatureEnabled(appfeatures.RecurringInvoices).
 	Feature Condition

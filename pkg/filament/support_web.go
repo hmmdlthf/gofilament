@@ -2,9 +2,11 @@ package filament
 
 import (
 	"bytes"
+	"context"
 	"html"
 	"net/http"
 
+	"github.com/golaravel/gofilament/pkg/forms"
 	gcontext "github.com/golaravel/golaravel/pkg/context"
 	"github.com/golaravel/golaravel/pkg/guide"
 	"github.com/golaravel/golaravel/pkg/router"
@@ -93,4 +95,28 @@ func (p *Panel) webScreenAliases() bool {
 		}
 	}
 	return true
+}
+
+// guideAttr is the data-guide attribute for key, or "" when guide.js would
+// refuse the key.
+func guideAttr(key string) string {
+	if !forms.ValidGuideKey(key) {
+		return ""
+	}
+	return ` data-guide="` + key + `"`
+}
+
+// pageGuideKey is the sidebar mark of a page: nav.pages.<id> with the Flutter
+// admin's page ID when the page has one, else its slug.
+func pageGuideKey(pg PageInterface) string {
+	if fp, ok := pg.(FlutterPager); ok {
+		return "nav.pages." + fp.FlutterPage().ID
+	}
+	return "nav.pages." + pg.Slug()
+}
+
+// guideFormContext is the context a resource form renders with, so its fields
+// carry the walkthrough marks form.<slug>.<field>.
+func (r *BaseResource[T]) guideFormContext(ctx *Context) context.Context {
+	return forms.WithGuidePrefix(ctx.GoContext(), "form."+r.slug)
 }

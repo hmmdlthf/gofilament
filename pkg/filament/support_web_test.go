@@ -346,3 +346,88 @@ func TestGuideScreenPathsServedOnWeb(t *testing.T) {
 		}
 	}
 }
+
+// webPost posts a form with the session and CSRF cookies and token.
+func webPost(t *testing.T, app http.Handler, p *Panel, path, form string) (int, string) {
+	t.Helper()
+	req := httptest.NewRequest("POST", path, strings.NewReader(form))
+	req = req.WithContext(privacy.WithTenantID(req.Context(), "acme"))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Cookie", webCookie(p))
+	req.Header.Set("X-CSRF-TOKEN", "tok")
+	w := httptest.NewRecorder()
+	app.ServeHTTP(w, req)
+	return w.Code, w.Body.String()
+}
+
+// withEditableTickets is withTickets with a record 1 to edit and a store
+// that fails when the subject is "fail".
+func withEditableTickets(p *Panel) {
+	p.Resources(NewResource[guideRow]("tickets").ModelName("Ticket").PluralModelName("Tickets").
+		Form(func(f *forms.Form) *forms.Form { return f.Schema(forms.TextInput("subject")) }).
+		OnFind(func(ctx *Context, id string) (guideRow, error) { return guideRow{ID: id}, nil }).
+		OnCreate(func(ctx *Context, data map[string]any) error {
+			if data["subject"] == "fail" {
+				return fmt.Errorf("could not save")
+			}
+			return nil
+		}).
+		OnUpdate(func(ctx *Context, id string, data map[string]any) error { return nil }))
+}
+
+func TestWebMarksNavigation(t *testing.T) {
+	useSupportService(t, gosupport.NewService(gosupport.NewMemorySupportStore()))
+	app, panels := newWebHelpApp(t, withTickets, "admin")
+	_, body := webGet(t, app, "/admin/tickets", webCookie(panels["admin"]))
+	for key, href := range map[string]string{"nav.resources.tickets": `href="/admin/tickets"`, "nav.dashboard": `href="/admin"`} {
+		tag := tagOf(body, `data-guide="`+key+`"`)
+		if !strings.HasPrefix(tag, "<a") || !strings.Contains(tag, href) {
+			t.Errorf("mark %s on %q, want the sidebar link with %s", key, tag, href)
+		}
+		if strings.Contains(tag, "data-guide-safe") || strings.Contains(tag, "data-guide-commit") {
+			t.Errorf("nav link %q carries safe/commit", tag)
+		}
+	}
+}
+
+func TestWebMarksCreateForm(t *testing.T) {
+	useSupportService(t, gosupport.NewService(gosupport.NewMemorySupportStore()))
+	app, panels := newWebHelpApp(t, withEditableTickets, "admin")
+	p := panels["admin"]
+	check := func(what, body string) {
+		t.Helper()
+		if tag := tagOf(body, `data-guide="form.tickets.subject"`); !strings.HasPrefix(tag, "<input") {
+			t.Errorf("%s: subject mark on %q", what, tag)
+		}
+		if tag := tagOf(body, `data-guide="form.tickets.save"`); !strings.HasPrefix(tag, "<button") || !strings.Contains(tag, `type="submit"`) || strings.Contains(tag, "data-guide-safe") {
+			t.Errorf("%s: save mark on %q, want the submit button, not safe", what, tag)
+		}
+		if tag := tagOf(body, `data-guide="form.tickets.cancel"`); !strings.HasPrefix(tag, "<a") {
+			t.Errorf("%s: cancel mark on %q, want the Cancel link", what, tag)
+		}
+	}
+	_, body := webGet(t, app, "/admin/tickets/create", webCookie(p))
+	check("create", body)
+	_, body = webGet(t, app, "/admin/tickets/1/edit", webCookie(p))
+	check("edit", body)
+
+	_, body = webPost(t, app, p, "/admin/tickets/create", "subject=fail")
+	if tag := tagOf(body, `data-guide="form.tickets.subject"`); !strings.HasPrefix(tag, "<input") {
+		t.Errorf("failed store re-render: subject mark on %q", tag)
+	}
+	_, body = webPost(t, app, p, "/admin/tickets/live", "subject=x&_live_field=subject")
+	if tag := tagOf(body, `data-guide="form.tickets.subject"`); !strings.HasPrefix(tag, "<input") {
+		t.Errorf("live re-render: subject mark on %q", tag)
+	}
+}
+
+// tagOf returns the first HTML tag of body that contains attr.
+func tagOf(body, attr string) string {
+	i := strings.Index(body, attr)
+	if i < 0 {
+		return ""
+	}
+	start := strings.LastIndex(body[:i], "<")
+	end := strings.Index(body[i:], ">")
+	return body[start : i+end+1]
+}
