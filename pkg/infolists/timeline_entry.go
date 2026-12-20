@@ -97,13 +97,13 @@ func (e *TimelineEntryDef) Render(record any) string {
 		sb.WriteString(`<li style="position: relative; padding: 0 0 0.875rem 0.75rem;">`)
 		fmt.Fprintf(&sb, `<span aria-hidden="true" style="position: absolute; inset-inline-start: calc(-1rem - 6px); top: 0.3rem; width: 10px; height: 10px; border-radius: 9999px; background: %s;"></span>`,
 			timelineColor(it.Color))
-		fmt.Fprintf(&sb, `<div style="font-size: 0.875rem; font-weight: 600; color: var(--gray-900);">%s</div>`, html.EscapeString(it.Title))
+		fmt.Fprintf(&sb, `<div class="filament-timeline-title" style="font-size: 0.875rem; font-weight: 600;">%s</div>`, html.EscapeString(it.Title))
 		if !it.At.IsZero() {
 			fmt.Fprintf(&sb, `<time datetime="%s" style="font-size: 0.75rem; color: var(--gray-500);">%s</time>`,
 				it.At.Format(time.RFC3339), it.At.Format("2006-01-02 15:04"))
 		}
 		if it.Body != "" {
-			fmt.Fprintf(&sb, `<div style="margin-top: 0.125rem; font-size: 0.8125rem; color: var(--gray-700); white-space: pre-line;">%s</div>`, html.EscapeString(it.Body))
+			fmt.Fprintf(&sb, `<div class="filament-timeline-body" style="margin-top: 0.125rem; font-size: 0.8125rem; white-space: pre-line;">%s</div>`, html.EscapeString(it.Body))
 		}
 		sb.WriteString(`</li>`)
 	}

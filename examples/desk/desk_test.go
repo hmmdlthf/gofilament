@@ -151,3 +151,63 @@ func TestEscalatedTicketLandsInMyWork(t *testing.T) {
 		t.Fatalf("bo (not available) holds %v", got)
 	}
 }
+
+var csrfMeta = regexp.MustCompile(`<meta name="csrf-token" content="([^"]+)">`)
+
+// signIn signs userID in on the web panel at base and returns the browser
+// and the dashboard page.
+func signIn(t *testing.T, a *exampleApp, base, userID string) (*browser, string) {
+	t.Helper()
+	b := &browser{t: t, app: a.app, cookies: map[string]*http.Cookie{}}
+	m := csrfInput.FindStringSubmatch(b.do("GET", base+"/login", nil).Body.String())
+	if m == nil {
+		t.Fatalf("no CSRF token on %s/login", base)
+	}
+	if rec := b.do("POST", base+"/login", url.Values{"_token": {m[1]}, "email": {userID + "@desk.test"}, "password": {"secret"}}); rec.Code != http.StatusSeeOther {
+		t.Fatalf("login %s on %s: %d", userID, base, rec.Code)
+	}
+	page := b.do("GET", base, nil)
+	if page.Code != http.StatusOK {
+		t.Fatalf("dashboard %s for %s: %d", base, userID, page.Code)
+	}
+	return b, page.Body.String()
+}
+
+func TestDeskWebHelpChat(t *testing.T) {
+	a := newTestApp(t)
+	_, admin := signIn(t, a, "/admin", "ana")
+	if !strings.Contains(admin, `id="gl-support"`) || !strings.Contains(admin, `data-guide-endpoint="/admin/help/guide"`) {
+		t.Error("the agent desk's web pages lack the help chat with walkthroughs")
+	}
+
+	b, shop := signIn(t, a, "/shop", "cara")
+	if !strings.Contains(shop, `id="gl-support"`) || !strings.Contains(shop, `data-guide-endpoint="/shop/help/guide"`) {
+		t.Fatal("the shop's web pages lack the help chat with walkthroughs")
+	}
+	m := csrfMeta.FindStringSubmatch(shop)
+	if m == nil {
+		t.Fatal("no csrf-token meta tag on the shop page")
+	}
+	req := httptest.NewRequest("POST", "http://example.com/shop/help/tickets", strings.NewReader(`{"message":"Where is my order?"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-XSRF-TOKEN", m[1])
+	req.Header.Set("Sec-Fetch-Site", "same-origin")
+	for _, c := range b.cookies {
+		req.AddCookie(c)
+	}
+	rec := httptest.NewRecorder()
+	a.app.ServeHTTP(rec, req)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("POST /shop/help/tickets = %d %s", rec.Code, rec.Body.String())
+	}
+	var out struct {
+		Ticket struct{ ID string } `json:"ticket"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || out.Ticket.ID == "" {
+		t.Fatalf("no ticket in %s", rec.Body.String())
+	}
+	tk, err := a.tickets.GetTicket(context.Background(), out.Ticket.ID)
+	if err != nil || tk.PanelID != shopID {
+		t.Fatalf("ticket = %+v (%v), want panel %q", tk, err, shopID)
+	}
+}

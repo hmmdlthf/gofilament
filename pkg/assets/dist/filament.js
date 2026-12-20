@@ -680,6 +680,15 @@
       return true;
     }
     function optedOut(el) { return !!(el.closest && el.closest('[data-no-boost]')); }
+    // The help chat's guide (GoLaravel's guide.js) picks a walk up only on a
+    // page load, so while a walk runs (its state is in sessionStorage under
+    // "gl-guide:" + the guide endpoint) pages load in full.
+    function walking() {
+      var chat = document.getElementById('gl-support');
+      var ep = chat && (chat.getAttribute('data-guide-endpoint') || '').replace(/\/+$/, '');
+      if (!ep) return false;
+      try { return !!sessionStorage.getItem('gl-guide:' + ep); } catch (err) { return false; }
+    }
 
     function progress(on) {
       if (on) {
@@ -773,14 +782,18 @@
       document.documentElement.dir = doc.documentElement.dir || document.documentElement.dir;
       document.body.className = doc.body.className;
 
-      // body: everything except notifications created at runtime
+      // body: everything except notifications created at runtime and the
+      // help chat, whose widget.js binds its element once (kept, the chat
+      // stays open and connected across pages)
       var keep = document.getElementById('filament-notifications');
+      var chat = document.getElementById('gl-support');
       Array.prototype.slice.call(document.body.children).forEach(function(n) {
-        if (n !== keep && n.id !== 'filament-boost-bar') n.remove();
+        if (n !== keep && n !== chat && n.id !== 'filament-boost-bar') n.remove();
       });
       var scripts = [];
       Array.prototype.slice.call(doc.body.childNodes).forEach(function(n) {
         if (n.nodeType === 1 && n.id === 'filament-notifications' && keep) return;
+        if (n.nodeType === 1 && n.id === 'gl-support' && chat) return;
         var imp = document.importNode(n, true);
         if (imp.querySelectorAll) Array.prototype.forEach.call(imp.querySelectorAll('script'), function(sc) { scripts.push(takeScript(sc)); });
         if (imp.tagName === 'SCRIPT') scripts.push(takeScript(imp));
@@ -857,7 +870,7 @@
     document.addEventListener('click', function(e) {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       var a = e.target.closest && e.target.closest('a[href]');
-      if (!a || optedOut(a) || a.hasAttribute('download')) return;
+      if (!a || optedOut(a) || a.hasAttribute('download') || walking()) return;
       var tgt = a.getAttribute('target');
       if (tgt && tgt !== '_self') return;
       var raw = a.getAttribute('href');
@@ -874,7 +887,7 @@
     document.addEventListener('submit', function(e) {
       if (e.defaultPrevented) return;
       var form = e.target;
-      if (!form || form.tagName !== 'FORM' || optedOut(form)) return;
+      if (!form || form.tagName !== 'FORM' || optedOut(form) || walking()) return;
       var sub = e.submitter || null;
       if (sub && optedOut(sub)) return;
       var target = (sub && sub.getAttribute('formtarget')) || form.getAttribute('target');
@@ -923,6 +936,7 @@
     window.addEventListener('popstate', function(e) {
       var st = e.state || {};
       if (!st.fb) return; // not one of ours (hash change)
+      if (walking()) { location.reload(); return; }
       visit(new URL(location.href), { push: false, scroll: st.fbScroll || [0, 0] });
     });
 

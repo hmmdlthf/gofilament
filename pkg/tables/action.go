@@ -194,7 +194,9 @@ func (a *TableAction[T]) IsVisible(record T) bool {
 
 func (a *TableAction[T]) Render(record T, recordID string, basePath string) string {
 	url := fmt.Sprintf("%s/%s/%s", basePath, recordID, a.name)
-	if a.name == "restore" {
+	if a.name == "view" { // the record's page; there is no <id>/view route
+		url = fmt.Sprintf("%s/%s", basePath, recordID)
+	} else if a.name == "restore" {
 		url = fmt.Sprintf("%s/restore?id=%s", basePath, recordID)
 	} else if a.name == "force-delete" {
 		url = fmt.Sprintf("%s/force-delete?id=%s", basePath, recordID)

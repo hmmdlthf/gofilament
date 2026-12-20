@@ -99,12 +99,11 @@ func (p *Panel) helpIdentity(c *gcontext.Context) (*gosupport.Identity, error) {
 		TenantID: ctx.Tenant(),
 		PanelID:  p.ID(),
 	}
-	if n, ok := u.(interface{ GetName() string }); ok && n.GetName() != "" {
-		id.UserName = n.GetName()
+	name, email := UserLabel(u)
+	if name != "" {
+		id.UserName = name
 	}
-	if e, ok := u.(interface{ GetEmail() string }); ok {
-		id.UserEmail = e.GetEmail()
-	}
+	id.UserEmail = email
 	c.Request = c.Request.WithContext(context.WithValue(c.Request.Context(), panelContextKey{}, ctx))
 	return id, nil
 }
@@ -166,6 +165,11 @@ func (p *Panel) mountHelp(r *router.Router) {
 	if p.supportGuide != nil {
 		p.helpGuideURL = p.helpChatURL + "/guide"
 		guide.Mount(api, p.helpGuideURL, p.supportGuide, guide.Options{User: p.helpIdentity})
+	}
+
+	// A web panel's own pages use the cookie-signed mount at <panel>/help.
+	if !p.IsFlutter() {
+		p.mountWebHelp(r, svc)
 	}
 }
 

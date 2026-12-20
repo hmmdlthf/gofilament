@@ -77,3 +77,36 @@ func TestPopoverClassesHaveRules(t *testing.T) {
 		t.Error("filament.js does not fetch popover content")
 	}
 }
+
+// Infolist text and timelines are readable in dark mode.
+func TestInfolistTextHasDarkRules(t *testing.T) {
+	css, err := fs.ReadFile(DistFS(), "filament.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, rule := range []string{".filament-entry-value", ".dark .filament-entry-value", ".filament-timeline-title", ".dark .filament-timeline-title", ".filament-timeline-body", ".dark .filament-timeline-body"} {
+		if !strings.Contains(string(css), rule+" {") && !strings.Contains(string(css), rule+",") {
+			t.Errorf("filament.css has no rule for %s", rule)
+		}
+	}
+}
+
+// Boosted navigation swaps the page body, but the help chat's widget.js
+// binds its element once: the swap keeps that element (it stays open and
+// connected), and while a guide walk runs pages load in full, since the
+// guide picks a walk up only on a page load.
+func TestBoostKeepsTheHelpChat(t *testing.T) {
+	js, err := fs.ReadFile(DistFS(), "filament.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := string(js)
+	for _, want := range []string{
+		`getElementById('gl-support')`, // kept across the swap
+		`'gl-guide:'`,                  // the guide's walk key in sessionStorage
+	} {
+		if !strings.Contains(src, want) {
+			t.Errorf("filament.js boost lacks %s", want)
+		}
+	}
+}

@@ -383,17 +383,12 @@ func NewSupportResource(opts ...SupportResourceOption) *filament.BaseResource[*T
 					}),
 			).
 			Actions(
-				// Action 1: Reply / View Conversation
-				tables.Action[*Ticket]("reply").
-					Label("View & Reply").
-					Icon("chat").
-					Color("primary").
-					URL(func(record *Ticket) string {
-						if record == nil {
-							return ""
-						}
-						return "/admin/support-tickets/" + record.ID
-					}),
+				// Action 1: View the ticket and its conversation
+				tables.ViewAction[*Ticket](),
+
+				// Reply as the signed-in agent: the customer's chat shows it
+				// live. Only while a person handles the ticket.
+				replyAction(service, cfg.Scope),
 
 				// Action 2: Escalate to Live Support (if currently in ModeAI)
 				tables.Action[*Ticket]("escalate_live").
@@ -509,6 +504,7 @@ func NewSupportResource(opts ...SupportResourceOption) *filament.BaseResource[*T
 	// The view page plays the voice recording.
 	res.Infolist(func(il *infolists.Infolist) *infolists.Infolist {
 		return il.Schema(
+			conversationEntry(),
 			infolists.AudioEntry("voice").
 				Label("Voice Recording").
 				Source(func(record any) (string, string) {

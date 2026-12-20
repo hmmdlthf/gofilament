@@ -237,8 +237,8 @@ func TestMyWorkTabs(t *testing.T) {
 		}
 	}
 
-	if !strings.Contains(waiting, `href="/admin/desk-work?tab=mine" class="filament-resource-tab">Mine</a>`) ||
-		!strings.Contains(waiting, `class="filament-resource-tab active" aria-current="page">Waiting</a>`) {
+	if !strings.Contains(waiting, `href="/admin/desk-work?tab=mine" class="filament-resource-tab" data-guide="list.desk-work.tab.mine">Mine</a>`) ||
+		!strings.Contains(waiting, `class="filament-resource-tab active" aria-current="page" data-guide="list.desk-work.tab.waiting">Waiting</a>`) {
 		t.Errorf("Waiting should show the tab bar with Waiting active:\n%s", waiting)
 	}
 

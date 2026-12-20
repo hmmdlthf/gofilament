@@ -104,6 +104,8 @@ type Panel struct {
 	helpChatURL                     string // set when the help chat is mounted
 	supportGuide                    *guide.Guide
 	helpGuideURL                    string // set when the help guide is mounted
+	helpWebURL                      string // the web panel's cookie-signed help chat, when mounted
+	helpWebGuideURL                 string // the web panel's cookie-signed guide, when mounted
 	hasTenantScoping                bool
 	tenantConfig                    *TenantConfig
 	hasLogin                        bool
@@ -1182,11 +1184,12 @@ func (p *Panel) BuildNavigation(ctx *Context) []NavigationGroup {
 	}
 	dashURL := basePrefix
 	allItems = append(allItems, &NavigationItem{
-		Label:  "Dashboard",
-		URL:    dashURL,
-		Icon:   "heroicon-home",
-		Sort:   -100,
-		Active: currentPath == dashURL || currentPath == dashURL+"/",
+		Label:    "Dashboard",
+		URL:      dashURL,
+		Icon:     "heroicon-home",
+		Sort:     -100,
+		Active:   currentPath == dashURL || currentPath == dashURL+"/",
+		GuideKey: "nav.dashboard",
 	})
 
 	// 2. Resource items
@@ -1200,7 +1203,9 @@ func (p *Panel) BuildNavigation(ctx *Context) []NavigationGroup {
 				if item.URL == "" {
 					item.URL = fmt.Sprintf("%s/%s", basePrefix, res.Slug())
 				}
-				item.Active = navPathActive(currentPath, item.URL)
+				item.Active = navPathActive(currentPath, item.URL) ||
+					(p.webScreenAliases() && navPathActive(currentPath, p.GetPath()+"/resources/"+res.Slug()))
+				item.GuideKey = "nav.resources." + res.Slug()
 				allItems = append(allItems, item)
 			}
 		}
@@ -1218,6 +1223,7 @@ func (p *Panel) BuildNavigation(ctx *Context) []NavigationGroup {
 					item.URL = fmt.Sprintf("%s/%s", basePrefix, pg.Slug())
 				}
 				item.Active = navPathActive(currentPath, item.URL)
+				item.GuideKey = pageGuideKey(pg)
 				allItems = append(allItems, item)
 			}
 		}
@@ -1778,8 +1784,8 @@ func (p *Panel) renderSidebarHTML(ctx *Context) string {
 			if item.Badge != "" {
 				badgeHTML = fmt.Sprintf(`<span class="nav-badge">%s</span>`, item.Badge)
 			}
-			sb.WriteString(fmt.Sprintf(`<a href="%s" class="nav-link %s"><span>%s</span>%s</a>`,
-				item.URL, activeClass, item.Label, badgeHTML))
+			sb.WriteString(fmt.Sprintf(`<a href="%s" class="nav-link %s"%s><span>%s</span>%s</a>`,
+				item.URL, activeClass, guideAttr(item.GuideKey), item.Label, badgeHTML))
 		}
 	}
 

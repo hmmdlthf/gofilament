@@ -98,6 +98,29 @@ body {
   color: #f1f5f9;
 }
 
+/* Infolist text: the light colours, and their dark-mode counterparts. */
+.filament-entry-value,
+.filament-timeline-title {
+  color: var(--gray-900);
+}
+
+.filament-timeline-body {
+  color: var(--gray-700);
+}
+
+.dark .filament-entry-value,
+.dark .filament-timeline-title {
+  color: #f1f5f9;
+}
+
+.dark .filament-timeline-body {
+  color: #cbd5e1;
+}
+
+.dark .filament-timeline {
+  border-color: #334155 !important;
+}
+
 /* Base Utility Classes */
 .filament-shell {
   display: flex;

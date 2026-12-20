@@ -1194,22 +1194,30 @@ func (r *BaseResource[T]) RegisterRoutes(p *Panel, router *router.Router) {
 	p.mountSavedViewWeb(router, r, basePath)
 
 	// 1. List Records
-	router.GET(basePath, func(c *gcontext.Context) error {
+	listHandler := func(c *gcontext.Context) error {
 		ctx, err := p.AuthorizeAccess(c)
 		if err != nil {
 			return err
 		}
 		return r.handleList(ctx, basePath)
-	})
+	}
+	router.GET(basePath, listHandler)
 
 	// 2. Static routes first (before wildcard :id)
-	router.GET(basePath+"/create", func(c *gcontext.Context) error {
+	createViewHandler := func(c *gcontext.Context) error {
 		ctx, err := p.AuthorizeAccess(c)
 		if err != nil {
 			return err
 		}
 		return r.handleCreateView(ctx, basePath)
-	})
+	}
+	router.GET(basePath+"/create", createViewHandler)
+
+	// The walkthrough screens' addresses (GuideScreens), the same pages.
+	if p.webScreenAliases() {
+		router.GET(p.GetPath()+"/resources/"+r.slug, listHandler)
+		router.GET(p.GetPath()+"/resources/"+r.slug+"/new", createViewHandler)
+	}
 
 	router.POST(basePath+"/create", func(c *gcontext.Context) error {
 		ctx, err := p.AuthorizeAccess(c)
@@ -1612,7 +1620,7 @@ func (r *BaseResource[T]) handleList(ctx *Context, basePath string) error {
 </div>
 %s%s%s`,
 		r.pluralModelName, strings.ToLower(r.pluralModelName), r.boardLink(basePath),
-		savedViewsMenu(ctx, r, basePath), renderTabBar(basePath, ctx.Request.URL.Query(), tabs, tab), tbl.Render(basePath),
+		savedViewsMenu(ctx, r, basePath), renderTabBar(basePath, ctx.Request.URL.Query(), tabs, tab, "list."+r.slug), tbl.GuidePrefix("list."+r.slug).Render(basePath),
 	)
 
 	return r.renderPage(ctx, r.pluralModelName, content)
@@ -1640,13 +1648,13 @@ func (r *BaseResource[T]) handleCreateView(ctx *Context, basePath string) error 
 <div class="filament-card">
   %s
   <div style="margin-top: 1.5rem; display: flex; justify-content: flex-end; gap: 0.75rem;">
-    <a href="%s" class="btn btn-secondary">Cancel</a>
-    <button type="submit" form="filament-form" class="btn btn-primary">Create Record</button>
+    <a href="%s" class="btn btn-secondary"%s>Cancel</a>
+    <button type="submit" form="filament-form" class="btn btn-primary"%s>Create Record</button>
   </div>
 </div>`,
 		r.modelName, strings.ToLower(r.modelName), basePath,
-		form.Render(ctx.GoContext()),
-		basePath,
+		form.Render(r.guideFormContext(ctx)),
+		basePath, guideAttr("form."+r.slug+".cancel"), guideAttr("form."+r.slug+".save"),
 	)
 
 	return r.renderPage(ctx, fmt.Sprintf("Create %s", r.modelName), content)
@@ -1706,7 +1714,7 @@ func (r *BaseResource[T]) handleStore(ctx *Context, basePath string) error {
 				status = http.StatusUnprocessableEntity
 			}
 			form.AddError("error", err.Error())
-			content := fmt.Sprintf(`<div class="badge badge-danger mb-4">%s</div>%s`, html.EscapeString(err.Error()), form.Render(ctx.GoContext()))
+			content := fmt.Sprintf(`<div class="badge badge-danger mb-4">%s</div>%s`, html.EscapeString(err.Error()), form.Render(r.guideFormContext(ctx)))
 			return r.renderPageStatus(ctx, status, fmt.Sprintf("Create %s", r.modelName), content)
 		}
 	}
@@ -1736,7 +1744,7 @@ func (r *BaseResource[T]) handleView(ctx *Context, basePath, id string) error {
 
 	editButton := ""
 	if r.canEdit == nil || r.canEdit(ctx, record) {
-		editButton = fmt.Sprintf(`<a href="%s/%s/edit" class="btn btn-primary">Edit</a>`, basePath, id)
+		editButton = fmt.Sprintf(`<a href="%s/%s/edit" class="btn btn-primary"%s>Edit</a>`, basePath, id, guideAttr("view."+r.slug+".edit"))
 	}
 
 	content := fmt.Sprintf(`
@@ -1745,13 +1753,13 @@ func (r *BaseResource[T]) handleView(ctx *Context, basePath, id string) error {
     <h1 class="filament-title">View %s #%s</h1>
   </div>
   <div style="display: flex; gap: 0.5rem;">
-    %s
+    %s%s
     <a href="%s" class="btn btn-secondary">Back</a>
   </div>
 </div>
 %s
 %s%s`,
-		r.modelName, id, editButton, basePath, infolist.Render(),
+		r.modelName, id, r.viewActionsHTML(ctx, basePath, id, record), editButton, basePath, infolist.Render(),
 		r.renderRelations(ctx, basePath, id), r.historyHTML(ctx, id),
 	)
 
@@ -1788,7 +1796,7 @@ func (r *BaseResource[T]) handleEditView(ctx *Context, basePath, id string) erro
 	form.Action(fmt.Sprintf("%s/%s/edit", basePath, id)).Method("POST")
 
 	form.Fill(r.recordFormValues(ctx, record))
-	formHTML := withVersionField(form.Render(ctx.GoContext()), r.RecordVersion(record))
+	formHTML := withVersionField(form.Render(r.guideFormContext(ctx)), r.RecordVersion(record))
 
 	deleteButton := ""
 	if r.canDelete == nil || r.canDelete(ctx, record) {
@@ -1809,14 +1817,14 @@ func (r *BaseResource[T]) handleEditView(ctx *Context, basePath, id string) erro
 <div class="filament-card">
   %s
   <div style="margin-top: 1.5rem; display: flex; justify-content: flex-end; gap: 0.75rem;">
-    <a href="%s" class="btn btn-secondary">Cancel</a>
-    <button type="submit" form="filament-form" class="btn btn-primary">Save Changes</button>
+    <a href="%s" class="btn btn-secondary"%s>Cancel</a>
+    <button type="submit" form="filament-form" class="btn btn-primary"%s>Save Changes</button>
   </div>
 </div>
 %s%s`,
 		r.modelName, id, deleteButton, basePath,
 		formHTML,
-		basePath,
+		basePath, guideAttr("form."+r.slug+".cancel"), guideAttr("form."+r.slug+".save"),
 		r.renderRelations(ctx, basePath, id), r.historyHTML(ctx, id),
 	)
 
@@ -1921,7 +1929,7 @@ func (r *BaseResource[T]) handleUpdate(ctx *Context, basePath, id string) error 
 			if errors.As(err, &verr) {
 				form.SetErrors(verr.Errors)
 			}
-			content := fmt.Sprintf(`<div class="badge badge-danger mb-4">%s</div>%s`, html.EscapeString(err.Error()), form.Render(ctx.GoContext()))
+			content := fmt.Sprintf(`<div class="badge badge-danger mb-4">%s</div>%s`, html.EscapeString(err.Error()), form.Render(r.guideFormContext(ctx)))
 			return r.renderPageStatus(ctx, http.StatusUnprocessableEntity, fmt.Sprintf("Edit %s", r.modelName), content)
 		}
 		if err := r.onUpdate(ctx, id, clean); err != nil {
@@ -2445,7 +2453,7 @@ func (r *BaseResource[T]) handleLive(ctx *Context) error {
 		}
 	}
 
-	return ctx.HTML(http.StatusOK, form.Render(ctx.GoContext()))
+	return ctx.HTML(http.StatusOK, form.Render(r.guideFormContext(ctx)))
 }
 
 func (r *BaseResource[T]) renderPage(ctx *Context, pageTitle, innerContent string) error {

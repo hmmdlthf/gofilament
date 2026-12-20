@@ -1110,7 +1110,9 @@ tables.Action[*Agent]("reassign_all").Label("Reassign all").SuccessMessage("Move
     })
 ```
 
-It is a success, not an error. The web panel goes back to the list (`303`) as after any success and shows the message there once, as an info notice (a polling table's background refresh neither shows nor uses it up). The client API answers `200` with `{"success": true, "message": "..."}`, the message in place of the `SuccessMessage`. It works for row actions, header actions and relation row actions. The type is `*filament.ActionNoticeError`.
+It is a success, not an error. The web panel goes back to the list (`303`), or to the record when the action was started from its view page, as after any success and shows the message there once, as an info notice (a polling table's background refresh neither shows nor uses it up). The client API answers `200` with `{"success": true, "message": "..."}`, the message in place of the `SuccessMessage`. It works for row actions, header actions and relation row actions. The type is `*filament.ActionNoticeError`.
+
+**On the view page.** A record's web view page shows its runnable row actions (those with a `Handle` runner that `Visible` and `Authorize` allow) as buttons beside Edit. Each opens the action's confirm or form page with `?from=view`: its Cancel and its result go back to the record instead of the list. Link actions (`URL`) and the built-in View, Edit and Delete stay on the list.
 
 ### Header actions on the list
 
@@ -1543,7 +1545,7 @@ panel.Resource(support.NewSupportResource(
 ))
 ```
 
-- **Where they are set.** The panel's chat routes (`/api/support/...`) use the default service, `support.GetDefaultService()`. The resource's row actions (Escalate to Live, Escalate to Super Admin, Resolve) run on the service given with `support.WithService(svc)`; without it, on the default service when that keeps the resource's store, else on a service of their own over that store. `WithProvider` and `WithSpeechProcessor` set both. The default service is shared by the whole process, so with several panels you need the options on one resource only; if several resources pass them, the last one built decides.
+- **Where they are set.** The panel's chat routes (`/api/support/...`) use the default service, `support.GetDefaultService()`. The resource's row actions (Reply, Escalate to Live, Escalate to Super Admin, Resolve) run on the service given with `support.WithService(svc)`; without it, on the default service when that keeps the resource's store, else on a service of their own over that store. `WithProvider` and `WithSpeechProcessor` set both. The default service is shared by the whole process, so with several panels you need the options on one resource only; if several resources pass them, the last one built decides.
 - **Without the resource**, set them on the default service yourself: `support.GetDefaultService().SetProvider(claude)` and `.SetSpeechProcessor(speech)`. A provider registered with GoLaravel's `ai.Register` is also used when the service has none of its own.
 - **Without a provider**, every message is handed to a person: the ticket goes to live mode with status `escalated`, the user gets a system notice, and `auto_escalated` is `true` in the API response.
 - **Without a speech processor**, a voice request fails with an error that wraps `support.ErrVoiceNotConfigured` (test it with `errors.Is`) and opens no ticket. `POST /api/support/voice-feature` answers `500` with `speech processing failed: support: voice is not set up`.
@@ -1552,6 +1554,12 @@ panel.Resource(support.NewSupportResource(
 - **In tests**, use GoLaravel's `ai.NewFake(&ai.Response{Text: "..."})` as the provider and a stub `SpeechProcessor`.
 
 The assistant hands a chat to a person, records a bug or records a feature request by calling tools; it no longer looks for keywords in the message. Token budgets, the product description given to the assistant and storing recordings on a disk are set on the service (`SetBudget`, `SetAbout`, `SetDisk`); see GoLaravel's `docs/support-chat.md` and `docs/ai.md`.
+
+### Conversation and replies
+
+A ticket's view page shows its **Conversation**: every message with its sender (Customer, Assistant, Agent or System) and time, newest first. It is an infolist timeline, so the Flutter admin's view page shows it too.
+
+**Reply** is a row action on live tickets that are still open (not resolved or closed). It asks for a message and posts it as the signed-in user with the service's `SendAgentMessage`: the sender name is `filament.UserLabel`'s name (the user's `GetName()`, or the `name` of its `ToMap()`, as `filament.PanelUser` has), else its identifier; the role is `super_admin`, `tenant_admin` or `support_agent` by the resource's scope. The ticket goes to `pending`, and the customer's open chat shows the reply live. It is on the list's rows and on the ticket page, and anyone who may open the ticket in that panel may reply; add an `Authorize` through `WithExtension` and `res.ExtendTable` to narrow it. The list's View button opens the ticket under the panel's own path.
 
 ### Extending the support resource
 
@@ -1801,6 +1809,41 @@ The generated client scaffold creates no native folders, so add these yourself:
 - macOS, `macos/Runner/Info.plist`: `NSMicrophoneUsageDescription`; and in `DebugProfile.entitlements` and `Release.entitlements`: `com.apple.security.device.audio-input` set to `true`.
 
 **Requirements and checks.** The Flutter admin now needs Flutter 3.38 or later and Dart 3.10 or later (`file_picker` moved to ^12, which GoLaravel's `flutter_secure_storage` forces). The Linux desktop build needs the gstreamer development packages (`audioplayers_linux`). The Android build was not checked in this slice. See `examples/desk` for a working two-panel setup (`admin` and `shop`, with Cara's token `tok-cara`).
+
+### Help chat and walkthroughs in the web panel
+
+A web-engine panel with support turned on shows the same help chat on every signed-in page: GoLaravel's chat widget, a floating button in the corner, in the page's language and text direction. With `SupportGuide(g)` the assistant's walkthroughs run on the web pages too. The setup is the one above; nothing else is needed.
+
+**Mounts.** Next to `<panel>/api/help`, a web panel mounts the chat at `<panel>/help` and, with a guide, the guide at `<panel>/help/guide`. These sign in with the panel's session cookie, not a bearer token, and send no CORS headers: only the panel's own pages call them. A request that changes something must come from the panel's own origin and carry the panel's CSRF token, as `X-XSRF-TOKEN` (what the widget sends, read from the page's `<meta name="csrf-token">`) or `X-CSRF-TOKEN`; otherwise it is refused with `403`. Signed out, every call is `401`. Flutter-engine panels do not get these mounts. Neither does a panel with a resource or page slugged `help`, which owns `<panel>/help/...`: it keeps that resource, logs a warning and shows no widget; its Flutter chat at `<panel>/api/help` is unaffected.
+
+**One ticket for both admins.** The web mount resolves the same user as `<panel>/api/help` (user key `<panelID>:<user>`, the same tenant), so a conversation started in the Flutter admin continues on the web pages and back. Both chats show the user by `filament.UserLabel(u)`: `GetName()` / `GetEmail()`, else the `name` and `email` of `ToMap()` (a `filament.PanelUser`'s `Name` and `Email`), else the login.
+
+**The page.** Signed-in pages carry the `csrf-token` meta tag and the widget; sign-in, password-reset and other signed-out pages carry neither, nor do pages shown to a user the chat would refuse (the verify-email notice, for example).
+
+**Screen addresses.** Walkthrough screens (`GuideScreens`) use the Flutter admin's addresses. A web panel answers them too: `<panel>/resources/<slug>` shows the same list as `<panel>/<slug>`, and `<panel>/resources/<slug>/new` the same form as `<panel>/<slug>/create`, with the same checks. They are the pages themselves, not redirects, because the guide checks the page address, and the resource's sidebar link shows as active on them. Only panels with support turned on get them, and not a panel with a resource or page slugged `resources`.
+
+**Marks.** The guide only sees elements marked `data-guide="<key>"`. The web panel marks its own controls with the Flutter admin's names:
+
+| Where | Key |
+|---|---|
+| Sidebar | `nav.dashboard`, `nav.resources.<slug>`, `nav.pages.<id>` (a Flutter page's ID, else the page slug) |
+| List | `list.<slug>.search`, `list.<slug>.create`, `list.<slug>.header.<action>`, `list.<slug>.tab.<key>`, `list.<slug>.filter.<name>`, `list.<slug>.row.<action>` (first row only) |
+| Create and edit forms | `form.<slug>.<field>`, `form.<slug>.save`, `form.<slug>.cancel` |
+| Record view | `view.<slug>.edit`, `view.<slug>.<action>` |
+| Action confirm page | `action.<slug>.<action>.<field>`, `action.<slug>.<action>.run`, `action.<slug>.<action>.cancel` |
+
+Navigation links (sidebar, tabs, Cancel, New, Import, View, Edit, and actions that open the panel's confirm page) are safe: the guide may follow them. Buttons, such as Save, are commits: the guide never presses one without the user's "Press it". Every other action link, including any with its own URL (an impersonate or delegated link, say), carries `data-guide-commit`, because following it may act straight away. Password fields carry `data-guide-private`, so their values never reach the guide. A radio group is marked on its wrapper (`data-guide-kind="radio"`). A list of checkboxes, a filter with several controls (refined and range filters) and the export menu are left unmarked. Keys that the guide would refuse (more than 64 characters, or characters other than `A-Z a-z 0-9 _ . : -`, such as a repeater row's `items[0][name]`) are left unmarked.
+
+**Boosted navigation.** The panel swaps pages in the background (see Boosted navigation); the swap keeps the chat element, so the chat stays open and connected from page to page. While a walk runs, links and forms load the page in full instead, because the guide picks a walk up on a page load.
+
+Your own pages can use the same marks: `forms.WithGuidePrefix(ctx, "form.<slug>")` marks the fields of a form rendered with that context, `table.GuidePrefix("list.<slug>")` marks a table, and `forms.ValidGuideKey` checks a key.
+
+**Known limits.**
+
+- A walk to a Flutter-only page (`FlutterPage(...)`, screen `<panel>/pages/<id>`) started on the web ends on a "not found" page after "Take me there".
+- The sidebar link of a resource (`<panel>/<slug>`) is not the screen's address (`<panel>/resources/<slug>`), so the guide offers "Take me there" instead of highlighting the link. A user already on `<panel>/<slug>` gets "Take me there" too, which reloads the same list at the screen address.
+
+Design: `docs/superpowers/specs/2026-12-20-web-help-chat-design.md`.
 
 ---
 
@@ -2385,7 +2428,7 @@ The full JSON reference is in [`pkg/presentations/README.md`](pkg/presentations/
 
 The agent desk hands work to people. A support conversation handed off to staff, and a request-queue item waiting at a stage, goes to an agent of the right pool. The desk balances load across agents and logs every move. It gives web panels a "Desk" navigation group of ordinary GoFilament resources. Try it with `go run ./examples/desk`; the example keeps everything in SQLite.
 
-The desk works on web and Flutter panels. On Flutter, My work, Team, Approvals and the rest are ordinary resources: the list tabs, polling, notices, view page and recording player described in "Infolists in the client API" and "Flutter admin: view page, tabs, polling and notices" are all they need. The support chat and walkthroughs in the Flutter admin are described in "Help chat and walkthroughs in the Flutter admin" (section 13; design: `docs/superpowers/specs/2026-12-15-flutter-support-chat-design.md`).
+The desk works on web and Flutter panels. On Flutter, My work, Team, Approvals and the rest are ordinary resources: the list tabs, polling, notices, view page and recording player described in "Infolists in the client API" and "Flutter admin: view page, tabs, polling and notices" are all they need. The support chat and walkthroughs are described in "Help chat and walkthroughs in the Flutter admin" and "Help chat and walkthroughs in the web panel" (section 13; designs: `docs/superpowers/specs/2026-12-15-flutter-support-chat-design.md`, `docs/superpowers/specs/2026-12-20-web-help-chat-design.md`).
 
 ### Pools, agents and assignments
 

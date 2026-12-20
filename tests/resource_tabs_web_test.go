@@ -45,8 +45,8 @@ func TestResourceTabsWeb(t *testing.T) {
 	w := newWebClient(t, app)
 
 	page := w.do("GET", "/admin/docs?search=pur&page=3", nil).Body.String()
-	first := `<a href="/admin/docs?search=pur&amp;tab=first" class="filament-resource-tab active" aria-current="page">First &lt;b&gt;one&lt;/b&gt;</a>`
-	second := `<a href="/admin/docs?search=pur&amp;tab=second" class="filament-resource-tab">Second <span class="filament-resource-tab-badge">&lt;i&gt;3&lt;/i&gt;</span></a>`
+	first := `<a href="/admin/docs?search=pur&amp;tab=first" class="filament-resource-tab active" aria-current="page" data-guide="list.docs.tab.first">First &lt;b&gt;one&lt;/b&gt;</a>`
+	second := `<a href="/admin/docs?search=pur&amp;tab=second" class="filament-resource-tab" data-guide="list.docs.tab.second">Second <span class="filament-resource-tab-badge">&lt;i&gt;3&lt;/i&gt;</span></a>`
 	if !strings.Contains(page, first) || !strings.Contains(page, second) {
 		t.Fatalf("tab bar: the first tab active by default, links keep search and drop page, labels escaped:\n%s", page)
 	}
@@ -58,7 +58,7 @@ func TestResourceTabsWeb(t *testing.T) {
 	}
 
 	page = w.do("GET", "/admin/docs?tab=second&search=pur", nil).Body.String()
-	if !strings.Contains(page, `class="filament-resource-tab active" aria-current="page">Second`) || strings.Contains(page, `active" aria-current="page">First`) {
+	if !strings.Contains(page, `class="filament-resource-tab active" aria-current="page" data-guide="list.docs.tab.second">Second`) || strings.Contains(page, `active" aria-current="page" data-guide="list.docs.tab.first">First`) {
 		t.Errorf("?tab=second should mark Second active:\n%s", page)
 	}
 	if got[len(got)-1] != "state=done search=pur" {
@@ -78,7 +78,7 @@ func TestResourceTabsWeb(t *testing.T) {
 	}
 
 	// An unknown tab falls back to the first.
-	if page := w.do("GET", "/admin/docs?tab=nope", nil).Body.String(); !strings.Contains(page, `active" aria-current="page">First`) {
+	if page := w.do("GET", "/admin/docs?tab=nope", nil).Body.String(); !strings.Contains(page, `active" aria-current="page" data-guide="list.docs.tab.first">First`) {
 		t.Errorf("unknown tab should show the first")
 	}
 

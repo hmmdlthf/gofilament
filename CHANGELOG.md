@@ -9,6 +9,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Help chat and walkthroughs in the web panel**: a web-engine panel with support turned on shows GoLaravel's chat widget on every signed-in page, in the page's language, and runs the assistant's walkthroughs on its pages when the panel has `SupportGuide(g)`. Tickets are shared with the Flutter admin's `<panel>/api/help`. See "Help chat and walkthroughs in the web panel" in `DOCUMENTATION.md`.
+- **`<panel>/help` and `<panel>/help/guide`**: the chat and guide for the panel's own pages. Session cookie sign-in, no CORS headers; a request that changes something must come from the panel's origin with its CSRF token, else `403`. Web-engine panels only.
+- **The walkthrough screens' addresses on web panels**: `<panel>/resources/<slug>` and `<panel>/resources/<slug>/new` show the list and the create form, with the same checks, on panels with support turned on. A panel with a resource or page slugged `help` keeps it and gets no web chat.
+- **Walkthrough marks (`data-guide`) on web controls**, with the Flutter admin's names: sidebar links, list search, New, header actions, tabs, filters and first-row actions, form fields, Save and Cancel, and the record view's Edit. Action links other than plain navigation are marked as commits, password fields as private.
+- **Agents reply from the support ticket page**: the ticket's view page shows the conversation (an infolist timeline, also on the Flutter view page), and a **Reply** row action on live, open tickets posts the signed-in agent's message to the customer's chat, which shows it live. See "Conversation and replies" in `DOCUMENTATION.md`.
+- **Runnable row actions on the web view page**: beside Edit, each opening its confirm or form page and coming back to the record.
+- `tables.Table.GuidePrefix`, `forms.WithGuidePrefix`, `forms.MarkField`, `forms.ValidGuideKey` and `NavigationItem.GuideKey`, for marking your own pages.
+
+### Changed
+- The support resource's **"View & Reply" row link** (to a hard-coded `/admin/support-tickets/<id>`) is replaced by the built-in View action and the Reply action above.
+- **`Panel.VerifyCSRF` also accepts the `X-XSRF-TOKEN` header** (sent by GoLaravel's chat widget and guide), after `X-CSRF-TOKEN` and before the `_token` form field.
+- Web pages' sidebar links, resource tabs, forms and tables now carry `data-guide` attributes; tests that match their exact markup need the new attributes.
+
+### Fixed
+- **The help chat stopped answering after a boosted page change**: the swap put in a fresh chat element that `widget.js` never bound, so the chat button did nothing. The swap now keeps the chat element (it stays open and connected), and while a walk runs, pages load in full so the guide picks the walk up.
+- **A walk stopped on a row action's confirm page**: the page had no marks. Its fields, run button and Cancel are now marked `action.<slug>.<action>.<field>`, `.run` and `.cancel`.
+- **The help chat showed a `filament.PanelUser` by its login** ("cara") instead of its `Name`, and without its email: it read only `GetName()` / `GetEmail()` methods. It now uses `filament.UserLabel` (exported, was `userLabel`), which also reads `ToMap()`.
+- **`tables.ViewAction` linked to `<record>/view`**, which has no route (404); it opens the record's page.
+- **Infolist text and timelines are readable in dark mode**: their colours come from `filament.css` classes (`filament-entry-value`, `filament-timeline-title`, `filament-timeline-body`) with dark-mode rules, instead of an inline dark grey.
+
 ## [v1.89.1] - 2026-12-19
 
 ### Fixed

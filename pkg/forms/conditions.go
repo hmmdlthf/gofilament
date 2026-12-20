@@ -115,7 +115,7 @@ func renderChild(ctx context.Context, c Component, state map[string]any, errors 
 	if !gateAllows(ctx, c) {
 		return ""
 	}
-	out := c.Render(ctx, state, errors)
+	out := markComponent(ctx, c, c.Render(ctx, state, errors))
 	cond := conditionOf(c)
 	if cond == nil {
 		return out
