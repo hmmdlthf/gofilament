@@ -183,7 +183,7 @@ func TestHelpChatBearerOnly(t *testing.T) {
 		t.Fatalf("stored tickets = %d (%v), want 1", len(list), err)
 	}
 	tk := list[0]
-	if tk.UserKey != "admin:ann" || tk.TenantID != "acme" || tk.PanelID != "admin" || tk.UserName != "ann" {
+	if tk.UserKey != "admin:ann" || tk.TenantID != "acme" || tk.PanelID != "admin" || tk.UserName != "Ann" {
 		t.Errorf("ticket user=%q tenant=%q panel=%q name=%q", tk.UserKey, tk.TenantID, tk.PanelID, tk.UserName)
 	}
 
@@ -299,7 +299,7 @@ func TestHelpIdentityStoresPanelContext(t *testing.T) {
 	if err != nil || id == nil {
 		t.Fatalf("helpIdentity = %v, %v", id, err)
 	}
-	want := gosupport.Identity{UserKey: "admin:ann", UserName: "ann", TenantID: "acme", PanelID: "admin"}
+	want := gosupport.Identity{UserKey: "admin:ann", UserName: "Ann", TenantID: "acme", PanelID: "admin"} // PanelUser.Name, not the login
 	if *id != want {
 		t.Errorf("identity = %+v, want %+v", *id, want)
 	}
@@ -412,5 +412,22 @@ func TestAppParentHookWins(t *testing.T) {
 	got, _ := store.GetTicket(ctx, tk.ID)
 	if got.TargetPanel != "custom" {
 		t.Errorf("target = %q, want custom", got.TargetPanel)
+	}
+}
+
+// A filament.PanelUser keeps its name and email in ToMap: the chat shows
+// them, not the login.
+func TestHelpIdentityUsesPanelUserName(t *testing.T) {
+	p := NewPanel("shop").Path("/shop").EnableSupport().
+		TokenValidator(func(*Context, string) (auth.Authenticatable, error) {
+			return &PanelUser{ID: "7", Login: "cara", Name: "Cara Diaz", Email: "cara@example.com"}, nil
+		})
+	req := httptest.NewRequest("GET", "/shop/api/help/config", nil)
+	req.Header.Set("Authorization", "Bearer any")
+	c := gcontext.NewContext()
+	c.Reset(httptest.NewRecorder(), req)
+	id, err := p.helpIdentity(c)
+	if err != nil || id.UserName != "Cara Diaz" || id.UserEmail != "cara@example.com" || id.UserKey != "shop:cara" {
+		t.Errorf("identity = %+v, %v; want Cara Diaz <cara@example.com>, key shop:cara", id, err)
 	}
 }

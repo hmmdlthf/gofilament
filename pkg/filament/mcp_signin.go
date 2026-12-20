@@ -141,7 +141,7 @@ func (p *Panel) mcpSignIn(w http.ResponseWriter, r *http.Request) (*oauth.Identi
 			return nil, false
 		}
 		id := &oauth.Identity{UserID: u.GetAuthIdentifier(), TenantID: ctx.Tenant()}
-		id.Name, id.Email = userLabel(u)
+		id.Name, id.Email = UserLabel(u)
 		return id, true
 	}
 
@@ -245,8 +245,10 @@ func (p *Panel) mcpSignIn(w http.ResponseWriter, r *http.Request) (*oauth.Identi
 	return show(http.StatusBadRequest)
 }
 
-// userLabel returns a display name and email when the user type has them.
-func userLabel(u auth.Authenticatable) (name, email string) {
+// UserLabel returns u's display name and email when its type has them:
+// GetName / GetEmail methods, else the "name" and "email" of its ToMap (as
+// PanelUser has). Either may be "".
+func UserLabel(u auth.Authenticatable) (name, email string) {
 	if n, ok := u.(interface{ GetName() string }); ok {
 		name = n.GetName()
 	}

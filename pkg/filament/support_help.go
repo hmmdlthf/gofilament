@@ -99,12 +99,11 @@ func (p *Panel) helpIdentity(c *gcontext.Context) (*gosupport.Identity, error) {
 		TenantID: ctx.Tenant(),
 		PanelID:  p.ID(),
 	}
-	if n, ok := u.(interface{ GetName() string }); ok && n.GetName() != "" {
-		id.UserName = n.GetName()
+	name, email := UserLabel(u)
+	if name != "" {
+		id.UserName = name
 	}
-	if e, ok := u.(interface{ GetEmail() string }); ok {
-		id.UserEmail = e.GetEmail()
-	}
+	id.UserEmail = email
 	c.Request = c.Request.WithContext(context.WithValue(c.Request.Context(), panelContextKey{}, ctx))
 	return id, nil
 }

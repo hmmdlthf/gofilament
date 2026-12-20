@@ -26,7 +26,7 @@ func (p *Panel) mcpBuiltinTools() []mcp.Tool {
 		Handle: func(ctx context.Context, c *mcp.Caller, _ mcp.Args) (mcp.Result, error) {
 			fctx := FromContext(ctx)
 			u := fctx.User()
-			name, email := userLabel(u)
+			name, email := UserLabel(u)
 			out := map[string]any{
 				"user":   map[string]any{"id": u.GetAuthIdentifier(), "name": name, "email": email},
 				"panel":  map[string]any{"id": p.id, "name": p.BrandFor(fctx).Name, "url": mcp.RequestOrigin(fctx.Request) + p.path},

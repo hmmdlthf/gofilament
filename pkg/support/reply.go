@@ -41,16 +41,11 @@ func replyAction(service *Service, scope string) *tables.TableAction[*Ticket] {
 		})
 }
 
-// agentName is the name a reply is signed with: the user's GetName, or
-// the "name" of its ToMap (as filament.PanelUser has), else its identifier.
+// agentName is the name a reply is signed with: filament.UserLabel's
+// name, else the user's identifier.
 func agentName(u auth.Authenticatable) string {
-	if n, ok := u.(interface{ GetName() string }); ok && n.GetName() != "" {
-		return n.GetName()
-	}
-	if m, ok := u.(interface{ ToMap() map[string]any }); ok {
-		if n, _ := m.ToMap()["name"].(string); n != "" {
-			return n
-		}
+	if name, _ := filament.UserLabel(u); name != "" {
+		return name
 	}
 	return u.GetAuthIdentifier()
 }
