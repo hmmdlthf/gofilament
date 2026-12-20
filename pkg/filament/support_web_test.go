@@ -11,6 +11,7 @@ import (
 	"github.com/golaravel/gofilament/pkg/forms"
 
 	"github.com/golaravel/golaravel/pkg/auth"
+	gcontext "github.com/golaravel/golaravel/pkg/context"
 	"github.com/golaravel/golaravel/pkg/golaravel"
 	"github.com/golaravel/golaravel/pkg/guide"
 	"github.com/golaravel/golaravel/pkg/privacy"
@@ -507,5 +508,109 @@ func TestWebHelpRootPanel(t *testing.T) {
 	_, body := webGet(t, app, "/tickets", webCookie(p))
 	if strings.Contains(body, `"//help`) {
 		t.Error("root panel page loads the widget from a protocol-relative //help URL")
+	}
+}
+
+func TestWebScreenAliasesOnlyWithSupport(t *testing.T) {
+	useSupportService(t, gosupport.NewService(gosupport.NewMemorySupportStore()))
+	app, panels := newWebHelpApp(t, func(p *Panel) { withTickets(p); p.EnableSupport(false) }, "admin")
+	if code, _ := webGet(t, app, "/admin/resources/tickets", webCookie(panels["admin"])); code == http.StatusOK {
+		t.Error("a panel without support answers the walkthrough address /admin/resources/tickets")
+	}
+}
+
+func TestWebScreenAliasesSkipPageSlugResources(t *testing.T) {
+	useSupportService(t, gosupport.NewService(gosupport.NewMemorySupportStore()))
+	app, panels := newWebHelpApp(t, func(p *Panel) {
+		withTickets(p)
+		p.Pages(NewPage("resources", "Library"))
+	}, "admin")
+	if panels["admin"].webScreenAliases() {
+		t.Error("aliases on with a page slugged resources")
+	}
+	if code, body := webGet(t, app, "/admin/resources", webCookie(panels["admin"])); code != http.StatusOK || !strings.Contains(body, "Library") {
+		t.Errorf("GET /admin/resources = %d, want the Library page", code)
+	}
+}
+
+func TestWebAliasHighlightsSidebar(t *testing.T) {
+	useSupportService(t, gosupport.NewService(gosupport.NewMemorySupportStore()))
+	app, panels := newWebHelpApp(t, withTickets, "admin")
+	_, body := webGet(t, app, "/admin/resources/tickets", webCookie(panels["admin"]))
+	if tag := tagOf(body, `data-guide="nav.resources.tickets"`); !strings.Contains(tag, "nav-link active") {
+		t.Errorf("sidebar link on the alias page = %q, want it active", tag)
+	}
+}
+
+func TestWebHelpSkippedOnHelpSlug(t *testing.T) {
+	useSupportService(t, gosupport.NewService(gosupport.NewMemorySupportStore()))
+	app, panels := newWebHelpApp(t, func(p *Panel) {
+		withTickets(p)
+		p.Resources(NewResource[guideRow]("help").ModelName("Article").PluralModelName("Articles"))
+	}, "admin")
+	p := panels["admin"]
+	if p.helpWebURL != "" {
+		t.Errorf("helpWebURL = %q with a resource slugged help, want the web chat off", p.helpWebURL)
+	}
+	code, body := webGet(t, app, "/admin/help", webCookie(p))
+	if code != http.StatusOK || !strings.Contains(h1(body), "Articles") {
+		t.Errorf("GET /admin/help = %d, h1 %q, want the Articles list", code, h1(body))
+	}
+	if strings.Contains(body, "gl-support") {
+		t.Error("widget shown although the web chat is off")
+	}
+	if code, _ := helpDo(t, app, helpReq{method: "GET", path: "/admin/api/help/config", token: "good"}); code != http.StatusOK {
+		t.Errorf("the Flutter chat /admin/api/help/config = %d, want it kept", code)
+	}
+}
+
+func TestWebHelpNoWidgetOnAccountPages(t *testing.T) {
+	useSupportService(t, gosupport.NewService(gosupport.NewMemorySupportStore()))
+	_, panels := newWebHelpApp(t, withTickets, "admin")
+	p := panels["admin"]
+	for name, render := range map[string]func(*Context) error{
+		"forgot password":    func(ctx *Context) error { return p.renderForgotPassword(ctx, http.StatusOK, "", "") },
+		"two-step challenge": func(ctx *Context) error { return p.renderTwoFactorChallenge(ctx, http.StatusOK, "") },
+	} {
+		req := httptest.NewRequest("GET", "/admin/x", nil)
+		req.Header.Set("Cookie", webCookie(p)) // even with a signed-in session cookie
+		rec := httptest.NewRecorder()
+		c := gcontext.NewContext()
+		c.Reset(rec, req)
+		if err := render(NewContext(c, p)); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if body := rec.Body.String(); strings.Contains(body, "gl-support") || strings.Contains(body, `name="csrf-token"`) {
+			t.Errorf("%s page carries the help chat", name)
+		}
+	}
+}
+
+func TestWebHelpGuideAndVoiceNeedToken(t *testing.T) {
+	svc := gosupport.NewService(gosupport.NewMemorySupportStore())
+	useSupportService(t, svc)
+	g, err := guide.New(guide.Config{Support: svc, CanOpen: GuideCanOpen})
+	if err != nil {
+		t.Fatal(err)
+	}
+	app, panels := newWebHelpApp(t, func(p *Panel) { p.SupportGuide(g) }, "admin")
+	cookie := webCookie(panels["admin"])
+	code, out := helpDo(t, app, helpReq{method: "POST", path: "/admin/help/tickets", cookie: cookie, xsrf: "tok", body: `{"message":"hi"}`})
+	if code != http.StatusCreated {
+		t.Fatalf("create = %d %v", code, out)
+	}
+	id := out["ticket"].(map[string]any)["id"].(string)
+	before := len(storedTickets(t, svc)[0].Messages)
+	for _, path := range []string{
+		"/admin/help/tickets/" + id + "/voice",
+		"/admin/help/guide/walks/w1/plan", "/admin/help/guide/walks/w1/actions",
+		"/admin/help/guide/walks/w1/mode", "/admin/help/guide/walks/w1/end",
+	} {
+		if code, _ := helpDo(t, app, helpReq{method: "POST", path: path, cookie: cookie, body: `{}`}); code != http.StatusForbidden {
+			t.Errorf("POST %s without a token = %d, want 403", path, code)
+		}
+	}
+	if after := len(storedTickets(t, svc)[0].Messages); after != before {
+		t.Errorf("messages %d → %d after refused posts", before, after)
 	}
 }

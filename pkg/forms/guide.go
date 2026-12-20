@@ -44,10 +44,9 @@ var fieldTagRe = regexp.MustCompile(`<(input|select|textarea)\b[^>]*>`)
 // name[], skipping hidden inputs and tags already marked. out is returned
 // unchanged when there is none.
 func MarkField(out, name, key string, private bool) string {
-	nameRe := regexp.MustCompile(`\sname="` + regexp.QuoteMeta(name) + `(\[\])?"`)
 	for _, loc := range fieldTagRe.FindAllStringSubmatchIndex(out, -1) {
 		tag := out[loc[0]:loc[1]]
-		if !nameRe.MatchString(tag) || strings.Contains(tag, "data-guide") || strings.Contains(tag, `type="hidden"`) {
+		if !hasName(tag, name) || strings.Contains(tag, "data-guide") || strings.Contains(tag, `type="hidden"`) {
 			continue
 		}
 		attrs := ` data-guide="` + key + `"`
@@ -58,6 +57,19 @@ func MarkField(out, name, key string, private bool) string {
 		return out[:at] + attrs + out[at:]
 	}
 	return out
+}
+
+// nameAttrRe finds a tag's name attributes; compiled once, not per field.
+var nameAttrRe = regexp.MustCompile(`\sname="([^"]*)"`)
+
+// hasName reports whether tag has name="<name>" or name="<name>[]".
+func hasName(tag, name string) bool {
+	for _, m := range nameAttrRe.FindAllStringSubmatch(tag, -1) {
+		if m[1] == name || m[1] == name+"[]" {
+			return true
+		}
+	}
+	return false
 }
 
 // markComponent marks c's rendered field when ctx carries a guide prefix.

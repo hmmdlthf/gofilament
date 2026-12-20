@@ -1203,7 +1203,8 @@ func (p *Panel) BuildNavigation(ctx *Context) []NavigationGroup {
 				if item.URL == "" {
 					item.URL = fmt.Sprintf("%s/%s", basePrefix, res.Slug())
 				}
-				item.Active = navPathActive(currentPath, item.URL)
+				item.Active = navPathActive(currentPath, item.URL) ||
+					(p.webScreenAliases() && navPathActive(currentPath, p.GetPath()+"/resources/"+res.Slug()))
 				item.GuideKey = "nav.resources." + res.Slug()
 				allItems = append(allItems, item)
 			}

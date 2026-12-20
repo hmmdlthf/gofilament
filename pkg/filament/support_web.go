@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"html"
+	"log"
 	"net/http"
 
 	"github.com/golaravel/gofilament/pkg/forms"
@@ -37,6 +38,13 @@ func (p *Panel) webHelpGuard(c *gcontext.Context) error {
 // it. The API mount is always the first mount of the service, so this one
 // never broadcasts.
 func (p *Panel) mountWebHelp(r *router.Router, svc *gosupport.Service) {
+	if p.hasSlug("help") {
+		// The resource or page owns <panel>/help/...: the chat would take
+		// its record and sub-pages. Keep it; the Flutter admin's chat at
+		// <panel>/api/help is unaffected.
+		log.Printf("filament: panel %s has a resource or page slugged \"help\"; the web help chat is off", p.id)
+		return
+	}
 	p.helpWebURL = p.panelBase() + "/help" // "/help" for a root panel, never "//help"
 	web := r.Group("", p.webHelpGuard)
 	gosupport.Mount(web, p.helpWebURL, svc, gosupport.Options{User: p.helpIdentity, SkipBroadcast: true})
@@ -95,20 +103,22 @@ func (p *Panel) helpWidgetHTML(ctx *Context) string {
 // address, so these are the pages themselves, not redirects. Off for Flutter
 // panels and when a resource or page is itself slugged "resources".
 func (p *Panel) webScreenAliases() bool {
-	if p.IsFlutter() {
-		return false
-	}
+	return !p.IsFlutter() && p.IsSupportEnabled() && !p.hasSlug("resources")
+}
+
+// hasSlug reports whether a resource or page of the panel is slugged slug.
+func (p *Panel) hasSlug(slug string) bool {
 	for _, res := range p.resources {
-		if res.Slug() == "resources" {
-			return false
+		if res.Slug() == slug {
+			return true
 		}
 	}
 	for _, pg := range p.pages {
-		if pg.Slug() == "resources" {
-			return false
+		if pg.Slug() == slug {
+			return true
 		}
 	}
-	return true
+	return false
 }
 
 // guideAttr is the data-guide attribute for key, or "" when guide.js would
