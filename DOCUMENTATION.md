@@ -1829,9 +1829,12 @@ A web-engine panel with support turned on shows the same help chat on every sign
 | Sidebar | `nav.dashboard`, `nav.resources.<slug>`, `nav.pages.<id>` (a Flutter page's ID, else the page slug) |
 | List | `list.<slug>.search`, `list.<slug>.create`, `list.<slug>.header.<action>`, `list.<slug>.tab.<key>`, `list.<slug>.filter.<name>`, `list.<slug>.row.<action>` (first row only) |
 | Create and edit forms | `form.<slug>.<field>`, `form.<slug>.save`, `form.<slug>.cancel` |
-| Record view | `view.<slug>.edit` |
+| Record view | `view.<slug>.edit`, `view.<slug>.<action>` |
+| Action confirm page | `action.<slug>.<action>.<field>`, `action.<slug>.<action>.run`, `action.<slug>.<action>.cancel` |
 
 Navigation links (sidebar, tabs, Cancel, New, Import, View, Edit, and actions that open the panel's confirm page) are safe: the guide may follow them. Buttons, such as Save, are commits: the guide never presses one without the user's "Press it". Every other action link, including any with its own URL (an impersonate or delegated link, say), carries `data-guide-commit`, because following it may act straight away. Password fields carry `data-guide-private`, so their values never reach the guide. A radio group is marked on its wrapper (`data-guide-kind="radio"`). A list of checkboxes, a filter with several controls (refined and range filters) and the export menu are left unmarked. Keys that the guide would refuse (more than 64 characters, or characters other than `A-Z a-z 0-9 _ . : -`, such as a repeater row's `items[0][name]`) are left unmarked.
+
+**Boosted navigation.** The panel swaps pages in the background (see Boosted navigation); the swap keeps the chat element, so the chat stays open and connected from page to page. While a walk runs, links and forms load the page in full instead, because the guide picks a walk up on a page load.
 
 Your own pages can use the same marks: `forms.WithGuidePrefix(ctx, "form.<slug>")` marks the fields of a form rendered with that context, `table.GuidePrefix("list.<slug>")` marks a table, and `forms.ValidGuideKey` checks a key.
 

@@ -118,7 +118,7 @@ func TestSupportResource_ReplyFromTheTicketPage(t *testing.T) {
 	page := a.do("GET", "/admin/support-tickets/TKT-1/actions/reply?from=view", nil)
 	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), `name="message"`) ||
 		!strings.Contains(page.Body.String(), `action="/admin/support-tickets/TKT-1/actions/reply?from=view"`) ||
-		!strings.Contains(page.Body.String(), `href="/admin/support-tickets/TKT-1" class="btn btn-secondary">Cancel`) {
+		!strings.Contains(page.Body.String(), `href="/admin/support-tickets/TKT-1" class="btn btn-secondary" data-guide="action.support-tickets.reply.cancel">Cancel`) {
 		t.Fatalf("reply page = %d, want the message box posting back with from=view and Cancel to the ticket", page.Code)
 	}
 

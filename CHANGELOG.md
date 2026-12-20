@@ -24,6 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Web pages' sidebar links, resource tabs, forms and tables now carry `data-guide` attributes; tests that match their exact markup need the new attributes.
 
 ### Fixed
+- **The help chat stopped answering after a boosted page change**: the swap put in a fresh chat element that `widget.js` never bound, so the chat button did nothing. The swap now keeps the chat element (it stays open and connected), and while a walk runs, pages load in full so the guide picks the walk up.
+- **A walk stopped on a row action's confirm page**: the page had no marks. Its fields, run button and Cancel are now marked `action.<slug>.<action>.<field>`, `.run` and `.cancel`.
 - **The help chat showed a `filament.PanelUser` by its login** ("cara") instead of its `Name`, and without its email: it read only `GetName()` / `GetEmail()` methods. It now uses `filament.UserLabel` (exported, was `userLabel`), which also reads `ToMap()`.
 - **`tables.ViewAction` linked to `<record>/view`**, which has no route (404); it opens the record's page.
 - **Infolist text and timelines are readable in dark mode**: their colours come from `filament.css` classes (`filament-entry-value`, `filament-timeline-title`, `filament-timeline-body`) with dark-mode rules, instead of an inline dark grey.

@@ -82,6 +82,8 @@ func (r *BaseResource[T]) handleActionPage(ctx *Context, basePath, id, name stri
 	if state != nil {
 		form.Fill(state)
 	}
+	// walkthrough marks: action.<slug>.<action>.<field>, .run and .cancel
+	mark := "action." + r.slug + "." + name
 	btnClass := "btn-primary"
 	if c := action.GetColor(); c == "danger" || c == "success" {
 		btnClass = "btn-" + c
@@ -99,15 +101,15 @@ func (r *BaseResource[T]) handleActionPage(ctx *Context, basePath, id, name stri
   %s
   %s
   <div style="margin-top: 1.5rem; display: flex; justify-content: flex-end; gap: 0.75rem;">
-    <a href="%s" class="btn btn-secondary">Cancel</a>
-    <button type="submit" form="filament-form" class="btn %s">%s</button>
+    <a href="%s" class="btn btn-secondary"%s>Cancel</a>
+    <button type="submit" form="filament-form" class="btn %s"%s>%s</button>
   </div>
 </div>`,
 		html.EscapeString(heading), html.EscapeString(desc), basePath,
 		errHTML,
-		form.Render(ctx.GoContext()),
+		form.Render(forms.WithGuidePrefix(ctx.GoContext(), mark)),
 		ctx.Panel().csrfHiddenInput(ctx.Context, "filament-form"),
-		html.EscapeString(cancelURL), btnClass, html.EscapeString(action.GetLabel()),
+		html.EscapeString(cancelURL), guideAttr(mark+".cancel"), btnClass, guideAttr(mark+".run"), html.EscapeString(action.GetLabel()),
 	)
 	return r.renderPageStatus(ctx, status, heading, content)
 }

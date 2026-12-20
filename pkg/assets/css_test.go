@@ -90,3 +90,23 @@ func TestInfolistTextHasDarkRules(t *testing.T) {
 		}
 	}
 }
+
+// Boosted navigation swaps the page body, but the help chat's widget.js
+// binds its element once: the swap keeps that element (it stays open and
+// connected), and while a guide walk runs pages load in full, since the
+// guide picks a walk up only on a page load.
+func TestBoostKeepsTheHelpChat(t *testing.T) {
+	js, err := fs.ReadFile(DistFS(), "filament.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := string(js)
+	for _, want := range []string{
+		`getElementById('gl-support')`, // kept across the swap
+		`'gl-guide:'`,                  // the guide's walk key in sessionStorage
+	} {
+		if !strings.Contains(src, want) {
+			t.Errorf("filament.js boost lacks %s", want)
+		}
+	}
+}
