@@ -1390,6 +1390,28 @@ reports.Popover(reports.HTML(`<a href="/students/view?id=7">Ann Perera</a>`), "A
 - A `PopoverURL` source must be on the same origin and answer `200` with `Content-Type: text/html` and an HTML fragment (no page layout). The request carries the session cookie and `X-Requested-With: XMLHttpRequest`. Anything else (an error status, a redirect such as an expired session's login page, another content type) shows "Couldn't load this." with a "Try again" button. A panel that loaded is kept for the rest of the page's life.
 - Inside a panel, a `<table>` is laid out as label and right-aligned figure, and a row with `class="rp-strong"` is a total.
 
+### Choosing a report table's columns
+
+A `reports.Table` can let each reader choose its columns. Give the columns a `Key`, mark the extra ones `Optional`, and add the picker:
+
+```go
+t := reports.NewTable(
+    reports.Col{Title: "Student", Key: "student"},
+    reports.Col{Title: "Per day", Num: true, Key: "per_day"},
+    reports.Col{Title: "Campus", Key: "campus", Optional: true},
+)
+keys, set := reports.ParseCols(r.URL.Query(), "cols") // cols=a,b or cols=a&cols=b
+if !set {
+    keys = savedChoice(user) // yours to store
+}
+t.Choose(keys).Picker("/revenue", "cols", r.URL.Query())
+```
+
+- With no keys, or none the table knows, the columns that aren't `Optional` are shown; if every column is `Optional`, all are shown. A column with no `Key` is always shown, so tables that don't use keys look exactly as before.
+- The Columns control is a GET form to `path` with a box per keyed column. It carries the page's other query values (not `param` or `export`), so filters stay and a download isn't started. Reset sends `param=default`.
+- `ParseCols` gives `nil, true` for `cols=default` and for a submit with every box unticked: show the defaults and forget any saved choice. `set` is false when `param` isn't in the query at all.
+- `Records`, `CSV` and `XLSX` hold the shown columns only, totals included. `Visible()` returns the shown keys, for saving the choice.
+
 ### Share widget
 
 `widgets.NewShareWidget` shows links for the user to pass on (referral links, invites, a public page), each with **Copy link**, **Share** and a **QR code** to scan:
