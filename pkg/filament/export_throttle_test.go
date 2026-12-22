@@ -11,7 +11,7 @@ import (
 
 // Running exports count against the concurrency limit until they finish.
 func TestExportConcurrencyLimit(t *testing.T) {
-	p := NewPanel("expconc" + time.Now().Format("150405.000000000")).ExportThrottle(0, 0, 2)
+	p := NewPanel("expconc"+time.Now().Format("150405.000000000")).ExportThrottle(0, 0, 2)
 	ctx := NewContext(&gcontext.Context{Request: httptest.NewRequest("GET", "/", nil)}, p)
 	d1, err := p.startExport(ctx)
 	if err != nil {

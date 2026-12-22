@@ -78,9 +78,9 @@ func (p *Panel) takeNoticeHTML(ctx *Context) string {
 		return ""
 	}
 	if kind == noticeInfo {
-		return fmt.Sprintf(`<div class="filament-alert filament-alert-info" role="status" style="margin-bottom: 1rem; padding: 0.75rem; border-radius: 0.5rem; background: #eff6ff; color: #1e40af; font-size: 0.875rem;">%s</div>`,
+		return fmt.Sprintf(`<div class="filament-alert filament-alert-info" role="status">%s</div>`,
 			html.EscapeString(string(msg)))
 	}
-	return fmt.Sprintf(`<div class="filament-alert filament-alert-warning" role="status" style="margin-bottom: 1rem; padding: 0.75rem; border-radius: 0.5rem; background: #fffbeb; color: #92400e; font-size: 0.875rem;">%s</div>`,
+	return fmt.Sprintf(`<div class="filament-alert filament-alert-warning" role="status">%s</div>`,
 		html.EscapeString(string(msg)))
 }

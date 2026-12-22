@@ -394,7 +394,7 @@ func (p *Panel) renderFeaturePage(ctx *Context, status int, pg featurePage) erro
 	b.WriteString(alertHTML("ok", pg.notice))
 	b.WriteString(alertHTML("err", pg.errMsg))
 	if len(pg.items) == 0 {
-		b.WriteString(`<div class="filament-card" style="padding: 1.25rem; color: var(--gray-500);">There are no settings to change.</div>`)
+		b.WriteString(`<div class="filament-card" style="padding: 1.25rem; color: var(--gf-muted);">There are no settings to change.</div>`)
 		return p.renderPanelPage(ctx, status, pg.title, b.String())
 	}
 	fmt.Fprintf(&b, `<form method="POST" action="%s" class="filament-feature-settings">%s`, esc(pg.action), p.csrfHiddenInput(ctx.Context, ""))
@@ -847,7 +847,7 @@ func (p *Panel) mountTenantFeaturesAdmin(r *router.Router) {
 					esc(t.GetTenantKey()), esc(u), esc(t.GetTenantName()), esc(t.GetTenantKey()), esc(u))
 			}
 			if len(tenants) == 0 {
-				b.WriteString(`<tr><td colspan="3" style="text-align: center; color: var(--gray-500);">No tenants.</td></tr>`)
+				b.WriteString(`<tr><td colspan="3" style="text-align: center; color: var(--gf-muted);">No tenants.</td></tr>`)
 			}
 			b.WriteString(`</tbody></table></div>`)
 		} else {

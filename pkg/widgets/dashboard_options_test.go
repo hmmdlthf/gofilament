@@ -45,7 +45,7 @@ func TestStatChangeTrendAndLink(t *testing.T) {
 	}
 	// the web panel shows the change too
 	html := w.Render(nil)
-	if !strings.Contains(html, "+20.0% vs last week") || !strings.Contains(html, "-5.0% vs yesterday") {
+	if !strings.Contains(html, "<b>+20.0%</b></span> vs last week") || !strings.Contains(html, "<b>-5.0%</b></span> vs yesterday") {
 		t.Fatalf("rendered stats lack the change")
 	}
 }

@@ -46,8 +46,8 @@ func (s *SectionComponent) Render(record any) string {
 
 	return fmt.Sprintf(`
 <div class="filament-card">
-  <div style="margin-bottom: 1.25rem; border-bottom: 1px solid var(--gray-200); padding-bottom: 0.5rem;">
-    <h3 style="font-size: 1.125rem; font-weight: 600;">%s</h3>
+  <div style="margin-bottom: 1.25rem; border-bottom: 1px solid var(--gf-line); padding-bottom: 0.5rem;">
+    <h3 class="filament-card-title">%s</h3>
   </div>
   %s
 </div>`,

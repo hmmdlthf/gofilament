@@ -79,16 +79,16 @@ func (w *QuickActionsWidget) Render(ctx *filament.Context) string {
 	sb.WriteString(fmt.Sprintf(`
 <div class="filament-card">
   <div style="margin-bottom: 0.875rem;">
-    <h3 style="font-size: 1.125rem; font-weight: 600;">%s</h3>`, html.EscapeString(w.heading)))
+    <h3 class="filament-card-title">%s</h3>`, html.EscapeString(w.heading)))
 
 	if w.description != "" {
-		sb.WriteString(fmt.Sprintf(`<p style="font-size: 0.875rem; color: var(--gray-500); margin-top: 0.25rem;">%s</p>`, html.EscapeString(w.description)))
+		sb.WriteString(fmt.Sprintf(`<p style="font-size: 0.875rem; color: var(--gf-muted); margin-top: 0.25rem;">%s</p>`, html.EscapeString(w.description)))
 	}
 	sb.WriteString(`</div><div style="display: flex; flex-direction: column; gap: 0.5rem;">`)
 
 	for _, a := range actions {
 		sb.WriteString(fmt.Sprintf(`
-<a href="%s" style="display: flex; align-items: center; justify-content: space-between; padding: 0.625rem 0.875rem; border-radius: 0.5rem; border: 1px solid var(--gray-200); text-decoration: none; color: inherit; transition: background-color 0.15s ease;" onmouseover="this.style.backgroundColor='var(--gray-50)'" onmouseout="this.style.backgroundColor='transparent'">
+<a href="%s" style="display: flex; align-items: center; justify-content: space-between; padding: 0.625rem 0.875rem; border-radius: 0.5rem; border: 1px solid var(--gf-line); text-decoration: none; color: inherit; transition: background-color 0.15s ease;" onmouseover="this.style.backgroundColor='var(--gf-wash)'" onmouseout="this.style.backgroundColor='transparent'">
   <div>
     <div style="font-size: 0.875rem; font-weight: 600;">%s</div>`,
 			html.EscapeString(a.URL),
@@ -96,10 +96,10 @@ func (w *QuickActionsWidget) Render(ctx *filament.Context) string {
 		))
 
 		if a.Description != "" {
-			sb.WriteString(fmt.Sprintf(`<div style="font-size: 0.75rem; color: var(--gray-500); margin-top: 0.125rem;">%s</div>`, html.EscapeString(a.Description)))
+			sb.WriteString(fmt.Sprintf(`<div style="font-size: 0.75rem; color: var(--gf-muted); margin-top: 0.125rem;">%s</div>`, html.EscapeString(a.Description)))
 		}
 
-		sb.WriteString(`</div><span style="font-size: 1rem; color: var(--gray-400);">→</span></a>`)
+		sb.WriteString(`</div><span style="font-size: 1rem; color: var(--gf-muted);">→</span></a>`)
 	}
 
 	sb.WriteString(`</div></div>`)

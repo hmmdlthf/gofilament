@@ -86,10 +86,10 @@ func (w *ProgressWidget) Render(ctx *filament.Context) string {
 	sb.WriteString(fmt.Sprintf(`
 <div class="filament-card">
   <div style="margin-bottom: 1rem;">
-    <h3 style="font-size: 1.125rem; font-weight: 600;">%s</h3>`, html.EscapeString(w.heading)))
+    <h3 class="filament-card-title">%s</h3>`, html.EscapeString(w.heading)))
 
 	if w.description != "" {
-		sb.WriteString(fmt.Sprintf(`<p style="font-size: 0.875rem; color: var(--gray-500); margin-top: 0.25rem;">%s</p>`, html.EscapeString(w.description)))
+		sb.WriteString(fmt.Sprintf(`<p style="font-size: 0.875rem; color: var(--gf-muted); margin-top: 0.25rem;">%s</p>`, html.EscapeString(w.description)))
 	}
 	sb.WriteString(`</div><div style="display: flex; flex-direction: column; gap: 1rem;">`)
 
@@ -114,7 +114,7 @@ func (w *ProgressWidget) Render(ctx *filament.Context) string {
       <span>%s</span>
       <span style="font-weight: 600;">%.1f%%</span>
     </div>
-    <div style="height: 8px; width: 100%%; background-color: var(--gray-200); border-radius: 9999px; overflow: hidden;">
+    <div style="height: 8px; width: 100%%; background-color: var(--gf-wash-2); border-radius: 9999px; overflow: hidden;">
       <div style="height: 100%%; width: %.1f%%; background-color: %s; border-radius: 9999px; transition: width 0.3s ease;"></div>
     </div>`,
 			html.EscapeString(item.Label),
@@ -124,7 +124,7 @@ func (w *ProgressWidget) Render(ctx *filament.Context) string {
 		))
 
 		if item.Subtitle != "" {
-			sb.WriteString(fmt.Sprintf(`<div style="font-size: 0.75rem; color: var(--gray-500); margin-top: 0.25rem;">%s</div>`, html.EscapeString(item.Subtitle)))
+			sb.WriteString(fmt.Sprintf(`<div style="font-size: 0.75rem; color: var(--gf-muted); margin-top: 0.25rem;">%s</div>`, html.EscapeString(item.Subtitle)))
 		}
 
 		sb.WriteString(`</div>`)

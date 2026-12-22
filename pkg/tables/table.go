@@ -3,6 +3,7 @@ package tables
 import (
 	"context"
 	"fmt"
+	"github.com/golaravel/gofilament/pkg/icons"
 	"html"
 	neturl "net/url"
 	"reflect"
@@ -767,52 +768,47 @@ func (t *Table[T]) Render(basePath string) string {
       if (saved) { Object.assign(this.visibleCols, JSON.parse(saved)); }
     } catch(e){}
   }
-}"`, initialJSON, storageKey, storageKey)
+}" data-cols="%s" data-cols-key="%s"`, initialJSON, storageKey, storageKey, html.EscapeString(initialJSON), html.EscapeString(storageKey))
 	}
 
 	sb.WriteString(fmt.Sprintf(`<div class="filament-table-root" %s>`, alpineData))
 
-	// Top controls: Search, Filters, Column Toggle, Header Actions
-	sb.WriteString(`<div class="filament-card" style="padding: 1rem 1.25rem; margin-bottom: 1rem;">`)
-	sb.WriteString(fmt.Sprintf(`<form method="GET" action="%s" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem;">`, basePath))
+	// Top controls in one row: search, filters, columns, header actions
+	sb.WriteString(fmt.Sprintf(`<form method="GET" action="%s" class="filament-toolbar">`, basePath))
 	if adv := t.activeFilters["_advanced_search"]; adv != "" {
 		// the filter controls submit this form: keep the advanced search through it
 		sb.WriteString(fmt.Sprintf(`<input type="hidden" name="advanced_search" value="%s" />`, html.EscapeString(adv)))
 	}
 
 	// Search bar
-	sb.WriteString(`<div style="display: flex; align-items: center; gap: 0.75rem; flex: 1; max-width: 24rem;">`)
-	sb.WriteString(fmt.Sprintf(`<input type="text" name="search" value="%s" placeholder="Search records..." class="form-control"%s />`, html.EscapeString(t.searchQuery), t.guideAttr("search")))
+	sb.WriteString(`<div class="filament-search">` + icons.SVG("search"))
+	sb.WriteString(fmt.Sprintf(`<input type="text" name="search" value="%s" placeholder="Search records..." aria-label="Search records" class="form-control"%s />`, html.EscapeString(t.searchQuery), t.guideAttr("search")))
 	if t.searchQuery != "" {
-		sb.WriteString(fmt.Sprintf(`<a href="%s" class="btn btn-secondary btn-sm" title="Clear search">&times;</a>`, basePath))
+		sb.WriteString(fmt.Sprintf(`<a href="%s" class="filament-icon-btn" title="Clear search" aria-label="Clear search">%s</a>`, basePath, icons.SVG("close")))
 	}
 	sb.WriteString(`</div>`)
 
 	// Filters
-	if len(t.filters) > 0 {
-		sb.WriteString(`<div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">`)
+	if len(t.filters) > 0 || len(t.groups) > 0 {
+		sb.WriteString(`<div class="filament-filters">`)
 		for _, f := range t.filters {
 			currentVal := t.activeFilters[f.GetName()]
 			sb.WriteString(t.markFilter(f.GetName(), f.Render(currentVal)))
 		}
+		sb.WriteString(t.groupSelectHTML())
 		sb.WriteString(`</div>`)
 	}
 
-	sb.WriteString(t.groupSelectHTML())
-
-	// Right toolbar controls: Column Toggler & Header Actions
-	sb.WriteString(`<div style="display: flex; gap: 0.5rem; align-items: center;">`)
-
-	sb.WriteString(`<button type="button" class="btn btn-secondary btn-sm" data-density-toggle title="Compact or comfortable rows" aria-pressed="false">Compact</button>`)
+	// Right toolbar controls: row height, columns and header actions
+	sb.WriteString(`<div class="filament-toolbar-actions">`)
+	sb.WriteString(`<button type="button" class="filament-icon-btn filament-density-btn" data-density-toggle title="Compact or comfortable rows" aria-label="Compact rows" aria-pressed="false">` + icons.SVG("density_medium") + `</button>`)
 
 	// Column Toggler Popover
 	if t.toggleable {
-		sb.WriteString(`<div class="filament-dropdown-wrapper" style="position: relative;" x-data="{ open: false }">`)
-		sb.WriteString(`<button type="button" @click="open = !open" class="btn btn-secondary btn-sm" style="display: inline-flex; align-items: center; gap: 0.375rem;">`)
-		sb.WriteString(`<svg style="width: 1rem; height: 1rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2" /></svg>`)
-		sb.WriteString(`<span>Columns</span></button>`)
-		sb.WriteString(`<div x-show="open" @click.outside="open = false" style="display: none; position: absolute; right: 0; margin-top: 0.375rem; width: 14rem; background: white; border: 1px solid var(--gray-200); border-radius: 0.5rem; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1); padding: 0.5rem; z-index: 50;" :style="open ? 'display: block;' : 'display: none;'">`)
-		sb.WriteString(`<div style="font-size: 0.75rem; font-weight: 600; color: var(--gray-500); padding: 0.25rem 0.5rem; text-transform: uppercase;">Toggle Columns</div>`)
+		sb.WriteString(`<div class="filament-dropdown-wrapper" x-data="{ open: false }">`)
+		sb.WriteString(`<button type="button" @click="open = !open" class="filament-icon-btn" title="Columns" aria-label="Columns">` + icons.SVG("view_column") + `</button>`)
+		sb.WriteString(`<div x-show="open" @click.outside="open = false" class="filament-menu" style="display: none;" :style="open ? 'display: block;' : 'display: none;'">`)
+		sb.WriteString(`<div class="filament-menu-title">Toggle Columns</div>`)
 		selSet := make(map[string]bool)
 		for _, s := range t.GetSelectableColumns() {
 			selSet[s] = true
@@ -827,53 +823,63 @@ func (t *Table[T]) Render(basePath string) string {
 			}
 			if isTogg {
 				sb.WriteString(fmt.Sprintf(`
-<label style="display: flex; align-items: center; gap: 0.5rem; padding: 0.375rem 0.5rem; font-size: 0.8125rem; cursor: pointer; border-radius: 0.25rem;" onmouseover="this.style.background='var(--gray-50)'" onmouseout="this.style.background='transparent'">
-  <input type="checkbox" :checked="visibleCols['%s']" @change="toggleCol('%s')" style="accent-color: var(--primary-600);" />
+<label>
+  <input type="checkbox" data-col-toggle="%s" :checked="visibleCols['%s']" @change="toggleCol('%s')" />
   <span>%s</span>
-</label>`, col.GetName(), col.GetName(), html.EscapeString(col.FormatLabel())))
+</label>`, col.GetName(), col.GetName(), col.GetName(), html.EscapeString(col.FormatLabel())))
 			}
 		}
 		sb.WriteString(`</div></div>`)
 	}
 
 	// Header Actions
-	if len(t.headerActions) > 0 {
-		for _, ha := range t.headerActions {
-			btnClass := "btn-primary"
-			if ha.color == "secondary" {
-				btnClass = "btn-secondary"
-			} else if ha.color == "danger" {
-				btnClass = "btn-danger"
-			}
-			if ha.name == "export" {
-				sb.WriteString(t.exportLinks(basePath, ha.name, ha.label))
-				continue
-			}
-			href := basePath + "/" + ha.name
-			if ha.runner != nil {
-				// confirm / form page that runs it (Handle)
-				href = basePath + "/actions/" + neturl.PathEscape(ha.name)
-			}
-			sb.WriteString(fmt.Sprintf(`<a href="%s" class="btn %s"%s>%s</a>`, html.EscapeString(href), btnClass, t.headerGuideAttr(ha), html.EscapeString(ha.label)))
+	var createHTML string
+	for _, ha := range t.headerActions {
+		btnClass := "btn-primary"
+		if ha.color == "secondary" && ha.name != "create" {
+			btnClass = "btn-secondary"
+		} else if ha.color == "danger" {
+			btnClass = "btn-danger"
 		}
+		if ha.name == "export" {
+			sb.WriteString(t.exportLinks(basePath, ha.name, ha.label))
+			continue
+		}
+		href := basePath + "/" + ha.name
+		if ha.runner != nil {
+			// confirm / form page that runs it (Handle)
+			href = basePath + "/actions/" + neturl.PathEscape(ha.name)
+		}
+		icon := ""
+		switch {
+		case ha.name == "create":
+			// "New" closes the row (a round button at the bottom on phones)
+			createHTML += fmt.Sprintf(`<a href="%s" class="btn %s filament-new-btn"%s>%s<span>%s</span></a>`, html.EscapeString(href), btnClass, t.headerGuideAttr(ha), icons.SVG("add"), html.EscapeString(ha.label))
+			continue
+		case ha.name == "import":
+			sb.WriteString(fmt.Sprintf(`<a href="%s" class="filament-icon-btn" title="%s"%s>%s<span class="sr-only">%s</span></a>`, html.EscapeString(href), html.EscapeString(ha.label), t.headerGuideAttr(ha), icons.SVG("upload_file"), html.EscapeString(ha.label)))
+			continue
+		case ha.icon != "" && icons.Has(ha.icon):
+			icon = icons.SVG(ha.icon)
+		}
+		sb.WriteString(fmt.Sprintf(`<a href="%s" class="btn %s"%s>%s%s</a>`, html.EscapeString(href), btnClass, t.headerGuideAttr(ha), icon, html.EscapeString(ha.label)))
 	}
-	sb.WriteString(`</div>`)
-
-	sb.WriteString(`</form></div>`)
+	sb.WriteString(createHTML)
+	sb.WriteString(`</div></form>`)
 	sb.WriteString(t.filterChipsHTML(basePath))
 
 	// Bulk Action Form Wrapper
-	sb.WriteString(fmt.Sprintf(`<form method="POST" action="%s/bulk">`, basePath))
+	sb.WriteString(fmt.Sprintf(`<form method="POST" action="%s/bulk" class="filament-bulk-form">`, basePath))
 
-	// Bulk action bar (if bulk actions configured)
+	// Bulk action bar: the stylesheet shows it while a row is ticked
 	if len(t.bulkActions) > 0 {
-		sb.WriteString(`<div style="display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 1rem; background-color: var(--gray-50); border: 1px solid var(--gray-200); border-bottom: none; border-radius: 0.75rem 0.75rem 0 0;">`)
-		sb.WriteString(`<span style="font-size: 0.8125rem; color: var(--gray-500);">Select rows to perform bulk operations</span>`)
-		sb.WriteString(`<div style="display: flex; gap: 0.5rem;">`)
+		sb.WriteString(`<div class="filament-bulk-bar" role="region" aria-label="Actions for the selected rows">`)
+		sb.WriteString(`<span class="filament-bulk-count" data-bulk-count aria-live="polite">Rows selected</span>`)
 		for _, ba := range t.bulkActions {
 			sb.WriteString(ba.Render())
 		}
-		sb.WriteString(`</div></div>`)
+		sb.WriteString(`<button type="button" class="filament-icon-btn" data-bulk-clear title="Clear the selection" aria-label="Clear the selection">` + icons.SVG("close") + `</button>`)
+		sb.WriteString(`</div>`)
 	}
 
 	// Table Container
@@ -901,7 +907,7 @@ func (t *Table[T]) Render(basePath string) string {
 
 	// Bulk checkbox header
 	if len(t.bulkActions) > 0 {
-		sb.WriteString(`<th style="width: 2.5rem; text-align: center;"><input type="checkbox" onclick="document.querySelectorAll('.row-select-checkbox').forEach(c => c.checked = this.checked)" /></th>`)
+		sb.WriteString(`<th style="width: 2.5rem; text-align: center;"><input type="checkbox" aria-label="Select all rows" onclick="document.querySelectorAll('.row-select-checkbox').forEach(c => c.checked = this.checked)" /></th>`)
 	}
 
 	// Columns Header
@@ -913,9 +919,9 @@ func (t *Table[T]) Render(basePath string) string {
 		arrow := ""
 		if t.sortCol == col.GetName() {
 			if t.sortDir == "asc" {
-				arrow = " ↑"
+				arrow = icons.SVG("arrow_upward", "gf-sort")
 			} else {
-				arrow = " ↓"
+				arrow = icons.SVG("arrow_downward", "gf-sort")
 			}
 		}
 		colStyle := ""
@@ -943,7 +949,7 @@ func (t *Table[T]) Render(basePath string) string {
 		if len(t.actions) > 0 || t.softDeletes {
 			colspan++
 		}
-		sb.WriteString(fmt.Sprintf(`<tr class="empty-row"><td colspan="%d" style="text-align: center; padding: 3rem 1rem; color: var(--gray-400);">No records found.</td></tr>`, colspan))
+		sb.WriteString(fmt.Sprintf(`<tr class="empty-row"><td colspan="%d" style="text-align: center; padding: 3rem 1rem; color: var(--gf-muted);">No records found.</td></tr>`, colspan))
 	} else {
 		lead := 0
 		if t.reorderActive() {
@@ -980,7 +986,7 @@ func (t *Table[T]) Render(basePath string) string {
 					if label == "" {
 						label = "(none)"
 					}
-					sb.WriteString(fmt.Sprintf(`<tr class="group-row"><td colspan="%d" style="background: var(--gray-100); font-weight: 600; font-size: 0.8125rem;">%s: %s <span style="color: var(--gray-500); font-weight: 400;">(%d)</span></td></tr>`,
+					sb.WriteString(fmt.Sprintf(`<tr class="group-row"><td colspan="%d" class="filament-group-cell">%s: %s <span style="color: var(--gf-muted); font-weight: 400;">(%d)</span></td></tr>`,
 						width, html.EscapeString(t.columnLabel(t.activeGroup)), html.EscapeString(label), n))
 					curGroup, inGroup, groupRecs = k, true, nil
 				}
@@ -1012,12 +1018,12 @@ func (t *Table[T]) Render(basePath string) string {
 
 			// Reorder handle cell
 			if t.reorderActive() {
-				sb.WriteString(`<td class="drag-handle" data-label="Reorder" style="width: 2.5rem; text-align: center; cursor: grab; color: var(--gray-400); user-select: none;">&#8942;&#8942;</td>`)
+				sb.WriteString(`<td class="drag-handle" data-label="Reorder" style="width: 2.5rem; text-align: center; cursor: grab; color: var(--gf-muted); user-select: none;">&#8942;&#8942;</td>`)
 			}
 
 			// Bulk checkbox
 			if len(t.bulkActions) > 0 {
-				sb.WriteString(fmt.Sprintf(`<td class="table-cell-checkbox" data-label="Select" style="text-align: center;"><label class="table-checkbox-label"><input type="checkbox" name="selected_ids[]" value="%s" class="row-select-checkbox" /><span class="table-checkbox-text">Select</span></label></td>`, recID))
+				sb.WriteString(fmt.Sprintf(`<td class="table-cell-checkbox" data-label="Select" style="text-align: center;"><label class="table-checkbox-label"><input type="checkbox" name="selected_ids[]" value="%s" class="row-select-checkbox" aria-label="Select row" /><span class="table-checkbox-text">Select</span></label></td>`, recID))
 			}
 
 			// Render columns
@@ -1046,7 +1052,7 @@ func (t *Table[T]) Render(basePath string) string {
 			}
 
 			if len(t.actions) > 0 || isRecTrashed {
-				sb.WriteString(`<td class="table-cell-actions" data-label="Actions" style="text-align: right;"><div style="display: inline-flex; gap: 0.375rem; align-items: center;">`)
+				sb.WriteString(`<td class="table-cell-actions" data-label="Actions" style="text-align: right;"><div class="filament-row-actions">`)
 				if isRecTrashed {
 					sb.WriteString(`<span class="badge badge-danger" style="font-size: 0.6875rem; margin-right: 0.25rem;">Trashed</span>`)
 					restoreAct := RestoreAction[T]()
@@ -1055,6 +1061,9 @@ func (t *Table[T]) Render(basePath string) string {
 					sb.WriteString(forceDelAct.Render(rec, recID, basePath))
 				} else {
 					for _, act := range t.actions {
+						if t.softDeletes && t.isTrashed != nil && (act.name == "restore" || act.name == "force-delete") {
+							continue // only for rows in the trash
+						}
 						if act.IsAvailable(t.ctxOrBg(), rec) {
 							sb.WriteString(t.markRowAction(act, act.Render(rec, recID, basePath), markedRow))
 						}
@@ -1087,18 +1096,24 @@ func (t *Table[T]) Render(basePath string) string {
 		totalPages = 1
 	}
 
-	sb.WriteString(`<div style="display: flex; align-items: center; justify-content: space-between; margin-top: 1rem; font-size: 0.875rem;">`)
-	sb.WriteString(fmt.Sprintf(`<span style="color: var(--gray-500);">Showing page %d of %d (%d total records)</span>`, t.page, totalPages, t.totalCount))
+	sb.WriteString(`<div class="filament-pagination">`)
+	from, to := (t.page-1)*t.perPage+1, (t.page-1)*t.perPage+len(t.records)
+	if len(t.records) == 0 {
+		from, to = 0, 0
+	}
+	sb.WriteString(fmt.Sprintf(`<span title="Showing page %d of %d (%d total records)">%d–%d of %d</span>`, t.page, totalPages, t.totalCount, from, to, t.totalCount))
 
 	if totalPages > 1 {
-		sb.WriteString(`<div style="display: flex; gap: 0.375rem;">`)
-		if t.page > 1 {
-			sb.WriteString(fmt.Sprintf(`<a href="%s" class="btn btn-secondary btn-sm">Previous</a>`, html.EscapeString(t.pageURL(basePath, t.page-1))))
+		step := func(page int, name, icon string) {
+			if page < 1 || page > totalPages {
+				sb.WriteString(fmt.Sprintf(`<span class="filament-icon-btn" aria-disabled="true">%s</span>`, icons.SVG(icon)))
+				return
+			}
+			sb.WriteString(fmt.Sprintf(`<a href="%s" class="filament-icon-btn" title="%s" aria-label="%s">%s</a>`,
+				html.EscapeString(t.pageURL(basePath, page)), name, name, icons.SVG(icon)))
 		}
-		if t.page < totalPages {
-			sb.WriteString(fmt.Sprintf(`<a href="%s" class="btn btn-secondary btn-sm">Next</a>`, html.EscapeString(t.pageURL(basePath, t.page+1))))
-		}
-		sb.WriteString(`</div>`)
+		step(t.page-1, "Previous page", "chevron_left")
+		step(t.page+1, "Next page", "chevron_right")
 	}
 	sb.WriteString(`</div>`)
 

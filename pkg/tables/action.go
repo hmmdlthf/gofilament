@@ -3,6 +3,7 @@ package tables
 import (
 	"context"
 	"fmt"
+	"github.com/golaravel/gofilament/pkg/icons"
 	"html"
 	neturl "net/url"
 
@@ -234,8 +235,35 @@ func (a *TableAction[T]) Render(record T, recordID string, basePath string) stri
 		}
 	}
 
+	label := html.EscapeString(a.label)
+	if icon := a.rowIcon(); icon != "" {
+		return fmt.Sprintf(`<a href="%s" class="btn %s btn-sm btn-icon" title="%s" %s>%s<span class="sr-only">%s</span></a>`,
+			html.EscapeString(url), btnClass, label, confirmAttr, icon, label)
+	}
 	return fmt.Sprintf(`<a href="%s" class="btn %s btn-sm" %s>%s</a>`,
-		html.EscapeString(url), btnClass, confirmAttr, html.EscapeString(a.label))
+		html.EscapeString(url), btnClass, confirmAttr, label)
+}
+
+// rowIcon is the picture a row shows for the action, its label as the
+// tooltip, as in the Flutter admin. An action without an icon of its own
+// shows its label.
+func (a *TableAction[T]) rowIcon() string {
+	switch a.name {
+	case "view":
+		return icons.SVG("visibility")
+	case "edit":
+		return icons.SVG("edit")
+	case "delete":
+		return icons.SVG("delete")
+	case "restore":
+		return icons.SVG("restore_from_trash")
+	case "force-delete":
+		return icons.SVG("delete_forever")
+	}
+	if a.icon != "" && icons.Has(a.icon) {
+		return icons.SVG(a.icon)
+	}
+	return ""
 }
 
 // ----------------------------------------------------
@@ -331,6 +359,10 @@ func (b *BulkActionDef) Render() string {
 	if b.requiresConfirmation {
 		confirmAttr = `onclick="return confirm('Are you sure you want to perform this action on selected records?');"`
 	}
-	return fmt.Sprintf(`<button type="submit" name="bulk_action" value="%s" class="btn %s btn-sm" %s>%s</button>`,
-		b.name, btnClass, confirmAttr, html.EscapeString(b.label))
+	icon := ""
+	if b.icon != "" && icons.Has(b.icon) {
+		icon = icons.SVG(b.icon)
+	}
+	return fmt.Sprintf(`<button type="submit" name="bulk_action" value="%s" class="btn %s btn-sm" %s>%s%s</button>`,
+		b.name, btnClass, confirmAttr, icon, html.EscapeString(b.label))
 }
