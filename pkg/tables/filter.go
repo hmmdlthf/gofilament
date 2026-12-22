@@ -100,10 +100,10 @@ func (f *FilterDef) GetLabel() string {
 }
 
 func (f *FilterDef) Render(currentValue string) string {
-	return fmt.Sprintf(`<div class="form-group" style="min-width: 8rem; margin-bottom: 0;">`+
-		`<label class="form-label" style="font-size: 0.75rem;">%s</label>`+
+	return fmt.Sprintf(`<div class="form-group %s">`+
+		`<label class="form-label">%s</label>`+
 		`<input type="text" name="filter_%s" value="%s" class="form-control" onchange="this.form.submit()" />`+
-		`</div>`, html.EscapeString(f.GetLabel()), f.name, html.EscapeString(currentValue))
+		`</div>`, filterClass(currentValue), html.EscapeString(f.GetLabel()), f.name, html.EscapeString(currentValue))
 }
 
 func (f *FilterDef) ToDTO() FilterDTO {
@@ -190,9 +190,9 @@ func (f *SelectFilterDef) GetOptions() []FilterOption {
 
 func (f *SelectFilterDef) Render(currentValue string) string {
 	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf(`<div class="form-group" style="min-width: 10rem; margin-bottom: 0;">`))
-	sb.WriteString(fmt.Sprintf(`<label class="form-label" style="font-size: 0.75rem;">%s</label>`, html.EscapeString(f.GetLabel())))
-	sb.WriteString(fmt.Sprintf(`<select name="filter_%s" class="form-control" onchange="this.form.submit()">`, f.name))
+	sb.WriteString(fmt.Sprintf(`<div class="form-group %s">`, filterClass(currentValue)))
+	sb.WriteString(fmt.Sprintf(`<label class="form-label">%s</label>`, html.EscapeString(f.GetLabel())))
+	sb.WriteString(fmt.Sprintf(`<select name="filter_%s" class="form-control" aria-label="%s" onchange="this.form.submit()">`, f.name, html.EscapeString(f.GetLabel())))
 	sb.WriteString(`<option value="">All</option>`)
 	for _, k := range f.order {
 		selected := ""
@@ -398,7 +398,7 @@ func (f *RefinedFilterDef) Render(currentValue string) string {
 
 	var sb strings.Builder
 	esc := html.EscapeString
-	fmt.Fprintf(&sb, `<div class="form-group refined-filter" style="min-width: 10rem; margin-bottom: 0;"><label class="form-label" style="font-size: 0.75rem;">%s</label>`, esc(f.GetLabel()))
+	fmt.Fprintf(&sb, `<div class="form-group refined-filter %s"><label class="form-label">%s</label>`, filterClass(currentValue), esc(f.GetLabel()))
 	fmt.Fprintf(&sb, `<details class="refined-details"><summary class="form-control refined-summary">%s</summary><div class="refined-pop">`, esc(summary))
 	if len(f.order) > 8 {
 		fmt.Fprintf(&sb, `<input type="search" class="form-control refined-search" placeholder="Search %s" aria-label="Search %s" data-refined-search autocomplete="off">`, esc(strings.ToLower(f.GetLabel())), esc(f.GetLabel()))
@@ -497,16 +497,18 @@ func (f *TernaryFilterDef) GetOptions() []FilterOption {
 
 func (f *TernaryFilterDef) Render(currentValue string) string {
 	return fmt.Sprintf(`
-<div class="form-group" style="min-width: 8rem; margin-bottom: 0;">
-  <label class="form-label" style="font-size: 0.75rem;">%s</label>
-  <select name="filter_%s" class="form-control" onchange="this.form.submit()">
+<div class="form-group %s">
+  <label class="form-label">%s</label>
+  <select name="filter_%s" class="form-control" aria-label="%s" onchange="this.form.submit()">
     <option value="">All</option>
     <option value="true" %s>%s</option>
     <option value="false" %s>%s</option>
   </select>
 </div>`,
+		filterClass(currentValue),
 		html.EscapeString(f.GetLabel()),
 		f.name,
+		html.EscapeString(f.GetLabel()),
 		func() string {
 			if currentValue == "true" {
 				return "selected"
@@ -533,4 +535,12 @@ func (f *TernaryFilterDef) ToDTO() FilterDTO {
 		Multiple: f.IsMultiple(),
 		Options:  f.GetOptions(),
 	}
+}
+
+// filterClass draws a filter as a chip, filled in while it narrows the list.
+func filterClass(value string) string {
+	if strings.Trim(value, ", ") != "" {
+		return "filament-filter filament-filter-set"
+	}
+	return "filament-filter"
 }

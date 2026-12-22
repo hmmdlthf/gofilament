@@ -3,6 +3,7 @@ package filament
 import (
 	"crypto/sha256"
 	"fmt"
+	"github.com/golaravel/gofilament/pkg/icons"
 	"html"
 	"log/slog"
 	"net/http"
@@ -676,43 +677,16 @@ func alertHTML(kind, msg string) string {
 	if msg == "" {
 		return ""
 	}
-	bg, fg := "#fef2f2", "#b91c1c"
+	class, role := "danger", "alert"
 	if kind == "ok" {
-		bg, fg = "#f0fdf4", "#15803d"
+		class, role = "success", "status"
 	}
-	return fmt.Sprintf(`<div class="filament-alert" role="%s" style="margin-bottom: 1rem; padding: 0.75rem; border-radius: 0.5rem; background: %s; color: %s; font-size: 0.875rem;">%s</div>`,
-		map[bool]string{true: "status", false: "alert"}[kind == "ok"], bg, fg, html.EscapeString(msg))
+	return fmt.Sprintf(`<div class="filament-alert filament-alert-%s" role="%s">%s</div>`, class, role, html.EscapeString(msg))
 }
 
 // renderCardPage renders a centred card page in the panel's style.
 func (p *Panel) renderCardPage(ctx *Context, status int, title, subtitle, body string, wide bool) error {
-	width := "26rem"
-	if wide {
-		width = "40rem"
-	}
-	page := fmt.Sprintf(`<!DOCTYPE html>
-<html lang="%s" dir="%s">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>%s - %s</title>
-  <link rel="stylesheet" href="%s/assets/filament.css">
-  <script src="%s/assets/filament.js"></script>
-%s
-</head>
-<body style="min-height: 100vh; display: flex; align-items: center; justify-content: center; background-color: var(--gray-50); padding: 1rem;">
-  <div class="filament-card" style="width: 100%%; max-width: %s; padding: 2rem;">
-    <div style="text-align: center; margin-bottom: 1.5rem;">
-      <h2 style="font-size: 1.5rem; font-weight: 700; color: var(--primary-600);">%s</h2>
-      <p style="font-size: 0.875rem; color: var(--gray-500); margin-top: 0.25rem;">%s</p>
-    </div>
-    %s
-  </div>
-  %s
-</body>
-</html>`, ctx.Locale(), ctx.Direction(), html.EscapeString(title), p.brandHTML(ctx), p.path, p.path,
-		p.RenderHeadHTML(ctx), width, html.EscapeString(title), html.EscapeString(subtitle), body, p.RenderBodyEndHTML(ctx))
-	return ctx.HTML(status, page)
+	return p.renderAuthPage(ctx, status, title, title, subtitle, body, wide)
 }
 
 func (p *Panel) field(name, label, typ, value, extra string) string {
@@ -722,8 +696,8 @@ func (p *Panel) field(name, label, typ, value, extra string) string {
 
 func (p *Panel) renderForgotPassword(ctx *Context, status int, errMsg, okMsg string) error {
 	body := alertHTML("err", errMsg) + alertHTML("ok", okMsg) + fmt.Sprintf(`<form method="POST" action="%s/forgot-password">%s%s
-<button type="submit" class="btn btn-primary" style="width: 100%%;">Email me a reset link</button></form>
-<p style="text-align: center; margin-top: 1rem; font-size: 0.8125rem;"><a href="%s/login">Back to sign in</a></p>`,
+<button type="submit" class="btn btn-primary btn-block">Email me a reset link</button></form>
+<p class="filament-auth-foot"><a href="%s/login">Back to sign in</a></p>`,
 		p.path, p.csrfHiddenInput(ctx.Context, ""), p.field("email", "Email address", "email", "", `required autocomplete="email"`), p.path)
 	return p.renderCardPage(ctx, status, "Forgot password", "We will email you a link to choose a new password.", body, false)
 }
@@ -735,7 +709,7 @@ func (p *Panel) renderResetPassword(ctx *Context, status int, errMsg, email, tok
 	} else {
 		body += fmt.Sprintf(`<form method="POST" action="%s/reset-password">%s
 <input type="hidden" name="token" value="%s" /><input type="hidden" name="email" value="%s" />
-%s%s<button type="submit" class="btn btn-primary" style="width: 100%%;">Reset password</button></form>`,
+%s%s<button type="submit" class="btn btn-primary btn-block">Reset password</button></form>`,
 			p.path, p.csrfHiddenInput(ctx.Context, ""), html.EscapeString(token), html.EscapeString(email),
 			p.field("password", "New password", "password", "", `required minlength="8" autocomplete="new-password"`),
 			p.field("password_confirmation", "Confirm new password", "password", "", `required autocomplete="new-password"`))
@@ -749,8 +723,8 @@ func (p *Panel) renderTwoFactorChallenge(ctx *Context, status int, errMsg string
 		attrs, subtitle = `required maxlength="11" autocomplete="one-time-code" autofocus`, "Enter the 6-digit code from your authenticator app, or one of your recovery codes."
 	}
 	body := alertHTML("err", errMsg) + fmt.Sprintf(`<form method="POST" action="%s/two-factor-challenge">%s%s
-<button type="submit" class="btn btn-primary" style="width: 100%%;">Verify</button></form>
-<p style="text-align: center; margin-top: 1rem; font-size: 0.8125rem;"><a href="%s/login">Back to sign in</a></p>`,
+<button type="submit" class="btn btn-primary btn-block">Verify</button></form>
+<p class="filament-auth-foot"><a href="%s/login">Back to sign in</a></p>`,
 		p.path, p.csrfHiddenInput(ctx.Context, ""),
 		p.field("code", "Authentication code", "text", "", attrs), p.path)
 	return p.renderCardPage(ctx, status, "Two-factor sign-in", subtitle, body, false)
@@ -775,7 +749,7 @@ func (p *Panel) renderProfile(ctx *Context, user auth.Authenticatable, status in
 			fmt.Fprintf(&b, `<form method="POST" action="%s/profile">%s%s%s<button type="submit" class="btn btn-primary">Save profile</button></form>`,
 				p.path, csrf, p.field("name", "Name", "text", name, `required autocomplete="name"`), p.field("email", "Email address", "email", email, `required autocomplete="email"`))
 		} else {
-			fmt.Fprintf(&b, `<p style="font-size: 0.875rem;">%s<br><span style="color: var(--gray-500);">%s</span></p>`, html.EscapeString(name), html.EscapeString(email))
+			fmt.Fprintf(&b, `<p style="font-size: 0.875rem;">%s<br><span style="color: var(--gf-muted);">%s</span></p>`, html.EscapeString(name), html.EscapeString(email))
 		}
 	}
 	if p.canChangePassword() {
@@ -807,19 +781,19 @@ func (p *Panel) renderProfile(ctx *Context, user auth.Authenticatable, status in
 		case pending != "" && session.FromContext(ctx.Context) != nil:
 			uri := p.totp.ProvisioningURI(p.totpAccountName(ctx, user), pending)
 			fmt.Fprintf(&b, `<p style="font-size: 0.875rem; margin-bottom: 0.5rem;">Add this key to your authenticator app, then enter the code it shows.</p>
-<p style="font-family: monospace; font-size: 1rem; letter-spacing: 0.1em; word-break: break-all; padding: 0.5rem; background: var(--gray-100); border-radius: 0.375rem;" data-otpauth="%s">%s</p>
+<p style="font-family: monospace; font-size: 1rem; letter-spacing: 0.1em; word-break: break-all; padding: 0.5rem; background: var(--gf-wash-2); border-radius: 0.375rem;" data-otpauth="%s">%s</p>
 <p style="font-size: 0.75rem; margin: 0.5rem 0 1rem;"><a href="%s">Open in an authenticator app</a></p>
 <form method="POST" action="%s/profile/two-factor/confirm">%s%s<button type="submit" class="btn btn-primary">Turn on</button></form>`,
 				html.EscapeString(uri), html.EscapeString(pending), html.EscapeString(uri), p.path, csrf,
 				p.field("code", "Code", "text", "", `required inputmode="numeric" maxlength="6" autocomplete="one-time-code"`))
 		case p.sessionManager == nil:
-			b.WriteString(`<p style="font-size: 0.875rem; color: var(--gray-500);">Two-factor sign-in needs the panel to run on golaravel sessions (Panel.Sessions).</p>`)
+			b.WriteString(`<p style="font-size: 0.875rem; color: var(--gf-muted);">Two-factor sign-in needs the panel to run on golaravel sessions (Panel.Sessions).</p>`)
 		default:
 			fmt.Fprintf(&b, `<p style="font-size: 0.875rem; margin-bottom: 0.75rem;">Ask for a code from an authenticator app when you sign in.</p>
 <form method="POST" action="%s/profile/two-factor/enable">%s%s<button type="submit" class="btn btn-primary">Set up</button></form>`, p.path, csrf, pwField)
 		}
 	}
-	fmt.Fprintf(&b, `<p style="text-align: center; margin-top: 1.5rem; font-size: 0.8125rem;"><a href="%s">Back to the dashboard</a></p>`, p.path)
+	fmt.Fprintf(&b, `<p class="filament-auth-foot"><a href="%s">Back to the dashboard</a></p>`, p.path)
 	return p.renderCardPage(ctx, status, "Your account", user.GetAuthIdentifier(), b.String(), true)
 }
 
@@ -832,9 +806,8 @@ func loginNotice(c *gcontext.Context) string {
 	return ""
 }
 
-// renderUserMenuHTML renders the signed-in user's name with the user menu
-// (Profile, Sign Out and items added with Panel.UserMenu).
-func (p *Panel) renderUserMenuHTML(ctx *Context) string {
+// userDisplayName is the signed-in user's own name, else their identifier.
+func (p *Panel) userDisplayName(ctx *Context) string {
 	name := "Administrator"
 	if u := ctx.User(); u != nil {
 		name = u.GetAuthIdentifier()
@@ -847,10 +820,16 @@ func (p *Panel) renderUserMenuHTML(ctx *Context) string {
 			}
 		}
 	}
+	return name
+}
+
+// renderUserMenuHTML renders the signed-in user's avatar with the user menu
+// (Profile, Sign Out and items added with Panel.UserMenu).
+func (p *Panel) renderUserMenuHTML(ctx *Context) string {
+	name := p.userDisplayName(ctx)
 	var sb strings.Builder
-	sb.WriteString(`<details class="filament-user-menu" style="position: relative; font-size: 0.875rem; font-weight: 500;">`)
-	fmt.Fprintf(&sb, `<summary style="cursor: pointer; list-style: none;">%s ▾</summary>`, html.EscapeString(name))
-	sb.WriteString(`<div style="position: absolute; inset-inline-end: 0; top: 1.75rem; min-width: 11rem; z-index: 40; background: var(--white, #fff); border: 1px solid var(--gray-200); border-radius: 0.5rem; padding: 0.25rem; box-shadow: 0 8px 24px rgba(0,0,0,.08);">`)
+	fmt.Fprintf(&sb, `<details class="filament-user-menu"><summary class="filament-avatar" title="%s" aria-label="Account menu, %s">%s</summary><div class="filament-menu"><div class="filament-menu-head">%s</div>`,
+		html.EscapeString(name), html.EscapeString(name), html.EscapeString(firstLetter(name)), html.EscapeString(name))
 	for _, it := range p.userMenu.Items() {
 		href := it.URL
 		if strings.HasPrefix(href, "/") && !strings.HasPrefix(href, p.path+"/") {
@@ -866,12 +845,15 @@ func (p *Panel) renderUserMenuHTML(ctx *Context) string {
 				continue
 			}
 		}
-		color := ""
+		class := ""
 		if it.Color == "danger" {
-			color = "color: var(--danger-600, #dc2626);"
+			class = ` class="filament-menu-danger"`
 		}
-		fmt.Fprintf(&sb, `<a href="%s" style="display: block; padding: 0.5rem 0.75rem; border-radius: 0.375rem; %s">%s</a>`,
-			html.EscapeString(href), color, html.EscapeString(it.Label))
+		icon := ""
+		if it.Icon != "" && icons.Has(it.Icon) {
+			icon = icons.SVG(it.Icon)
+		}
+		fmt.Fprintf(&sb, `<a href="%s"%s>%s%s</a>`, html.EscapeString(href), class, icon, html.EscapeString(it.Label))
 	}
 	sb.WriteString(`</div></details>`)
 	return sb.String()

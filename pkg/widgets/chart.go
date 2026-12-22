@@ -281,43 +281,38 @@ func (w *ChartWidget) Render(ctx *filament.Context) string {
 		filterControls.WriteString(fmt.Sprintf(`
 <div style="display: inline-flex; align-items: center; gap: 0.375rem; font-size: 0.8125rem;">
   <input type="date" id="%s_from" class="form-control" style="padding: 0.25rem 0.5rem; font-size: 0.75rem;" onchange="window.FilamentCharts && window.FilamentCharts.dateRangeChange('%s')" />
-  <span style="color: var(--gray-400);">&ndash;</span>
+  <span style="color: var(--gf-muted);">&ndash;</span>
   <input type="date" id="%s_until" class="form-control" style="padding: 0.25rem 0.5rem; font-size: 0.75rem;" onchange="window.FilamentCharts && window.FilamentCharts.dateRangeChange('%s')" />
 </div>`, chartID, chartID, chartID, chartID))
 	}
 
 	if len(w.filterPeriod) > 0 {
-		filterControls.WriteString(fmt.Sprintf(`<select id="%s_filter" class="form-control" style="padding: 0.25rem 0.75rem; font-size: 0.8125rem; border-radius: 0.375rem;" onchange="window.FilamentCharts && window.FilamentCharts.update('%s', this.value)">`, chartID, chartID))
+		filterControls.WriteString(fmt.Sprintf(`<input type="hidden" id="%s_filter" value="%s"><div class="filament-segments" role="group" aria-label="Period">`, chartID, html.EscapeString(activeFilter)))
 		for _, k := range w.orderedFilters() {
-			v := w.filterPeriod[k]
-			selected := ""
-			if k == activeFilter {
-				selected = "selected"
-			}
-			filterControls.WriteString(fmt.Sprintf(`<option value="%s" %s>%s</option>`, html.EscapeString(k), selected, html.EscapeString(v)))
+			filterControls.WriteString(fmt.Sprintf(`<button type="button" value="%s" aria-pressed="%t" onclick="window.FilamentCharts && window.FilamentCharts.pick('%s', this)">%s</button>`,
+				html.EscapeString(k), k == activeFilter, chartID, html.EscapeString(w.filterPeriod[k])))
 		}
-		filterControls.WriteString(`</select>`)
+		filterControls.WriteString(`</div>`)
 	}
 
 	descHTML := ""
 	if w.description != "" {
-		descHTML = fmt.Sprintf(`<p style="font-size: 0.8125rem; color: var(--gray-500); margin: 0.25rem 0 0 0;">%s</p>`, html.EscapeString(w.description))
+		descHTML = fmt.Sprintf(`<p class="filament-card-sub">%s</p>`, html.EscapeString(w.description))
 	}
 
 	return fmt.Sprintf(`
-<div class="filament-card chart-widget" id="widget_%s" style="padding: 1.25rem 1.5rem; position: relative;">
-  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.75rem;">
+<div class="filament-card chart-widget" id="widget_%s">
+  <div class="filament-card-head">
     <div>
-      <h3 style="font-size: 1.125rem; font-weight: 600; color: var(--gray-900); margin: 0;">%s</h3>
+      <h3 class="filament-card-title">%s</h3>
       %s
     </div>
-    <div style="display: flex; align-items: center; gap: 0.5rem;">
+    <div class="filament-card-tools">
       %s
     </div>
   </div>
-  <div style="position: relative; height: %dpx; width: 100%%; display: flex; align-items: center; justify-content: center; background-color: var(--gray-50); border-radius: 0.5rem; border: 1px dashed var(--gray-300);">
-    <canvas id="%s" style="max-height: 100%%; width: 100%%;"></canvas>
-    <div style="position: absolute; color: var(--gray-400); font-size: 0.875rem; pointer-events: none; opacity: 0.7;">Chart: %s (%s)</div>
+  <div class="chart-canvas" style="height: %dpx;">
+    <canvas id="%s" role="img" aria-label="%s (%s chart)"></canvas>
   </div>
   <script type="application/json" id="%s_data">%s</script>
   <script>
@@ -331,14 +326,31 @@ func (w *ChartWidget) Render(ctx *filament.Context) string {
 
     window.FilamentCharts = window.FilamentCharts || {
       instances: {},
+      // slices without a colour of their own take one each
+      paint: function(type, sets) {
+        var brand = getComputedStyle(document.documentElement).getPropertyValue('--primary-600').trim() || '#d97706';
+        var palette = [brand, '#475569', '#7c3aed', '#f59e0b', '#0ea5e9', '#db2777', '#0d9488', '#65a30d', '#dc2626', '#4f46e5'];
+        if (!/pie|doughnut|polar/.test(type)) return sets;
+        sets.forEach(function(s) {
+          if (!s.backgroundColor) s.backgroundColor = (s.data || []).map(function(_, i) { return palette[i %% palette.length]; });
+          if (!s.borderColor) { s.borderWidth = 0; }
+        });
+        return sets;
+      },
+      pick: function(id, btn) {
+        btn.parentNode.querySelectorAll('button').forEach(function(b) { b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
+        var el = document.getElementById(id + '_filter');
+        if (el) el.value = btn.value;
+        this.update(id, btn.value);
+      },
       update: function(id, filter) {
         var inst = this.instances[id];
         if (!inst || !inst.endpoint) return;
         fetch(inst.endpoint + '?filter=' + encodeURIComponent(filter))
           .then(function(r) { return r.json(); })
-          .then(function(d) {
+          .then((d) => {
             inst.chart.data.labels = d.labels || [];
-            inst.chart.data.datasets = d.datasets || [];
+            inst.chart.data.datasets = this.paint(inst.chart.config.type, d.datasets || []);
             inst.chart.update();
           })
           .catch(function(err) { console.error('Failed to update chart:', err); });
@@ -352,9 +364,9 @@ func (w *ChartWidget) Render(ctx *filament.Context) string {
         if (!inst || !inst.endpoint) return;
         fetch(inst.endpoint + '?from=' + encodeURIComponent(from) + '&until=' + encodeURIComponent(until))
           .then(function(r) { return r.json(); })
-          .then(function(d) {
+          .then((d) => {
             inst.chart.data.labels = d.labels || [];
-            inst.chart.data.datasets = d.datasets || [];
+            inst.chart.data.datasets = this.paint(inst.chart.config.type, d.datasets || []);
             inst.chart.update();
           });
       }
@@ -369,13 +381,20 @@ func (w *ChartWidget) Render(ctx *filament.Context) string {
         try { chartData = JSON.parse(dataScript.textContent); } catch(e) {}
       }
 
+      window.FilamentCharts.paint(chartType, chartData.datasets || []);
+
       var chartOptions = {
         responsive: true,
         maintainAspectRatio: false,
         plugins: {
-          legend: { display: true, position: 'top' }
+          legend: { display: (chartData.datasets || []).length > 1 || /pie|doughnut|polar/.test(chartType), position: 'bottom', labels: { usePointStyle: true, pointStyle: 'circle', boxWidth: 8, boxHeight: 8, padding: 16 } }
         }
       };
+      if (chartType === 'line' || chartType === 'bar') {
+        chartOptions.interaction = { mode: 'index', intersect: false };
+        chartOptions.scales = { x: { grid: { display: false }, border: { display: false }, ticks: { maxRotation: 0, autoSkipPadding: 24 } }, y: { border: { display: false }, ticks: { maxTicksLimit: 6, callback: function(v) { return typeof v === 'number' ? new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 }).format(v) : v; } } } };
+        chartOptions.elements = { point: { radius: 0, hitRadius: 12, hoverRadius: 4 }, bar: { borderRadius: 4 } };
+      }
 
       if (drilldownPattern) {
         chartOptions.onClick = function(evt, elements) {
@@ -402,6 +421,7 @@ func (w *ChartWidget) Render(ctx *filament.Context) string {
 
       function create() {
         if (typeof Chart !== 'undefined') {
+          if (Filament.chartTheme) Filament.chartTheme();
           var chartInstance = new Chart(canvas, {
             type: chartType,
             data: chartData,

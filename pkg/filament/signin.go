@@ -858,5 +858,5 @@ func (p *Panel) socialButtonsHTML(ctx *Context) string {
 	if sb.Len() == 0 {
 		return ""
 	}
-	return sb.String() + `<p style="text-align: center; font-size: 0.75rem; color: var(--gray-500); margin: 0.75rem 0;">or</p>`
+	return sb.String() + `<p style="text-align: center; font-size: 0.75rem; color: var(--gf-muted); margin: 0.75rem 0;">or</p>`
 }

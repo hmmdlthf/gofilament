@@ -199,10 +199,10 @@ func (tc *TimelineComponent) RenderActivities(activities []*Activity) string {
 <div class="timeline-filter-bar" style="display: flex; gap: 0.75rem; align-items: center; margin-bottom: 1.25rem; flex-wrap: wrap;">
   <div style="flex: 1; min-width: 12rem;">
     <input type="text" x-model="searchTerm" placeholder="Filter audit trail events or descriptions..." 
-      class="form-control" style="width: 100%; font-size: 0.8125rem; padding: 0.375rem 0.625rem; border-radius: 0.375rem; border: 1px solid var(--gray-300);" />
+      class="form-control" style="width: 100%; font-size: 0.8125rem; padding: 0.375rem 0.625rem; border-radius: 0.375rem; border: 1px solid var(--gf-line);" />
   </div>
   <div>
-    <select x-model="filterEvent" class="form-control" style="font-size: 0.8125rem; padding: 0.375rem 0.625rem; border-radius: 0.375rem; border: 1px solid var(--gray-300);">
+    <select x-model="filterEvent" class="form-control" style="font-size: 0.8125rem; padding: 0.375rem 0.625rem; border-radius: 0.375rem; border: 1px solid var(--gf-line);">
       <option value="">All Events</option>
       <option value="created">Created</option>
       <option value="updated">Updated</option>
@@ -219,8 +219,8 @@ func (tc *TimelineComponent) RenderActivities(activities []*Activity) string {
 	var itemsHTML strings.Builder
 	if len(activities) == 0 {
 		itemsHTML.WriteString(fmt.Sprintf(`
-<div style="text-align: center; padding: 2rem 1rem; color: var(--gray-500); font-size: 0.875rem;">
-  <svg style="width: 2.5rem; height: 2.5rem; margin: 0 auto 0.75rem auto; color: var(--gray-400);" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+<div style="text-align: center; padding: 2rem 1rem; color: var(--gf-muted); font-size: 0.875rem;">
+  <svg style="width: 2.5rem; height: 2.5rem; margin: 0 auto 0.75rem auto; color: var(--gf-muted);" fill="none" stroke="currentColor" viewBox="0 0 24 24">
     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
   </svg>
   <p>%s</p>
@@ -234,24 +234,24 @@ func (tc *TimelineComponent) RenderActivities(activities []*Activity) string {
 	headingHTML := ""
 	if tc.title != "" {
 		headingHTML = fmt.Sprintf(`
-<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; border-bottom: 1px solid var(--gray-200); padding-bottom: 0.625rem;">
-  <h3 style="font-size: 1.0625rem; font-weight: 600; color: var(--gray-900); margin: 0; display: flex; align-items: center; gap: 0.5rem;">
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; border-bottom: 1px solid var(--gf-line); padding-bottom: 0.625rem;">
+  <h3 style="font-size: 1.0625rem; font-weight: 600; color: var(--gf-text); margin: 0; display: flex; align-items: center; gap: 0.5rem;">
     <svg style="width: 1.25rem; height: 1.25rem; color: var(--primary-600);" fill="none" stroke="currentColor" viewBox="0 0 24 24">
       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
     </svg>
     %s
   </h3>
-  <span style="font-size: 0.75rem; font-weight: 600; background-color: var(--gray-100); color: var(--gray-600); padding: 0.125rem 0.5rem; border-radius: 9999px;">
+  <span style="font-size: 0.75rem; font-weight: 600; background-color: var(--gf-wash-2); color: var(--gf-muted); padding: 0.125rem 0.5rem; border-radius: 9999px;">
     %d events
   </span>
 </div>`, html.EscapeString(tc.title), len(activities))
 	}
 
 	return fmt.Sprintf(`
-<div class="filament-card activity-timeline-container" x-data="{ searchTerm: '', filterEvent: '' }" style="background-color: #ffffff; border-radius: 0.5rem; padding: 1.25rem; border: 1px solid var(--gray-200); margin-bottom: 1.25rem;">
+<div class="filament-card activity-timeline-container" x-data="{ searchTerm: '', filterEvent: '' }" style="background-color: var(--gf-surface); border-radius: 0.5rem; padding: 1.25rem; border: 1px solid var(--gf-line); margin-bottom: 1.25rem;">
   %s
   %s
-  <div class="activity-timeline-spine" style="position: relative; margin-left: 1rem; padding-left: 1.5rem; border-left: 2px solid var(--gray-200);">
+  <div class="activity-timeline-spine" style="position: relative; margin-left: 1rem; padding-left: 1.5rem; border-left: 2px solid var(--gf-line);">
     %s
   </div>
 </div>`, headingHTML, filterBarHTML, itemsHTML.String())
@@ -322,13 +322,13 @@ func (tc *TimelineComponent) renderActivityItem(a *Activity, isLast bool) string
 
 		causerTypeBadge := ""
 		if a.CauserType != "" {
-			causerTypeBadge = fmt.Sprintf(`<span style="font-size: 0.6875rem; color: var(--gray-400); margin-left: 0.25rem;">(%s)</span>`, html.EscapeString(a.CauserType))
+			causerTypeBadge = fmt.Sprintf(`<span style="font-size: 0.6875rem; color: var(--gf-muted); margin-left: 0.25rem;">(%s)</span>`, html.EscapeString(a.CauserType))
 		}
 
 		causerHTML = fmt.Sprintf(`
 <div style="display: inline-flex; align-items: center; gap: 0.375rem; margin-right: 0.5rem;">
   %s
-  <span style="font-weight: 600; color: var(--gray-800); font-size: 0.8125rem;">%s</span>
+  <span style="font-weight: 600; color: var(--gf-text); font-size: 0.8125rem;">%s</span>
   %s
 </div>`, avatarElem, html.EscapeString(displayName), causerTypeBadge)
 	}
@@ -336,18 +336,18 @@ func (tc *TimelineComponent) renderActivityItem(a *Activity, isLast bool) string
 	// Timestamp
 	timeAgo := a.TimeAgo()
 	formattedTime := a.CreatedAt.Format("Jan 02, 2006 15:04:05 MST")
-	timeHTML := fmt.Sprintf(`<span title="%s" style="font-size: 0.75rem; color: var(--gray-400); cursor: help;">%s</span>`, html.EscapeString(formattedTime), html.EscapeString(timeAgo))
+	timeHTML := fmt.Sprintf(`<span title="%s" style="font-size: 0.75rem; color: var(--gf-muted); cursor: help;">%s</span>`, html.EscapeString(formattedTime), html.EscapeString(timeAgo))
 
 	// IP / UserAgent meta badges
 	metaBadges := ""
 	if a.IPAddress != "" {
-		metaBadges += fmt.Sprintf(`<span style="font-size: 0.6875rem; font-family: monospace; background-color: var(--gray-100); color: var(--gray-600); padding: 0.125rem 0.375rem; border-radius: 0.25rem;" title="IP Address">%s</span>`, html.EscapeString(a.IPAddress))
+		metaBadges += fmt.Sprintf(`<span style="font-size: 0.6875rem; font-family: monospace; background-color: var(--gf-wash-2); color: var(--gf-muted); padding: 0.125rem 0.375rem; border-radius: 0.25rem;" title="IP Address">%s</span>`, html.EscapeString(a.IPAddress))
 	}
 
 	// Subject badge if present
 	subjectBadge := ""
 	if a.SubjectType != "" && a.SubjectID != "" {
-		subjectBadge = fmt.Sprintf(`<span style="font-size: 0.6875rem; font-weight: 600; background-color: var(--gray-100); color: var(--gray-700); padding: 0.125rem 0.375rem; border-radius: 0.25rem;">%s #%s</span>`, html.EscapeString(a.SubjectType), html.EscapeString(a.SubjectID))
+		subjectBadge = fmt.Sprintf(`<span style="font-size: 0.6875rem; font-weight: 600; background-color: var(--gf-wash-2); color: var(--gf-text); padding: 0.125rem 0.375rem; border-radius: 0.25rem;">%s #%s</span>`, html.EscapeString(a.SubjectType), html.EscapeString(a.SubjectID))
 	}
 
 	// Diff Inspector
@@ -359,18 +359,18 @@ func (tc *TimelineComponent) renderActivityItem(a *Activity, isLast bool) string
 			oldStr := FormatValue(d.Old)
 			newStr := FormatValue(d.New)
 			diffRows.WriteString(fmt.Sprintf(`
-<tr style="border-bottom: 1px solid var(--gray-200);">
-  <td style="padding: 0.375rem 0.625rem; font-weight: 600; color: var(--gray-700); font-family: monospace; font-size: 0.75rem;">%s</td>
+<tr style="border-bottom: 1px solid var(--gf-line);">
+  <td style="padding: 0.375rem 0.625rem; font-weight: 600; color: var(--gf-text); font-family: monospace; font-size: 0.75rem;">%s</td>
   <td style="padding: 0.375rem 0.625rem; color: #991b1b; background-color: #fef2f2; font-family: monospace; font-size: 0.75rem;"><span style="text-decoration: line-through;">%s</span></td>
   <td style="padding: 0.375rem 0.625rem; color: #065f46; background-color: #ecfdf5; font-family: monospace; font-size: 0.75rem; font-weight: 600;">%s</td>
 </tr>`, html.EscapeString(d.Field), html.EscapeString(oldStr), html.EscapeString(newStr)))
 		}
 
 		diffTable := fmt.Sprintf(`
-<div style="background-color: var(--gray-50); border: 1px solid var(--gray-200); border-radius: 0.375rem; overflow-x: auto; margin-top: 0.5rem;">
+<div style="background-color: var(--gf-wash); border: 1px solid var(--gf-line); border-radius: 0.375rem; overflow-x: auto; margin-top: 0.5rem;">
   <table style="width: 100%%; border-collapse: collapse; text-align: left;">
     <thead>
-      <tr style="background-color: var(--gray-100); border-bottom: 1px solid var(--gray-200); font-size: 0.6875rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--gray-500);">
+      <tr style="background-color: var(--gf-wash-2); border-bottom: 1px solid var(--gf-line); font-size: 0.6875rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--gf-muted);">
         <th style="padding: 0.375rem 0.625rem; width: 30%%;">Field</th>
         <th style="padding: 0.375rem 0.625rem; width: 35%%;">Previous</th>
         <th style="padding: 0.375rem 0.625rem; width: 35%%;">Updated</th>
@@ -386,7 +386,7 @@ func (tc *TimelineComponent) renderActivityItem(a *Activity, isLast bool) string
 			diffHTML = fmt.Sprintf(`
 <div x-data="{ openDiff: false }" style="margin-top: 0.375rem;">
   <button type="button" @click="openDiff = !openDiff" 
-    class="btn btn-ghost" style="padding: 0.2rem 0.5rem; font-size: 0.75rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.25rem; border-radius: 0.25rem; background-color: var(--gray-100); color: var(--gray-700); border: 1px solid var(--gray-200); cursor: pointer;">
+    class="btn btn-ghost" style="padding: 0.2rem 0.5rem; font-size: 0.75rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.25rem; border-radius: 0.25rem; background-color: var(--gf-wash-2); color: var(--gf-text); border: 1px solid var(--gf-line); cursor: pointer;">
     <span x-text="openDiff ? '▾ Hide Changes (%d)' : '▸ Show Changes (%d)'"></span>
   </button>
   <div x-show="openDiff" style="display: none;" :style="openDiff ? 'display: block;' : 'display: none;'">
@@ -404,7 +404,7 @@ func (tc *TimelineComponent) renderActivityItem(a *Activity, isLast bool) string
 		var propPills strings.Builder
 		for k, v := range a.Properties {
 			propPills.WriteString(fmt.Sprintf(`
-<span style="font-size: 0.6875rem; background-color: var(--gray-100); border: 1px solid var(--gray-200); padding: 0.125rem 0.375rem; border-radius: 0.25rem; color: var(--gray-600); font-family: monospace;">
+<span style="font-size: 0.6875rem; background-color: var(--gf-wash-2); border: 1px solid var(--gf-line); padding: 0.125rem 0.375rem; border-radius: 0.25rem; color: var(--gf-muted); font-family: monospace;">
   <strong>%s:</strong> %s
 </span> `, html.EscapeString(k), html.EscapeString(FormatValue(v))))
 		}
@@ -431,7 +431,7 @@ func (tc *TimelineComponent) renderActivityItem(a *Activity, isLast bool) string
   </div>
 
   <!-- Item Body -->
-  <div style="background-color: var(--gray-50); border: 1px solid var(--gray-200); border-radius: 0.5rem; padding: 0.75rem 1rem;">
+  <div style="background-color: var(--gf-wash); border: 1px solid var(--gf-line); border-radius: 0.5rem; padding: 0.75rem 1rem;">
     <!-- Header Row -->
     <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; flex-wrap: wrap;">
       <div style="display: flex; align-items: center; gap: 0.375rem; flex-wrap: wrap;">
@@ -446,7 +446,7 @@ func (tc *TimelineComponent) renderActivityItem(a *Activity, isLast bool) string
     </div>
 
     <!-- Description -->
-    <div style="margin-top: 0.375rem; font-size: 0.875rem; color: var(--gray-800); line-height: 1.4;">
+    <div style="margin-top: 0.375rem; font-size: 0.875rem; color: var(--gf-text); line-height: 1.4;">
       %s
     </div>
 

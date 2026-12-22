@@ -121,8 +121,8 @@ func (r *BaseResource[T]) importUploadHTML(ctx *Context, basePath, errMsg string
 <div style="max-width: 48rem; margin: 0 auto; padding: 2rem 1rem;">
   <div style="margin-bottom: 1.5rem;">
     <a href="%s" style="font-size: 0.875rem; color: var(--primary-600); text-decoration: none;">&larr; Back to %s</a>
-    <h1 style="font-size: 1.875rem; font-weight: 700; color: var(--gray-900); margin-top: 0.5rem;">Import %s</h1>
-    <p style="font-size: 0.875rem; color: var(--gray-500); margin-top: 0.25rem;">
+    <h1 style="font-size: 1.875rem; font-weight: 700; color: var(--gf-text); margin-top: 0.5rem;">Import %s</h1>
+    <p style="font-size: 0.875rem; color: var(--gf-muted); margin-top: 0.25rem;">
       Upload a CSV, TSV or Excel file. You can match its columns to fields and check every row before anything is saved.
     </p>
   </div>
@@ -131,11 +131,11 @@ func (r *BaseResource[T]) importUploadHTML(ctx *Context, basePath, errMsg string
     <form method="POST" action="%s/import/preview" enctype="multipart/form-data">
       %s
       <div style="margin-bottom: 1.5rem;">
-        <label style="display: block; font-size: 0.875rem; font-weight: 500; color: var(--gray-700); margin-bottom: 0.5rem;">
+        <label style="display: block; font-size: 0.875rem; font-weight: 500; color: var(--gf-text); margin-bottom: 0.5rem;">
           CSV, TSV or Excel file
         </label>
         <input type="file" name="file" accept=".csv,.tsv,.txt,.xlsx" required class="form-control" style="padding: 0.5rem;" />
-        <p style="font-size: 0.75rem; color: var(--gray-500); margin-top: 0.375rem;">
+        <p style="font-size: 0.75rem; color: var(--gf-muted); margin-top: 0.375rem;">
           The first row holds the column names. Need a sample format? <a href="%s/export?format=csv" style="color: var(--primary-600);">Download CSV Template</a>.
         </p>
       </div>

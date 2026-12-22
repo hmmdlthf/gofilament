@@ -2,6 +2,7 @@ package tables
 
 import (
 	"fmt"
+	"github.com/golaravel/gofilament/pkg/icons"
 	"html"
 	"math"
 	"net/url"
@@ -193,7 +194,7 @@ func groupKey(v any) string {
 // summaryRowHTML renders one row of aggregates under the data columns.
 func (t *Table[T]) summaryRowHTML(label string, s Summaries, lead, trail int, class string) string {
 	var sb strings.Builder
-	fmt.Fprintf(&sb, `<tr class="%s" style="background: var(--gray-50); font-size: 0.8125rem;">`, class)
+	fmt.Fprintf(&sb, `<tr class="%s" style="background: var(--gf-wash); font-size: 0.8125rem;">`, class)
 	for i := 0; i < lead; i++ {
 		sb.WriteString(`<td></td>`)
 	}
@@ -203,12 +204,12 @@ func (t *Table[T]) summaryRowHTML(label string, s Summaries, lead, trail int, cl
 			var parts []string
 			for _, k := range kinds {
 				if v, ok := s[col.GetName()][k]; ok {
-					parts = append(parts, fmt.Sprintf(`<div><span style="color: var(--gray-500);">%s</span> <strong>%s</strong></div>`, summaryLabels[k], FormatSummaryValue(v)))
+					parts = append(parts, fmt.Sprintf(`<div><span style="color: var(--gf-muted);">%s</span> <strong>%s</strong></div>`, summaryLabels[k], FormatSummaryValue(v)))
 				}
 			}
 			cell = strings.Join(parts, "")
 		} else if i == 0 {
-			cell = fmt.Sprintf(`<span style="color: var(--gray-500); font-weight: 600;">%s</span>`, html.EscapeString(label))
+			cell = fmt.Sprintf(`<span style="color: var(--gf-muted); font-weight: 600;">%s</span>`, html.EscapeString(label))
 		}
 		colStyle := ""
 		if t.toggleable {
@@ -238,7 +239,7 @@ func (t *Table[T]) groupSelectHTML() string {
 		return ""
 	}
 	var sb strings.Builder
-	sb.WriteString(`<label style="display: inline-flex; align-items: center; gap: 0.375rem; font-size: 0.8125rem;">Group by <select name="group" class="form-control" style="width: auto;" onchange="this.form.submit()">`)
+	fmt.Fprintf(&sb, `<label class="form-group %s"><span class="form-label">Group by</span><select name="group" class="form-control" onchange="this.form.submit()">`, filterClass(t.activeGroup))
 	sel := func(v string) string {
 		if v == t.activeGroup || (v == "none" && t.activeGroup == "") {
 			return " selected"
@@ -301,6 +302,6 @@ func (t *Table[T]) exportLinks(basePath, name, label string) string {
 		csvURL += "?" + q.Encode()
 	}
 	q.Set("format", "xlsx")
-	return fmt.Sprintf(`<a href="%s" class="btn btn-secondary" data-export="csv">%s CSV</a><a href="%s" class="btn btn-secondary" data-export="xlsx">Excel</a>`,
-		html.EscapeString(csvURL), html.EscapeString(label), html.EscapeString(basePath+"/"+name+"?"+q.Encode()))
+	return fmt.Sprintf(`<details class="filament-dropdown" data-no-boost><summary class="filament-icon-btn" title="%s" aria-label="%s">%s</summary><div class="filament-menu"><a href="%s" data-export="csv">%s CSV</a><a href="%s" data-export="xlsx">Excel</a></div></details>`,
+		html.EscapeString(label), html.EscapeString(label), icons.SVG("download"), html.EscapeString(csvURL), html.EscapeString(label), html.EscapeString(basePath+"/"+name+"?"+q.Encode()))
 }

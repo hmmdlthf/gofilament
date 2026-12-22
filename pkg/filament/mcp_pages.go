@@ -149,16 +149,16 @@ func (p *Panel) renderAIApps(ctx *Context, uid string, status int, okMsg, errMsg
 	section := func(title string) {
 		fmt.Fprintf(&b, `<h3 style="font-size: 1rem; font-weight: 700; margin: 1.5rem 0 0.75rem;">%s</h3>`, esc(title))
 	}
-	small := `style="font-size: 0.875rem; color: var(--gray-500);"`
+	small := `style="font-size: 0.875rem; color: var(--gf-muted);"`
 
 	if secret != "" {
 		fmt.Fprintf(&b, `<div class="filament-card" style="padding: 0.75rem; margin-bottom: 1rem;"><p %s>Your token (shown once):</p>
-<p data-ai-token style="font-family: monospace; word-break: break-all; padding: 0.5rem; background: var(--gray-100); border-radius: 0.375rem;">%s</p></div>`, small, esc(secret))
+<p data-ai-token style="font-family: monospace; word-break: break-all; padding: 0.5rem; background: var(--gf-wash-2); border-radius: 0.375rem;">%s</p></div>`, small, esc(secret))
 	}
 
 	section("Connect an AI app")
 	fmt.Fprintf(&b, `<p %s>Add this URL as a connector in your AI app. You sign in here and choose what it may do; it then works as you, with your access.</p>
-<p data-ai-url style="font-family: monospace; word-break: break-all; padding: 0.5rem; background: var(--gray-100); border-radius: 0.375rem;">%s</p><ul style="font-size: 0.875rem; padding-left: 1.25rem;">`, small, esc(url))
+<p data-ai-url style="font-family: monospace; word-break: break-all; padding: 0.5rem; background: var(--gf-wash-2); border-radius: 0.375rem;">%s</p><ul style="font-size: 0.875rem; padding-left: 1.25rem;">`, small, esc(url))
 	for _, s := range aiAppSteps {
 		fmt.Fprintf(&b, `<li style="margin-bottom: 0.4rem;"><strong>%s</strong>: %s</li>`, esc(s.App), esc(s.Steps))
 	}
@@ -190,7 +190,7 @@ func (p *Panel) renderAIApps(ctx *Context, uid string, status int, okMsg, errMsg
 			}
 			change := ""
 			if a.Change {
-				change = ` <span style="color: var(--gray-500);">(see and change)</span>`
+				change = ` <span style="color: var(--gf-muted);">(see and change)</span>`
 			}
 			fmt.Fprintf(&sb, `<label style="display: inline-flex; gap: 0.35rem; align-items: center; margin: 0 0.9rem 0.35rem 0; font-size: 0.8125rem;"><input type="checkbox" name="area" value="%s"%s /> %s%s</label>`,
 				esc(a.Key), checked, esc(a.Label), change)

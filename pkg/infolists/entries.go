@@ -204,7 +204,7 @@ func (e *TextEntryDef) Render(record any) string {
 
 	return fmt.Sprintf(`
 <div style="margin-bottom: 1rem;">
-  <div style="font-size: 0.75rem; font-weight: 500; color: var(--gray-500); text-transform: uppercase;">%s</div>
+  <div style="font-size: 0.75rem; font-weight: 600; color: var(--gf-muted);">%s</div>
   <div class="filament-entry-value" style="margin-top: 0.25rem; font-size: 0.9375rem; %s" %s>%s</div>
 </div>`,
 		html.EscapeString(e.FormatLabel()), style, copyAttr, html.EscapeString(val),
@@ -253,7 +253,7 @@ func (e *BadgeEntryDef) Render(record any) string {
 
 	return fmt.Sprintf(`
 <div style="margin-bottom: 1rem;">
-  <div style="font-size: 0.75rem; font-weight: 500; color: var(--gray-500); text-transform: uppercase;">%s</div>
+  <div style="font-size: 0.75rem; font-weight: 600; color: var(--gf-muted);">%s</div>
   <div style="margin-top: 0.25rem;"><span class="badge badge-%s">%s</span></div>
 </div>`,
 		html.EscapeString(e.FormatLabel()), colorName, html.EscapeString(val),

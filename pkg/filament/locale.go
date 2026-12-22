@@ -1122,31 +1122,21 @@ func (p *Panel) renderLocaleSwitcherHTML(ctx *Context) string {
 	currentLocale := ctx.Locale()
 	currentLabel := p.GetLocaleLabel(currentLocale)
 	currentFlag := p.GetLocaleFlag(currentLocale)
-	isRTL := ctx.IsRTL()
-
-	alignStyle := "left: 0;"
-	if isRTL {
-		alignStyle = "right: 0;"
-	}
 
 	var sb strings.Builder
 	sb.WriteString(`<div class="filament-locale-switcher" style="position: relative;" x-data="{ open: false }">`)
 	sb.WriteString(fmt.Sprintf(`
-  <button type="button" @click="open = !open" class="btn btn-secondary btn-sm" style="display: flex; align-items: center; gap: 0.375rem; border-radius: 0.5rem; padding: 0.25rem 0.625rem; font-weight: 500; cursor: pointer; border: 1px solid var(--gray-200); background: var(--gray-50);" title="Change Language">
-    <span style="font-size: 1rem; line-height: 1;">%s</span>
-    <span style="font-size: 0.8125rem;">%s</span>
-    <svg style="width: 0.75rem; height: 0.75rem; color: var(--gray-400); flex-shrink: 0;" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-    </svg>
-  </button>`, currentFlag, html.EscapeString(currentLabel)))
+  <button type="button" @click="open = !open" class="filament-icon-btn filament-locale-btn" title="Change Language" aria-label="Change Language, %s">
+    <span aria-hidden="true">%s</span>
+  </button>`, html.EscapeString(currentLabel), currentFlag))
 
 	sb.WriteString(fmt.Sprintf(`
-  <div x-show="open" @click.outside="open = false" style="display: none; position: absolute; %s top: 100%%; margin-top: 0.375rem; min-width: 10rem; background: #fff; border: 1px solid var(--gray-200); border-radius: 0.5rem; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1); z-index: 50; overflow: hidden;">
-    <div style="padding: 0.375rem 0.75rem; font-size: 0.6875rem; font-weight: 700; text-transform: uppercase; color: var(--gray-400); border-bottom: 1px solid var(--gray-100); display: flex; justify-content: space-between; align-items: center;">
+  <div x-show="open" @click.outside="open = false" class="filament-menu" style="display: none;">
+    <div class="filament-menu-title">
       <span>Language</span>
       <span>%d</span>
     </div>
-    <div style="max-height: 14rem; overflow-y: auto;">`, alignStyle, len(p.locales)))
+    <div style="max-height: 14rem; overflow-y: auto;">`, len(p.locales)))
 
 	for _, loc := range p.locales {
 		isActive := loc == currentLocale
@@ -1157,13 +1147,13 @@ func (p *Panel) renderLocaleSwitcherHTML(ctx *Context) string {
 		fontWeight := "normal"
 		checkMark := ""
 		if isActive {
-			bg = "var(--primary-50)"
+			bg = "var(--gf-active)"
 			fontWeight = "600"
 			checkMark = `<span style="color: var(--primary-600); font-weight: 700;">✓</span>`
 		}
 
 		sb.WriteString(fmt.Sprintf(`
-      <a href="%s/locale/switch?lang=%s" style="display: flex; align-items: center; justify-content: space-between; padding: 0.5rem 0.75rem; font-size: 0.8125rem; color: inherit; text-decoration: none; border-bottom: 1px solid var(--gray-50); background: %s;">
+      <a href="%s/locale/switch?lang=%s" style="justify-content: space-between; background: %s;">
         <div style="display: flex; align-items: center; gap: 0.5rem;">
           <span style="font-size: 1rem; line-height: 1;">%s</span>
           <span style="font-weight: %s;">%s</span>

@@ -51,7 +51,7 @@ func (e *AudioEntryDef) Render(record any) string {
 	}
 	return fmt.Sprintf(`
 <div style="margin-bottom: 1rem;">
-  <div style="font-size: 0.75rem; font-weight: 500; color: var(--gray-500); text-transform: uppercase;">%s</div>
+  <div style="font-size: 0.75rem; font-weight: 600; color: var(--gf-muted);">%s</div>
   <div style="margin-top: 0.25rem;">%s</div>
 </div>`, html.EscapeString(e.FormatLabel()), audioPlayerHTML(src, mime, "width: 100%; max-width: 24rem;"))
 }

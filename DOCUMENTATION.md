@@ -241,6 +241,8 @@ resource.
     })
 ```
 
+`NavigationIcon`, a page's `Icon` and an action's `Icon` also take a name, on both engines: a Heroicons-style name (`heroicon-o-users` or just `users`) or a Material one. The web panel draws them from `pkg/icons`; `icons.Has(name)` says whether it knows a name. An entry without an icon gets a plain table picture.
+
 ### Mobile Navigation & Bottom Navigation Bar
 
 GoFilament provides deep customization for mobile layouts:

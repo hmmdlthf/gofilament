@@ -242,29 +242,7 @@ func (p *Panel) permissionGroups() ([]string, map[string][]string) {
 
 // renderPanelPage wraps content in the panel layout.
 func (p *Panel) renderPanelPage(ctx *Context, status int, title, content string) error {
-	page := fmt.Sprintf(`<!DOCTYPE html>
-<html lang="%s" dir="%s">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>%s - %s</title>
-  <link rel="stylesheet" href="%s/assets/filament.css">
-  <script src="%s/assets/filament.js"></script>
-%s
-</head>
-<body class="filament-body">
-  <div class="filament-shell">
-    %s
-    <div class="filament-main">
-      %s
-      <main class="filament-content %s">%s</main>
-    </div>
-  </div>
-  %s
-</body>
-</html>`, ctx.Locale(), ctx.Direction(), html.EscapeString(title), p.brandHTML(ctx), p.path, p.path,
-		p.RenderHeadHTML(ctx), p.RenderSidebar(ctx), p.RenderTopbar(ctx), p.GetMaxContentWidth(), p.takeNoticeHTML(ctx)+content, p.RenderBodyEndHTML(ctx))
-	return ctx.HTML(status, page)
+	return p.renderShell(ctx, status, html.EscapeString(title), content)
 }
 
 func (p *Panel) renderRolesList(ctx *Context, status int, errMsg string) error {
@@ -289,11 +267,11 @@ func (p *Panel) renderRolesList(ctx *Context, status int, errMsg string) error {
 				perms = "Everything"
 			}
 		}
-		fmt.Fprintf(&b, `<tr data-role="%s"><td><a href="%s/roles/%s"><strong>%s</strong></a> <span style="color: var(--gray-500);">%s</span></td><td>%s</td><td>%d</td><td style="text-align: end;"><form method="POST" action="%s/roles/%s/delete" style="margin: 0;">%s<button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('Delete this role?')">Delete</button></form></td></tr>`,
+		fmt.Fprintf(&b, `<tr data-role="%s"><td><a href="%s/roles/%s"><strong>%s</strong></a> <span style="color: var(--gf-muted);">%s</span></td><td>%s</td><td>%d</td><td style="text-align: end;"><form method="POST" action="%s/roles/%s/delete" style="margin: 0;">%s<button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('Delete this role?')">Delete</button></form></td></tr>`,
 			esc(r.Name), p.path, esc(r.Name), esc(r.Label), esc(r.Name), perms, len(users), p.path, esc(r.Name), csrf)
 	}
 	if len(roles) == 0 {
-		b.WriteString(`<tr><td colspan="4" style="text-align: center; color: var(--gray-500);">No roles yet.</td></tr>`)
+		b.WriteString(`<tr><td colspan="4" style="text-align: center; color: var(--gf-muted);">No roles yet.</td></tr>`)
 	}
 	b.WriteString(`</tbody></table></div>`)
 	return p.renderPanelPage(ctx, status, "Roles", b.String())
@@ -336,7 +314,7 @@ func (p *Panel) renderRoleForm(ctx *Context, status int, original string, r Role
 	}
 	b.WriteString(`<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 1rem;">`)
 	for _, g := range groups {
-		fmt.Fprintf(&b, `<fieldset style="border: 1px solid var(--gray-200); border-radius: 0.5rem; padding: 0.75rem;"><legend style="font-weight: 600; padding: 0 0.25rem;">%s</legend>`, esc(g))
+		fmt.Fprintf(&b, `<fieldset style="border: 1px solid var(--gf-line); border-radius: 0.5rem; padding: 0.75rem;"><legend style="font-weight: 600; padding: 0 0.25rem;">%s</legend>`, esc(g))
 		for _, perm := range byGroup[g] {
 			fmt.Fprintf(&b, `<label style="display: flex; gap: 0.5rem; font-size: 0.875rem;"><input type="checkbox" name="permissions" value="%s"%s /> %s</label>`, esc(perm), checked(perm), esc(labels[perm]))
 		}
@@ -349,14 +327,14 @@ func (p *Panel) renderRoleForm(ctx *Context, status int, original string, r Role
 			off = " checked"
 		}
 		fmt.Fprintf(&b, `<h3 style="font-size: 1rem; font-weight: 700; margin: 1.5rem 0 0.25rem;">AI apps</h3>
-<p style="font-size: 0.8125rem; color: var(--gray-500); margin-bottom: 0.5rem;">What AI apps connected by this role's users may do, within the permissions above. Reading is on by default; changes are off until you turn them on.</p>
+<p style="font-size: 0.8125rem; color: var(--gf-muted); margin-bottom: 0.5rem;">What AI apps connected by this role's users may do, within the permissions above. Reading is on by default; changes are off until you turn them on.</p>
 <label style="display: flex; gap: 0.5rem; margin: 0.5rem 0;"><input type="checkbox" name="ai_off" value="1"%s /> <strong>No AI</strong> (connected AI apps only see who the user is)</label>
 <table class="filament-table" data-ai-rows><thead><tr><th>Area</th><th>AI: read</th><th>AI: change</th></tr></thead><tbody>`, off)
 		for _, row := range rows {
 			read, change := aiRowState(r.AI, row)
 			cell := func(name string, perms []string, on bool) string {
 				if len(perms) == 0 {
-					return `<td style="color: var(--gray-400);">—</td>`
+					return `<td style="color: var(--gf-muted);">—</td>`
 				}
 				c := ""
 				if on {
@@ -399,7 +377,7 @@ func (p *Panel) renderRoleUsers(ctx *Context, status int, errMsg string) error {
 <form method="GET" action="%s/roles/users" class="filament-card" style="display: flex; gap: 0.5rem;"><input class="form-control" name="q" value="%s" placeholder="Search users" /><button class="btn btn-secondary" type="submit">Search</button></form>`,
 		p.path, alertHTML("err", errMsg), p.path, esc(q))
 	for _, u := range users {
-		fmt.Fprintf(&b, `<div class="filament-card" data-user="%s"><h3 style="font-weight: 700;">%s <span style="color: var(--gray-500); font-weight: 400;">%s</span></h3><table class="filament-table"><thead><tr><th>Role</th><th>Panel</th><th>Tenant</th><th></th></tr></thead><tbody>`, esc(u.ID), esc(u.Name), esc(u.ID))
+		fmt.Fprintf(&b, `<div class="filament-card" data-user="%s"><h3 style="font-weight: 700;">%s <span style="color: var(--gf-muted); font-weight: 400;">%s</span></h3><table class="filament-table"><thead><tr><th>Role</th><th>Panel</th><th>Tenant</th><th></th></tr></thead><tbody>`, esc(u.ID), esc(u.Name), esc(u.ID))
 		for _, bnd := range p.visibleBindings(ctx, u.ID) {
 			remove := ""
 			if r, ok := p.roleByName(ctx, bnd.Role); ok && p.canGrant(ctx, r, bnd.Panel, bnd.Tenant) {

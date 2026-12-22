@@ -115,7 +115,7 @@ func (w *TableWidget) Render(ctx *filament.Context) string {
 	sb.WriteString(fmt.Sprintf(`
 <div class="filament-card">
   <div style="margin-bottom: 1rem;">
-    <h3 style="font-size: 1.125rem; font-weight: 600;">%s</h3>
+    <h3 class="filament-card-title">%s</h3>
   </div>
   <div class="filament-table-wrapper">
     <table class="filament-table">
@@ -127,7 +127,7 @@ func (w *TableWidget) Render(ctx *filament.Context) string {
 	sb.WriteString(`</tr></thead><tbody>`)
 
 	if len(rowData) == 0 {
-		sb.WriteString(fmt.Sprintf(`<tr><td colspan="%d" style="text-align: center; color: var(--gray-400); padding: 2rem;">No data available.</td></tr>`, len(w.columns)))
+		sb.WriteString(fmt.Sprintf(`<tr><td colspan="%d" style="text-align: center; color: var(--gf-muted); padding: 2rem;">No data available.</td></tr>`, len(w.columns)))
 	} else {
 		for _, row := range rowData {
 			sb.WriteString(`<tr>`)

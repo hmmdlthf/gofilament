@@ -14,6 +14,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A failed email verification lookup no longer counts as verified**: when `Accounts.EmailVerified` returned an error, an unverified user could use the panel and connect AI apps. With required verification (the default) the panel now answers `503` until the lookup works, AI connections are refused, and `email_verified` is left out of API answers. With soft verification people keep their access to the panel. Return an error only when the answer is unknown, and `false, nil` for a user with nothing stored.
 - **Login limits hold while the rate limit store is failing**: failed sign-ins that golaravel's rate limit store (Redis, say) cannot record are counted in the process, instead of not at all. The limit is then per process.
 
+## [v1.92.0] - 2026-12-22
+
+### Changed
+- **The web panel looks like the Flutter admin.** Same frame (sidebar with an icon beside each entry, logo and name together, page title in a 60px top bar, round account button), same dashboard cards, lists, forms and sign-in, in light and dark, right-to-left, and on phones and tablets. Colours stay each panel's own; class names, `--primary-*` / `--gray-*` variables and render hooks are kept, so an app's own styles still apply. The Flutter admin is unchanged.
+- **Row actions are icons** (with a tooltip and a name for screen readers); the bulk bar shows only while rows are ticked; a filter is a chip; chart periods are buttons instead of a dropdown. Tests that match their exact markup need the new markup.
+- **`SidebarCollapseModes` and `SidebarDefaultMode` work on the web panel** (full, icons only, hidden), as in the Flutter admin; each device remembers its choice.
+- The stock sentences under list, create and edit titles ("Manage all … in your database.") are gone.
+- Restore and Force delete row actions show only on rows in the trash.
+
+### Added
+- **`pkg/icons`**: 194 outlined Material icons (Apache 2.0) drawn inline by the web panel. `Icon(...)`, `NavigationIcon(...)` and action icons take the same Heroicons-style names as the Flutter admin (`heroicon-o-users`, `users`) or a Material name (`payments`); an `<svg>` string still works.
+- **Roboto ships inside GoFilament** (Latin, Latin Extended, Cyrillic, Greek; OFL), so the panel's font needs no other site. A panel's own `Font` wins.
+
+### Fixed
+- **Web controls that did nothing without Alpine.js**: the Columns menu (and columns hidden by default), the language and tenant menus, and the tabs of related records, whose tables never showed. An app that loads Alpine keeps driving them with it.
+- **The row switch in right-to-left pages** drew its knob outside the switch.
+
 ## [v1.91.0] - 2026-12-20
 
 ### Added

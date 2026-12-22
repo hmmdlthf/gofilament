@@ -110,3 +110,17 @@ func TestBoostKeepsTheHelpChat(t *testing.T) {
 		}
 	}
 }
+
+// A printed page keeps its title: the top bar that shows it on screen is
+// left out of print.
+func TestPrintKeepsThePageTitle(t *testing.T) {
+	b, err := fs.ReadFile(DistFS(), "filament.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	css := string(b)
+	at := strings.Index(css, "@media print {\n  .filament-sidebar")
+	if at < 0 || !strings.Contains(css[at:], ".filament-title { position: static;") {
+		t.Error("print must show the page's own heading")
+	}
+}

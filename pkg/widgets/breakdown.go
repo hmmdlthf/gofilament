@@ -91,15 +91,15 @@ func (w *BreakdownWidget) Render(ctx *filament.Context) string {
 	sb.WriteString(fmt.Sprintf(`
 <div class="filament-card">
   <div style="margin-bottom: 1rem;">
-    <h3 style="font-size: 1.125rem; font-weight: 600;">%s</h3>`, html.EscapeString(w.heading)))
+    <h3 class="filament-card-title">%s</h3>`, html.EscapeString(w.heading)))
 
 	if w.description != "" {
-		sb.WriteString(fmt.Sprintf(`<p style="font-size: 0.875rem; color: var(--gray-500); margin-top: 0.25rem;">%s</p>`, html.EscapeString(w.description)))
+		sb.WriteString(fmt.Sprintf(`<p style="font-size: 0.875rem; color: var(--gf-muted); margin-top: 0.25rem;">%s</p>`, html.EscapeString(w.description)))
 	}
 	sb.WriteString(`</div>`)
 
 	// Multi-color segmented progress bar
-	sb.WriteString(`<div style="display: flex; height: 12px; width: 100%; border-radius: 9999px; overflow: hidden; margin-bottom: 1.25rem; background-color: var(--gray-100);">`)
+	sb.WriteString(`<div style="display: flex; height: 12px; width: 100%; border-radius: 9999px; overflow: hidden; margin-bottom: 1.25rem; background-color: var(--gf-wash-2);">`)
 	for _, it := range items {
 		sb.WriteString(fmt.Sprintf(`<div style="width: %.1f%%; background-color: %s;" title="%s: %.1f%%"></div>`, it.Percentage, it.Color, html.EscapeString(it.Label), it.Percentage))
 	}
@@ -115,7 +115,7 @@ func (w *BreakdownWidget) Render(ctx *filament.Context) string {
       <span style="font-weight: 500;">%s</span>
     </div>
     <div style="display: flex; gap: 0.75rem; align-items: center;">
-      <span style="color: var(--gray-500); font-size: 0.8125rem;">%s</span>
+      <span style="color: var(--gf-muted); font-size: 0.8125rem;">%s</span>
       <span style="font-weight: 600;">%.1f%%</span>
     </div>
   </div>`,

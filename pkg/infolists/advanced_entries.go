@@ -53,7 +53,7 @@ func (e *IconEntryDef) Render(record any) string {
 
 	return fmt.Sprintf(`
 <div style="margin-bottom: 1rem;">
-  <div style="font-size: 0.75rem; font-weight: 500; color: var(--gray-500); text-transform: uppercase;">%s</div>
+  <div style="font-size: 0.75rem; font-weight: 600; color: var(--gf-muted);">%s</div>
   <div style="margin-top: 0.25rem; font-size: 1.125rem; font-weight: bold; color: %s;">%s</div>
 </div>`, html.EscapeString(e.FormatLabel()), color, html.EscapeString(icon))
 }
@@ -102,7 +102,7 @@ func (e *ImageEntryDef) Render(record any) string {
 
 	return fmt.Sprintf(`
 <div style="margin-bottom: 1rem;">
-  <div style="font-size: 0.75rem; font-weight: 500; color: var(--gray-500); text-transform: uppercase;">%s</div>
+  <div style="font-size: 0.75rem; font-weight: 600; color: var(--gf-muted);">%s</div>
   <div style="margin-top: 0.25rem;">
     <img src="%s" alt="image" style="width: %s; height: %s; border-radius: %s; object-fit: cover;" />
   </div>
@@ -159,11 +159,11 @@ func (e *RepeatableEntryDef) itemList(record any) []any {
 
 func (e *RepeatableEntryDef) Render(record any) string {
 	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf(`<div style="margin-bottom: 1.5rem;"><div style="font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--gray-500); margin-bottom: 0.5rem;">%s</div>`, html.EscapeString(e.FormatLabel())))
+	sb.WriteString(fmt.Sprintf(`<div style="margin-bottom: 1.5rem;"><div style="font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--gf-muted); margin-bottom: 0.5rem;">%s</div>`, html.EscapeString(e.FormatLabel())))
 
 	for _, item := range e.itemList(record) {
 		colClass := fmt.Sprintf("grid-cols-%d", e.columns)
-		sb.WriteString(fmt.Sprintf(`<div class="grid %s" style="border: 1px solid var(--gray-200); border-radius: 0.5rem; padding: 0.75rem; margin-bottom: 0.5rem; background-color: var(--gray-50);">`, colClass))
+		sb.WriteString(fmt.Sprintf(`<div class="grid %s" style="border: 1px solid var(--gf-line); border-radius: 0.5rem; padding: 0.75rem; margin-bottom: 0.5rem; background-color: var(--gf-wash);">`, colClass))
 		for _, sub := range e.schema {
 			sb.WriteString(sub.Render(item))
 		}
