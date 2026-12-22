@@ -320,23 +320,23 @@ func (p *Panel) serveUpload(c *gcontext.Context, ctx *Context, field *forms.File
 	f := files[0]
 	withSelf(ctx)
 
-	if p.uploadHandler != nil {
-		if err := checkUploadedFile(field, f); err != nil {
-			return p.apiError(c, err)
-		}
-		up := UploadedFile{Resource: resource, Field: field, Filename: f.ClientOriginalName(), Size: f.Size(), ContentType: f.MimeType(), header: f.Header()}
-		value, u, err := p.uploadHandler(ctx, up)
-		if err != nil {
-			return p.uploadError(c, err)
-		}
-		return c.JSON(http.StatusCreated, map[string]any{"value": value, "url": u, "name": f.ClientOriginalName()})
-	}
-
-	value, u, err := stageUpload(scope, field, f)
+	value, u, err := p.storeUpload(ctx, resource, scope, field, f)
 	if err != nil {
 		return p.uploadError(c, err)
 	}
 	return c.JSON(http.StatusCreated, map[string]any{"value": value, "url": u, "name": f.ClientOriginalName()})
+}
+
+// storeUpload checks and stores one file for field and returns the value
+// the field keeps and a preview URL.
+func (p *Panel) storeUpload(ctx *Context, resource, scope string, field *forms.FileUploadField, f *storage.UploadedFile) (value, previewURL string, err error) {
+	if p.uploadHandler == nil {
+		return stageUpload(scope, field, f)
+	}
+	if err := checkUploadedFile(field, f); err != nil {
+		return "", "", err
+	}
+	return p.uploadHandler(ctx, UploadedFile{Resource: resource, Field: field, Filename: f.ClientOriginalName(), Size: f.Size(), ContentType: f.MimeType(), header: f.Header()})
 }
 
 func (p *Panel) uploadError(c *gcontext.Context, err error) error {

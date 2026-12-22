@@ -115,7 +115,19 @@ func renderChild(ctx context.Context, c Component, state map[string]any, errors 
 	if !gateAllows(ctx, c) {
 		return ""
 	}
-	out := markComponent(ctx, c, c.Render(ctx, state, errors))
+	return withCondition(c, state, markComponent(ctx, c, c.Render(ctx, state, errors)))
+}
+
+// renderRowChild is renderChild for a field of a repeater row, which has no
+// walkthrough mark (its key would repeat in every row).
+func renderRowChild(ctx context.Context, c Component, state map[string]any, errors map[string]string) string {
+	if !gateAllows(ctx, c) {
+		return ""
+	}
+	return withCondition(c, state, c.Render(ctx, state, errors))
+}
+
+func withCondition(c Component, state map[string]any, out string) string {
 	cond := conditionOf(c)
 	if cond == nil {
 		return out

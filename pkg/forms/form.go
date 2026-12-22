@@ -155,50 +155,9 @@ func findFieldInComponents(components []Component, name string) Component {
 	return nil
 }
 
-func hasUploadsInComponents(components []Component) bool {
-	for _, c := range components {
-		if _, ok := c.(*FileUploadField); ok {
-			return true
-		}
-		if s, ok := c.(*SectionComponent); ok {
-			if hasUploadsInComponents(s.schema) {
-				return true
-			}
-		}
-		if g, ok := c.(*GridComponent); ok {
-			if hasUploadsInComponents(g.schema) {
-				return true
-			}
-		}
-		if fs, ok := c.(*FieldsetComponent); ok {
-			if hasUploadsInComponents(fs.schema) {
-				return true
-			}
-		}
-		if sp, ok := c.(*SplitComponent); ok {
-			if hasUploadsInComponents(sp.schema) {
-				return true
-			}
-		}
-		if w, ok := c.(*WizardComponent); ok {
-			for _, step := range w.steps {
-				if hasUploadsInComponents(step.schema) {
-					return true
-				}
-			}
-		}
-		if r, ok := c.(*RepeaterComponent); ok {
-			if hasUploadsInComponents(r.GetSchema()) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
 // HasUploads returns whether any field in the form is a FileUploadField.
 func (f *Form) HasUploads() bool {
-	return f.multipart || hasUploadsInComponents(f.schema)
+	return f.multipart || HasFileFields(nil, f.schema)
 }
 
 // Render compiles the form into HTML with current state and validation errors.
@@ -220,7 +179,7 @@ func (f *Form) Render(ctx context.Context) string {
 }
 
 var (
-	repeaterKeyRegex = regexp.MustCompile(`^([a-zA-Z0-9_\-]+)\[([0-9]+)\]\[([a-zA-Z0-9_\-]+)\]$`)
+	repeaterKeyRegex = regexp.MustCompile(`^([a-zA-Z0-9_\-]+)\[([0-9]+)\]\[([a-zA-Z0-9_\-]+)\](\[\])?$`)
 	arrayKeyRegex    = regexp.MustCompile(`^([a-zA-Z0-9_\-]+)\[\]$`)
 )
 
@@ -235,7 +194,7 @@ func ParseFormData(values map[string][]string) map[string]any {
 
 	for key, valSlice := range values {
 		// Ignore internal csrf or button tokens if needed, but keep all standard fields
-		if m := repeaterKeyRegex.FindStringSubmatch(key); len(m) == 4 {
+		if m := repeaterKeyRegex.FindStringSubmatch(key); len(m) == 5 {
 			parent := m[1]
 			idx, _ := strconv.Atoi(m[2])
 			subfield := m[3]
@@ -247,7 +206,7 @@ func ParseFormData(values map[string][]string) map[string]any {
 				repeaters[parent][idx] = make(map[string]any)
 			}
 
-			if len(valSlice) == 1 {
+			if len(valSlice) == 1 && m[4] == "" {
 				repeaters[parent][idx][subfield] = valSlice[0]
 			} else {
 				repeaters[parent][idx][subfield] = valSlice

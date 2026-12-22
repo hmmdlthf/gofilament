@@ -190,37 +190,37 @@ func (t *TabsComponent) Render(ctx context.Context, state map[string]any, errors
 		return ""
 	}
 
+	active := 0
+	for i, tab := range t.tabs {
+		if hasErrorIn(tab.schema, errors) {
+			active = i
+			break
+		}
+	}
+
 	var nav strings.Builder
 	var content strings.Builder
 
-	nav.WriteString(`<div style="display: flex; gap: 0.5rem; border-bottom: 1px solid var(--gf-line); margin-bottom: 1.25rem;">`)
+	nav.WriteString(`<div class="gf-tabs" role="tablist">`)
 	for i, tab := range t.tabs {
-		activeStyle := "border-bottom: 2px solid var(--primary-600); color: var(--primary-600); font-weight: 600;"
-		if i != 0 {
-			activeStyle = "color: var(--gf-muted);"
+		on, display := "", "none"
+		if i == active {
+			on, display = " is-current", "block"
 		}
 		badgeHTML := ""
 		if tab.badge != "" {
-			badgeHTML = fmt.Sprintf(` <span class="badge badge-gray">%s</span>`, tab.badge)
+			badgeHTML = fmt.Sprintf(` <span class="badge badge-gray">%s</span>`, html.EscapeString(tab.badge))
 		}
-		nav.WriteString(fmt.Sprintf(`<button type="button" style="padding: 0.5rem 1rem; background: none; border: none; cursor: pointer; %s">%s%s</button>`,
-			activeStyle, html.EscapeString(tab.label), badgeHTML))
+		fmt.Fprintf(&nav, `<button type="button" role="tab" class="gf-tab%s" data-step-go="%d" aria-selected="%t">%s%s</button>`,
+			on, i+1, i == active, html.EscapeString(tab.label), badgeHTML)
 
-		// Render tab content
 		var tabBody strings.Builder
 		for _, comp := range tab.schema {
-			if !gateAllows(ctx, comp) {
-				continue
-			}
-			tabBody.WriteString(comp.Render(ctx, state, errors))
+			tabBody.WriteString(renderChild(ctx, comp, state, errors))
 		}
-		display := "block"
-		if i != 0 {
-			display = "none"
-		}
-		content.WriteString(fmt.Sprintf(`<div style="display: %s;">%s</div>`, display, tabBody.String()))
+		fmt.Fprintf(&content, `<div role="tabpanel" data-step-pane="%d" style="display: %s;">%s</div>`, i+1, display, tabBody.String())
 	}
 	nav.WriteString(`</div>`)
 
-	return fmt.Sprintf(`<div class="filament-card">%s%s</div>`, nav.String(), content.String())
+	return fmt.Sprintf(`<div class="filament-card" data-steps="tabs" data-step="%d">%s%s</div>`, active+1, nav.String(), content.String())
 }

@@ -76,8 +76,8 @@ func TestRichEditorAndMarkdownEditor(t *testing.T) {
 	if !strings.Contains(richHTML, "min-height: 300px") {
 		t.Errorf("Expected custom min-height 300px")
 	}
-	if !strings.Contains(richHTML, "<p>Hello <strong>World</strong>!</p>") {
-		t.Errorf("Expected initial HTML content rendered")
+	if !strings.Contains(richHTML, "&lt;p&gt;Hello &lt;strong&gt;World&lt;/strong&gt;!&lt;/p&gt;") || strings.Contains(richHTML, "<strong>World") {
+		t.Errorf("Expected the stored HTML escaped in the hidden input only: the browser script cleans it before showing it")
 	}
 	if !strings.Contains(richHTML, `title="Bold"`) || !strings.Contains(richHTML, `title="Italic"`) {
 		t.Errorf("Expected toolbar buttons for formatting")
@@ -96,14 +96,14 @@ func TestRichEditorAndMarkdownEditor(t *testing.T) {
 	if !strings.Contains(mdHTML, "markdown-editor-wrapper") {
 		t.Errorf("Expected markdown-editor-wrapper, got:\n%s", mdHTML)
 	}
-	if !strings.Contains(mdHTML, "tab === 'write'") || !strings.Contains(mdHTML, "tab === 'preview'") {
+	if !strings.Contains(mdHTML, `data-md-tab="write"`) || !strings.Contains(mdHTML, `data-md-tab="preview"`) {
 		t.Errorf("Expected Write and Preview tab toggles")
 	}
 	if !strings.Contains(mdHTML, "rows=\"10\"") {
 		t.Errorf("Expected rows=\"10\" on textarea")
 	}
-	if !strings.Contains(mdHTML, "renderMarkdown") {
-		t.Errorf("Expected client markdown parser function")
+	if !strings.Contains(mdHTML, "data-md-preview") {
+		t.Errorf("Expected a preview pane")
 	}
 }
 
@@ -172,14 +172,14 @@ func TestTagsInputAndColorPicker(t *testing.T) {
 	if !strings.Contains(tagsHTML, "tags-input-wrapper") {
 		t.Errorf("Expected tags-input-wrapper, got:\n%s", tagsHTML)
 	}
-	if !strings.Contains(tagsHTML, `"Go","Docker"`) {
-		t.Errorf("Expected initial tags JSON, got:\n%s", tagsHTML)
+	if !strings.Contains(tagsHTML, `value="Go,Docker"`) || strings.Count(tagsHTML, `data-tag="`) != 2 {
+		t.Errorf("Expected both tags and their saved value, got:\n%s", tagsHTML)
 	}
 	if !strings.Contains(tagsHTML, "Suggested:") {
 		t.Errorf("Expected suggestions section")
 	}
-	if !strings.Contains(tagsHTML, "addTag") || !strings.Contains(tagsHTML, "removeTag") {
-		t.Errorf("Expected addTag and removeTag methods")
+	if !strings.Contains(tagsHTML, "data-tag-add=") || !strings.Contains(tagsHTML, "data-tag-remove") {
+		t.Errorf("Expected buttons that add a suggestion and remove a tag")
 	}
 
 	// ColorPicker

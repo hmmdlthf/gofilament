@@ -129,28 +129,17 @@ func (r *RepeaterComponent) renderBuilder(ctx context.Context, state map[string]
 	row := func(blk *BuilderBlock, data map[string]any, idx string, errs map[string]string, hasErr bool, rowMsg string) string {
 		var body strings.Builder
 		for _, comp := range blk.schema {
-			if !gateAllows(ctx, comp) {
-				continue
-			}
-			body.WriteString(comp.Render(ctx, data, errs))
+			body.WriteString(renderRowChild(ctx, comp, data, errs))
 		}
 		scoped := scopeFieldNames(body.String(), r.name, idx)
 		hidden := fmt.Sprintf(`<input type="hidden" name="%s[%s][%s]" value="%s">`,
 			html.EscapeString(r.name), idx, BuilderTypeKey, html.EscapeString(blk.name))
-		controls := ""
-		if r.reorderable {
-			controls += `<button type="button" title="Move up" onclick="const row=this.closest('.builder-item-row');const p=row.previousElementSibling;if(p&&p.classList.contains('builder-item-row')){row.parentNode.insertBefore(row,p);}">&uarr;</button>` +
-				`<button type="button" title="Move down" onclick="const row=this.closest('.builder-item-row');const n=row.nextElementSibling;if(n&&n.classList.contains('builder-item-row')){row.parentNode.insertBefore(n,row);}">&darr;</button>`
-		}
-		if r.deletable {
-			controls += `<button type="button" onclick="this.closest('.builder-item-row').remove();">&times; Remove</button>`
-		}
 		style := ""
 		if hasErr {
 			style = ` style="` + rowErrorBox + `"`
 		}
-		return fmt.Sprintf(`<div class="builder-item-row repeater-item-row" data-block="%s"%s><div class="builder-item-head"><strong>%s</strong><span>%s</span></div>%s<div class="builder-item-body">%s</div>%s</div>`,
-			html.EscapeString(blk.name), style, html.EscapeString(blk.displayLabel()), controls, hidden, scoped, rowMsg)
+		return fmt.Sprintf(`<div class="builder-item-row repeater-item-row" data-block="%s"%s><div class="builder-item-head"><strong>%s</strong>%s</div>%s<div class="builder-item-body">%s</div>%s</div>`,
+			html.EscapeString(blk.name), style, html.EscapeString(blk.displayLabel()), r.rowControls(), hidden, scoped, rowMsg)
 	}
 	var rows strings.Builder
 	for i, it := range items {
@@ -169,12 +158,12 @@ func (r *RepeaterComponent) renderBuilder(ctx context.Context, state map[string]
 	}
 	add := ""
 	if r.addable {
-		add = fmt.Sprintf(`<div class="builder-add"><select aria-label="Block type">%s</select><button type="button" onclick="const w=this.closest('.builder-field');const t=w.querySelector('template[data-block=&quot;'+this.previousElementSibling.value+'&quot;]');const i=Date.now();w.querySelector('.builder-rows').insertAdjacentHTML('beforeend',t.innerHTML.replaceAll('__INDEX__',i));">%s</button></div>`,
+		add = fmt.Sprintf(`<div class="builder-add"><select aria-label="Block type">%s</select><button type="button" class="btn btn-secondary btn-sm" data-repeater-add>%s</button></div>`,
 			menu.String(), html.EscapeString(addLabel))
 	}
 	errHTML := r.ownError(errors)
-	return fmt.Sprintf(`<div class="builder-field" data-field="%s"><label>%s%s</label><div class="builder-rows">%s</div>%s%s%s</div>`,
-		html.EscapeString(r.name), html.EscapeString(r.BaseField.formatLabel()), r.requiredMark(), rows.String(), templates.String(), add, errHTML)
+	return fmt.Sprintf(`<div class="builder-field" data-field="%s" %s><label class="form-label">%s%s</label><div class="builder-rows" data-repeater-list>%s</div>%s%s%s</div>`,
+		html.EscapeString(r.name), r.listAttrs(len(items)), html.EscapeString(r.BaseField.formatLabel()), r.requiredMark(), rows.String(), templates.String(), add, errHTML)
 }
 
 // rowError is row i's own error ("items must be objects").

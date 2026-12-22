@@ -2,9 +2,14 @@ package forms
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"html"
+	"maps"
+	"slices"
 	"strings"
+
+	"github.com/golaravel/gofilament/pkg/icons"
 )
 
 // ----------------------------------------------------
@@ -240,96 +245,23 @@ func (f *RichEditorField) ColumnSpan(span int) *RichEditorField {
 }
 
 func (f *RichEditorField) Render(ctx context.Context, state map[string]any, errors map[string]string) string {
-	val := ""
-	if v, ok := state[f.name]; ok && v != nil {
-		val = fmt.Sprintf("%v", v)
-	}
-
-	requiredBadge := ""
-	if f.required {
-		requiredBadge = ` <span style="color: #ef4444;">*</span>`
-	}
-
-	errHTML := ""
-	if err, hasErr := errors[f.name]; hasErr && err != "" {
-		errHTML = fmt.Sprintf(`<span style="display: block; font-size: 0.75rem; color: #ef4444; margin-top: 0.25rem;">%s</span>`, html.EscapeString(err))
-	}
-
-	helperHTML := ""
-	if f.helperText != "" {
-		helperHTML = fmt.Sprintf(`<span style="display: block; font-size: 0.75rem; color: var(--gf-muted); margin-top: 0.25rem;">%s</span>`, html.EscapeString(f.helperText))
-	}
-
-	editorID := fmt.Sprintf("rich_editor_%s", f.name)
-	inputID := fmt.Sprintf("rich_input_%s", f.name)
-
+	val := textValue(state, f.name)
+	editorID, label := "rich_editor_"+f.name, html.EscapeString(f.formatLabel())
 	return fmt.Sprintf(`
-<div class="form-group rich-editor-wrapper" x-data="{
-  exec(cmd, val) {
-    document.execCommand(cmd, false, val || null);
-    this.sync();
-  },
-  formatBlock(tag) {
-    document.execCommand('formatBlock', false, tag);
-    this.sync();
-  },
-  createLink() {
-    const url = prompt('Enter hyperlink URL:');
-    if (url) {
-      document.execCommand('createLink', false, url);
-      this.sync();
-    }
-  },
-  sync() {
-    const el = document.getElementById('%s');
-    const input = document.getElementById('%s');
-    if (el && input) {
-      input.value = el.innerHTML;
-    }
-  }
-}">
+<div class="form-group rich-editor-wrapper" data-rich>
   <label class="form-label" for="%s">%s%s</label>
-  <div style="border: 1px solid var(--gf-line); border-radius: 0.5rem; overflow: hidden; background: var(--gf-surface); box-shadow: 0 1px 2px rgba(0,0,0,0.05); transition: border-color 0.2s;"
-       onfocusin="this.style.borderColor='var(--primary-600)'" onfocusout="this.style.borderColor='var(--gray-300)'">
-    <!-- Toolbar -->
-    <div style="background-color: var(--gf-wash); padding: 0.375rem 0.5rem; border-bottom: 1px solid var(--gf-line); display: flex; flex-wrap: wrap; gap: 0.25rem; align-items: center; user-select: none;">
-      <button type="button" class="btn-toolbar" @click="exec('bold')" title="Bold" style="font-weight: 700; width: 1.75rem; height: 1.75rem; border: 1px solid transparent; border-radius: 0.25rem; background: none; cursor: pointer;">B</button>
-      <button type="button" class="btn-toolbar" @click="exec('italic')" title="Italic" style="font-style: italic; width: 1.75rem; height: 1.75rem; border: 1px solid transparent; border-radius: 0.25rem; background: none; cursor: pointer;">I</button>
-      <button type="button" class="btn-toolbar" @click="exec('underline')" title="Underline" style="text-decoration: underline; width: 1.75rem; height: 1.75rem; border: 1px solid transparent; border-radius: 0.25rem; background: none; cursor: pointer;">U</button>
-      <button type="button" class="btn-toolbar" @click="exec('strikeThrough')" title="Strikethrough" style="text-decoration: line-through; width: 1.75rem; height: 1.75rem; border: 1px solid transparent; border-radius: 0.25rem; background: none; cursor: pointer;">S</button>
-      <span style="width: 1px; height: 1.25rem; background: var(--gray-300); margin: 0 0.25rem;"></span>
-      <button type="button" class="btn-toolbar" @click="formatBlock('h1')" title="Heading 1" style="font-size: 0.75rem; font-weight: 700; padding: 0 0.375rem; height: 1.75rem; border: 1px solid transparent; border-radius: 0.25rem; background: none; cursor: pointer;">H1</button>
-      <button type="button" class="btn-toolbar" @click="formatBlock('h2')" title="Heading 2" style="font-size: 0.75rem; font-weight: 700; padding: 0 0.375rem; height: 1.75rem; border: 1px solid transparent; border-radius: 0.25rem; background: none; cursor: pointer;">H2</button>
-      <button type="button" class="btn-toolbar" @click="formatBlock('h3')" title="Heading 3" style="font-size: 0.75rem; font-weight: 700; padding: 0 0.375rem; height: 1.75rem; border: 1px solid transparent; border-radius: 0.25rem; background: none; cursor: pointer;">H3</button>
-      <button type="button" class="btn-toolbar" @click="formatBlock('p')" title="Paragraph" style="font-size: 0.75rem; padding: 0 0.375rem; height: 1.75rem; border: 1px solid transparent; border-radius: 0.25rem; background: none; cursor: pointer;">¶</button>
-      <span style="width: 1px; height: 1.25rem; background: var(--gray-300); margin: 0 0.25rem;"></span>
-      <button type="button" class="btn-toolbar" @click="exec('insertUnorderedList')" title="Bullet List" style="font-size: 0.875rem; width: 1.75rem; height: 1.75rem; border: 1px solid transparent; border-radius: 0.25rem; background: none; cursor: pointer;">&bull;&equiv;</button>
-      <button type="button" class="btn-toolbar" @click="exec('insertOrderedList')" title="Numbered List" style="font-size: 0.75rem; font-weight: 600; width: 1.75rem; height: 1.75rem; border: 1px solid transparent; border-radius: 0.25rem; background: none; cursor: pointer;">1.&equiv;</button>
-      <button type="button" class="btn-toolbar" @click="formatBlock('blockquote')" title="Quote" style="font-size: 0.875rem; width: 1.75rem; height: 1.75rem; border: 1px solid transparent; border-radius: 0.25rem; background: none; cursor: pointer;">&ldquo;</button>
-      <button type="button" class="btn-toolbar" @click="formatBlock('pre')" title="Code Block" style="font-family: monospace; font-size: 0.75rem; padding: 0 0.25rem; height: 1.75rem; border: 1px solid transparent; border-radius: 0.25rem; background: none; cursor: pointer;">&lt;/&gt;</button>
-      <span style="width: 1px; height: 1.25rem; background: var(--gray-300); margin: 0 0.25rem;"></span>
-      <button type="button" class="btn-toolbar" @click="createLink()" title="Insert Link" style="width: 1.75rem; height: 1.75rem; border: 1px solid transparent; border-radius: 0.25rem; background: none; cursor: pointer;">&#128279;</button>
-      <button type="button" class="btn-toolbar" @click="exec('removeFormat')" title="Clear Formatting" style="font-size: 0.75rem; padding: 0 0.25rem; height: 1.75rem; border: 1px solid transparent; border-radius: 0.25rem; background: none; cursor: pointer;">&cross;</button>
-      <span style="width: 1px; height: 1.25rem; background: var(--gray-300); margin: 0 0.25rem;"></span>
-      <button type="button" class="btn-toolbar" @click="exec('undo')" title="Undo" style="font-size: 0.875rem; width: 1.75rem; height: 1.75rem; border: 1px solid transparent; border-radius: 0.25rem; background: none; cursor: pointer;">&#8630;</button>
-      <button type="button" class="btn-toolbar" @click="exec('redo')" title="Redo" style="font-size: 0.875rem; width: 1.75rem; height: 1.75rem; border: 1px solid transparent; border-radius: 0.25rem; background: none; cursor: pointer;">&#8631;</button>
-    </div>
-    <!-- Content Editable Area -->
-    <div id="%s" class="rich-editor-content" contenteditable="true"
-         @input="sync()" @blur="sync()"
-         style="min-height: %s; padding: 0.875rem 1rem; outline: none; font-size: 0.875rem; line-height: 1.6; color: var(--gf-text);">%s</div>
+  <div class="gf-editor">
+    <div class="gf-toolbar" role="toolbar">%s</div>
+    <div id="%s" class="rich-editor-content" contenteditable="true" role="textbox" aria-multiline="true" aria-label="%s" data-placeholder="%s" data-rich-area
+         style="min-height: %s;"></div>
   </div>
-  <input type="hidden" id="%s" name="%s" value="%s" />
-  %s
+  <input type="hidden" id="rich_input_%s" name="%s" value="%s" data-rich-value />
   %s
 </div>`,
-		editorID, inputID,
-		editorID, html.EscapeString(f.formatLabel()), requiredBadge,
-		editorID, f.minHeight, val,
-		inputID, f.name, html.EscapeString(val),
-		helperHTML,
-		errHTML,
-	)
+		editorID, label, requiredMark(f.required), richToolbar,
+		editorID, label, html.EscapeString(f.placeholder), html.EscapeString(f.minHeight),
+		f.name, f.name, html.EscapeString(val),
+		helperNote(f.helperText)+errorNote(errors, f.name))
 }
 
 type MarkdownEditorField struct {
@@ -397,112 +329,24 @@ func (f *MarkdownEditorField) ColumnSpan(span int) *MarkdownEditorField {
 }
 
 func (f *MarkdownEditorField) Render(ctx context.Context, state map[string]any, errors map[string]string) string {
-	val := ""
-	if v, ok := state[f.name]; ok && v != nil {
-		val = fmt.Sprintf("%v", v)
+	id, tabs, preview := "markdown_ta_"+f.name, "", ""
+	if f.previewable {
+		tabs = `<div class="gf-segment"><button type="button" class="is-current" data-md-tab="write">Write</button><button type="button" data-md-tab="preview">Preview</button></div>`
+		preview = fmt.Sprintf(`<div class="gf-markdown" style="min-height: %drem;" data-md-preview hidden></div>`, f.rows*2)
 	}
-
-	requiredBadge := ""
-	if f.required {
-		requiredBadge = ` <span style="color: #ef4444;">*</span>`
-	}
-
-	errHTML := ""
-	if err, hasErr := errors[f.name]; hasErr && err != "" {
-		errHTML = fmt.Sprintf(`<span style="display: block; font-size: 0.75rem; color: #ef4444; margin-top: 0.25rem;">%s</span>`, html.EscapeString(err))
-	}
-
-	helperHTML := ""
-	if f.helperText != "" {
-		helperHTML = fmt.Sprintf(`<span style="display: block; font-size: 0.75rem; color: var(--gf-muted); margin-top: 0.25rem;">%s</span>`, html.EscapeString(f.helperText))
-	}
-
-	textareaID := fmt.Sprintf("markdown_ta_%s", f.name)
-
 	return fmt.Sprintf(`
-<div class="form-group markdown-editor-wrapper" x-data="{
-  tab: 'write',
-  content: '%s',
-  insert(prefix, suffix) {
-    const ta = document.getElementById('%s');
-    if (!ta) return;
-    const start = ta.selectionStart;
-    const end = ta.selectionEnd;
-    const text = ta.value;
-    const selected = text.substring(start, end) || 'text';
-    const replacement = prefix + selected + suffix;
-    this.content = text.substring(0, start) + replacement + text.substring(end);
-    this.$nextTick(() => {
-      ta.focus();
-      ta.setSelectionRange(start + prefix.length, start + prefix.length + selected.length);
-    });
-  },
-  renderMarkdown(src) {
-    if (!src) return '<p style=\"color: var(--gf-muted); font-style: italic;\">Nothing to preview</p>';
-    let h = src
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-      .replace(/^### (.*$)/gim, '<h3 style=\"font-size: 1.125rem; font-weight: 700; margin: 0.5rem 0;\">$1</h3>')
-      .replace(/^## (.*$)/gim, '<h2 style=\"font-size: 1.25rem; font-weight: 700; margin: 0.75rem 0;\">$1</h2>')
-      .replace(/^# (.*$)/gim, '<h1 style=\"font-size: 1.5rem; font-weight: 700; margin: 1rem 0;\">$1</h1>')
-      .replace(/\*\*(.*?)\*\*/gim, '<strong>$1</strong>')
-      .replace(/\*(.*?)\*/gim, '<em>$1</em>')
-      .replace(/~~(.*?)~~/gim, '<del>$1</del>')
-      .replace(/\x60([^\x60]+)\x60/gim, '<code style=\"background: var(--gf-wash-2); padding: 0.125rem 0.25rem; border-radius: 0.25rem; font-family: monospace;\">$1</code>')
-      .replace(/^\s*\-\s+(.*$)/gim, '<li style=\"margin-left: 1.25rem;\">$1</li>')
-      .replace(/\[([^\]]+)\]\(([^)]+)\)/gim, '<a href=\"$2\" target=\"_blank\" style=\"color: var(--primary-600); text-decoration: underline;\">$1</a>')
-      .replace(/\n\n+/g, '</p><p style=\"margin: 0.5rem 0;\">')
-      .replace(/\n/g, '<br/>');
-    return '<p style=\"margin: 0.5rem 0;\">' + h + '</p>';
-  }
-}">
-  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.375rem;">
-    <label class="form-label" for="%s" style="margin-bottom: 0;">%s%s</label>
-    <div style="display: flex; gap: 0.25rem; background: var(--gf-wash-2); padding: 0.125rem; border-radius: 0.375rem;">
-      <button type="button" @click="tab = 'write'" :style="tab === 'write' ? 'background: var(--gf-surface); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,0.05);' : 'background: transparent; color: var(--gf-muted);'"
-              style="border: none; border-radius: 0.25rem; padding: 0.125rem 0.5rem; font-size: 0.75rem; cursor: pointer;">Write</button>
-      <button type="button" @click="tab = 'preview'" :style="tab === 'preview' ? 'background: var(--gf-surface); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,0.05);' : 'background: transparent; color: var(--gf-muted);'"
-              style="border: none; border-radius: 0.25rem; padding: 0.125rem 0.5rem; font-size: 0.75rem; cursor: pointer;">Preview</button>
-    </div>
+<div class="form-group markdown-editor-wrapper" data-md>
+  <div class="gf-row-head"><label class="form-label" for="%s">%s%s</label>%s</div>
+  <div class="gf-editor">
+    <div class="gf-toolbar" role="toolbar" data-md-write>%s</div>
+    <textarea id="%s" name="%s" rows="%d" class="form-control" placeholder="%s" data-md-write data-md-text>
+%s</textarea>%s
   </div>
-
-  <div style="border: 1px solid var(--gf-line); border-radius: 0.5rem; overflow: hidden; background: var(--gf-surface);">
-    <!-- Write mode toolbar -->
-    <div x-show="tab === 'write'" style="background-color: var(--gf-wash); padding: 0.375rem 0.75rem; border-bottom: 1px solid var(--gf-line); display: flex; flex-wrap: wrap; gap: 0.375rem; font-size: 0.8125rem;">
-      <button type="button" @click="insert('**', '**')" title="Bold" style="font-weight: 700; background: none; border: none; cursor: pointer; padding: 0.125rem 0.375rem;">B</button>
-      <button type="button" @click="insert('*', '*')" title="Italic" style="font-style: italic; background: none; border: none; cursor: pointer; padding: 0.125rem 0.375rem;">I</button>
-      <button type="button" @click="insert('~~', '~~')" title="Strikethrough" style="text-decoration: line-through; background: none; border: none; cursor: pointer; padding: 0.125rem 0.375rem;">S</button>
-      <button type="button" @click="insert('### ', '')" title="Heading" style="font-weight: 600; background: none; border: none; cursor: pointer; padding: 0.125rem 0.375rem;">H</button>
-      <button type="button" @click="insert(String.fromCharCode(96), String.fromCharCode(96))" title="Inline Code" style="font-family: monospace; background: none; border: none; cursor: pointer; padding: 0.125rem 0.375rem;">&lt;/&gt;</button>
-      <button type="button" @click="insert('[', '](https://)')" title="Link" style="background: none; border: none; cursor: pointer; padding: 0.125rem 0.375rem;">🔗</button>
-      <button type="button" @click="insert('> ', '')" title="Blockquote" style="background: none; border: none; cursor: pointer; padding: 0.125rem 0.375rem;">&ldquo;</button>
-      <button type="button" @click="insert('- ', '')" title="List" style="background: none; border: none; cursor: pointer; padding: 0.125rem 0.375rem;">• List</button>
-    </div>
-
-    <!-- Write Textarea -->
-    <div x-show="tab === 'write'">
-      <textarea id="%s" name="%s" rows="%d" x-model="content" class="form-control"
-                placeholder="%s"
-                style="border: none; border-radius: 0; box-shadow: none; font-family: monospace; font-size: 0.875rem; line-height: 1.5; resize: vertical;">%s</textarea>
-    </div>
-
-    <!-- Preview Tab -->
-    <div x-show="tab === 'preview'" style="padding: 1rem; min-height: %drem; font-size: 0.875rem; line-height: 1.6; color: var(--gf-text);"
-         x-html="renderMarkdown(content)">
-    </div>
-  </div>
-  %s
   %s
 </div>`,
-		html.EscapeString(val),
-		textareaID,
-		textareaID, html.EscapeString(f.formatLabel()), requiredBadge,
-		textareaID, f.name, f.rows,
-		html.EscapeString(f.placeholder),
-		html.EscapeString(val),
-		f.rows*2,
-		helperHTML,
-		errHTML,
-	)
+		id, html.EscapeString(f.formatLabel()), requiredMark(f.required), tabs, markdownToolbar,
+		id, f.name, f.rows, html.EscapeString(f.placeholder), html.EscapeString(textValue(state, f.name)), preview,
+		helperNote(f.helperText)+errorNote(errors, f.name))
 }
 
 // ----------------------------------------------------
@@ -539,17 +383,27 @@ func (f *KeyValueField) ValueLabel(l string) *KeyValueField {
 }
 
 func (f *KeyValueField) Render(ctx context.Context, state map[string]any, errors map[string]string) string {
+	pairs, _ := keyValues(state[f.name])
+	row := func(k, v string) string {
+		return fmt.Sprintf(`<div class="gf-kv-row" data-kv-row><input type="text" class="form-control" value="%s" placeholder="%s" aria-label="%s" data-kv-key /><input type="text" class="form-control" value="%s" placeholder="%s" aria-label="%s" data-kv-value /><button type="button" class="gf-row-btn" data-kv-remove title="Remove" aria-label="Remove">%s</button></div>`,
+			html.EscapeString(k), html.EscapeString(f.keyLabel), html.EscapeString(f.keyLabel),
+			html.EscapeString(v), html.EscapeString(f.valueLabel), html.EscapeString(f.valueLabel), icons.SVG("close"))
+	}
+	var rows strings.Builder
+	for _, k := range slices.Sorted(maps.Keys(pairs)) {
+		rows.WriteString(row(k, scalarString(pairs[k])))
+	}
+	raw, _ := json.Marshal(pairs)
 	return fmt.Sprintf(`
-<div class="form-group">
-  <label class="form-label">%s</label>
-  <div style="border: 1px solid var(--gf-line); border-radius: 0.5rem; padding: 0.75rem;">
-    <div style="display: flex; gap: 0.75rem; margin-bottom: 0.5rem;">
-      <input type="text" placeholder="%s" class="form-control" style="font-size: 0.8125rem;" />
-      <input type="text" placeholder="%s" class="form-control" style="font-size: 0.8125rem;" />
-    </div>
-    <button type="button" class="btn btn-secondary btn-sm">+ Add Row</button>
-  </div>
-</div>`, html.EscapeString(f.formatLabel()), html.EscapeString(f.keyLabel), html.EscapeString(f.valueLabel))
+<div class="form-group" data-kv>
+  <label class="form-label">%s%s</label>
+  <div data-kv-rows>%s</div>
+  <template>%s</template>
+  <button type="button" class="btn btn-secondary btn-sm" data-kv-add>+ Add Row</button>
+  <input type="hidden" name="%s" value="%s" data-kv-json />
+  %s
+</div>`, html.EscapeString(f.formatLabel()), requiredMark(f.required), rows.String(), row("", ""),
+		f.name, html.EscapeString(string(raw)), helperNote(f.helperText)+errorNote(errors, f.name))
 }
 
 // ----------------------------------------------------
