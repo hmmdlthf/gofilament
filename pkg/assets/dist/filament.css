@@ -1569,6 +1569,11 @@ a.rp-bar-row:hover, a.rp-funnel-row:hover { background: var(--rp-wash); }
   body { background: #ffffff !important; }
   .rp-card, .rp-chart, .rp-tile { break-inside: avoid; box-shadow: none; }
   .rp-tableview { max-height: none; }
+  /* the bar with the title is not printed, so the page's own heading is */
+  .filament-header[data-title-in-bar] > div > .filament-title { position: static; width: auto; height: auto; margin: 0 0 4px; overflow: visible; clip-path: none; white-space: normal; }
+  .rp-table { font-size: 0.6875rem; }
+  .rp-table th, .rp-table td { padding-inline: 0.3125rem; }
+  .rp-table th, .rp-table th * { white-space: normal !important; }
 }
 
 /* reports: a form of labelled settings */
