@@ -480,24 +480,26 @@ details > summary.filament-icon-btn::-webkit-details-marker,
   line-height: 1.2;
   cursor: pointer;
   text-decoration: none;
-  border: 1px solid transparent;
+  border: 1px solid var(--gf-line);
+  background-color: var(--gf-surface);
+  color: var(--gf-text);
   transition: background-color 0.12s ease, border-color 0.12s ease;
 }
 .btn .gf-icon { width: 18px; height: 18px; }
 .btn[disabled], .btn[aria-disabled="true"] { opacity: 0.5; cursor: default; }
 .btn-block { width: 100%; }
 
-.btn-primary { background-color: var(--primary-600); color: #ffffff; }
+.btn-primary { border-color: transparent; background-color: var(--primary-600); color: #ffffff; }
 .btn-primary:hover { background-color: var(--primary-700); }
 .btn-secondary { background-color: var(--gf-surface); border-color: var(--gf-line); color: var(--gf-text); }
 .btn-secondary:hover { background-color: var(--gf-wash-2); }
-.btn-danger { background-color: var(--danger-600); color: #ffffff; }
+.btn-danger { border-color: transparent; background-color: var(--danger-600); color: #ffffff; }
 .btn-danger:hover { background-color: var(--danger-700); }
-.btn-success { background-color: var(--success-600); color: #ffffff; }
+.btn-success { border-color: transparent; background-color: var(--success-600); color: #ffffff; }
 .btn-success:hover { background-color: var(--success-700); }
-.btn-warning { background-color: var(--warning-500); color: #ffffff; }
+.btn-warning { border-color: transparent; background-color: var(--warning-500); color: #ffffff; }
 .btn-warning:hover { background-color: var(--warning-600); }
-.btn-info { background-color: var(--info-600); color: #ffffff; }
+.btn-info { border-color: transparent; background-color: var(--info-600); color: #ffffff; }
 .btn-info:hover { background-color: var(--info-700); }
 
 .btn-sm { min-height: 32px; padding: 0 12px; font-size: 0.8125rem; }
@@ -1485,8 +1487,12 @@ a.rp-tile:hover { border-color: var(--primary-500); }
 /* Filter row */
 .rp-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem; margin-bottom: 1rem; }
 .rp-filter { display: flex; flex-direction: column; gap: 0.1875rem; font-size: 0.75rem; color: var(--rp-ink2); }
-.rp-filter select, .rp-filter input { font: inherit; font-size: 0.8125rem; min-height: var(--gf-control); color: var(--rp-ink); background: var(--rp-surface); border: 1px solid var(--rp-border); border-radius: var(--gf-radius); padding: 0.375rem 0.75rem; min-width: 9rem; }
-.rp-filter-search input { min-width: 16rem; }
+.rp-filter select, .rp-filter input { font: inherit; font-size: 0.8125rem; min-height: var(--gf-control); color: var(--rp-ink); background-color: var(--rp-surface); border: 1px solid var(--rp-border); border-radius: var(--gf-radius); padding: 0.375rem 0.75rem; min-width: 8rem; }
+.rp-filter { max-width: 100%; }
+.rp-filter select { max-width: 15rem; text-overflow: ellipsis; }
+.rp-filter select, .rp-rule select { appearance: none; padding-inline-end: 2rem; background-image: linear-gradient(45deg, transparent 50%, var(--gf-muted) 50%), linear-gradient(-45deg, transparent 50%, var(--gf-muted) 50%); background-size: 5px 5px; background-position: right 17px center, right 12px center; background-repeat: no-repeat; }
+[dir="rtl"] :is(.rp-filter, .rp-rule) select { background-position: left 12px center, left 17px center; }
+.rp-filter-search input { min-width: 13rem; }
 .rp-range { display: flex; align-items: center; gap: 0.25rem; }
 .rp-range input { min-width: 0; width: 9rem; }
 .rp-range i { font-style: normal; color: var(--rp-ink2); }
@@ -1570,7 +1576,16 @@ a.rp-bar-row:hover, a.rp-funnel-row:hover { background: var(--rp-wash); }
 .rp-rule { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
 .rp-rule-name { font-weight: 600; font-size: 0.875rem; color: var(--rp-ink); }
 .rp-rule-help { font-size: 0.8125rem; color: var(--rp-ink2); min-height: 2.4em; }
-.rp-rule select, .rp-rule input { font: inherit; min-height: var(--gf-control); padding: 0.5rem 0.75rem; border: 1px solid var(--rp-border); border-radius: var(--gf-radius); background: var(--rp-surface); color: var(--rp-ink); width: 100%; }
+.rp-rule select, .rp-rule input { font: inherit; min-height: var(--gf-control); padding: 0.5rem 0.75rem; border: 1px solid var(--rp-border); border-radius: var(--gf-radius); background-color: var(--rp-surface); color: var(--rp-ink); width: 100%; }
+.rp-rule input[type="checkbox"], .rp-rule input[type="radio"] { width: 18px; height: 18px; min-height: 0; padding: 0; margin: 0.375rem 0; align-self: flex-start; }
+:is(.rp-rules, .rp-rule-apply) > .btn { justify-self: start; }
+@media (max-width: 640px) {
+  .rp-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rp-filter select, .rp-filter input, .rp-multi summary { width: 100%; min-width: 0; max-width: none; }
+  .rp-filter-range, .rp-filter-search, .rp-filter-extra { grid-column: 1 / -1; margin: 0; }
+  .rp-range { flex-wrap: wrap; }
+  .rp-range input { flex: 1 1 8rem; }
+}
 .rp-rule-actions { grid-column: 1 / -1; display: flex; gap: 0.5rem; flex-wrap: wrap; }
 .rp-callout ul { margin: 0.375rem 0 0 1.125rem; list-style: disc; }
 
@@ -1590,3 +1605,6 @@ a.rp-bar-row:hover, a.rp-funnel-row:hover { background: var(--rp-wash); }
 .filament-bulk-bar .btn-danger { color: var(--danger-600); }
 .filament-bulk-bar .btn-success { color: var(--success-600, var(--gf-primary)); }
 .dark .filament-bulk-bar .btn-danger { color: var(--danger-400, var(--danger-500)); }
+
+/* A plain link in a page; no weight, so an app's own rule always wins */
+:where(.filament-content a:not([class])) { color: var(--gf-primary); text-underline-offset: 2px; }
