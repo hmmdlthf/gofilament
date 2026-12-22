@@ -2,6 +2,7 @@ package globalsearch
 
 import (
 	"fmt"
+	"github.com/golaravel/gofilament/pkg/icons"
 	"html"
 	"strings"
 )
@@ -40,15 +41,8 @@ func RenderTriggerHTML(brandName, basePath, keyBinding string) string {
 	}
 
 	return fmt.Sprintf(`
-<div class="spotlight-trigger" onclick="Filament.spotlight.open()" title="Quick search (%s)">
-  <div style="display: flex; align-items: center; gap: 0.5rem; color: var(--gray-400); font-size: 0.8125rem;">
-    <svg style="width: 0.875rem; height: 0.875rem; flex-shrink: 0;" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-    </svg>
-    <span>Search %s...</span>
-  </div>
-  <kbd class="spotlight-trigger-kbd">%s</kbd>
-</div>`, keyBinding, html.EscapeString(brandName), html.EscapeString(keyBinding))
+<button type="button" class="spotlight-trigger filament-icon-btn" onclick="Filament.spotlight.open()" title="Search %s (%s)" aria-label="Search">%s</button>`,
+		html.EscapeString(brandName), html.EscapeString(keyBinding), icons.SVG("search"))
 }
 
 // RenderModalHTML renders the Spotlight Command Palette modal markup.
@@ -75,7 +69,7 @@ func RenderModalHTML(brandName, basePath, keyBinding string) string {
     </div>
 
     <div id="filament-spotlight-results" class="spotlight-results" data-panel-path="%s">
-      <div style="padding: 2.5rem 1rem; text-align: center; color: var(--gray-400); font-size: 0.875rem;">
+      <div style="padding: 2.5rem 1rem; text-align: center; color: var(--gf-muted); font-size: 0.875rem;">
         Type anything to search records, models, or navigation across %s...
       </div>
     </div>
@@ -86,7 +80,7 @@ func RenderModalHTML(brandName, basePath, keyBinding string) string {
         <span><kbd>↵</kbd> Select</span>
         <span><kbd>ESC</kbd> Close</span>
       </div>
-      <div style="font-size: 0.6875rem; color: var(--gray-400); font-weight: 500;">
+      <div style="font-size: 0.6875rem; color: var(--gf-muted); font-weight: 500;">
         GoFilament Spotlight
       </div>
     </div>
@@ -103,9 +97,9 @@ func RenderResultsHTML(groups []GroupDTO, query string) string {
 
 	if totalCount == 0 {
 		return fmt.Sprintf(`
-<div style="padding: 3rem 1rem; text-align: center; color: var(--gray-400);">
+<div style="padding: 3rem 1rem; text-align: center; color: var(--gf-muted);">
   <div style="font-size: 2rem; margin-bottom: 0.5rem;">🔍</div>
-  <div style="font-size: 0.875rem; font-weight: 500; color: var(--gray-700);">No matching results found</div>
+  <div style="font-size: 0.875rem; font-weight: 500; color: var(--gf-text);">No matching results found</div>
   <div style="font-size: 0.75rem; margin-top: 0.25rem;">Try searching for a different keyword, name, or model.</div>
 </div>`)
 	}

@@ -123,13 +123,13 @@ func (w *ShareWidget) ToWidgetDTO(ctx *filament.Context) map[string]any {
 func (w *ShareWidget) Render(ctx *filament.Context) string {
 	items := w.EvaluateItems(ctx)
 	var sb strings.Builder
-	fmt.Fprintf(&sb, `<div class="filament-card filament-share-widget"><div style="margin-bottom: 1rem;"><h3 style="font-size: 1.125rem; font-weight: 600;">%s</h3>`, html.EscapeString(w.heading))
+	fmt.Fprintf(&sb, `<div class="filament-card filament-share-widget"><div style="margin-bottom: 1rem;"><h3 class="filament-card-title">%s</h3>`, html.EscapeString(w.heading))
 	if w.description != "" {
-		fmt.Fprintf(&sb, `<p style="font-size: 0.875rem; color: var(--gray-500); margin-top: 0.25rem;">%s</p>`, html.EscapeString(w.description))
+		fmt.Fprintf(&sb, `<p style="font-size: 0.875rem; color: var(--gf-muted); margin-top: 0.25rem;">%s</p>`, html.EscapeString(w.description))
 	}
 	sb.WriteString(`</div>`)
 	if len(items) == 0 {
-		fmt.Fprintf(&sb, `<p style="font-size: 0.875rem; color: var(--gray-500);">%s</p></div>`, html.EscapeString(w.empty))
+		fmt.Fprintf(&sb, `<p style="font-size: 0.875rem; color: var(--gf-muted);">%s</p></div>`, html.EscapeString(w.empty))
 		return sb.String()
 	}
 	sb.WriteString(`<div style="display: flex; flex-direction: column; gap: 1rem;">`)
@@ -147,7 +147,7 @@ func (w *ShareWidget) Render(ctx *filament.Context) string {
 			fmt.Fprintf(&sb, `<div style="font-weight: 600; font-size: 0.875rem;">%s</div>`, html.EscapeString(it.Label))
 		}
 		if it.Subtitle != "" {
-			fmt.Fprintf(&sb, `<div style="font-size: 0.75rem; color: var(--gray-500);">%s</div>`, html.EscapeString(it.Subtitle))
+			fmt.Fprintf(&sb, `<div style="font-size: 0.75rem; color: var(--gf-muted);">%s</div>`, html.EscapeString(it.Subtitle))
 		}
 		fmt.Fprintf(&sb, `<input type="text" readonly value="%s" aria-label="Link" onclick="this.select()" style="width: 100%%; margin: 0.5rem 0; font-family: ui-monospace, monospace; font-size: 0.8125rem;" class="form-input">`, u)
 		fmt.Fprintf(&sb, `<div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">`+

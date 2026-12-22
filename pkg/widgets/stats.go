@@ -2,6 +2,7 @@ package widgets
 
 import (
 	"fmt"
+	"github.com/golaravel/gofilament/pkg/icons"
 	"html"
 	"math"
 	"strings"
@@ -155,32 +156,18 @@ func (s *Stat) renderSparkline() string {
 		diff = 1
 	}
 
-	width := 120
-	height := 36
+	const width, height = 72, 28
 	step := float64(width) / float64(len(values)-1)
 
 	var points []string
 	for i, v := range values {
-		x := float64(i) * step
 		// Invert y because SVG y goes downwards
-		normalized := (v - minVal) / diff
-		y := float64(height) - (normalized * float64(height-6)) - 3
-		points = append(points, fmt.Sprintf("%.1f,%.1f", x, y))
+		y := float64(height-2) - (v-minVal)/diff*float64(height-4)
+		points = append(points, fmt.Sprintf("%.1f,%.1f", float64(i)*step, y))
 	}
-
-	strokeColor := "#10b981"
-	if s.color == "danger" {
-		strokeColor = "#ef4444"
-	} else if s.color == "warning" {
-		strokeColor = "#f59e0b"
-	} else if s.color == "primary" {
-		strokeColor = "#3b82f6"
-	}
-
-	return fmt.Sprintf(`
-<svg width="%d" height="%d" viewBox="0 0 %d %d" style="overflow: visible;">
-  <polyline fill="none" stroke="%s" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="%s" />
-</svg>`, width, height, width, height, strokeColor, strings.Join(points, " "))
+	line := strings.Join(points, " ")
+	return fmt.Sprintf(`<svg class="stat-spark" width="%d" height="%d" viewBox="0 0 %d %d" aria-hidden="true"><polygon points="%s %d,%d 0,%d" /><polyline points="%s" /></svg>`,
+		width, height, width, height, line, width, height, height, line)
 }
 
 // StatsOverviewWidget renders a grid of Stat cards with sparklines.
@@ -242,60 +229,61 @@ func (w *StatsOverviewWidget) Render(ctx *filament.Context) string {
 
 	stats := w.statsProvider(ctx)
 	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf(`<div class="grid grid-cols-1 md:grid-cols-%d gap-6 mb-6">`, len(stats)))
+	sb.WriteString(fmt.Sprintf(`<div class="filament-stats-box"><div class="filament-stats" style="--stats: %d; --stats-half: %d;">`, max(1, min(4, len(stats))), max(1, min(2, len(stats)))))
 
 	for _, s := range stats {
-		colorClass := "text-emerald-600"
-		if s.color == "danger" {
-			colorClass = "text-red-500"
-		} else if s.color == "warning" {
-			colorClass = "text-amber-500"
-		}
-
 		descHTML := ""
-		if c := s.changeText(); c != "" {
-			good := (*s.change >= 0) != s.lowerIsBetter
-			changeColor := "text-emerald-600"
-			if !good {
-				changeColor = "text-red-500"
+		if s.change != nil {
+			tone, icon := "success", "trending_up"
+			if (*s.change >= 0) == s.lowerIsBetter {
+				tone = "danger"
 			}
-			descHTML += fmt.Sprintf(`<div style="margin-top: 0.25rem; font-size: 0.8125rem;" class="%s">%s</div>`,
-				changeColor, html.EscapeString(c))
+			switch {
+			case *s.change == 0:
+				tone, icon = "gray", "trending_flat"
+			case *s.change < 0:
+				icon = "trending_down"
+			}
+			percent, caption, _ := strings.Cut(s.changeText(), " ")
+			if caption != "" {
+				caption = " " + html.EscapeString(caption)
+			}
+			descHTML += fmt.Sprintf(`<div class="stat-change"><span class="stat-tone-%s">%s<b>%s</b></span>%s</div>`,
+				tone, icons.SVG(icon), html.EscapeString(percent), caption)
 		}
 		if s.description != "" {
-			descHTML += fmt.Sprintf(`<div style="margin-top: 0.5rem; font-size: 0.8125rem;" class="%s">%s</div>`,
-				colorClass, html.EscapeString(s.description))
+			icon := ""
+			if s.descriptionIcon != "" {
+				icon = icons.SVG(s.descriptionIcon)
+			}
+			descHTML += fmt.Sprintf(`<div class="stat-description">%s%s</div>`, icon, html.EscapeString(s.description))
 		}
 
-		cardWrapperOpen := `<div class="stat-card filament-card">`
-		cardWrapperClose := `</div>`
+		open, chevron, end := `<div class="stat-card filament-card">`, "", `</div>`
 		if s.url != "" {
-			cardWrapperOpen = fmt.Sprintf(`<a href="%s" class="stat-card filament-card" style="text-decoration: none; color: inherit; display: block; cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease;">`, html.EscapeString(s.url))
-			cardWrapperClose = `</a>`
+			open = fmt.Sprintf(`<a href="%s" class="stat-card filament-card">`, html.EscapeString(s.url))
+			chevron, end = icons.SVG("chevron_right"), `</a>`
 		}
-
+		// the colour goes on an inner element: the card's own tag is a hook for app styles
 		sb.WriteString(fmt.Sprintf(`
-%s
-  <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-    <div>
-      <span style="font-size: 0.875rem; font-weight: 500; color: var(--gray-500);">%s</span>
-      <div class="stat-value" style="margin-top: 0.25rem;">%s</div>
-      %s
-    </div>
-    <div style="margin-top: 0.5rem;">
-      %s
-    </div>
-  </div>
-%s`,
-			cardWrapperOpen,
-			html.EscapeString(s.label),
-			html.EscapeString(s.value),
-			descHTML,
-			s.renderSparkline(),
-			cardWrapperClose,
-		))
+%s<div class="stat-body stat-tone-%s">
+  <div class="stat-label"><i class="stat-dot"></i><span>%s</span>%s</div>
+  <div class="stat-row"><div class="stat-value">%s</div>%s</div>
+  %s
+</div>%s`,
+			open, statTone(s.color), html.EscapeString(s.label), chevron,
+			html.EscapeString(s.value), s.renderSparkline(), descHTML, end))
 	}
 
-	sb.WriteString(`</div>`)
+	sb.WriteString(`</div></div>`)
 	return sb.String()
+}
+
+// statTone is the stat's colour as a class the stylesheet knows.
+func statTone(color string) string {
+	switch color {
+	case "danger", "warning", "success", "info", "gray", "accent":
+		return color
+	}
+	return "primary"
 }

@@ -16,6 +16,7 @@
         } else {
           document.documentElement.classList.remove('dark');
         }
+        if (Filament.chartTheme) Filament.chartTheme(true);
       },
       toggle: function() {
         this.set(this.get() === 'dark' ? 'light' : 'dark');
@@ -25,9 +26,32 @@
       }
     },
 
-    // Mobile Responsive Sidebar Controller
+    // Sidebar: a drawer on phones and tablets. On a desktop the menu button
+    // goes round the panel's modes (full, icons only, hidden; see
+    // Panel.SidebarCollapseModes) and this device remembers the choice.
     sidebar: {
+      isDrawer: function() { return window.innerWidth <= 1024; },
+      modes: function() {
+        const el = document.getElementById('filament-sidebar');
+        return ((el && el.getAttribute('data-modes')) || 'expanded icons hidden').split(' ');
+      },
+      mode: function() { return document.documentElement.getAttribute('data-sidebar') || 'expanded'; },
+      init: function() {
+        const el = document.getElementById('filament-sidebar');
+        let saved = '';
+        try { saved = localStorage.getItem('filament_sidebar') || ''; } catch (e) {}
+        const modes = this.modes();
+        this.apply(modes.indexOf(saved) >= 0 ? saved : (el && el.getAttribute('data-default')) || 'expanded');
+      },
+      apply: function(mode) { document.documentElement.setAttribute('data-sidebar', mode); },
       toggle: function() {
+        if (!this.isDrawer()) {
+          const modes = this.modes();
+          const next = modes[(modes.indexOf(this.mode()) + 1) % modes.length];
+          this.apply(next);
+          try { localStorage.setItem('filament_sidebar', next); } catch (e) {}
+          return;
+        }
         const sidebar = document.getElementById('filament-sidebar');
         if (!sidebar) return;
         if (sidebar.classList.contains('open')) {
@@ -965,6 +989,145 @@
     document.querySelectorAll('.refined-details[open]').forEach(function(d) { if (!d.contains(e.target)) d.removeAttribute('open'); });
   });
 
+  // Menus built on <details> close on a click outside, on Escape and once an
+  // entry is chosen.
+  document.addEventListener('click', function(e) {
+    document.querySelectorAll('details.filament-dropdown[open], details.filament-user-menu[open]').forEach(function(d) {
+      if (!d.contains(e.target) || (e.target.closest && e.target.closest('.filament-menu a'))) d.removeAttribute('open');
+    });
+  });
+  document.addEventListener('keydown', function(e) {
+    if (e.key !== 'Escape') return;
+    document.querySelectorAll('details.filament-dropdown[open], details.filament-user-menu[open], details.refined-details[open]').forEach(function(d) {
+      d.removeAttribute('open');
+      if (d.contains(document.activeElement)) d.querySelector('summary').focus();
+    });
+  });
+
+  // In the icons-only sidebar the label is the entry's tooltip.
+  document.addEventListener('mouseover', function(e) {
+    var a = e.target.closest && e.target.closest('.nav-link');
+    if (!a) return;
+    var label = a.querySelector('span:not(.nav-badge)');
+    if (label && Filament.sidebar.mode() === 'icons' && !Filament.sidebar.isDrawer()) a.title = label.textContent;
+    else if (label && a.title === label.textContent) a.removeAttribute('title');
+  });
+
+  // Ticked rows: the bar over the table says how many.
+  function countTicked(form) {
+    var out = form && form.querySelector('[data-bulk-count]');
+    if (!out) return;
+    var all = form.querySelectorAll('.row-select-checkbox'), n = 0;
+    all.forEach(function(c) { if (c.checked) n++; });
+    out.textContent = n + (n === 1 ? ' row selected' : ' rows selected');
+    var head = form.querySelector('thead input[type=checkbox]');
+    if (head) { head.checked = n > 0 && n === all.length; head.indeterminate = n > 0 && n < all.length; }
+  }
+  document.addEventListener('change', function(e) {
+    if (e.target.matches && e.target.matches('.filament-bulk-form input[type=checkbox]')) countTicked(e.target.form);
+  });
+  document.addEventListener('click', function(e) {
+    var clear = e.target.closest && e.target.closest('[data-bulk-clear]');
+    if (clear) {
+      clear.form.querySelectorAll('.row-select-checkbox').forEach(function(c) { c.checked = false; });
+      countTicked(clear.form);
+    }
+    var eye = e.target.closest && e.target.closest('[data-reveal]');
+    if (eye) {
+      var input = document.getElementById(eye.getAttribute('data-reveal'));
+      var show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      eye.setAttribute('aria-pressed', show ? 'true' : 'false');
+      eye.title = show ? 'Hide password' : 'Show password';
+      eye.setAttribute('aria-label', eye.title);
+    }
+  });
+
+  // Charts take the panel's font and greys, and follow the theme.
+  Filament.chartTheme = function(redraw) {
+    if (typeof Chart === 'undefined') return;
+    var css = getComputedStyle(document.documentElement);
+    var get = function(name) { return css.getPropertyValue(name).trim(); };
+    Chart.defaults.color = get('--gf-muted');
+    Chart.defaults.borderColor = get('--gf-line');
+    Chart.defaults.font.family = get('--font-sans');
+    Chart.defaults.font.size = 12;
+    if (!redraw || !window.FilamentCharts) return;
+    Object.keys(window.FilamentCharts.instances).forEach(function(id) {
+      var c = window.FilamentCharts.instances[id].chart;
+      if (!c || !c.canvas || !c.canvas.isConnected) return;
+      c.options.color = Chart.defaults.color;
+      ['x', 'y'].forEach(function(k) {
+        var sc = c.options.scales && c.options.scales[k];
+        if (sc) { sc.ticks.color = Chart.defaults.color; if (sc.grid) sc.grid.color = Chart.defaults.borderColor; }
+      });
+      if (c.options.plugins.legend.labels) c.options.plugins.legend.labels.color = Chart.defaults.color;
+      c.update('none');
+    });
+  };
+
+  // Menus, the Columns list and relation tabs. Their markup also speaks
+  // Alpine, so an app that loads Alpine itself keeps driving them with it.
+  var MENUS = '.filament-dropdown-wrapper, .filament-locale-switcher, .filament-tenant-switcher';
+  function closeMenus(except) {
+    document.querySelectorAll(MENUS).forEach(function(w) {
+      var menu = w.querySelector('.filament-menu'), btn = w.querySelector('button');
+      if (w === except || !menu) return;
+      menu.style.display = 'none';
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+    });
+  }
+  document.addEventListener('click', function(e) {
+    if (window.Alpine || !e.target.closest) return;
+    var tab = e.target.closest('[data-rel-tab]');
+    if (tab) { showRelation(tab.closest('.filament-relations-section'), tab.getAttribute('data-rel-tab')); return; }
+    var wrap = e.target.closest(MENUS), btn = e.target.closest('button');
+    closeMenus(wrap);
+    if (!wrap || !btn || btn.parentNode !== wrap) return;
+    var menu = wrap.querySelector('.filament-menu');
+    if (!menu) return;
+    var open = menu.style.display === 'none';
+    menu.style.display = open ? 'block' : 'none';
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+  document.addEventListener('keydown', function(e) { if (e.key === 'Escape' && !window.Alpine) closeMenus(); });
+
+  function showRelation(box, name) {
+    if (!box) return;
+    box.querySelectorAll('[data-rel-tab]').forEach(function(t) { t.classList.toggle('active', t.getAttribute('data-rel-tab') === name); });
+    box.querySelectorAll('[data-rel-pane]').forEach(function(p) { p.style.display = p.getAttribute('data-rel-pane') === name ? 'block' : 'none'; });
+  }
+
+  function columnState(root) {
+    var cols = JSON.parse(root.getAttribute('data-cols'));
+    try { Object.assign(cols, JSON.parse(localStorage.getItem(root.getAttribute('data-cols-key')) || '{}')); } catch (e) {}
+    return cols;
+  }
+  function applyColumns(root) {
+    var cols = columnState(root);
+    root.querySelectorAll('[data-col]').forEach(function(cell) {
+      if (cell.closest('[data-cols]') === root) cell.style.display = cols[cell.getAttribute('data-col')] === false ? 'none' : '';
+    });
+    root.querySelectorAll('[data-col-toggle]').forEach(function(box) { box.checked = cols[box.getAttribute('data-col-toggle')] !== false; });
+  }
+  document.addEventListener('change', function(e) {
+    var box = !window.Alpine && e.target.closest && e.target.closest('[data-col-toggle]');
+    var root = box && box.closest('[data-cols]');
+    if (!root) return;
+    var cols = columnState(root);
+    cols[box.getAttribute('data-col-toggle')] = box.checked;
+    try { localStorage.setItem(root.getAttribute('data-cols-key'), JSON.stringify(cols)); } catch (err) {}
+    applyColumns(root);
+  });
+  Filament.wireControls = function() {
+    if (window.Alpine) return;
+    document.querySelectorAll('[data-cols]').forEach(applyColumns);
+    document.querySelectorAll('.filament-relations-section').forEach(function(box) {
+      var first = box.querySelector('[data-rel-tab]');
+      if (first && !box.querySelector('[data-rel-tab].active')) showRelation(box, first.getAttribute('data-rel-tab'));
+    });
+  };
+
   // Date range presets: choosing one fills the from/to boxes of its filter
   // (in the browser's calendar) and submits.
   document.addEventListener('change', function(e) {
@@ -993,13 +1156,13 @@
   // edges (double-click an edge to reset). Both are remembered per browser;
   // widths per page. Run on load and after a boosted navigation.
   function initTables() {
+    Filament.wireControls();
     var compact = false;
     try { compact = localStorage.getItem('filament_density') === 'compact'; } catch (e) {}
     document.querySelectorAll('.filament-table-root').forEach(function(root) {
       root.classList.toggle('filament-compact', compact);
       var btn = root.querySelector('[data-density-toggle]');
       if (btn) {
-        btn.textContent = compact ? 'Comfortable' : 'Compact';
         btn.setAttribute('aria-pressed', compact ? 'true' : 'false');
       }
       var table = root.querySelector('table.filament-table');

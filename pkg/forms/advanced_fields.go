@@ -70,7 +70,7 @@ func (f *RadioField) Render(ctx context.Context, state map[string]any, errors ma
 		}
 		descHTML := ""
 		if desc != "" {
-			descHTML = fmt.Sprintf(`<span style="display: block; font-size: 0.75rem; color: var(--gray-500);">%s</span>`, html.EscapeString(desc))
+			descHTML = fmt.Sprintf(`<span style="display: block; font-size: 0.75rem; color: var(--gf-muted);">%s</span>`, html.EscapeString(desc))
 		}
 		sb.WriteString(fmt.Sprintf(`
 <label style="display: flex; align-items: flex-start; gap: 0.625rem; cursor: pointer;">
@@ -257,7 +257,7 @@ func (f *RichEditorField) Render(ctx context.Context, state map[string]any, erro
 
 	helperHTML := ""
 	if f.helperText != "" {
-		helperHTML = fmt.Sprintf(`<span style="display: block; font-size: 0.75rem; color: var(--gray-500); margin-top: 0.25rem;">%s</span>`, html.EscapeString(f.helperText))
+		helperHTML = fmt.Sprintf(`<span style="display: block; font-size: 0.75rem; color: var(--gf-muted); margin-top: 0.25rem;">%s</span>`, html.EscapeString(f.helperText))
 	}
 
 	editorID := fmt.Sprintf("rich_editor_%s", f.name)
@@ -289,10 +289,10 @@ func (f *RichEditorField) Render(ctx context.Context, state map[string]any, erro
   }
 }">
   <label class="form-label" for="%s">%s%s</label>
-  <div style="border: 1px solid var(--gray-300); border-radius: 0.5rem; overflow: hidden; background: white; box-shadow: 0 1px 2px rgba(0,0,0,0.05); transition: border-color 0.2s;"
+  <div style="border: 1px solid var(--gf-line); border-radius: 0.5rem; overflow: hidden; background: var(--gf-surface); box-shadow: 0 1px 2px rgba(0,0,0,0.05); transition: border-color 0.2s;"
        onfocusin="this.style.borderColor='var(--primary-600)'" onfocusout="this.style.borderColor='var(--gray-300)'">
     <!-- Toolbar -->
-    <div style="background-color: var(--gray-50); padding: 0.375rem 0.5rem; border-bottom: 1px solid var(--gray-200); display: flex; flex-wrap: wrap; gap: 0.25rem; align-items: center; user-select: none;">
+    <div style="background-color: var(--gf-wash); padding: 0.375rem 0.5rem; border-bottom: 1px solid var(--gf-line); display: flex; flex-wrap: wrap; gap: 0.25rem; align-items: center; user-select: none;">
       <button type="button" class="btn-toolbar" @click="exec('bold')" title="Bold" style="font-weight: 700; width: 1.75rem; height: 1.75rem; border: 1px solid transparent; border-radius: 0.25rem; background: none; cursor: pointer;">B</button>
       <button type="button" class="btn-toolbar" @click="exec('italic')" title="Italic" style="font-style: italic; width: 1.75rem; height: 1.75rem; border: 1px solid transparent; border-radius: 0.25rem; background: none; cursor: pointer;">I</button>
       <button type="button" class="btn-toolbar" @click="exec('underline')" title="Underline" style="text-decoration: underline; width: 1.75rem; height: 1.75rem; border: 1px solid transparent; border-radius: 0.25rem; background: none; cursor: pointer;">U</button>
@@ -317,7 +317,7 @@ func (f *RichEditorField) Render(ctx context.Context, state map[string]any, erro
     <!-- Content Editable Area -->
     <div id="%s" class="rich-editor-content" contenteditable="true"
          @input="sync()" @blur="sync()"
-         style="min-height: %s; padding: 0.875rem 1rem; outline: none; font-size: 0.875rem; line-height: 1.6; color: var(--gray-800);">%s</div>
+         style="min-height: %s; padding: 0.875rem 1rem; outline: none; font-size: 0.875rem; line-height: 1.6; color: var(--gf-text);">%s</div>
   </div>
   <input type="hidden" id="%s" name="%s" value="%s" />
   %s
@@ -414,7 +414,7 @@ func (f *MarkdownEditorField) Render(ctx context.Context, state map[string]any, 
 
 	helperHTML := ""
 	if f.helperText != "" {
-		helperHTML = fmt.Sprintf(`<span style="display: block; font-size: 0.75rem; color: var(--gray-500); margin-top: 0.25rem;">%s</span>`, html.EscapeString(f.helperText))
+		helperHTML = fmt.Sprintf(`<span style="display: block; font-size: 0.75rem; color: var(--gf-muted); margin-top: 0.25rem;">%s</span>`, html.EscapeString(f.helperText))
 	}
 
 	textareaID := fmt.Sprintf("markdown_ta_%s", f.name)
@@ -438,7 +438,7 @@ func (f *MarkdownEditorField) Render(ctx context.Context, state map[string]any, 
     });
   },
   renderMarkdown(src) {
-    if (!src) return '<p style=\"color: var(--gray-400); font-style: italic;\">Nothing to preview</p>';
+    if (!src) return '<p style=\"color: var(--gf-muted); font-style: italic;\">Nothing to preview</p>';
     let h = src
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/^### (.*$)/gim, '<h3 style=\"font-size: 1.125rem; font-weight: 700; margin: 0.5rem 0;\">$1</h3>')
@@ -447,7 +447,7 @@ func (f *MarkdownEditorField) Render(ctx context.Context, state map[string]any, 
       .replace(/\*\*(.*?)\*\*/gim, '<strong>$1</strong>')
       .replace(/\*(.*?)\*/gim, '<em>$1</em>')
       .replace(/~~(.*?)~~/gim, '<del>$1</del>')
-      .replace(/\x60([^\x60]+)\x60/gim, '<code style=\"background: var(--gray-100); padding: 0.125rem 0.25rem; border-radius: 0.25rem; font-family: monospace;\">$1</code>')
+      .replace(/\x60([^\x60]+)\x60/gim, '<code style=\"background: var(--gf-wash-2); padding: 0.125rem 0.25rem; border-radius: 0.25rem; font-family: monospace;\">$1</code>')
       .replace(/^\s*\-\s+(.*$)/gim, '<li style=\"margin-left: 1.25rem;\">$1</li>')
       .replace(/\[([^\]]+)\]\(([^)]+)\)/gim, '<a href=\"$2\" target=\"_blank\" style=\"color: var(--primary-600); text-decoration: underline;\">$1</a>')
       .replace(/\n\n+/g, '</p><p style=\"margin: 0.5rem 0;\">')
@@ -457,17 +457,17 @@ func (f *MarkdownEditorField) Render(ctx context.Context, state map[string]any, 
 }">
   <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.375rem;">
     <label class="form-label" for="%s" style="margin-bottom: 0;">%s%s</label>
-    <div style="display: flex; gap: 0.25rem; background: var(--gray-100); padding: 0.125rem; border-radius: 0.375rem;">
-      <button type="button" @click="tab = 'write'" :style="tab === 'write' ? 'background: white; font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,0.05);' : 'background: transparent; color: var(--gray-600);'"
+    <div style="display: flex; gap: 0.25rem; background: var(--gf-wash-2); padding: 0.125rem; border-radius: 0.375rem;">
+      <button type="button" @click="tab = 'write'" :style="tab === 'write' ? 'background: var(--gf-surface); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,0.05);' : 'background: transparent; color: var(--gf-muted);'"
               style="border: none; border-radius: 0.25rem; padding: 0.125rem 0.5rem; font-size: 0.75rem; cursor: pointer;">Write</button>
-      <button type="button" @click="tab = 'preview'" :style="tab === 'preview' ? 'background: white; font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,0.05);' : 'background: transparent; color: var(--gray-600);'"
+      <button type="button" @click="tab = 'preview'" :style="tab === 'preview' ? 'background: var(--gf-surface); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,0.05);' : 'background: transparent; color: var(--gf-muted);'"
               style="border: none; border-radius: 0.25rem; padding: 0.125rem 0.5rem; font-size: 0.75rem; cursor: pointer;">Preview</button>
     </div>
   </div>
 
-  <div style="border: 1px solid var(--gray-300); border-radius: 0.5rem; overflow: hidden; background: white;">
+  <div style="border: 1px solid var(--gf-line); border-radius: 0.5rem; overflow: hidden; background: var(--gf-surface);">
     <!-- Write mode toolbar -->
-    <div x-show="tab === 'write'" style="background-color: var(--gray-50); padding: 0.375rem 0.75rem; border-bottom: 1px solid var(--gray-200); display: flex; flex-wrap: wrap; gap: 0.375rem; font-size: 0.8125rem;">
+    <div x-show="tab === 'write'" style="background-color: var(--gf-wash); padding: 0.375rem 0.75rem; border-bottom: 1px solid var(--gf-line); display: flex; flex-wrap: wrap; gap: 0.375rem; font-size: 0.8125rem;">
       <button type="button" @click="insert('**', '**')" title="Bold" style="font-weight: 700; background: none; border: none; cursor: pointer; padding: 0.125rem 0.375rem;">B</button>
       <button type="button" @click="insert('*', '*')" title="Italic" style="font-style: italic; background: none; border: none; cursor: pointer; padding: 0.125rem 0.375rem;">I</button>
       <button type="button" @click="insert('~~', '~~')" title="Strikethrough" style="text-decoration: line-through; background: none; border: none; cursor: pointer; padding: 0.125rem 0.375rem;">S</button>
@@ -486,7 +486,7 @@ func (f *MarkdownEditorField) Render(ctx context.Context, state map[string]any, 
     </div>
 
     <!-- Preview Tab -->
-    <div x-show="tab === 'preview'" style="padding: 1rem; min-height: %drem; font-size: 0.875rem; line-height: 1.6; color: var(--gray-800);"
+    <div x-show="tab === 'preview'" style="padding: 1rem; min-height: %drem; font-size: 0.875rem; line-height: 1.6; color: var(--gf-text);"
          x-html="renderMarkdown(content)">
     </div>
   </div>
@@ -542,7 +542,7 @@ func (f *KeyValueField) Render(ctx context.Context, state map[string]any, errors
 	return fmt.Sprintf(`
 <div class="form-group">
   <label class="form-label">%s</label>
-  <div style="border: 1px solid var(--gray-200); border-radius: 0.5rem; padding: 0.75rem;">
+  <div style="border: 1px solid var(--gf-line); border-radius: 0.5rem; padding: 0.75rem;">
     <div style="display: flex; gap: 0.75rem; margin-bottom: 0.5rem;">
       <input type="text" placeholder="%s" class="form-control" style="font-size: 0.8125rem;" />
       <input type="text" placeholder="%s" class="form-control" style="font-size: 0.8125rem;" />
@@ -587,7 +587,7 @@ func (f *CodeEditorField) Render(ctx context.Context, state map[string]any, erro
 <div class="form-group">
   <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.375rem;">
     <label class="form-label" for="%s" style="margin-bottom: 0;">%s</label>
-    <span style="font-size: 0.75rem; font-family: monospace; color: var(--gray-400);">%s</span>
+    <span style="font-size: 0.75rem; font-family: monospace; color: var(--gf-muted);">%s</span>
   </div>
   <textarea id="%s" name="%s" rows="6" class="form-control" style="font-family: monospace; font-size: 0.8125rem; background: #0f172a; color: #f8fafc; border-color: #334155;">%s</textarea>
 </div>`, f.name, html.EscapeString(f.formatLabel()), f.language, f.name, f.name, html.EscapeString(val))

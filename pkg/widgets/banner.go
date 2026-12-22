@@ -128,8 +128,8 @@ func (w *BannerWidget) Render(ctx *filament.Context) string {
 <div class="filament-banner filament-card" style="background: linear-gradient(135deg, rgba(245, 158, 11, 0.12) 0%%, rgba(245, 158, 11, 0.03) 100%%); border-left: 4px solid #f59e0b; padding: 1.25rem 1.5rem; margin-bottom: 1.5rem;">
   <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
     <div>
-      <h2 style="font-size: 1.25rem; font-weight: 700; margin: 0; color: var(--gray-900);">%s</h2>
-      <p style="font-size: 0.875rem; color: var(--gray-600); margin: 0.375rem 0 0 0;">%s</p>
+      <h2 style="font-size: 1.25rem; font-weight: 700; margin: 0; color: var(--gf-text);">%s</h2>
+      <p style="font-size: 0.875rem; color: var(--gf-muted); margin: 0.375rem 0 0 0;">%s</p>
     </div>`,
 		html.EscapeString(title),
 		html.EscapeString(subtitle),

@@ -43,8 +43,8 @@ func (f *FieldsetComponent) Render(ctx context.Context, state map[string]any, er
 		body.WriteString(renderChild(ctx, comp, state, errors))
 	}
 	return fmt.Sprintf(`
-<fieldset style="border: 1px solid var(--gray-200); border-radius: 0.5rem; padding: 1.25rem; margin-bottom: 1.25rem;">
-  <legend style="padding: 0 0.5rem; font-weight: 600; font-size: 0.875rem; color: var(--gray-700);">%s</legend>
+<fieldset style="border: 1px solid var(--gf-line); border-radius: 0.5rem; padding: 1.25rem; margin-bottom: 1.25rem;">
+  <legend style="padding: 0 0.5rem; font-weight: 600; font-size: 0.875rem; color: var(--gf-text);">%s</legend>
   %s
 </fieldset>`, html.EscapeString(f.legend), body.String())
 }
@@ -297,21 +297,21 @@ func (w *WizardComponent) Render(ctx context.Context, state map[string]any, erro
 	var progressBarHTML string
 	if w.hasProgressBar {
 		progressBarHTML = fmt.Sprintf(`
-<div class="wizard-progress-bar-container" style="background-color: var(--gray-200); height: 4px; border-radius: 9999px; overflow: hidden; margin-bottom: 1.5rem;">
+<div class="wizard-progress-bar-container" style="background-color: var(--gf-wash-2); height: 4px; border-radius: 9999px; overflow: hidden; margin-bottom: 1.5rem;">
   <div class="wizard-progress-bar" style="background-color: var(--primary-600); height: 100%%; transition: width 0.3s ease;" :style="'width: ' + ((currentStep / totalSteps) * 100) + '%%'"></div>
 </div>`)
 	}
 
 	// Mobile step header
 	mobileHeader := fmt.Sprintf(`
-<div class="wizard-mobile-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--gray-100); font-size: 0.875rem;">
-  <span style="font-weight: 600; color: var(--gray-700);">Step <span x-text="currentStep"></span> of %d</span>
+<div class="wizard-mobile-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--gf-line); font-size: 0.875rem;">
+  <span style="font-weight: 600; color: var(--gf-text);">Step <span x-text="currentStep"></span> of %d</span>
   <span style="font-weight: 600; color: var(--primary-600);" x-text="stepTitles[currentStep - 1]"></span>
 </div>`, totalSteps)
 
 	// Build Step Header Bar
 	var header strings.Builder
-	header.WriteString(`<div class="wizard-header" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--gray-200); padding-bottom: 1.25rem; margin-bottom: 1.5rem; gap: 0.5rem; overflow-x: auto;">`)
+	header.WriteString(`<div class="wizard-header" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--gf-line); padding-bottom: 1.25rem; margin-bottom: 1.5rem; gap: 0.5rem; overflow-x: auto;">`)
 
 	for i, step := range w.steps {
 		stepNum := i + 1
@@ -353,13 +353,13 @@ func (w *WizardComponent) Render(ctx context.Context, state map[string]any, erro
 		header.WriteString(fmt.Sprintf(`
 <div class="wizard-step-pill" @click="goToStep(%d)" style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer; flex: 1; min-width: 8rem;">
   <span class="wizard-step-num" 
-    :style="currentStep === %d ? 'background-color: var(--primary-600); color: #fff;' : (currentStep > %d ? 'background-color: #10b981; color: #fff;' : 'background-color: var(--gray-200); color: var(--gray-600);')"
+    :style="currentStep === %d ? 'background-color: var(--primary-600); color: #fff;' : (currentStep > %d ? 'background-color: #10b981; color: #fff;' : 'background-color: var(--gf-wash-2); color: var(--gf-muted);')"
     style="width: 1.875rem; height: 1.875rem; border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 700; transition: all 0.2s ease;">
     <template x-if="currentStep > %d"><span>✓</span></template>
     <template x-if="currentStep <= %d">%s</template>
   </span>
   <div>
-    <div style="font-size: 0.875rem; font-weight: 600; color: var(--gray-900); display: flex; align-items: center;" :style="currentStep === %d ? 'color: var(--primary-600);' : ''">%s%s</div>
+    <div style="font-size: 0.875rem; font-weight: 600; color: var(--gf-text); display: flex; align-items: center;" :style="currentStep === %d ? 'color: var(--primary-600);' : ''">%s%s</div>
     %s
   </div>
 </div>`,
@@ -370,7 +370,7 @@ func (w *WizardComponent) Render(ctx context.Context, state map[string]any, erro
 			stepNum, html.EscapeString(step.title), badgeHTML,
 			func() string {
 				if step.description != "" {
-					return fmt.Sprintf(`<div style="font-size: 0.75rem; color: var(--gray-400);">%s</div>`, html.EscapeString(step.description))
+					return fmt.Sprintf(`<div style="font-size: 0.75rem; color: var(--gf-muted);">%s</div>`, html.EscapeString(step.description))
 				}
 				return ""
 			}(),
@@ -378,7 +378,7 @@ func (w *WizardComponent) Render(ctx context.Context, state map[string]any, erro
 
 		// Separator line between steps
 		if i < totalSteps-1 {
-			header.WriteString(`<div style="height: 2px; flex: 1; background-color: var(--gray-200); margin: 0 0.5rem;" :style="currentStep > ` + fmt.Sprintf("%d", stepNum) + ` ? 'background-color: #10b981;' : 'background-color: var(--gray-200);'"></div>`)
+			header.WriteString(`<div style="height: 2px; flex: 1; background-color: var(--gf-wash-2); margin: 0 0.5rem;" :style="currentStep > ` + fmt.Sprintf("%d", stepNum) + ` ? 'background-color: #10b981;' : 'background-color: var(--gf-wash-2);'"></div>`)
 		}
 	}
 	header.WriteString(`</div>`)
@@ -409,7 +409,7 @@ func (w *WizardComponent) Render(ctx context.Context, state map[string]any, erro
 
 	// Build Navigation Footer
 	footer := fmt.Sprintf(`
-<div class="wizard-footer" style="display: flex; justify-content: space-between; align-items: center; margin-top: 2rem; border-top: 1px solid var(--gray-200); padding-top: 1.25rem;">
+<div class="wizard-footer" style="display: flex; justify-content: space-between; align-items: center; margin-top: 2rem; border-top: 1px solid var(--gf-line); padding-top: 1.25rem;">
   <div style="display: flex; gap: 0.5rem; align-items: center;">
     %s
     <button type="button" class="btn btn-secondary wizard-btn-prev" x-show="currentStep > 1" @click="prevStep()">%s</button>
@@ -714,9 +714,9 @@ func (r *RepeaterComponent) Render(ctx context.Context, state map[string]any, er
 		if r.reorderable {
 			reorderControls = `
 <div style="display: flex; gap: 0.25rem; margin-right: 0.5rem;">
-  <button type="button" title="Move Up" style="background: none; border: 1px solid var(--gray-300); border-radius: 0.25rem; padding: 0.125rem 0.375rem; font-size: 0.75rem; cursor: pointer; color: var(--gray-600);"
+  <button type="button" title="Move Up" style="background: none; border: 1px solid var(--gf-line); border-radius: 0.25rem; padding: 0.125rem 0.375rem; font-size: 0.75rem; cursor: pointer; color: var(--gf-muted);"
           onclick="const row = this.closest('.repeater-item-row'); const prev = row.previousElementSibling; if (prev && prev.classList.contains('repeater-item-row')) { row.parentNode.insertBefore(row, prev); }">&uarr;</button>
-  <button type="button" title="Move Down" style="background: none; border: 1px solid var(--gray-300); border-radius: 0.25rem; padding: 0.125rem 0.375rem; font-size: 0.75rem; cursor: pointer; color: var(--gray-600);"
+  <button type="button" title="Move Down" style="background: none; border: 1px solid var(--gf-line); border-radius: 0.25rem; padding: 0.125rem 0.375rem; font-size: 0.75rem; cursor: pointer; color: var(--gf-muted);"
           onclick="const row = this.closest('.repeater-item-row'); const next = row.nextElementSibling; if (next && next.classList.contains('repeater-item-row')) { row.parentNode.insertBefore(next, row); }">&darr;</button>
 </div>`
 		}
@@ -729,16 +729,16 @@ func (r *RepeaterComponent) Render(ctx context.Context, state map[string]any, er
 		collapseButton := ""
 		collapseDirective := ""
 		if r.collapsible {
-			collapseButton = `<button type="button" @click="collapsed = !collapsed" style="background: none; border: none; font-size: 0.75rem; cursor: pointer; color: var(--gray-500); margin-right: 0.375rem;" x-text="collapsed ? '▶' : '▼'"></button>`
+			collapseButton = `<button type="button" @click="collapsed = !collapsed" style="background: none; border: none; font-size: 0.75rem; cursor: pointer; color: var(--gf-muted); margin-right: 0.375rem;" x-text="collapsed ? '▶' : '▼'"></button>`
 			collapseDirective = `x-show="!collapsed"`
 		}
 
 		rowsHTML.WriteString(fmt.Sprintf(`
-<div class="repeater-item-row" x-data="{ collapsed: %v }" style="border: 1px solid var(--gray-200); border-radius: 0.5rem; padding: 1.25rem; background-color: var(--gray-50); margin-bottom: 0.75rem; position: relative; box-shadow: 0 1px 2px rgba(0,0,0,0.02);`+rowStyle+`">
-  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; border-bottom: 1px solid var(--gray-200); padding-bottom: 0.5rem;">
+<div class="repeater-item-row" x-data="{ collapsed: %v }" style="border: 1px solid var(--gf-line); border-radius: 0.5rem; padding: 1.25rem; background-color: var(--gf-wash); margin-bottom: 0.75rem; position: relative; box-shadow: 0 1px 2px rgba(0,0,0,0.02);`+rowStyle+`">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; border-bottom: 1px solid var(--gf-line); padding-bottom: 0.5rem;">
     <div style="display: flex; align-items: center;">
       %s
-      <span style="font-weight: 600; font-size: 0.8125rem; color: var(--gray-700);">%s</span>
+      <span style="font-weight: 600; font-size: 0.8125rem; color: var(--gf-text);">%s</span>
     </div>
     <div style="display: flex; align-items: center;">
       %s
@@ -769,9 +769,9 @@ func (r *RepeaterComponent) Render(ctx context.Context, state map[string]any, er
 	if r.reorderable {
 		reorderTmpl = `
 <div style="display: flex; gap: 0.25rem; margin-right: 0.5rem;">
-  <button type="button" title="Move Up" style="background: none; border: 1px solid var(--gray-300); border-radius: 0.25rem; padding: 0.125rem 0.375rem; font-size: 0.75rem; cursor: pointer; color: var(--gray-600);"
+  <button type="button" title="Move Up" style="background: none; border: 1px solid var(--gf-line); border-radius: 0.25rem; padding: 0.125rem 0.375rem; font-size: 0.75rem; cursor: pointer; color: var(--gf-muted);"
           onclick="const row = this.closest('.repeater-item-row'); const prev = row.previousElementSibling; if (prev && prev.classList.contains('repeater-item-row')) { row.parentNode.insertBefore(row, prev); }">&uarr;</button>
-  <button type="button" title="Move Down" style="background: none; border: 1px solid var(--gray-300); border-radius: 0.25rem; padding: 0.125rem 0.375rem; font-size: 0.75rem; cursor: pointer; color: var(--gray-600);"
+  <button type="button" title="Move Down" style="background: none; border: 1px solid var(--gf-line); border-radius: 0.25rem; padding: 0.125rem 0.375rem; font-size: 0.75rem; cursor: pointer; color: var(--gf-muted);"
           onclick="const row = this.closest('.repeater-item-row'); const next = row.nextElementSibling; if (next && next.classList.contains('repeater-item-row')) { row.parentNode.insertBefore(next, row); }">&darr;</button>
 </div>`
 	}
@@ -784,16 +784,16 @@ func (r *RepeaterComponent) Render(ctx context.Context, state map[string]any, er
 	collapseTmplButton := ""
 	collapseTmplDirective := ""
 	if r.collapsible {
-		collapseTmplButton = `<button type="button" @click="collapsed = !collapsed" style="background: none; border: none; font-size: 0.75rem; cursor: pointer; color: var(--gray-500); margin-right: 0.375rem;" x-text="collapsed ? '▶' : '▼'"></button>`
+		collapseTmplButton = `<button type="button" @click="collapsed = !collapsed" style="background: none; border: none; font-size: 0.75rem; cursor: pointer; color: var(--gf-muted); margin-right: 0.375rem;" x-text="collapsed ? '▶' : '▼'"></button>`
 		collapseTmplDirective = `x-show="!collapsed"`
 	}
 
 	tmplRow := fmt.Sprintf(`
-<div class="repeater-item-row" x-data="{ collapsed: false }" style="border: 1px solid var(--gray-200); border-radius: 0.5rem; padding: 1.25rem; background-color: var(--gray-50); margin-bottom: 0.75rem; position: relative; box-shadow: 0 1px 2px rgba(0,0,0,0.02);">
-  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; border-bottom: 1px solid var(--gray-200); padding-bottom: 0.5rem;">
+<div class="repeater-item-row" x-data="{ collapsed: false }" style="border: 1px solid var(--gf-line); border-radius: 0.5rem; padding: 1.25rem; background-color: var(--gf-wash); margin-bottom: 0.75rem; position: relative; box-shadow: 0 1px 2px rgba(0,0,0,0.02);">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; border-bottom: 1px solid var(--gf-line); padding-bottom: 0.5rem;">
     <div style="display: flex; align-items: center;">
       %s
-      <span style="font-weight: 600; font-size: 0.8125rem; color: var(--gray-700);">%s</span>
+      <span style="font-weight: 600; font-size: 0.8125rem; color: var(--gf-text);">%s</span>
     </div>
     <div style="display: flex; align-items: center;">
       %s

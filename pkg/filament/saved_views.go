@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/golaravel/gofilament/pkg/icons"
 	"html"
 	"net/http"
 	"net/url"
@@ -420,13 +421,13 @@ func (p *Panel) savedViewsHTML(ctx *Context, res ResourceInterface, basePath str
 			label = "View: " + v.Name
 		}
 	}
-	fmt.Fprintf(&b, `<details class="filament-saved-views" style="position: relative; display: inline-block; margin-bottom: 0.75rem;"><summary class="btn btn-secondary btn-sm" style="list-style: none; cursor: pointer;">%s ▾</summary>
-<div style="position: absolute; z-index: 40; min-width: 18rem; margin-top: 0.25rem; background: var(--white, #fff); border: 1px solid var(--gray-200); border-radius: 0.5rem; padding: 0.5rem; box-shadow: 0 8px 24px rgba(0,0,0,.08);">`, esc(label))
+	fmt.Fprintf(&b, `<details class="filament-saved-views filament-dropdown"><summary class="filament-views-btn">`+icons.SVG("bookmark_border")+`<span>%s</span>`+icons.SVG("expand_more")+`</summary>
+<div class="filament-menu filament-menu-start" style="min-width: 18rem;">`, esc(label))
 	fmt.Fprintf(&b, `<a href="%s" style="display: block; padding: 0.375rem 0.5rem; font-size: 0.875rem;">All %s</a>`, basePath, esc(strings.ToLower(res.GetPluralModelName())))
 	for _, v := range views {
 		shared := ""
 		if v.Shared {
-			shared = ` <span style="font-size: 0.75rem; color: var(--gray-500);">(shared)</span>`
+			shared = ` <span style="font-size: 0.75rem; color: var(--gf-muted);">(shared)</span>`
 		}
 		fmt.Fprintf(&b, `<div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;" data-view="%s"><a href="%s?%s" style="padding: 0.375rem 0.5rem; font-size: 0.875rem;">%s%s</a>`,
 			esc(v.ID), basePath, esc(withView(v.State.Query(), v.ID).Encode()), esc(v.Name), shared)
@@ -441,7 +442,7 @@ func (p *Panel) savedViewsHTML(ctx *Context, res ResourceInterface, basePath str
 	if p.mayShareViews(ctx) {
 		shareBox = `<label style="display: flex; gap: 0.375rem; align-items: center; font-size: 0.8125rem; margin: 0.375rem 0;"><input type="checkbox" name="shared" value="1" /> Share with everyone</label>`
 	}
-	fmt.Fprintf(&b, `<form method="POST" action="%s/views" style="border-top: 1px solid var(--gray-200); margin-top: 0.5rem; padding-top: 0.5rem;">%s<input type="hidden" name="state" value="%s" />
+	fmt.Fprintf(&b, `<form method="POST" action="%s/views" style="border-top: 1px solid var(--gf-line); margin-top: 0.5rem; padding-top: 0.5rem;">%s<input type="hidden" name="state" value="%s" />
 <input type="text" name="name" required maxlength="80" placeholder="Name this view" class="form-control" />%s
 <button type="submit" class="btn btn-primary btn-sm" style="width: 100%%;">Save current view</button></form></div></details>`,
 		basePath, csrf, esc(state.Query().Encode()), shareBox)

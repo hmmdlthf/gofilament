@@ -82,15 +82,15 @@ func (w *TimelineWidget) Render(ctx *filament.Context) string {
 	sb.WriteString(fmt.Sprintf(`
 <div class="filament-card">
   <div style="margin-bottom: 1rem;">
-    <h3 style="font-size: 1.125rem; font-weight: 600;">%s</h3>`, html.EscapeString(w.heading)))
+    <h3 class="filament-card-title">%s</h3>`, html.EscapeString(w.heading)))
 
 	if w.description != "" {
-		sb.WriteString(fmt.Sprintf(`<p style="font-size: 0.875rem; color: var(--gray-500); margin-top: 0.25rem;">%s</p>`, html.EscapeString(w.description)))
+		sb.WriteString(fmt.Sprintf(`<p style="font-size: 0.875rem; color: var(--gf-muted); margin-top: 0.25rem;">%s</p>`, html.EscapeString(w.description)))
 	}
 	sb.WriteString(`</div>`)
 
 	if len(items) == 0 {
-		sb.WriteString(`<div style="text-align: center; color: var(--gray-400); padding: 1.5rem 0;">No recent activities found.</div></div>`)
+		sb.WriteString(`<div style="text-align: center; color: var(--gf-muted); padding: 1.5rem 0;">No recent activities found.</div></div>`)
 		return sb.String()
 	}
 
@@ -113,7 +113,7 @@ func (w *TimelineWidget) Render(ctx *filament.Context) string {
     <div style="flex: 1;">
       <div style="display: flex; justify-content: space-between; align-items: baseline;">
         <span style="font-size: 0.875rem; font-weight: 600;">%s</span>
-        <span style="font-size: 0.75rem; color: var(--gray-400);">%s</span>
+        <span style="font-size: 0.75rem; color: var(--gf-muted);">%s</span>
       </div>`,
 			dotColor,
 			html.EscapeString(item.Title),
@@ -121,7 +121,7 @@ func (w *TimelineWidget) Render(ctx *filament.Context) string {
 		))
 
 		if item.Description != "" {
-			sb.WriteString(fmt.Sprintf(`<div style="font-size: 0.8125rem; color: var(--gray-600); margin-top: 0.125rem;">%s</div>`, html.EscapeString(item.Description)))
+			sb.WriteString(fmt.Sprintf(`<div style="font-size: 0.8125rem; color: var(--gf-muted); margin-top: 0.125rem;">%s</div>`, html.EscapeString(item.Description)))
 		}
 
 		sb.WriteString(`</div></div>`)

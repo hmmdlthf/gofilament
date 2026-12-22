@@ -341,7 +341,7 @@ func (c *TextInputColumnDef[T]) RenderCellWithContext(record T, recordID, basePa
 	}
 	return fmt.Sprintf(`
 <input type="text" value="%s" class="form-control form-control-sm"
-       style="padding: 0.25rem 0.5rem; font-size: 0.8125rem; max-width: 12rem; border-color: var(--gray-300);"
+       style="padding: 0.25rem 0.5rem; font-size: 0.8125rem; max-width: 12rem; border-color: var(--gf-line);"
        onchange="Filament.updateCell('%s/cell', '%s', '%s', this.value, this);" />`,
 		html.EscapeString(val), basePath, recordID, c.name)
 }

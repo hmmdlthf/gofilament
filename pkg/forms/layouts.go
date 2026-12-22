@@ -78,8 +78,8 @@ func (s *SectionComponent) Render(ctx context.Context, state map[string]any, err
 
 	return fmt.Sprintf(`
 <div class="filament-card">
-  <div style="margin-bottom: 1.25rem; border-bottom: 1px solid var(--gray-200); padding-bottom: 0.75rem;">
-    <h3 style="font-size: 1.125rem; font-weight: 600;">%s</h3>
+  <div style="margin-bottom: 0.875rem;">
+    <h3 class="filament-card-title">%s</h3>
     %s
   </div>
   %s
@@ -193,11 +193,11 @@ func (t *TabsComponent) Render(ctx context.Context, state map[string]any, errors
 	var nav strings.Builder
 	var content strings.Builder
 
-	nav.WriteString(`<div style="display: flex; gap: 0.5rem; border-bottom: 1px solid var(--gray-200); margin-bottom: 1.25rem;">`)
+	nav.WriteString(`<div style="display: flex; gap: 0.5rem; border-bottom: 1px solid var(--gf-line); margin-bottom: 1.25rem;">`)
 	for i, tab := range t.tabs {
 		activeStyle := "border-bottom: 2px solid var(--primary-600); color: var(--primary-600); font-weight: 600;"
 		if i != 0 {
-			activeStyle = "color: var(--gray-500);"
+			activeStyle = "color: var(--gf-muted);"
 		}
 		badgeHTML := ""
 		if tab.badge != "" {
