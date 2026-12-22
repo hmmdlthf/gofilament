@@ -11,8 +11,8 @@ import (
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/flutterclient"
 	"github.com/golaravel/gofilament/pkg/support"
-	gcontext "github.com/golaravel/golaravel/pkg/context"
-	"github.com/golaravel/golaravel/pkg/golaravel"
+	gcontext "github.com/hmmdlthf/golaravel/pkg/context"
+	"github.com/hmmdlthf/golaravel/pkg/golaravel"
 )
 
 func ensureFlutterClientReady(targetDir string, panelName, apiBaseURL string) error {

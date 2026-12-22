@@ -7,10 +7,10 @@ import (
 	"strings"
 	"sync"
 
-	gcontext "github.com/golaravel/golaravel/pkg/context"
-	"github.com/golaravel/golaravel/pkg/guide"
-	"github.com/golaravel/golaravel/pkg/router"
-	gosupport "github.com/golaravel/golaravel/pkg/support"
+	gcontext "github.com/hmmdlthf/golaravel/pkg/context"
+	"github.com/hmmdlthf/golaravel/pkg/guide"
+	"github.com/hmmdlthf/golaravel/pkg/router"
+	gosupport "github.com/hmmdlthf/golaravel/pkg/support"
 )
 
 // EscalateTo names the panel that receives this panel's live support

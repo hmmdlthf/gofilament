@@ -12,7 +12,7 @@ import (
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/forms"
 	"github.com/golaravel/gofilament/pkg/tables"
-	"github.com/golaravel/golaravel/pkg/golaravel"
+	"github.com/hmmdlthf/golaravel/pkg/golaravel"
 )
 
 func newWebActionApp(t *testing.T) (*golaravel.Engine, map[string]*actDoc) {

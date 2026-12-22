@@ -3,7 +3,7 @@ package forms
 import (
 	"context"
 	"fmt"
-	"github.com/golaravel/golaravel/pkg/imaging"
+	"github.com/hmmdlthf/golaravel/pkg/imaging"
 	"mime"
 	"path/filepath"
 	"strings"

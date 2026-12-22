@@ -7,9 +7,9 @@ import (
 	"path"
 	"strings"
 
-	gcontext "github.com/golaravel/golaravel/pkg/context"
-	"github.com/golaravel/golaravel/pkg/flutter"
-	"github.com/golaravel/golaravel/pkg/router"
+	gcontext "github.com/hmmdlthf/golaravel/pkg/context"
+	"github.com/hmmdlthf/golaravel/pkg/flutter"
+	"github.com/hmmdlthf/golaravel/pkg/router"
 )
 
 // FlutterFS serves the panel's Flutter web build from fsys instead of a

@@ -13,10 +13,10 @@ import (
 	_ "github.com/mattn/go-sqlite3"
 
 	"github.com/golaravel/gofilament/pkg/filament"
-	"github.com/golaravel/golaravel/pkg/auth"
-	"github.com/golaravel/golaravel/pkg/database"
-	"github.com/golaravel/golaravel/pkg/golaravel"
-	"github.com/golaravel/golaravel/pkg/session"
+	"github.com/hmmdlthf/golaravel/pkg/auth"
+	"github.com/hmmdlthf/golaravel/pkg/database"
+	"github.com/hmmdlthf/golaravel/pkg/golaravel"
+	"github.com/hmmdlthf/golaravel/pkg/session"
 )
 
 func TestWebLoginOnGolaravelSessions(t *testing.T) {

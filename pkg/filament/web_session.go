@@ -14,8 +14,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/golaravel/golaravel/pkg/auth"
-	gcontext "github.com/golaravel/golaravel/pkg/context"
+	"github.com/hmmdlthf/golaravel/pkg/auth"
+	gcontext "github.com/hmmdlthf/golaravel/pkg/context"
 )
 
 // CSRFFormField is the form field carrying the CSRF token on panel forms.

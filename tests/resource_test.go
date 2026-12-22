@@ -11,7 +11,7 @@ import (
 	"github.com/golaravel/gofilament/pkg/forms"
 	"github.com/golaravel/gofilament/pkg/infolists"
 	"github.com/golaravel/gofilament/pkg/tables"
-	"github.com/golaravel/golaravel/pkg/golaravel"
+	"github.com/hmmdlthf/golaravel/pkg/golaravel"
 )
 
 type ResourceUser struct {

@@ -8,7 +8,7 @@ import (
 
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/tables"
-	"github.com/golaravel/golaravel/pkg/golaravel"
+	"github.com/hmmdlthf/golaravel/pkg/golaravel"
 )
 
 // newTabsApp has a resource with two tabs (the second filters on state)

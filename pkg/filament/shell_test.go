@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/golaravel/golaravel/pkg/golaravel"
+	"github.com/hmmdlthf/golaravel/pkg/golaravel"
 )
 
 func TestLiftPageHeading(t *testing.T) {

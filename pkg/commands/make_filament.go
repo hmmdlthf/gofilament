@@ -8,7 +8,7 @@ import (
 
 	"github.com/golaravel/gofilament/pkg/codegen"
 	"github.com/golaravel/gofilament/pkg/flutterclient"
-	"github.com/golaravel/golaravel/pkg/artisan"
+	"github.com/hmmdlthf/golaravel/pkg/artisan"
 )
 
 // RegisterFilamentCommands registers all filament code generator commands into the Artisan registry.

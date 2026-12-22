@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/golaravel/gofilament/pkg/filament"
-	"github.com/golaravel/golaravel/pkg/golaravel"
+	"github.com/hmmdlthf/golaravel/pkg/golaravel"
 )
 
 func newPagePanel(t *testing.T, pages ...filament.PageInterface) *webClient {

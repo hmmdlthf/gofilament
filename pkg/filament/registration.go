@@ -15,11 +15,11 @@ import (
 	"time"
 
 	"github.com/golaravel/gofilament/pkg/forms"
-	"github.com/golaravel/golaravel/pkg/auth"
-	"github.com/golaravel/golaravel/pkg/auth/verify"
-	gcontext "github.com/golaravel/golaravel/pkg/context"
-	"github.com/golaravel/golaravel/pkg/hash"
-	"github.com/golaravel/golaravel/pkg/router"
+	"github.com/hmmdlthf/golaravel/pkg/auth"
+	"github.com/hmmdlthf/golaravel/pkg/auth/verify"
+	gcontext "github.com/hmmdlthf/golaravel/pkg/context"
+	"github.com/hmmdlthf/golaravel/pkg/hash"
+	"github.com/hmmdlthf/golaravel/pkg/router"
 )
 
 // Self-registration and email verification.

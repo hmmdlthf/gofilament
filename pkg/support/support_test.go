@@ -9,7 +9,7 @@ import (
 
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/support"
-	"github.com/golaravel/golaravel/pkg/ai"
+	"github.com/hmmdlthf/golaravel/pkg/ai"
 )
 
 // stubSpeech is a speech processor that "hears" a fixed sentence and reports

@@ -8,8 +8,8 @@ import (
 	"strings"
 
 	"github.com/golaravel/gofilament/pkg/forms"
-	gcontext "github.com/golaravel/golaravel/pkg/context"
-	"github.com/golaravel/golaravel/pkg/router"
+	gcontext "github.com/hmmdlthf/golaravel/pkg/context"
+	"github.com/hmmdlthf/golaravel/pkg/router"
 )
 
 // Bulk edit: set one form field to the same value on many selected

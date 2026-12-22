@@ -9,8 +9,8 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/golaravel/golaravel/pkg/mcp"
-	"github.com/golaravel/golaravel/pkg/mcp/oauth"
+	"github.com/hmmdlthf/golaravel/pkg/mcp"
+	"github.com/hmmdlthf/golaravel/pkg/mcp/oauth"
 )
 
 // MCPContext returns the panel Context of an AI tool call: the connection's

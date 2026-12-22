@@ -8,10 +8,10 @@ import (
 	"net/http"
 
 	"github.com/golaravel/gofilament/pkg/forms"
-	gcontext "github.com/golaravel/golaravel/pkg/context"
-	"github.com/golaravel/golaravel/pkg/guide"
-	"github.com/golaravel/golaravel/pkg/router"
-	gosupport "github.com/golaravel/golaravel/pkg/support"
+	gcontext "github.com/hmmdlthf/golaravel/pkg/context"
+	"github.com/hmmdlthf/golaravel/pkg/guide"
+	"github.com/hmmdlthf/golaravel/pkg/router"
+	gosupport "github.com/hmmdlthf/golaravel/pkg/support"
 )
 
 // webHelpGuard protects the web panel's help chat and guide, which sign in

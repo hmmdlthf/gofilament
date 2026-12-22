@@ -10,9 +10,9 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/golaravel/golaravel/pkg/auth"
-	gcontext "github.com/golaravel/golaravel/pkg/context"
-	"github.com/golaravel/golaravel/pkg/session"
+	"github.com/hmmdlthf/golaravel/pkg/auth"
+	gcontext "github.com/hmmdlthf/golaravel/pkg/context"
+	"github.com/hmmdlthf/golaravel/pkg/session"
 )
 
 // Two-factor recovery codes: single-use codes a user can sign in with when

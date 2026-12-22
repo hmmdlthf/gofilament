@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/golaravel/gofilament/pkg/icons"
-	"github.com/golaravel/golaravel/pkg/imaging"
+	"github.com/hmmdlthf/golaravel/pkg/imaging"
 
 	"context"
 )

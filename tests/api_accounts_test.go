@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/golaravel/golaravel/pkg/auth"
-	"github.com/golaravel/golaravel/pkg/hash"
+	"github.com/hmmdlthf/golaravel/pkg/auth"
+	"github.com/hmmdlthf/golaravel/pkg/hash"
 )
 
 func (a *accountApp) api(method, path, token string, body map[string]any) (int, map[string]any) {

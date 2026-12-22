@@ -10,12 +10,12 @@ import (
 
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/payments"
-	"github.com/golaravel/golaravel/pkg/auth"
-	"github.com/golaravel/golaravel/pkg/golaravel"
-	"github.com/golaravel/golaravel/pkg/payment"
-	"github.com/golaravel/golaravel/pkg/payment/gateways"
-	"github.com/golaravel/golaravel/pkg/privacy"
-	"github.com/golaravel/golaravel/pkg/session"
+	"github.com/hmmdlthf/golaravel/pkg/auth"
+	"github.com/hmmdlthf/golaravel/pkg/golaravel"
+	"github.com/hmmdlthf/golaravel/pkg/payment"
+	"github.com/hmmdlthf/golaravel/pkg/payment/gateways"
+	"github.com/hmmdlthf/golaravel/pkg/privacy"
+	"github.com/hmmdlthf/golaravel/pkg/session"
 )
 
 func TestGatewayKeySetsAndGoLive(t *testing.T) {

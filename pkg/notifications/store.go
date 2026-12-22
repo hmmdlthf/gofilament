@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/golaravel/golaravel/pkg/broadcast"
+	"github.com/hmmdlthf/golaravel/pkg/broadcast"
 )
 
 // NotificationStore defines the interface for persisting and retrieving database notifications.

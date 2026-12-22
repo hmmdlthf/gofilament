@@ -16,11 +16,11 @@ import (
 	"github.com/golaravel/gofilament/pkg/forms"
 	"github.com/golaravel/gofilament/pkg/notifications"
 	"github.com/golaravel/gofilament/pkg/tables"
-	"github.com/golaravel/golaravel/pkg/appupdate"
-	gcontext "github.com/golaravel/golaravel/pkg/context"
-	"github.com/golaravel/golaravel/pkg/router"
-	gosupport "github.com/golaravel/golaravel/pkg/support"
-	"github.com/golaravel/golaravel/pkg/translation"
+	"github.com/hmmdlthf/golaravel/pkg/appupdate"
+	gcontext "github.com/hmmdlthf/golaravel/pkg/context"
+	"github.com/hmmdlthf/golaravel/pkg/router"
+	gosupport "github.com/hmmdlthf/golaravel/pkg/support"
+	"github.com/hmmdlthf/golaravel/pkg/translation"
 )
 
 // CORSAllowedOrigins sets which browser origins may call the panel API

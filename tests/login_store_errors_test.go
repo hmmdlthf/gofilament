@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"github.com/golaravel/gofilament/pkg/filament"
-	"github.com/golaravel/golaravel/pkg/auth"
-	"github.com/golaravel/golaravel/pkg/ratelimit"
+	"github.com/hmmdlthf/golaravel/pkg/auth"
+	"github.com/hmmdlthf/golaravel/pkg/ratelimit"
 )
 
 // newTwoFactorApp has Ann with two-factor on; *down makes the lookup of

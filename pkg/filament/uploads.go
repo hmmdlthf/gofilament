@@ -17,11 +17,11 @@ import (
 	"sync"
 	"time"
 
-	gcontext "github.com/golaravel/golaravel/pkg/context"
-	"github.com/golaravel/golaravel/pkg/imaging"
-	"github.com/golaravel/golaravel/pkg/middleware"
-	"github.com/golaravel/golaravel/pkg/router"
-	"github.com/golaravel/golaravel/pkg/storage"
+	gcontext "github.com/hmmdlthf/golaravel/pkg/context"
+	"github.com/hmmdlthf/golaravel/pkg/imaging"
+	"github.com/hmmdlthf/golaravel/pkg/middleware"
+	"github.com/hmmdlthf/golaravel/pkg/router"
+	"github.com/hmmdlthf/golaravel/pkg/storage"
 
 	"github.com/golaravel/gofilament/pkg/forms"
 )

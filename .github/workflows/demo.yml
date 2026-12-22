@@ -34,7 +34,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # golaravel is a private module (see go.mod's replace and the README).
+  # Fetch golaravel straight from GitHub, not through the module proxy.
   GOPRIVATE: github.com/hmmdlthf/*
   # Repository variables override these (Settings -> Secrets and variables).
   DEMO_DOMAIN: ${{ vars.DEMO_DOMAIN || 'demo.gofilament.elridhma.com' }}

@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/golaravel/golaravel/pkg/ratelimit"
+	"github.com/hmmdlthf/golaravel/pkg/ratelimit"
 )
 
 // exportThrottle limits how often each user may start a server-side export

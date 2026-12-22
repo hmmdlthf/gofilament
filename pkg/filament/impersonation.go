@@ -7,10 +7,10 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/golaravel/golaravel/pkg/auth"
-	gcontext "github.com/golaravel/golaravel/pkg/context"
-	"github.com/golaravel/golaravel/pkg/router"
-	"github.com/golaravel/golaravel/pkg/session"
+	"github.com/hmmdlthf/golaravel/pkg/auth"
+	gcontext "github.com/hmmdlthf/golaravel/pkg/context"
+	"github.com/hmmdlthf/golaravel/pkg/router"
+	"github.com/hmmdlthf/golaravel/pkg/session"
 )
 
 // Impersonation: an admin signs in as another user to see the panel as

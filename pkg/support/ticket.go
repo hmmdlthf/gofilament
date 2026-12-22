@@ -3,7 +3,7 @@ package support
 import (
 	"net/http"
 
-	gsupport "github.com/golaravel/golaravel/pkg/support"
+	gsupport "github.com/hmmdlthf/golaravel/pkg/support"
 )
 
 // Re-export core types from GoLaravel support package

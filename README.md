@@ -25,15 +25,9 @@ Inspired by Laravel's renowned Filament ecosystem, **GoFilament** reimagines rap
 go get github.com/golaravel/gofilament
 ```
 
-GoFilament builds on a released GoLaravel version (see `go.mod`). The module path is
-`github.com/golaravel/golaravel`, and its source is the private `github.com/hmmdlthf/golaravel`
-repository, which `go.mod` maps with a `replace`. To fetch it, mark the repository as private
-and give Go your GitHub credentials (for example through `gh`):
-
-```bash
-export GOPRIVATE='github.com/hmmdlthf/*'
-gh auth setup-git
-```
+GoFilament builds on a released GoLaravel version (see `go.mod`), whose module path is
+`github.com/hmmdlthf/golaravel` from v1.45.0. Import GoLaravel by that path in your app too, and drop any
+`replace` line for the old `github.com/golaravel/golaravel` path.
 
 ### Working on GoLaravel and GoFilament together
 
@@ -42,14 +36,13 @@ To build against a local GoLaravel checkout instead of the release, use a Go wor
 
 ```bash
 go work init .
-go work edit -replace github.com/golaravel/golaravel=../golaravel
+go work edit -replace github.com/hmmdlthf/golaravel=../golaravel
 ```
 
-When GoLaravel ships a new version, bump both lines in `go.mod`:
+When GoLaravel ships a new version, bump it in `go.mod`:
 
 ```bash
-go mod edit -require github.com/golaravel/golaravel@vX.Y.Z \
-  -replace github.com/golaravel/golaravel=github.com/hmmdlthf/golaravel@vX.Y.Z
+go get github.com/hmmdlthf/golaravel@vX.Y.Z
 go mod tidy
 ```
 
@@ -65,7 +58,7 @@ package main
 import (
     "github.com/golaravel/gofilament/pkg/filament"
     "github.com/golaravel/gofilament/pkg/widgets"
-    "github.com/golaravel/golaravel/pkg/golaravel"
+    "github.com/hmmdlthf/golaravel/pkg/golaravel"
 )
 
 func main() {

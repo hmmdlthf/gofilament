@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/golaravel/gofilament/pkg/support"
-	"github.com/golaravel/golaravel/pkg/ai"
+	"github.com/hmmdlthf/golaravel/pkg/ai"
 )
 
 // freshDefaultService swaps in a new default service for the test and puts

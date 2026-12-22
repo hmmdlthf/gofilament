@@ -13,11 +13,11 @@ import (
 	"github.com/golaravel/gofilament/pkg/forms"
 	fsupport "github.com/golaravel/gofilament/pkg/support"
 	"github.com/golaravel/gofilament/pkg/tables"
-	"github.com/golaravel/golaravel/pkg/auth"
-	gcontext "github.com/golaravel/golaravel/pkg/context"
-	"github.com/golaravel/golaravel/pkg/golaravel"
-	"github.com/golaravel/golaravel/pkg/privacy"
-	gsupport "github.com/golaravel/golaravel/pkg/support"
+	"github.com/hmmdlthf/golaravel/pkg/auth"
+	gcontext "github.com/hmmdlthf/golaravel/pkg/context"
+	"github.com/hmmdlthf/golaravel/pkg/golaravel"
+	"github.com/hmmdlthf/golaravel/pkg/privacy"
+	gsupport "github.com/hmmdlthf/golaravel/pkg/support"
 )
 
 // Tenant isolation: bob belongs to acme only, but still has a leftover

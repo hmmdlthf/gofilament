@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/golaravel/golaravel/pkg/payment"
-	"github.com/golaravel/golaravel/pkg/privacy"
+	"github.com/hmmdlthf/golaravel/pkg/payment"
+	"github.com/hmmdlthf/golaravel/pkg/privacy"
 )
 
 func TestPayoutScreens(t *testing.T) {

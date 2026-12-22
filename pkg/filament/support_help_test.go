@@ -11,11 +11,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/golaravel/golaravel/pkg/auth"
-	gcontext "github.com/golaravel/golaravel/pkg/context"
-	"github.com/golaravel/golaravel/pkg/golaravel"
-	"github.com/golaravel/golaravel/pkg/privacy"
-	gosupport "github.com/golaravel/golaravel/pkg/support"
+	"github.com/hmmdlthf/golaravel/pkg/auth"
+	gcontext "github.com/hmmdlthf/golaravel/pkg/context"
+	"github.com/hmmdlthf/golaravel/pkg/golaravel"
+	"github.com/hmmdlthf/golaravel/pkg/privacy"
+	gosupport "github.com/hmmdlthf/golaravel/pkg/support"
 )
 
 // keepSupportPanels restores the package's support panel registry when the

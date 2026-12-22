@@ -17,7 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Stored values are escaped in every form control, and the editors clean HTML before showing it.
 
 ### Changed
+- **GoLaravel v1.45.0, under its new module path (breaking)**: GoFilament now imports `github.com/hmmdlthf/golaravel` instead of `github.com/golaravel/golaravel`. To upgrade an app, change the same path in its imports, remove the `replace` line for the old path from its `go.mod`, and run `go get github.com/hmmdlthf/golaravel@v1.45.0`. Other packages the app uses that share GoLaravel types with GoFilament, such as plugins, need a release on the new path too.
 - The markup of these controls uses `data-` attributes instead of Alpine expressions. Tests that match the old markup need the new markup.
+
+## [v1.92.1] - 2026-12-22
 
 ### Security
 - **A failed two-factor lookup no longer signs the user in**: when `Accounts.TwoFactorSecret` returned an error (a database outage, say), the user was treated as having two-factor off, and the password alone signed them in. Every sign-in (web, API, code, link, social, AI connector) now answers `503` instead, and the account screens no longer show two-factor as off; `two_factor_enabled` is left out of `GET <panel>/api/account`. **Check your `TwoFactorSecret`**: for a user without two-factor it must return `"", nil`, not an error such as `sql.ErrNoRows`, or they can no longer sign in.

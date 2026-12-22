@@ -16,10 +16,10 @@ import (
 	"github.com/golaravel/gofilament/pkg/desk"
 	"github.com/golaravel/gofilament/pkg/filament"
 	fsupport "github.com/golaravel/gofilament/pkg/support"
-	"github.com/golaravel/golaravel/pkg/auth"
-	"github.com/golaravel/golaravel/pkg/golaravel"
-	"github.com/golaravel/golaravel/pkg/guide"
-	"github.com/golaravel/golaravel/pkg/support"
+	"github.com/hmmdlthf/golaravel/pkg/auth"
+	"github.com/hmmdlthf/golaravel/pkg/golaravel"
+	"github.com/hmmdlthf/golaravel/pkg/guide"
+	"github.com/hmmdlthf/golaravel/pkg/support"
 )
 
 // convHook: ana, bo and dana work pool A, cy works pool B, lee leads

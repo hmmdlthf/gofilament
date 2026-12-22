@@ -5,7 +5,7 @@ import (
 	"html"
 	"strings"
 
-	"github.com/golaravel/golaravel/pkg/translation"
+	"github.com/hmmdlthf/golaravel/pkg/translation"
 )
 
 // RequiredTranslationKeys defines all mandatory translation keys that every supported

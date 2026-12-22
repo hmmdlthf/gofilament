@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/golaravel/golaravel/pkg/artisan"
+	"github.com/hmmdlthf/golaravel/pkg/artisan"
 
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/flutterclient"

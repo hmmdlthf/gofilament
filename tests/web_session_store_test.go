@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/golaravel/golaravel/pkg/auth"
-	"github.com/golaravel/golaravel/pkg/golaravel"
+	"github.com/hmmdlthf/golaravel/pkg/auth"
+	"github.com/hmmdlthf/golaravel/pkg/golaravel"
 	_ "github.com/mattn/go-sqlite3"
 
 	"github.com/golaravel/gofilament/pkg/filament"

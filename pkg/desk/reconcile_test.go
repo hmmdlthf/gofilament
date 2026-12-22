@@ -2,12 +2,12 @@ package desk
 
 import (
 	"context"
-	"github.com/golaravel/golaravel/pkg/requests"
+	"github.com/hmmdlthf/golaravel/pkg/requests"
 	"slices"
 	"testing"
 	"time"
 
-	"github.com/golaravel/golaravel/pkg/support"
+	"github.com/hmmdlthf/golaravel/pkg/support"
 )
 
 func TestReconcileClosesResolvedTicket(t *testing.T) {

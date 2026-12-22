@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/golaravel/golaravel/pkg/golaravel"
+	"github.com/hmmdlthf/golaravel/pkg/golaravel"
 
 	"github.com/golaravel/gofilament/pkg/commands"
 	"github.com/golaravel/gofilament/pkg/filament"
