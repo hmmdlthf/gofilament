@@ -1026,13 +1026,25 @@ func (p *Panel) accessRefusal(c *gcontext.Context, ctx *Context) func() error {
 	}
 	delegate := DelegationOf(ctx) != nil
 
-	if u := ctx.User(); u != nil && !delegate && !p.verificationExempt(reqPath) && p.mustVerify(ctx, u) {
-		return func() error {
-			if p.isAPIRequest(c) {
-				p.setCorsHeaders(c)
-				return denied(c.JSON(http.StatusForbidden, map[string]any{"error": "Verify your email address to continue.", "email_unverified": true}))
+	if u := ctx.User(); u != nil && !delegate && !p.verificationExempt(reqPath) {
+		held, err := p.mustVerify(ctx, u)
+		if err != nil {
+			return func() error {
+				if p.isAPIRequest(c) {
+					p.setCorsHeaders(c)
+					return denied(c.JSON(http.StatusServiceUnavailable, map[string]string{"error": verificationUnknown}))
+				}
+				return denied(c.String(http.StatusServiceUnavailable, "503 Service Unavailable: "+verificationUnknown))
 			}
-			return denied(c.Redirect(http.StatusSeeOther, p.path+"/email/verify"))
+		}
+		if held {
+			return func() error {
+				if p.isAPIRequest(c) {
+					p.setCorsHeaders(c)
+					return denied(c.JSON(http.StatusForbidden, map[string]any{"error": "Verify your email address to continue.", "email_unverified": true}))
+				}
+				return denied(c.Redirect(http.StatusSeeOther, p.path+"/email/verify"))
+			}
 		}
 	}
 

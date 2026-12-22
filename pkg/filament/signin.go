@@ -79,8 +79,12 @@ func (p *Panel) verificationPolicy() VerificationPolicy {
 }
 
 // mustVerify reports whether user is held at the "verify your email" screen.
-func (p *Panel) mustVerify(ctx *Context, user auth.Authenticatable) bool {
-	return p.verificationPolicy() == VerifyRequired && p.emailUnverified(ctx, user)
+// With an error it is not known, and the user must not be let in.
+func (p *Panel) mustVerify(ctx *Context, user auth.Authenticatable) (bool, error) {
+	if p.verificationPolicy() != VerifyRequired {
+		return false, nil
+	}
+	return p.emailUnverified(ctx, user)
 }
 
 // codesFor reports whether the broker can send codes on ch.
@@ -319,9 +323,7 @@ func (p *Panel) apiSignedIn(c *gcontext.Context, ctx *Context, user auth.Authent
 	}
 	out := map[string]any{"status": "success", "token": token, "user": login.User,
 		"expires_at": login.ExpiresAt, "expires_in": login.ExpiresIn}
-	if p.verificationAvailable() {
-		out["email_verified"] = !p.emailUnverified(ctx, user)
-	}
+	p.addEmailVerified(ctx, user, out)
 	return c.JSON(http.StatusOK, out)
 }
 
@@ -349,7 +351,10 @@ func (p *Panel) webSignedIn(c *gcontext.Context, ctx *Context, user auth.Authent
 
 // markContactVerified records that a code or link proved the user's email.
 func (p *Panel) markContactVerified(ctx *Context, user auth.Authenticatable, res *verify.Result) {
-	if res == nil || res.Channel != verify.Email || !p.verificationAvailable() || !p.emailUnverified(ctx, user) {
+	if res == nil || res.Channel != verify.Email || !p.verificationAvailable() {
+		return
+	}
+	if unverified, _ := p.emailUnverified(ctx, user); !unverified { // when unknown, record it: this proves it
 		return
 	}
 	if _, email, err := p.accounts.Profile(ctx, user); err == nil && res.Matches(email) {
@@ -575,7 +580,11 @@ func (p *Panel) mountSignInAPIRoutes(r *router.Router, prefix string, preflight 
 		if !p.verificationAvailable() || !p.verificationByCode() {
 			return apiFail(c, http.StatusNotFound, "Not available.")
 		}
-		if !p.emailUnverified(ctx, user) {
+		unverified, err := p.emailUnverified(ctx, user)
+		if err != nil {
+			return apiFail(c, http.StatusServiceUnavailable, verificationUnknown)
+		}
+		if !unverified {
 			return c.JSON(http.StatusOK, map[string]any{"email_verified": true})
 		}
 		key := "verify-code:" + user.GetAuthIdentifier()

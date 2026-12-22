@@ -88,6 +88,8 @@ type Accounts struct {
 	// is verified, MarkEmailVerified records it, SendVerificationLink mails
 	// the signed link. Needs Profile (for the address). Unverified users can
 	// only reach the "verify your email" page until they open the link.
+	// Return an error from EmailVerified only when the answer is unknown:
+	// the panel then answers 503.
 	EmailVerified        func(ctx *Context, user auth.Authenticatable) (bool, error)
 	MarkEmailVerified    func(ctx *Context, user auth.Authenticatable) error
 	SendVerificationLink func(ctx *Context, user auth.Authenticatable, email, link string) error

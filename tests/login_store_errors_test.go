@@ -102,6 +102,22 @@ func TestAccountScreensWhenTwoFactorLookupFails(t *testing.T) {
 	}
 }
 
+// mcpAuthURL registers a client and returns its authorize address.
+func mcpAuthURL(t *testing.T, e *mcpEnv) string {
+	t.Helper()
+	body, _ := json.Marshal(map[string]any{"client_name": "TestAI", "redirect_uris": []string{"https://ai.example/cb"}})
+	res, err := http.Post(e.base+"/app/oauth/register", "application/json", strings.NewReader(string(body)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var reg map[string]any
+	_ = json.NewDecoder(res.Body).Decode(&reg)
+	res.Body.Close()
+	sum := sha256.Sum256([]byte(strings.Repeat("v", 60)))
+	return e.base + "/app/oauth/authorize?" + url.Values{"client_id": {reg["client_id"].(string)}, "redirect_uri": {"https://ai.example/cb"},
+		"response_type": {"code"}, "code_challenge": {base64.RawURLEncoding.EncodeToString(sum[:])}, "code_challenge_method": {"S256"}}.Encode()
+}
+
 func TestMCPSignInRefusedWhenTwoFactorLookupFails(t *testing.T) {
 	down := false
 	var e *mcpEnv
@@ -120,20 +136,9 @@ func TestMCPSignInRefusedWhenTwoFactorLookupFails(t *testing.T) {
 			SaveRecoveryCodes: func(*filament.Context, auth.Authenticatable, []string) error { return nil },
 		})
 	})
-	body, _ := json.Marshal(map[string]any{"client_name": "TestAI", "redirect_uris": []string{"https://ai.example/cb"}})
-	res, err := http.Post(e.base+"/app/oauth/register", "application/json", strings.NewReader(string(body)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var reg map[string]any
-	_ = json.NewDecoder(res.Body).Decode(&reg)
-	res.Body.Close()
-	sum := sha256.Sum256([]byte(strings.Repeat("v", 60)))
-	authURL := e.base + "/app/oauth/authorize?" + url.Values{"client_id": {reg["client_id"].(string)}, "redirect_uri": {"https://ai.example/cb"},
-		"response_type": {"code"}, "code_challenge": {base64.RawURLEncoding.EncodeToString(sum[:])}, "code_challenge_method": {"S256"}}.Encode()
-
+	authURL := mcpAuthURL(t, e)
 	b := e.browser()
-	res, _ = b.Get(authURL)
+	res, _ := b.Get(authURL)
 	token := match(t, reToken, mcpBody(t, res))
 	password := url.Values{"_token": {token}, "mcp_step": {"password"}, "identifier": {"carol"}, "password": {"pw-carol"}}
 	res, _ = b.PostForm(authURL, password)
@@ -147,6 +152,103 @@ func TestMCPSignInRefusedWhenTwoFactorLookupFails(t *testing.T) {
 	res, _ = b.PostForm(authURL, url.Values{"_token": {token}, "mcp_step": {"code"}, "pending": {pending}, "code": {e.recovery["carol-plain"][0]}})
 	if mcpBody(t, res); res.StatusCode != http.StatusServiceUnavailable {
 		t.Fatalf("code step: %d", res.StatusCode)
+	}
+}
+
+// newVerificationApp has Ann unverified, under policy; *down makes the
+// lookup of whether she is verified fail.
+func newVerificationApp(t *testing.T, policy filament.VerificationPolicy) (a *accountApp, links *[]string, down *bool) {
+	links, down = new([]string), new(bool)
+	a = newAccountAppWith(t, func(a *accountApp, acc *filament.Accounts) {
+		acc.EmailVerified = func(ctx *filament.Context, u auth.Authenticatable) (bool, error) {
+			if *down {
+				return false, errors.New("database is down")
+			}
+			return a.users[u.GetAuthIdentifier()].verified, nil
+		}
+		acc.MarkEmailVerified = func(ctx *filament.Context, u auth.Authenticatable) error {
+			a.users[u.GetAuthIdentifier()].verified = true
+			return nil
+		}
+		acc.SendVerificationLink = func(ctx *filament.Context, u auth.Authenticatable, email, link string) error {
+			*links = append(*links, link)
+			return nil
+		}
+		acc.VerificationSecret = "verify-secret"
+		acc.Verification = policy
+	})
+	a.users["ann@example.com"].verified = false
+	return a, links, down
+}
+
+func TestPanelRefusedWhenEmailVerifiedLookupFails(t *testing.T) {
+	a, links, down := newVerificationApp(t, filament.VerifyRequired)
+	tok := "tok-ann@example.com"
+	w := newWebClient(t, a.handler)
+	a.signIn(w, "secret-pass")
+	if code, _ := a.api("POST", "/email/verification-notification", tok, nil); code != 200 || len(*links) != 1 {
+		t.Fatalf("send link: %d, %d links", code, len(*links))
+	}
+	*down = true
+	// Refused as unavailable, without claiming the address is unverified.
+	if code, out := a.api("GET", "/schema", tok, nil); code != http.StatusServiceUnavailable || out["email_unverified"] != nil {
+		t.Fatalf("API: %d %v", code, out)
+	}
+	if rec := w.do("GET", "/admin", nil); rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("web: %d", rec.Code)
+	}
+	if code, me := a.api("GET", "/me", tok, nil); code != 200 || me["email_verified"] != nil {
+		t.Fatalf("me: %d %v", code, me)
+	}
+	if code, out := a.api("POST", "/email/verification-notification", tok, nil); code != http.StatusServiceUnavailable {
+		t.Fatalf("API resend: %d %v", code, out)
+	}
+	if rec := w.do("GET", "/admin/email/verify", nil); rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("verify page: %d", rec.Code)
+	}
+	if r := formPost(w, "/admin/email/verify", "/admin/email/verification-notification", url.Values{}); r.StatusCode != http.StatusServiceUnavailable || len(*links) != 1 {
+		t.Fatalf("web resend: %d, %d links", r.StatusCode, len(*links))
+	}
+	// The link proves the address by itself, so it is still recorded.
+	link, _ := url.Parse((*links)[0])
+	if rec := w.do("GET", link.RequestURI(), nil); rec.Code != 200 || !a.users["ann@example.com"].verified {
+		t.Fatalf("link: %d, verified %v", rec.Code, a.users["ann@example.com"].verified)
+	}
+	*down = false
+	if rec := w.do("GET", "/admin", nil); rec.Code != 200 {
+		t.Fatalf("after recovery: %d", rec.Code)
+	}
+}
+
+// With soft verification, unverified users may use the panel, so a failed
+// lookup does not stop them.
+func TestSoftVerificationWhenEmailVerifiedLookupFails(t *testing.T) {
+	a, _, down := newVerificationApp(t, filament.VerifySoft)
+	*down = true
+	if code, out := a.api("GET", "/schema", "tok-ann@example.com", nil); code != 200 {
+		t.Fatalf("schema: %d %v", code, out)
+	}
+}
+
+func TestMCPRefusedWhenEmailVerifiedLookupFails(t *testing.T) {
+	e := newMCPEnv(t, filament.MCPRateLimit{}, func(p *filament.Panel, _ *filament.BaseResource[*mcpItem]) {
+		p.Accounts(filament.Accounts{
+			Profile: func(_ *filament.Context, u auth.Authenticatable) (string, string, error) {
+				return u.GetAuthIdentifier(), u.GetAuthIdentifier() + "@x.test", nil
+			},
+			EmailVerified: func(*filament.Context, auth.Authenticatable) (bool, error) {
+				return false, errors.New("database is down")
+			},
+			MarkEmailVerified:    func(*filament.Context, auth.Authenticatable) error { return nil },
+			SendVerificationLink: func(*filament.Context, auth.Authenticatable, string, string) error { return nil },
+		})
+	})
+	b := e.browser()
+	authURL := mcpAuthURL(t, e)
+	res, _ := b.Get(authURL)
+	res, _ = b.PostForm(authURL, url.Values{"_token": {match(t, reToken, mcpBody(t, res))}, "mcp_step": {"password"}, "identifier": {"alice"}, "password": {mcpUsers["alice"]}})
+	if page := mcpBody(t, res); strings.Contains(page, `value="allow"`) || !strings.Contains(page, "could not be checked") {
+		t.Fatalf("connected: %d %.1500s", res.StatusCode, page)
 	}
 }
 

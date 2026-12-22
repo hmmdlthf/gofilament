@@ -1169,7 +1169,8 @@ panel.Registration().Accounts(filament.Accounts{
   shows only a "verify your email" page and the API answers 403 with
   `"email_unverified": true`; the Flutter app shows a matching screen.
   `EmailVerified` runs on every request, and existing users must count as
-  verified, so mark them before you turn this on.
+  verified, so mark them before you turn this on. When it returns an error the
+  panel answers `503`, so return `false, nil` for a user with nothing stored.
 
 **Sign-in codes, social sign-in and verification codes** (golaravel
 `pkg/auth/verify` and `pkg/auth/oauth`):

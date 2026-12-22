@@ -449,14 +449,19 @@ func (p *Panel) mountRegistrationAPIRoutes(r *router.Router, prefix string, pref
 			if pu, ok := authUser.(interface{ ToMap() map[string]any }); ok {
 				info = pu.ToMap()
 			}
-			return c.JSON(http.StatusCreated, map[string]any{
-				"status":         "success",
-				"token":          token,
-				"user":           info,
-				"expires_at":     time.Now().Add(d).Format(time.RFC3339),
-				"expires_in":     int(d.Seconds()),
-				"email_verified": !p.emailUnverified(ctx, authUser),
-			})
+			out := map[string]any{
+				"status":     "success",
+				"token":      token,
+				"user":       info,
+				"expires_at": time.Now().Add(d).Format(time.RFC3339),
+				"expires_in": int(d.Seconds()),
+			}
+			if p.verificationAvailable() {
+				p.addEmailVerified(ctx, authUser, out)
+			} else {
+				out["email_verified"] = true
+			}
+			return c.JSON(http.StatusCreated, out)
 		})
 	}
 	if p.verificationAvailable() {
@@ -472,7 +477,11 @@ func (p *Panel) mountRegistrationAPIRoutes(r *router.Router, prefix string, pref
 				return apiFail(c, statusTooManyRequests, throttleMessage(wait))
 			}
 			p.loginFailed(c, key)
-			if !p.emailUnverified(ctx, user) {
+			unverified, err := p.emailUnverified(ctx, user)
+			if err != nil {
+				return apiFail(c, http.StatusServiceUnavailable, verificationUnknown)
+			}
+			if !unverified {
 				return c.JSON(http.StatusOK, map[string]any{"email_verified": true})
 			}
 			if err := p.sendVerification(c, ctx, user); err != nil {
