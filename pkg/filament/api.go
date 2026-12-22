@@ -253,9 +253,7 @@ func (p *Panel) RegisterAPIRoutes(r *router.Router) {
 		if pu, ok := u.(interface{ ToMap() map[string]any }); ok {
 			out = pu.ToMap()
 		}
-		if p.verificationAvailable() {
-			out["email_verified"] = !p.emailUnverified(ctx, u)
-		}
+		p.addEmailVerified(ctx, u, out)
 		if d := DelegationOf(ctx); d != nil {
 			out["delegation"] = p.delegationInfo(d)
 		}

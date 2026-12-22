@@ -2,6 +2,7 @@ package forms
 
 import (
 	"fmt"
+	"github.com/golaravel/gofilament/pkg/icons"
 	"github.com/hmmdlthf/golaravel/pkg/imaging"
 	"html"
 	"strings"
@@ -618,7 +619,7 @@ func (f *ToggleField) Render(ctx context.Context, state map[string]any, errors m
 	}
 	helper := ""
 	if f.helperText != "" {
-		helper = fmt.Sprintf(`<p class="form-helper" style="font-size: 0.75rem; color: var(--gray-500); margin-top: 0.25rem; margin-left: 2rem;">%s</p>`, html.EscapeString(f.helperText))
+		helper = fmt.Sprintf(`<p class="form-helper" style="font-size: 0.75rem; color: var(--gf-muted); margin-top: 0.25rem; margin-left: 2rem;">%s</p>`, html.EscapeString(f.helperText))
 	}
 	return fmt.Sprintf(`
 <div class="form-group" style="margin-top: 1rem;">
@@ -895,7 +896,7 @@ func (f *FileUploadField) Render(ctx context.Context, state map[string]any, erro
 
 	helperHTML := ""
 	if f.helperText != "" {
-		helperHTML = fmt.Sprintf(`<span style="display: block; font-size: 0.75rem; color: var(--gray-500); margin-top: 0.25rem;">%s</span>`, html.EscapeString(f.helperText))
+		helperHTML = fmt.Sprintf(`<span style="display: block; font-size: 0.75rem; color: var(--gf-muted); margin-top: 0.25rem;">%s</span>`, html.EscapeString(f.helperText))
 	}
 
 	// Avatar circular mode
@@ -915,10 +916,10 @@ func (f *FileUploadField) Render(ctx context.Context, state map[string]any, erro
 <div class="form-group file-upload-avatar-wrapper" x-data="{ preview: '%s' }">
   <label class="form-label">%s%s</label>
   <div style="display: flex; align-items: center; gap: 1.25rem; margin-top: 0.5rem;">
-    <div style="position: relative; width: 5.5rem; height: 5.5rem; border-radius: 9999px; overflow: hidden; border: 2px dashed var(--gray-300); background: var(--gray-100); display: flex; align-items: center; justify-content: center; cursor: pointer;"
+    <div style="position: relative; width: 5.5rem; height: 5.5rem; border-radius: 9999px; overflow: hidden; border: 2px dashed var(--gf-line); background: var(--gf-wash-2); display: flex; align-items: center; justify-content: center; cursor: pointer;"
          onclick="document.getElementById('%s_input').click()">
       <img :src="preview" x-show="preview" src="%s" alt="Avatar" style="width: 100%%; height: 100%%; object-fit: cover; display: %s;" />
-      <div x-show="!preview" style="display: %s; color: var(--gray-400); text-align: center;">
+      <div x-show="!preview" style="display: %s; color: var(--gf-muted); text-align: center;">
         <svg style="width: 2rem; height: 2rem; margin: 0 auto;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
         </svg>
@@ -957,7 +958,9 @@ func (f *FileUploadField) Render(ctx context.Context, state map[string]any, erro
 
 	// Standard File / Image Dropzone
 	typeHint := "Any file"
+	dropIcon := "upload_file"
 	if f.isImage {
+		dropIcon = "add_photo_alternate"
 		typeHint = "PNG, JPG, WEBP, GIF, SVG"
 	} else if len(f.accepted) > 0 {
 		typeHint = strings.ToUpper(strings.Join(f.accepted, ", "))
@@ -966,12 +969,17 @@ func (f *FileUploadField) Render(ctx context.Context, state map[string]any, erro
 		typeHint += fmt.Sprintf(" (up to %d KB)", f.maxSize)
 	}
 
+	chosenDisplay := "none"
+	if existingVal != "" && existingVal != "[]" {
+		chosenDisplay = "flex"
+	}
+
 	return fmt.Sprintf(`
 <div class="form-group file-upload-wrapper" x-data="{ isDragging: false, preview: '%s', fileName: '%s' }">
   <label class="form-label" for="%s_input">%s%s</label>
   <div class="file-upload-dropzone"
-       :style="isDragging ? 'border-color: var(--primary-600); background-color: var(--primary-50, rgba(99, 102, 241, 0.05));' : 'border-color: var(--gray-300); background-color: var(--gray-50);'"
-       style="border: 2px dashed var(--gray-300); border-radius: 0.75rem; padding: 1.5rem 1rem; text-align: center; cursor: pointer; transition: all 0.2s; position: relative;"
+       :style="isDragging ? 'border-color: var(--primary-600); background-color: var(--primary-50, rgba(99, 102, 241, 0.05));' : 'border-color: var(--gf-line); background-color: var(--gf-wash);'"
+       style="border: 1px solid var(--gf-line); border-radius: var(--gf-radius); padding: 1.25rem 1rem; text-align: center; cursor: pointer; transition: all 0.2s; position: relative;"
        @dragover.prevent="isDragging = true"
        @dragleave.prevent="isDragging = false"
        @drop.prevent="isDragging = false; const files = $event.dataTransfer.files; if (files.length) { document.getElementById('%s_input').files = files; const f = files[0]; fileName = f.name; if (f.type.startsWith('image/')) { preview = URL.createObjectURL(f); } else { preview = ''; } }"
@@ -982,23 +990,21 @@ func (f *FileUploadField) Render(ctx context.Context, state map[string]any, erro
 
     <!-- Default Dropzone Prompt -->
     <div x-show="!preview && !fileName" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem;">
-      <svg style="width: 2.25rem; height: 2.25rem; color: var(--gray-400);" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-      </svg>
+      <span class="filament-drop-icon">%s</span>
       <div>
         <span style="font-size: 0.875rem; font-weight: 600; color: var(--primary-600);">Click to upload</span>
-        <span style="font-size: 0.875rem; color: var(--gray-500);"> or drag and drop</span>
+        <span style="font-size: 0.875rem; color: var(--gf-muted);"> or drag and drop</span>
       </div>
-      <span style="font-size: 0.75rem; color: var(--gray-400);">%s</span>
+      <span style="font-size: 0.75rem; color: var(--gf-muted);">%s</span>
     </div>
 
     <!-- Active Preview Card -->
-    <div x-show="preview || fileName" style="display: flex; align-items: center; justify-content: center; gap: 1rem;" @click.stop>
+    <div x-show="preview || fileName" style="display: %s; align-items: center; justify-content: center; gap: 1rem;" @click.stop>
       <template x-if="preview">
         <img :src="preview" alt="Preview" style="max-height: 5rem; border-radius: 0.375rem; box-shadow: 0 1px 3px rgba(0,0,0,0.1); object-fit: contain;" />
       </template>
       <div style="text-align: left;">
-        <span x-text="fileName || preview" style="font-size: 0.875rem; font-weight: 500; color: var(--gray-800); display: block; max-width: 15rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"></span>
+        <span x-text="fileName || preview" style="font-size: 0.875rem; font-weight: 500; color: var(--gf-text); display: block; max-width: 15rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"></span>
         <button type="button" class="btn btn-outline-danger btn-sm" style="margin-top: 0.375rem; font-size: 0.75rem; padding: 0.125rem 0.5rem;"
                 @click="preview = ''; fileName = ''; document.getElementById('%s_input').value = ''; document.querySelector('input[name=%s_existing]').value = '';">Remove</button>
       </div>
@@ -1013,7 +1019,9 @@ func (f *FileUploadField) Render(ctx context.Context, state map[string]any, erro
 		f.name,
 		f.name, nameAttr, acceptAttr, multipleAttr,
 		f.name, html.EscapeString(existingVal),
+		icons.SVG(dropIcon),
 		html.EscapeString(typeHint),
+		chosenDisplay,
 		f.name, f.name,
 		helperHTML,
 		errHTML,
@@ -1151,7 +1159,7 @@ func (f *TagsInputField) Render(ctx context.Context, state map[string]any, error
   }
 }">
   <label class="form-label" for="%s">%s%s</label>
-  <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; padding: 0.375rem 0.5rem; border: 1px solid var(--gray-300); border-radius: 0.5rem; background: white; min-height: 2.5rem; focus-within: border-color: var(--primary-600);">
+  <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; padding: 0.375rem 0.5rem; border: 1px solid var(--gf-line); border-radius: 0.5rem; background: var(--gf-surface); min-height: 2.5rem; focus-within: border-color: var(--primary-600);">
     <template x-for="(tag, idx) in tags" :key="idx">
       <span style="display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.125rem 0.5rem; background: var(--primary-50, #eef2ff); color: var(--primary-700, #4338ca); border: 1px solid var(--primary-200, #c7d2fe); border-radius: 9999px; font-size: 0.75rem; font-weight: 500;">
         <span x-text="tag"></span>
@@ -1167,10 +1175,10 @@ func (f *TagsInputField) Render(ctx context.Context, state map[string]any, error
   <input type="hidden" name="%s" :value="tags.join(sep)" />
   <template x-if="suggestions.length > 0">
     <div style="display: flex; flex-wrap: wrap; gap: 0.375rem; margin-top: 0.375rem;">
-      <span style="font-size: 0.75rem; color: var(--gray-500); margin-right: 0.25rem;">Suggested:</span>
+      <span style="font-size: 0.75rem; color: var(--gf-muted); margin-right: 0.25rem;">Suggested:</span>
       <template x-for="sugg in suggestions" :key="sugg">
         <button type="button" @click="addTag(sugg)" x-show="!tags.includes(sugg)"
-                style="border: 1px dashed var(--gray-300); background: var(--gray-50); border-radius: 9999px; font-size: 0.6875rem; padding: 0.0625rem 0.375rem; cursor: pointer; color: var(--gray-600);"
+                style="border: 1px dashed var(--gf-line); background: var(--gf-wash); border-radius: 9999px; font-size: 0.6875rem; padding: 0.0625rem 0.375rem; cursor: pointer; color: var(--gf-muted);"
                 x-text="'+ ' + sugg"></button>
       </template>
     </div>
@@ -1264,9 +1272,9 @@ func (f *ColorPickerField) Render(ctx context.Context, state map[string]any, err
   <label class="form-label" for="%s">%s%s</label>
   <div style="display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.25rem;">
     <div style="display: flex; gap: 0.75rem; align-items: center;">
-      <input type="color" id="%s" x-model="color" style="width: 2.75rem; height: 2.25rem; border-radius: 0.375rem; border: 1px solid var(--gray-300); cursor: pointer; padding: 0.125rem;" />
+      <input type="color" id="%s" x-model="color" style="width: 2.75rem; height: 2.25rem; border-radius: 0.375rem; border: 1px solid var(--gf-line); cursor: pointer; padding: 0.125rem;" />
       <input type="text" name="%s" x-model="color" maxlength="7" class="form-control" style="width: 6.5rem; font-family: monospace; font-size: 0.875rem; text-transform: uppercase;" />
-      <div style="width: 1.75rem; height: 1.75rem; border-radius: 0.375rem; border: 1px solid var(--gray-300);" :style="'background-color: ' + color"></div>
+      <div style="width: 1.75rem; height: 1.75rem; border-radius: 0.375rem; border: 1px solid var(--gf-line);" :style="'background-color: ' + color"></div>
     </div>
     <div style="display: flex; gap: 0.375rem; align-items: center; margin-top: 0.125rem;">
       %s

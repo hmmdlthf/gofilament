@@ -130,7 +130,7 @@ func (a *Action) RenderModal(ctx *filament.Context, submitURL string) string {
 <div id="modal_%s" class="modal-backdrop" style="display: none;">
   <div class="modal-content">
     <div class="modal-header">
-      <h3 style="font-size: 1.125rem; font-weight: 600;">%s</h3>
+      <h3 class="filament-card-title">%s</h3>
       <button type="button" onclick="Filament.closeModal('modal_%s')" style="background:none; border:none; font-size: 1.25rem; cursor: pointer;">&times;</button>
     </div>
     <div class="modal-body">

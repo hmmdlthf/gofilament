@@ -201,7 +201,12 @@ func (p *Panel) mcpSignIn(w http.ResponseWriter, r *http.Request) (*oauth.Identi
 			v.Error = "Wrong email, username or password."
 			return show(http.StatusOK)
 		}
-		if p.userTwoFactorSecret(ctx, u) != "" {
+		secret, err := p.userTwoFactorSecret(ctx, u)
+		if err != nil {
+			v.Error = twoFactorUnknown
+			return show(http.StatusServiceUnavailable)
+		}
+		if secret != "" {
 			v.Pending = p.mcpSign(mcpSigned{UserID: u.GetAuthIdentifier(), Tenant: ctx.Tenant(), Purpose: "2fa"}, 5*time.Minute)
 			v.Recovery = p.recoveryCodesAvailable()
 			return show(http.StatusOK)
@@ -227,7 +232,11 @@ func (p *Panel) mcpSignIn(w http.ResponseWriter, r *http.Request) (*oauth.Identi
 			return show(http.StatusOK)
 		}
 		code := strings.TrimSpace(r.PostFormValue("code"))
-		secret := p.userTwoFactorSecret(ctx, u)
+		secret, err := p.userTwoFactorSecret(ctx, u)
+		if err != nil {
+			v.Error = twoFactorUnknown
+			return show(http.StatusServiceUnavailable)
+		}
 		if secret != "" && p.totp != nil {
 			if ok, step := p.totp.VerifyCodeStep(secret, strings.ReplaceAll(code, " ", "")); ok && p.acceptTOTPStep(s.UserID, secret, step) {
 				p.loginSucceeded(ctx.Context, key)

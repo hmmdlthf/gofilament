@@ -172,12 +172,12 @@ func (r *BaseResource[T]) handleKanbanPage(ctx *Context, basePath string) error 
 		esc(r.pluralModelName), basePath, basePath)
 	for _, c := range cols {
 		fmt.Fprintf(&b, `<section class="filament-card" data-column="%s" style="min-width: 16rem; flex: 0 0 16rem; padding: 0.75rem;" ondragover="event.preventDefault()" ondrop="Filament.kanbanDrop(event, this)">
-<h3 style="font-weight: 700; margin-bottom: 0.5rem;">%s <span style="color: var(--gray-500); font-weight: 400;">%d</span></h3>`, esc(c.Value), esc(c.Label), c.Total)
+<h3 style="font-weight: 700; margin-bottom: 0.5rem;">%s <span style="color: var(--gf-muted); font-weight: 400;">%d</span></h3>`, esc(c.Value), esc(c.Label), c.Total)
 		for _, card := range c.Cards {
-			fmt.Fprintf(&b, `<article draggable="true" data-id="%s" data-version="%s" ondragstart="event.dataTransfer.setData('text/plain', this.dataset.id)" style="background: var(--white, #fff); border: 1px solid var(--gray-200); border-radius: 0.5rem; padding: 0.5rem 0.625rem; margin-bottom: 0.5rem; cursor: grab;"><a href="%s/%s/edit" style="font-weight: 600; font-size: 0.875rem;">%s</a>`,
+			fmt.Fprintf(&b, `<article draggable="true" data-id="%s" data-version="%s" ondragstart="event.dataTransfer.setData('text/plain', this.dataset.id)" style="background: var(--gf-surface); border: 1px solid var(--gf-line); border-radius: 0.5rem; padding: 0.5rem 0.625rem; margin-bottom: 0.5rem; cursor: grab;"><a href="%s/%s/edit" style="font-weight: 600; font-size: 0.875rem;">%s</a>`,
 				esc(card.ID), esc(card.Version), basePath, esc(card.ID), esc(card.Title))
 			if card.Description != "" {
-				fmt.Fprintf(&b, `<p style="font-size: 0.8125rem; color: var(--gray-500); margin-top: 0.25rem;">%s</p>`, esc(card.Description))
+				fmt.Fprintf(&b, `<p style="font-size: 0.8125rem; color: var(--gf-muted); margin-top: 0.25rem;">%s</p>`, esc(card.Description))
 			}
 			b.WriteString(`</article>`)
 		}

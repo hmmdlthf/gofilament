@@ -111,7 +111,11 @@ func (p *Panel) handleRecoveryCodesRegenerate(c *gcontext.Context) error {
 	if err != nil {
 		return err
 	}
-	if !p.recoveryCodesAvailable() || p.userTwoFactorSecret(ctx, user) == "" {
+	secret, err := p.userTwoFactorSecret(ctx, user)
+	if err != nil {
+		return p.renderProfile(ctx, user, http.StatusServiceUnavailable, "", twoFactorUnknown, nil)
+	}
+	if !p.recoveryCodesAvailable() || secret == "" {
 		return c.String(http.StatusNotFound, "404 Not Found")
 	}
 	if !p.formGuard(c) {

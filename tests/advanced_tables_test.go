@@ -35,7 +35,7 @@ func TestTableColumnTogglingRendering(t *testing.T) {
 	html := table.Render("/admin/items")
 
 	// 1. Verify Toggle Columns dropdown button rendered
-	if !strings.Contains(html, "<span>Columns</span>") {
+	if !strings.Contains(html, `aria-label="Columns"`) {
 		t.Errorf("Expected Columns toggle dropdown button, got:\n%s", html)
 	}
 

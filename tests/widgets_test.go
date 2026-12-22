@@ -44,10 +44,10 @@ func TestStatsOverviewWidget(t *testing.T) {
 	if !strings.Contains(html, "<svg") || !strings.Contains(html, "<polyline") {
 		t.Errorf("Expected SVG sparkline graph in rendered stat card, got:\n%s", html)
 	}
-	if !strings.Contains(html, `stroke="#10b981"`) {
+	if !strings.Contains(html, `stat-tone-success`) {
 		t.Errorf("Expected green sparkline for success stat")
 	}
-	if !strings.Contains(html, `stroke="#ef4444"`) {
+	if !strings.Contains(html, `stat-tone-danger`) {
 		t.Errorf("Expected red sparkline for danger stat")
 	}
 }
@@ -99,11 +99,11 @@ func TestChartWidgetDynamicFiltersAndDrilldown(t *testing.T) {
 	html := chart.Render(nil)
 
 	// Check filters dropdown rendered
-	if !strings.Contains(html, `<select id="chart_revenue_analytics_filter"`) {
-		t.Errorf("Expected filter select element in chart HTML")
+	if !strings.Contains(html, `<input type="hidden" id="chart_revenue_analytics_filter" value="7d">`) {
+		t.Errorf("Expected the period, 7d by default, in chart HTML")
 	}
-	if !strings.Contains(html, `<option value="7d" selected>Last 7 Days</option>`) {
-		t.Errorf("Expected default selected option 7d")
+	if !strings.Contains(html, `<button type="button" value="7d" aria-pressed="true"`) {
+		t.Errorf("Expected the 7d button pressed")
 	}
 
 	// Check date range picker rendered

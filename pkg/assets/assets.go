@@ -32,6 +32,9 @@ func RegisterRoutes(r *router.Router, prefix string) {
 
 	r.GET(pattern, func(c *gcontext.Context) error {
 		// Strip prefix for file server
+		if strings.HasSuffix(c.Request.URL.Path, ".woff2") {
+			c.Response.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		}
 		http.StripPrefix(cleanPrefix, fileServer).ServeHTTP(&c.Response, c.Request)
 		return nil
 	})

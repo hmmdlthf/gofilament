@@ -455,8 +455,8 @@ func (rm *BaseRelationManager[T]) Render(ctx *Context, parentBasePath, parentID 
 <div id="%s" class="modal-backdrop" style="display: none;">
   <div class="modal-content">
     <div class="modal-header">
-      <h3 style="font-size: 1.125rem; font-weight: 600;">Edit %s</h3>
-      <button type="button" onclick="Filament.closeModal('%s')" style="background:none; border:none; font-size: 1.25rem; cursor: pointer; color: var(--gray-400);">&times;</button>
+      <h3 class="filament-card-title">Edit %s</h3>
+      <button type="button" onclick="Filament.closeModal('%s')" style="background:none; border:none; font-size: 1.25rem; cursor: pointer; color: var(--gf-muted);">&times;</button>
     </div>
     <div class="modal-body">
       %s
@@ -487,8 +487,8 @@ func (rm *BaseRelationManager[T]) Render(ctx *Context, parentBasePath, parentID 
 <div id="%s" class="modal-backdrop" style="display: none;">
   <div class="modal-content">
     <div class="modal-header">
-      <h3 style="font-size: 1.125rem; font-weight: 600;">New %s</h3>
-      <button type="button" onclick="Filament.closeModal('%s')" style="background:none; border:none; font-size: 1.25rem; cursor: pointer; color: var(--gray-400);">&times;</button>
+      <h3 class="filament-card-title">New %s</h3>
+      <button type="button" onclick="Filament.closeModal('%s')" style="background:none; border:none; font-size: 1.25rem; cursor: pointer; color: var(--gf-muted);">&times;</button>
     </div>
     <div class="modal-body">
       %s
@@ -509,10 +509,10 @@ func (rm *BaseRelationManager[T]) Render(ctx *Context, parentBasePath, parentID 
 	// Render relation card container
 	return fmt.Sprintf(`
 <div class="filament-card relation-manager-box" style="margin-top: 1.5rem;">
-  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; border-bottom: 1px solid var(--gray-100); padding-bottom: 0.75rem;">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; border-bottom: 1px solid var(--gf-line); padding-bottom: 0.75rem;">
     <div>
-      <h3 style="font-size: 1.125rem; font-weight: 600; color: var(--gray-900);">%s</h3>
-      <span style="font-size: 0.75rem; color: var(--gray-400); font-weight: 500;">%d related records</span>
+      <h3 style="font-size: 1.125rem; font-weight: 600; color: var(--gf-text);">%s</h3>
+      <span style="font-size: 0.75rem; color: var(--gf-muted); font-weight: 500;">%d related records</span>
     </div>
     <div>
       <button type="button" class="btn btn-primary" onclick="Filament.openModal('%s')" style="font-size: 0.8125rem; padding: 0.375rem 0.75rem;">+ New %s</button>

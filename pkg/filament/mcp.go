@@ -181,12 +181,15 @@ func (p *Panel) signInAs(ctx *Context, user auth.Authenticatable, tenant string)
 	if p.tenancyEnabled() {
 		p.ResolveTenant(ctx)
 	}
+	unverified, unverifiedErr := p.emailUnverified(ctx, user)
 	switch {
 	case user == nil:
 		return errors.New("you are not signed in")
 	case DelegationOf(ctx) != nil:
 		return errors.New("delegated access cannot be used by AI apps")
-	case p.emailUnverified(ctx, user):
+	case unverifiedErr != nil:
+		return errors.New("your email address could not be checked right now, please try again")
+	case unverified:
 		return errors.New("verify your email address first")
 	case p.roles != nil && !p.hasPanelAccess(ctx):
 		return errors.New("you have no access to this panel")

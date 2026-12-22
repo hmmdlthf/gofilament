@@ -364,29 +364,11 @@ func (p *Panel) guardUnsafeGET(title, message string, h gcontext.HandlerFunc) gc
 // renderConfirmPage renders a minimal page with a POST button to actionURL.
 func (p *Panel) renderConfirmPage(ctx *Context, title, message, actionURL string) error {
 	back := p.safeBackURL(ctx.Context, p.path)
-	page := fmt.Sprintf(`<!DOCTYPE html>
-<html lang="%s" dir="%s">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>%s - %s</title>
-  <link rel="stylesheet" href="%s/assets/filament.css">
-</head>
-<body style="min-height: 100vh; display: flex; align-items: center; justify-content: center; background-color: var(--gray-50);">
-  <div class="filament-card" style="width: 100%%; max-width: 26rem; padding: 2rem;">
-    <h2 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 0.5rem;">%s</h2>
-    <p style="font-size: 0.875rem; color: var(--gray-500); margin-bottom: 1.5rem;">%s</p>
-    <form method="POST" action="%s" style="display: flex; justify-content: flex-end; gap: 0.75rem;">
+	return p.renderAuthPage(ctx, http.StatusOK, title, title, message, fmt.Sprintf(`<form method="POST" action="%s" class="filament-form-actions">
       %s
       <a href="%s" class="btn btn-secondary">Cancel</a>
       <button type="submit" class="btn btn-danger">Confirm</button>
-    </form>
-  </div>
-</body>
-</html>`, ctx.Locale(), ctx.Direction(), html.EscapeString(title), p.brandHTML(ctx), p.path,
-		html.EscapeString(title), html.EscapeString(message), html.EscapeString(actionURL),
-		p.csrfHiddenInput(ctx.Context, ""), html.EscapeString(back))
-	return ctx.HTML(http.StatusOK, page)
+    </form>`, html.EscapeString(actionURL), p.csrfHiddenInput(ctx.Context, ""), html.EscapeString(back)), false)
 }
 
 // safeBackURL returns the Referer as a local path when it points at this

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/golaravel/gofilament/pkg/icons"
 	"github.com/hmmdlthf/golaravel/pkg/storage"
 )
 
@@ -695,13 +696,13 @@ func StorageImageURL(disk, value, size string) string {
 func (c *ImageColumnDef[T]) RenderCell(record T, rawValue any) string {
 	url := c.ImageURL(record, rawValue)
 	if url == "" {
-		return `<div style="width: 2.25rem; height: 2.25rem; border-radius: 9999px; background-color: var(--gray-200);"></div>`
+		return `<span class="filament-no-image">` + icons.SVG("image") + `</span>`
 	}
 	borderRadius := "0.375rem"
 	if c.isCircular {
 		borderRadius = "9999px"
 	}
-	return fmt.Sprintf(`<img src="%s" alt="avatar" style="width: %s; height: %s; border-radius: %s; object-fit: cover;" />`,
+	return fmt.Sprintf(`<img src="%s" alt="avatar" class="filament-cell-image" style="width: %s; height: %s; border-radius: %s; object-fit: cover;" />`,
 		html.EscapeString(url), c.size, c.size, borderRadius)
 }
 
@@ -767,7 +768,7 @@ func (c *ToggleColumnDef[T]) RenderCellWithContext(record T, recordID, basePath 
 		checked = i == 1
 	}
 
-	bgColor := "var(--gray-300)"
+	bgColor := "var(--gf-switch)"
 	transform := "translateX(0.125rem)"
 	checkedAttr := "false"
 	if checked {
@@ -779,8 +780,8 @@ func (c *ToggleColumnDef[T]) RenderCellWithContext(record T, recordID, basePath 
 	return fmt.Sprintf(`
 <button type="button" role="switch" aria-checked="%s" class="filament-toggle-switch"
         style="position: relative; display: inline-flex; height: 1.375rem; width: 2.375rem; flex-shrink: 0; cursor: pointer; border-radius: 9999px; border: 2px solid transparent; transition: background-color 0.2s; background-color: %s;"
-        onclick="const cur = this.getAttribute('aria-checked') === 'true'; const next = !cur; this.setAttribute('aria-checked', next ? 'true' : 'false'); this.style.backgroundColor = next ? 'var(--primary-600, #4f46e5)' : 'var(--gray-300)'; this.firstElementChild.style.transform = next ? 'translateX(1.125rem)' : 'translateX(0.125rem)'; Filament.updateCell('%s/cell', '%s', '%s', next, this);">
-  <span style="pointer-events: none; display: inline-block; height: 1.125rem; width: 1.125rem; transform: %s; border-radius: 9999px; background-color: white; box-shadow: 0 1px 2px rgba(0,0,0,0.2); transition: transform 0.2s;"></span>
+        onclick="const cur = this.getAttribute('aria-checked') === 'true'; const next = !cur; this.setAttribute('aria-checked', next ? 'true' : 'false'); this.style.backgroundColor = next ? 'var(--primary-600, #4f46e5)' : 'var(--gf-switch)'; this.firstElementChild.style.transform = next ? 'translateX(1.125rem)' : 'translateX(0.125rem)'; Filament.updateCell('%s/cell', '%s', '%s', next, this);">
+  <span style="pointer-events: none; display: inline-block; height: 1.125rem; width: 1.125rem; transform: %s; border-radius: 9999px; background-color: #ffffff; box-shadow: 0 1px 2px rgba(0,0,0,0.2); transition: transform 0.2s;"></span>
 </button>`, checkedAttr, bgColor, basePath, recordID, c.name, transform)
 }
 

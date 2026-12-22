@@ -86,20 +86,20 @@ func (e *TimelineEntryDef) Render(record any) string {
 	items := e.sortedItems(record)
 
 	var sb strings.Builder
-	fmt.Fprintf(&sb, `<div style="margin-bottom: 1rem;"><div style="font-size: 0.75rem; font-weight: 500; color: var(--gray-500); text-transform: uppercase;">%s</div>`,
+	fmt.Fprintf(&sb, `<div style="margin-bottom: 1rem;"><div style="font-size: 0.75rem; font-weight: 600; color: var(--gf-muted);">%s</div>`,
 		html.EscapeString(e.FormatLabel()))
 	if len(items) == 0 {
-		sb.WriteString(`<div style="margin-top: 0.25rem; font-size: 0.875rem; color: var(--gray-500);">Nothing yet</div></div>`)
+		sb.WriteString(`<div style="margin-top: 0.25rem; font-size: 0.875rem; color: var(--gf-muted);">Nothing yet</div></div>`)
 		return sb.String()
 	}
-	sb.WriteString(`<ol class="filament-timeline" style="list-style: none; margin: 0.5rem 0 0; padding: 0 0 0 1rem; border-inline-start: 2px solid var(--gray-200);">`)
+	sb.WriteString(`<ol class="filament-timeline" style="list-style: none; margin: 0.5rem 0 0; padding: 0 0 0 1rem; border-inline-start: 2px solid var(--gf-line);">`)
 	for _, it := range items {
 		sb.WriteString(`<li style="position: relative; padding: 0 0 0.875rem 0.75rem;">`)
 		fmt.Fprintf(&sb, `<span aria-hidden="true" style="position: absolute; inset-inline-start: calc(-1rem - 6px); top: 0.3rem; width: 10px; height: 10px; border-radius: 9999px; background: %s;"></span>`,
 			timelineColor(it.Color))
 		fmt.Fprintf(&sb, `<div class="filament-timeline-title" style="font-size: 0.875rem; font-weight: 600;">%s</div>`, html.EscapeString(it.Title))
 		if !it.At.IsZero() {
-			fmt.Fprintf(&sb, `<time datetime="%s" style="font-size: 0.75rem; color: var(--gray-500);">%s</time>`,
+			fmt.Fprintf(&sb, `<time datetime="%s" style="font-size: 0.75rem; color: var(--gf-muted);">%s</time>`,
 				it.At.Format(time.RFC3339), it.At.Format("2006-01-02 15:04"))
 		}
 		if it.Body != "" {

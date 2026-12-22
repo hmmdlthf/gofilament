@@ -398,7 +398,7 @@ func (p *Panel) renderJobPage(ctx *Context, j *Job) error {
 		if j.Total > 0 {
 			progress = fmt.Sprintf("%d of %d (%d%%)", j.Done, j.Total, j.Progress)
 		}
-		fmt.Fprintf(&b, `<p style="margin: 1rem 0;">Working on it: %s. You can leave this page; you will get a notification when it is ready.</p><div style="height: 0.5rem; background: var(--gray-200); border-radius: 9999px;"><div style="height: 100%%; width: %d%%; background: var(--primary-600); border-radius: 9999px;"></div></div>`, esc(progress), j.Progress)
+		fmt.Fprintf(&b, `<p style="margin: 1rem 0;">Working on it: %s. You can leave this page; you will get a notification when it is ready.</p><div style="height: 0.5rem; background: var(--gf-wash-2); border-radius: 9999px;"><div style="height: 100%%; width: %d%%; background: var(--primary-600); border-radius: 9999px;"></div></div>`, esc(progress), j.Progress)
 	case "done":
 		b.WriteString(alertHTML("ok", "Finished."))
 		if j.File != "" {
@@ -411,7 +411,7 @@ func (p *Panel) renderJobPage(ctx *Context, j *Job) error {
 		b.WriteString(alertHTML("err", "It could not be finished: "+j.Message))
 	}
 	fmt.Fprintf(&b, `<p style="margin-top: 1rem;"><a href="%s">Back to the dashboard</a></p></div>`, p.path)
-	page := fmt.Sprintf(`<!DOCTYPE html><html lang="%s"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">%s<title>%s</title><link rel="stylesheet" href="%s/assets/filament.css"></head><body style="background: var(--gray-50);">%s</body></html>`,
+	page := fmt.Sprintf(`<!DOCTYPE html><html lang="%s"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">%s<title>%s</title><link rel="stylesheet" href="%s/assets/filament.css"></head><body style="background: var(--gf-wash);">%s</body></html>`,
 		ctx.Locale(), refresh, esc(j.Title), p.path, b.String())
 	return ctx.HTML(http.StatusOK, page)
 }

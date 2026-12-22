@@ -2,6 +2,7 @@ package filament
 
 import (
 	"fmt"
+	"github.com/golaravel/gofilament/pkg/icons"
 	"net/url"
 	"strings"
 )
@@ -309,19 +310,19 @@ func (p *Panel) renderTenantSwitcherHTML(ctx *Context) string {
 	var sb strings.Builder
 	sb.WriteString(`<div class="filament-tenant-switcher" style="position: relative;" x-data="{ open: false }">`)
 	sb.WriteString(fmt.Sprintf(`
-  <button type="button" @click="open = !open" class="btn btn-secondary btn-sm" style="display: flex; align-items: center; gap: 0.5rem; border-radius: 0.5rem; padding: 0.25rem 0.625rem; font-weight: 600; cursor: pointer; border: 1px solid var(--gray-200); background: var(--gray-50);">
+  <button type="button" @click="open = !open" class="filament-tenant-btn" title="Switch tenant">
     <div style="width: 1.5rem; height: 1.5rem; border-radius: 0.375rem; background-color: var(--primary-600); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
       %s
     </div>
     <span style="max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem;">%s</span>
-    <svg style="width: 0.875rem; height: 0.875rem; color: var(--gray-400); flex-shrink: 0;" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <svg style="width: 0.875rem; height: 0.875rem; color: var(--gf-muted); flex-shrink: 0;" fill="none" viewBox="0 0 24 24" stroke="currentColor">
       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
     </svg>
   </button>`, avatarHTML, tenantName))
 
 	sb.WriteString(`
-  <div x-show="open" @click.outside="open = false" style="display: none; position: absolute; left: 0; top: 100%; margin-top: 0.375rem; width: 15rem; background: #fff; border: 1px solid var(--gray-200); border-radius: 0.5rem; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1); z-index: 50; overflow: hidden;">
-    <div style="padding: 0.5rem 0.75rem; font-size: 0.6875rem; font-weight: 700; text-transform: uppercase; color: var(--gray-400); border-bottom: 1px solid var(--gray-100); display: flex; justify-content: space-between; align-items: center;">
+  <div x-show="open" @click.outside="open = false" class="filament-menu" style="display: none; width: 15rem;">
+    <div class="filament-menu-title">
       <span>Tenants</span>
       <span style="font-weight: 500;">` + fmt.Sprintf("%d", len(allTenants)) + `</span>
     </div>
@@ -332,7 +333,7 @@ func (p *Panel) renderTenantSwitcherHTML(ctx *Context) string {
 		activeBg := ""
 		checkIcon := ""
 		if isActive {
-			activeBg = "background-color: var(--primary-50);"
+			activeBg = "background-color: var(--gf-active);"
 			checkIcon = `<span style="color: var(--primary-600); font-weight: 700; font-size: 0.875rem;">✓</span>`
 		}
 
@@ -340,9 +341,9 @@ func (p *Panel) renderTenantSwitcherHTML(ctx *Context) string {
 		switchURL := fmt.Sprintf("%s/tenant/switch?tenant=%s", p.path, url.QueryEscape(t.GetTenantKey()))
 
 		sb.WriteString(fmt.Sprintf(`
-      <a href="%s" style="display: flex; align-items: center; justify-content: space-between; padding: 0.5rem 0.75rem; text-decoration: none; color: inherit; font-size: 0.8125rem; %s" onmouseover="if(!%t) this.style.backgroundColor='var(--gray-50)'" onmouseout="if(!%t) this.style.backgroundColor='transparent'">
+      <a href="%s" style="display: flex; align-items: center; justify-content: space-between; padding: 0.5rem 0.75rem; text-decoration: none; color: inherit; font-size: 0.8125rem; %s" onmouseover="if(!%t) this.style.backgroundColor='var(--gf-wash)'" onmouseout="if(!%t) this.style.backgroundColor='transparent'">
         <div style="display: flex; align-items: center; gap: 0.5rem; overflow: hidden;">
-          <div style="width: 1.375rem; height: 1.375rem; border-radius: 0.25rem; background-color: var(--gray-200); display: flex; align-items: center; justify-content: center; font-size: 0.625rem; font-weight: 700; flex-shrink: 0;">
+          <div style="width: 1.375rem; height: 1.375rem; border-radius: 0.25rem; background-color: var(--gf-wash-2); display: flex; align-items: center; justify-content: center; font-size: 0.625rem; font-weight: 700; flex-shrink: 0;">
             %s
           </div>
           <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">%s</span>
@@ -354,22 +355,22 @@ func (p *Panel) renderTenantSwitcherHTML(ctx *Context) string {
 	// Action links (Profile & New Organization)
 	hasBottomActions := p.tenantConfig.ProfileURL != "" || p.tenantConfig.RegistrationURL != ""
 	if hasBottomActions {
-		sb.WriteString(`<div style="border-top: 1px solid var(--gray-100); padding: 0.375rem; background: var(--gray-50);">`)
+		sb.WriteString(`<div style="border-top: 1px solid var(--gf-line); padding: 0.375rem; background: var(--gf-wash);">`)
 		if p.tenantConfig.ProfileURL != "" {
 			profileURL := p.tenantConfig.ProfileURL
 			if tenantKey != "" {
 				profileURL = strings.ReplaceAll(profileURL, "{tenant}", tenantKey)
 			}
 			sb.WriteString(fmt.Sprintf(`
-        <a href="%s" style="display: flex; align-items: center; gap: 0.5rem; padding: 0.375rem 0.5rem; border-radius: 0.375rem; font-size: 0.75rem; color: var(--gray-600); text-decoration: none;" onmouseover="this.style.backgroundColor='var(--gray-100)'" onmouseout="this.style.backgroundColor='transparent'">
-          <span>⚙️</span>
+        <a href="%s" style="display: flex; align-items: center; gap: 0.5rem; padding: 0.375rem 0.5rem; border-radius: 0.375rem; font-size: 0.75rem; color: var(--gf-muted); text-decoration: none;" onmouseover="this.style.backgroundColor='var(--gf-wash-2)'" onmouseout="this.style.backgroundColor='transparent'">
+          `+icons.SVG("settings")+`
           <span>Tenant Settings</span>
         </a>`, profileURL))
 		}
 		if p.tenantConfig.RegistrationURL != "" {
 			sb.WriteString(fmt.Sprintf(`
-        <a href="%s" style="display: flex; align-items: center; gap: 0.5rem; padding: 0.375rem 0.5rem; border-radius: 0.375rem; font-size: 0.75rem; color: var(--primary-600); font-weight: 600; text-decoration: none;" onmouseover="this.style.backgroundColor='var(--gray-100)'" onmouseout="this.style.backgroundColor='transparent'">
-          <span>➕</span>
+        <a href="%s" style="display: flex; align-items: center; gap: 0.5rem; padding: 0.375rem 0.5rem; border-radius: 0.375rem; font-size: 0.75rem; color: var(--primary-600); font-weight: 600; text-decoration: none;" onmouseover="this.style.backgroundColor='var(--gf-wash-2)'" onmouseout="this.style.backgroundColor='transparent'">
+          `+icons.SVG("add")+`
           <span>New Tenant</span>
         </a>`, p.tenantConfig.RegistrationURL))
 		}

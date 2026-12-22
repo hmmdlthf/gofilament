@@ -1615,11 +1615,10 @@ func (r *BaseResource[T]) handleList(ctx *Context, basePath string) error {
 <div class="filament-header">
   <div>
     <h1 class="filament-title">%s</h1>
-    <p class="filament-description">Manage all %s in your database.</p>
   </div>%s
 </div>
 %s%s%s`,
-		r.pluralModelName, strings.ToLower(r.pluralModelName), r.boardLink(basePath),
+		r.pluralModelName, r.boardLink(basePath),
 		savedViewsMenu(ctx, r, basePath), renderTabBar(basePath, ctx.Request.URL.Query(), tabs, tab, "list."+r.slug), tbl.GuidePrefix("list."+r.slug).Render(basePath),
 	)
 
@@ -1641,18 +1640,17 @@ func (r *BaseResource[T]) handleCreateView(ctx *Context, basePath string) error 
 <div class="filament-header">
   <div>
     <h1 class="filament-title">Create %s</h1>
-    <p class="filament-description">Fill out the details below to create a new %s.</p>
   </div>
   <a href="%s" class="btn btn-secondary">Back to list</a>
 </div>
-<div class="filament-card">
+<div class="filament-card filament-form-card">
   %s
-  <div style="margin-top: 1.5rem; display: flex; justify-content: flex-end; gap: 0.75rem;">
+  <div class="filament-form-actions">
     <a href="%s" class="btn btn-secondary"%s>Cancel</a>
     <button type="submit" form="filament-form" class="btn btn-primary"%s>Create Record</button>
   </div>
 </div>`,
-		r.modelName, strings.ToLower(r.modelName), basePath,
+		r.modelName, basePath,
 		form.Render(r.guideFormContext(ctx)),
 		basePath, guideAttr("form."+r.slug+".cancel"), guideAttr("form."+r.slug+".save"),
 	)
@@ -1807,16 +1805,15 @@ func (r *BaseResource[T]) handleEditView(ctx *Context, basePath, id string) erro
 <div class="filament-header">
   <div>
     <h1 class="filament-title">Edit %s #%s</h1>
-    <p class="filament-description">Modify record fields and save changes.</p>
   </div>
   <div style="display: flex; gap: 0.5rem;">
     %s
     <a href="%s" class="btn btn-secondary">Back</a>
   </div>
 </div>
-<div class="filament-card">
+<div class="filament-card filament-form-card">
   %s
-  <div style="margin-top: 1.5rem; display: flex; justify-content: flex-end; gap: 0.75rem;">
+  <div class="filament-form-actions">
     <a href="%s" class="btn btn-secondary"%s>Cancel</a>
     <button type="submit" form="filament-form" class="btn btn-primary"%s>Save Changes</button>
   </div>
@@ -1839,7 +1836,7 @@ func (r *BaseResource[T]) renderRelations(ctx *Context, basePath, id string) str
 
 	if len(rels) == 1 {
 		return fmt.Sprintf(`
-<div class="filament-relations-section" style="margin-top: 2rem;">
+<div class="filament-relations-section" style="margin-top: 1.25rem;">
   %s
 </div>`, rels[0].Render(ctx, basePath, id))
 	}
@@ -1848,28 +1845,27 @@ func (r *BaseResource[T]) renderRelations(ctx *Context, basePath, id string) str
 	var tabButtons strings.Builder
 	var tabPanes strings.Builder
 
-	tabButtons.WriteString(`<div class="filament-tab-bar" style="display: flex; gap: 0.5rem; border-bottom: 2px solid var(--gray-200); margin-bottom: 1.5rem; padding-bottom: 0.5rem;">`)
+	tabButtons.WriteString(`<div class="filament-tab-bar">`)
 	for _, rel := range rels {
 		relSlug := rel.Relationship()
 		title := rel.Title()
 		tabButtons.WriteString(fmt.Sprintf(`
 <button type="button" 
   @click="activeRelTab = '%s'" 
-  :class="{ 'btn-primary': activeRelTab === '%s', 'btn-secondary': activeRelTab !== '%s' }" 
-  class="btn" 
-  style="font-size: 0.875rem; padding: 0.5rem 1rem;">
+  :class="{ 'active': activeRelTab === '%s' }" 
+  class="filament-resource-tab" data-rel-tab="%s">
   %s
 </button>`, relSlug, relSlug, relSlug, html.EscapeString(title)))
 
 		tabPanes.WriteString(fmt.Sprintf(`
-<div x-show="activeRelTab === '%s'" style="display: none;" :style="activeRelTab === '%s' ? 'display: block;' : 'display: none;'">
+<div data-rel-pane="%s" x-show="activeRelTab === '%s'" style="display: none;" :style="activeRelTab === '%s' ? 'display: block;' : 'display: none;'">
   %s
-</div>`, relSlug, relSlug, rel.Render(ctx, basePath, id)))
+</div>`, relSlug, relSlug, relSlug, rel.Render(ctx, basePath, id)))
 	}
 	tabButtons.WriteString(`</div>`)
 
 	return fmt.Sprintf(`
-<div class="filament-relations-section" style="margin-top: 2rem;" x-data="{ activeRelTab: '%s' }">
+<div class="filament-relations-section" style="margin-top: 1.25rem;" x-data="{ activeRelTab: '%s' }">
   %s
   %s
 </div>`, firstRel, tabButtons.String(), tabPanes.String())
@@ -2461,41 +2457,7 @@ func (r *BaseResource[T]) renderPage(ctx *Context, pageTitle, innerContent strin
 }
 
 func (r *BaseResource[T]) renderPageStatus(ctx *Context, status int, pageTitle, innerContent string) error {
-	p := ctx.Panel()
-	html := fmt.Sprintf(`<!DOCTYPE html>
-<html lang="%s" dir="%s">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>%s - %s</title>
-  <link rel="stylesheet" href="%s/assets/filament.css">
-  <script src="%s/assets/filament.js"></script>
-%s
-</head>
-<body class="filament-body">
-  <div class="filament-shell">
-    %s
-    <div class="filament-main">
-      %s
-      <main class="filament-content %s">
-        %s
-      </main>
-    </div>
-  </div>
-  %s
-</body>
-</html>`,
-		ctx.Locale(), ctx.Direction(),
-		pageTitle, p.brandHTML(ctx),
-		p.GetPath(), p.GetPath(),
-		p.RenderHeadHTML(ctx),
-		p.RenderSidebar(ctx),
-		p.RenderTopbar(ctx),
-		p.GetMaxContentWidth(),
-		p.takeNoticeHTML(ctx)+innerContent,
-		p.RenderBodyEndHTML(ctx),
-	)
-	return ctx.HTML(status, html)
+	return ctx.Panel().renderShell(ctx, status, pageTitle, innerContent)
 }
 
 // API Invoker methods for JSON REST API and Flutter clients

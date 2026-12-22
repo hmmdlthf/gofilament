@@ -253,7 +253,8 @@ Sign-in is throttled: 5 failed attempts per client and login name per minute
 `POST <panel>/api/login` and the web login form. Tune it with
 `panel.LoginThrottle(n, window)` (`0` disables it). Counters use golaravel's
 rate limit store, in memory by default: use a Redis store when the panel runs
-on several processes.
+on several processes. While that store is failing, each process counts failed
+attempts itself, so the limit still holds (per process) and people can sign in.
 
 ### 📁 File & Image Uploads (`forms.FileUpload` & `forms.ImageUpload`)
 
@@ -1136,6 +1137,8 @@ the token once a valid authenticator or recovery code is given. The issued
 token waits in golaravel's cache (use a shared store on several instances);
 without `panel.Sessions` the user is looked up as a `PanelUser` with the login
 id, so `TwoFactorSecret` should find users by `GetAuthIdentifier()`.
+When `TwoFactorSecret` returns an error, sign-in is refused with `503`: for a
+user without two-factor return `"", nil`, not `sql.ErrNoRows`.
 
 **Sign-up and email verification**:
 
@@ -1159,7 +1162,8 @@ panel.Registration().Accounts(filament.Accounts{
   shows only a "verify your email" page and the API answers 403 with
   `"email_unverified": true`; the Flutter app shows a matching screen.
   `EmailVerified` runs on every request, and existing users must count as
-  verified, so mark them before you turn this on.
+  verified, so mark them before you turn this on. When it returns an error the
+  panel answers `503`, so return `false, nil` for a user with nothing stored.
 
 **Sign-in codes, social sign-in and verification codes** (golaravel
 `pkg/auth/verify` and `pkg/auth/oauth`):

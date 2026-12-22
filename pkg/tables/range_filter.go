@@ -62,18 +62,18 @@ func (f *RangeFilterDef) Render(currentValue string) string {
 		typ, step = "number", ` step="any"`
 	}
 	input := func(suffix, val, ph string) string {
-		return fmt.Sprintf(`<input type="%s"%s name="filter_%s_%s" value="%s" placeholder="%s" aria-label="%s %s" class="form-control" style="width: 9.5rem;" onchange="this.form.submit()" />`,
+		return fmt.Sprintf(`<input type="%s"%s name="filter_%s_%s" value="%s" placeholder="%s" aria-label="%s %s" class="form-control" onchange="this.form.submit()" />`,
 			typ, step, html.EscapeString(f.name), suffix, html.EscapeString(val), ph, html.EscapeString(f.GetLabel()), ph)
 	}
 	presets := ""
 	if f.kind == FilterTypeDateRange {
-		presets = `<select class="form-control range-presets" data-range-preset aria-label="Quick range" style="width: auto;"><option value="">Quick range</option>` +
+		presets = `<select class="form-control range-presets" data-range-preset aria-label="Quick range"><option value="">Quick range</option>` +
 			`<option value="today">Today</option><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option>` +
 			`<option value="month">This month</option><option value="lastmonth">Last month</option>` +
 			`<option value="quarter">This quarter</option><option value="year">This year</option><option value="clear">Clear</option></select>`
 	}
-	return fmt.Sprintf(`<div class="range-filter" style="display: flex; align-items: center; gap: 0.375rem;"><span class="form-label" style="margin: 0; font-size: 0.75rem;">%s</span>%s<span>–</span>%s%s</div>`,
-		html.EscapeString(f.GetLabel()), input("from", from, "from"), input("to", to, "to"), presets)
+	return fmt.Sprintf(`<div class="range-filter %s"><span class="form-label">%s</span>%s<span>–</span>%s%s</div>`,
+		filterClass(from+to), html.EscapeString(f.GetLabel()), input("from", from, "from"), input("to", to, "to"), presets)
 }
 
 // Bounds returns the valid from / to of a "from,to" value ("" for a

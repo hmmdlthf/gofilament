@@ -18,6 +18,7 @@ import (
 	"github.com/golaravel/gofilament/pkg/assets"
 	"github.com/golaravel/gofilament/pkg/colors"
 	"github.com/golaravel/gofilament/pkg/globalsearch"
+	"github.com/golaravel/gofilament/pkg/icons"
 	"github.com/golaravel/gofilament/pkg/notifications"
 	"github.com/hmmdlthf/golaravel/pkg/appupdate"
 	"github.com/hmmdlthf/golaravel/pkg/auth"
@@ -159,6 +160,7 @@ type Panel struct {
 	workflowMaps                    []*WorkflowMap
 	endpoints                       []*ClientEndpoint
 	loginLimit                      *loginThrottle
+	loginLocal                      loginFallback
 	exportLimit                     *exportThrottle
 	exportRun                       exportRunning
 	uploadHandler                   UploadHandler
@@ -1025,13 +1027,25 @@ func (p *Panel) accessRefusal(c *gcontext.Context, ctx *Context) func() error {
 	}
 	delegate := DelegationOf(ctx) != nil
 
-	if u := ctx.User(); u != nil && !delegate && !p.verificationExempt(reqPath) && p.mustVerify(ctx, u) {
-		return func() error {
-			if p.isAPIRequest(c) {
-				p.setCorsHeaders(c)
-				return denied(c.JSON(http.StatusForbidden, map[string]any{"error": "Verify your email address to continue.", "email_unverified": true}))
+	if u := ctx.User(); u != nil && !delegate && !p.verificationExempt(reqPath) {
+		held, err := p.mustVerify(ctx, u)
+		if err != nil {
+			return func() error {
+				if p.isAPIRequest(c) {
+					p.setCorsHeaders(c)
+					return denied(c.JSON(http.StatusServiceUnavailable, map[string]string{"error": verificationUnknown}))
+				}
+				return denied(c.String(http.StatusServiceUnavailable, "503 Service Unavailable: "+verificationUnknown))
 			}
-			return denied(c.Redirect(http.StatusSeeOther, p.path+"/email/verify"))
+		}
+		if held {
+			return func() error {
+				if p.isAPIRequest(c) {
+					p.setCorsHeaders(c)
+					return denied(c.JSON(http.StatusForbidden, map[string]any{"error": "Verify your email address to continue.", "email_unverified": true}))
+				}
+				return denied(c.Redirect(http.StatusSeeOther, p.path+"/email/verify"))
+			}
 		}
 	}
 
@@ -1658,7 +1672,7 @@ func (p *Panel) renderDefaultDashboard(ctx *Context) error {
 		})
 
 		var sb strings.Builder
-		sb.WriteString(`<div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">`)
+		sb.WriteString(`<div class="grid grid-cols-1 md:grid-cols-3 filament-widgets">`)
 		for _, w := range sortedWidgets {
 			if !widgetVisible(ctx, w) {
 				continue
@@ -1677,66 +1691,37 @@ func (p *Panel) renderDefaultDashboard(ctx *Context) error {
 		dashboardContent = sb.String()
 	} else {
 		dashboardContent = fmt.Sprintf(`
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div class="grid grid-cols-1 md:grid-cols-3 filament-widgets">
           <div class="stat-card filament-card">
-            <span class="text-sm font-medium text-gray-500">System Status</span>
-            <span class="stat-value text-emerald-600 mt-2">Operational</span>
-            <span class="text-xs text-gray-400 mt-1">GoLaravel Kernel Active</span>
+            <span class="stat-label">System Status</span>
+            <span class="stat-value">Operational</span>
+            <span class="stat-description">GoLaravel Kernel Active</span>
           </div>
           <div class="stat-card filament-card">
-            <span class="text-sm font-medium text-gray-500">Active Resources</span>
-            <span class="stat-value mt-2">%d</span>
-            <span class="text-xs text-gray-400 mt-1">Configured Ent entities</span>
+            <span class="stat-label">Active Resources</span>
+            <span class="stat-value">%d</span>
+            <span class="stat-description">Configured Ent entities</span>
           </div>
           <div class="stat-card filament-card">
-            <span class="text-sm font-medium text-gray-500">Panel Architecture</span>
-            <span class="stat-value mt-2">Compiled SSR</span>
-            <span class="text-xs text-gray-400 mt-1">Zero-allocation Radix Router</span>
+            <span class="stat-label">Panel Architecture</span>
+            <span class="stat-value">Compiled SSR</span>
+            <span class="stat-description">Zero-allocation Radix Router</span>
           </div>
         </div>`, len(p.resources))
 	}
 
-	html := fmt.Sprintf(`<!DOCTYPE html>
-<html lang="%s" dir="%s">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>%s - %s</title>
-  <link rel="stylesheet" href="%s/assets/filament.css">
-  <script src="%s/assets/filament.js"></script>
-%s
-</head>
-<body class="filament-body">
-  <div class="filament-shell">
-    %s
-    <div class="filament-main">
-      %s
-      <main class="filament-content %s">
-        <div class="filament-header">
+	welcome := "Welcome back"
+	if name := strings.Fields(p.userDisplayName(ctx)); len(name) > 0 && ctx.User() != nil {
+		welcome += ", " + name[0]
+	}
+	return p.renderShell(ctx, http.StatusOK, title, fmt.Sprintf(`<div class="filament-header">
           <div>
             <h1 class="filament-title">%s</h1>
-            <p class="filament-description">Welcome to your %s administration workspace.</p>
+            <p class="filament-welcome">%s</p>
+            <p class="filament-description">Here is how things stand right now.</p>
           </div>
         </div>
-        %s
-      </main>
-    </div>
-  </div>
-  %s
-</body>
-</html>`,
-		ctx.Locale(), ctx.Direction(),
-		title, p.brandHTML(ctx),
-		p.path, p.path,
-		p.RenderHeadHTML(ctx),
-		p.renderSidebarHTML(ctx),
-		p.renderTopbarHTML(ctx),
-		p.maxContentWidth,
-		title, p.brandHTML(ctx),
-		dashboardContent,
-		p.RenderBodyEndHTML(ctx),
-	)
-	return ctx.HTML(http.StatusOK, html)
+        %s`, title, html.EscapeString(welcome), dashboardContent))
 }
 
 // GetMaxContentWidth returns the max width CSS class.
@@ -1749,120 +1734,7 @@ func (p *Panel) RenderSidebar(ctx *Context) string {
 }
 
 func (p *Panel) RenderTopbar(ctx *Context) string {
-	return p.renderTopbarHTML(ctx)
-}
-
-func (p *Panel) renderSidebarHTML(ctx *Context) string {
-	var sb strings.Builder
-	sb.WriteString(`<aside class="filament-sidebar" id="filament-sidebar">`)
-	brandMark := p.brandHTML(ctx)
-	if b := p.BrandFor(ctx); b.LogoURL != "" {
-		brandMark = fmt.Sprintf(`<img class="filament-brand-logo" src="%s" alt="%s" style="max-height: 2rem; max-width: 10rem;">`,
-			html.EscapeString(b.LogoURL), html.EscapeString(b.Name))
-	}
-	sb.WriteString(fmt.Sprintf(`<div style="padding: 1.25rem 1.5rem; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--gray-200);">
-		<span class="filament-brand" style="font-weight: 700; font-size: 1.125rem; color: var(--primary-600);">%s</span>
-		<button type="button" class="filament-sidebar-close-btn" onclick="Filament.sidebar.close()" aria-label="Close Sidebar">&times;</button>
-	</div>`, brandMark))
-	sb.WriteString(`<nav style="padding: 1rem 0; flex: 1; overflow-y: auto;">`)
-
-	if hook := p.renderHook(PanelsRenderHookSidebarNavStart, ctx); hook != "" {
-		sb.WriteString(hook)
-	}
-
-	groups := p.BuildNavigation(ctx)
-	for _, g := range groups {
-		if g.Name != "" {
-			sb.WriteString(fmt.Sprintf(`<div class="nav-group-title">%s</div>`, g.Name))
-		}
-		for _, item := range g.Items {
-			activeClass := ""
-			if item.Active {
-				activeClass = "active"
-			}
-			badgeHTML := ""
-			if item.Badge != "" {
-				badgeHTML = fmt.Sprintf(`<span class="nav-badge">%s</span>`, item.Badge)
-			}
-			sb.WriteString(fmt.Sprintf(`<a href="%s" class="nav-link %s"%s><span>%s</span>%s</a>`,
-				item.URL, activeClass, guideAttr(item.GuideKey), item.Label, badgeHTML))
-		}
-	}
-
-	if hook := p.renderHook(PanelsRenderHookSidebarNavEnd, ctx); hook != "" {
-		sb.WriteString(hook)
-	}
-
-	sb.WriteString(`</nav></aside>`)
-	return sb.String()
-}
-
-func (p *Panel) renderTopbarHTML(ctx *Context) string {
-	var sb strings.Builder
-	sb.WriteString(`<header class="filament-topbar">`)
-
-	if hook := p.renderHook(PanelsRenderHookTopbarStart, ctx); hook != "" {
-		sb.WriteString(hook)
-	}
-
-	sb.WriteString(`<div style="display: flex; align-items: center; gap: 0.75rem; flex: 1;">`)
-	sb.WriteString(`<button type="button" class="btn btn-secondary btn-sm filament-mobile-menu-btn" onclick="Filament.sidebar.toggle()" title="Toggle Navigation Menu" aria-label="Toggle Navigation"><svg style="width: 1.25rem; height: 1.25rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" /></svg></button>`)
-	sb.WriteString(`<button class="btn btn-secondary btn-sm" onclick="Filament.theme.toggle()" title="Toggle Dark/Light Mode">🌓</button>`)
-
-	// Tenant Switcher dropdown
-	if p.tenantConfig != nil && p.tenantConfig.Enabled {
-		sb.WriteString(p.renderTenantSwitcherHTML(ctx))
-	}
-
-	// Global Search Command Bar Trigger
-	if p.hasGlobalSearch {
-		sb.WriteString(globalsearch.RenderTriggerHTML(p.brandHTML(ctx), p.path, p.GetGlobalSearchKeyBinding()))
-	}
-	sb.WriteString(`</div>`)
-
-	sb.WriteString(`<div style="display: flex; align-items: center; gap: 1rem;">`)
-
-	// Notifications bell icon
-	if p.hasNotifications {
-		user := "all"
-		if ctx.User() != nil {
-			user = ctx.User().GetAuthIdentifier()
-		}
-		unreadCount, _ := notifications.DefaultStore().CountUnread(user)
-		badgeDisplay := "display: none;"
-		if unreadCount > 0 {
-			badgeDisplay = "display: inline-flex;"
-		}
-		sb.WriteString(fmt.Sprintf(`
-<button type="button" class="btn btn-secondary btn-sm" style="position: relative;" onclick="Filament.openNotificationDrawer()" title="Notifications">
-  🔔
-  <span id="notif-unread-badge" class="badge-count" style="%s">%d</span>
-</button>`, badgeDisplay, unreadCount))
-	}
-
-	// Language / Locale switcher dropdown
-	if len(p.locales) > 1 {
-		sb.WriteString(p.renderLocaleSwitcherHTML(ctx))
-	}
-
-	// User menu (and the "signed in as" banner while impersonating)
-	sb.WriteString(p.impersonationBannerHTML(ctx))
-	sb.WriteString(p.delegationBannerHTML(ctx))
-	sb.WriteString(p.renderUserMenuHTML(ctx))
-	sb.WriteString(`</div>`)
-
-	if hook := p.renderHook(PanelsRenderHookTopbarEnd, ctx); hook != "" {
-		sb.WriteString(hook)
-	}
-
-	sb.WriteString(`</header>`)
-
-	// Append notification drawer and SSE script if notifications enabled
-	if p.hasNotifications {
-		sb.WriteString(p.renderNotificationsDrawerHTML(ctx))
-	}
-
-	return sb.String()
+	return p.renderTopbarHTML(ctx, "")
 }
 
 // searchAll executes cross-resource and navigation fuzzy global search.
@@ -1966,7 +1838,7 @@ func (p *Panel) renderNotificationsDrawerHTML(ctx *Context) string {
 
 	var listHTML strings.Builder
 	if len(items) == 0 {
-		listHTML.WriteString(`<div class="empty-notif-msg" style="text-align: center; color: var(--gray-400); padding: 3rem 1rem;">No notifications yet.</div>`)
+		listHTML.WriteString(`<div class="empty-notif-msg" style="text-align: center; color: var(--gf-muted); padding: 3rem 1rem;">No notifications yet.</div>`)
 	} else {
 		for _, it := range items {
 			unreadClass := ""
@@ -1989,14 +1861,14 @@ func (p *Panel) renderNotificationsDrawerHTML(ctx *Context) string {
 
 			bodyHTML := ""
 			if it.BodyText != "" {
-				bodyHTML = fmt.Sprintf(`<div style="font-size: 0.8125rem; color: var(--gray-500); margin-top: 0.25rem;">%s</div>`, html.EscapeString(it.BodyText))
+				bodyHTML = fmt.Sprintf(`<div style="font-size: 0.8125rem; color: var(--gf-muted); margin-top: 0.25rem;">%s</div>`, html.EscapeString(it.BodyText))
 			}
 
 			listHTML.WriteString(fmt.Sprintf(`
 <div id="notif-item-%s" class="notification-item %s">
   <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem;">
     <div style="font-weight: 600; font-size: 0.875rem;">%s</div>
-    <span style="font-size: 0.6875rem; color: var(--gray-400);">%s</span>
+    <span style="font-size: 0.6875rem; color: var(--gf-muted);">%s</span>
   </div>
   %s
   <div style="display: flex; gap: 0.5rem; align-items: center;">
@@ -2020,14 +1892,14 @@ func (p *Panel) renderNotificationsDrawerHTML(ctx *Context) string {
   <div class="notifications-drawer">
     <div class="notifications-drawer-header">
       <div style="display: flex; align-items: center; gap: 0.5rem;">
-        <span style="font-size: 1.125rem;">🔔</span>
+        %s
         <h3 style="font-size: 1rem; font-weight: 600;">Notifications</h3>
         <span id="drawer-unread-count" class="badge badge-info">%s</span>
       </div>
       <div style="display: flex; gap: 0.375rem; align-items: center;">
         <button type="button" class="btn btn-secondary btn-xs" onclick="Filament.markAllNotificationsRead('%s/notifications/mark-all-read')">Mark all read</button>
         <button type="button" class="btn btn-danger btn-xs" onclick="Filament.clearAllNotifications('%s/notifications/clear')">Clear all</button>
-        <button type="button" onclick="Filament.closeNotificationDrawer()" style="background: none; border: none; font-size: 1.25rem; cursor: pointer; color: var(--gray-400); margin-left: 0.25rem;">&times;</button>
+        <button type="button" onclick="Filament.closeNotificationDrawer()" class="filament-icon-btn" title="Close" aria-label="Close">%s</button>
       </div>
     </div>
     <div id="notifications-drawer-list" class="notifications-drawer-list">
@@ -2040,8 +1912,8 @@ func (p *Panel) renderNotificationsDrawerHTML(ctx *Context) string {
     window.Filament.initSSE('%s/notifications/stream');
   }
 </script>`,
-		unreadBadge,
-		p.path, p.path,
+		icons.SVG("notifications"), unreadBadge,
+		p.path, p.path, icons.SVG("close"),
 		listHTML.String(),
 		p.path,
 	)
@@ -2050,62 +1922,43 @@ func (p *Panel) renderNotificationsDrawerHTML(ctx *Context) string {
 func (p *Panel) renderLoginScreen(ctx *Context, status int, errMsg, identifier string) error {
 	errHTML := ""
 	if errMsg != "" {
-		errHTML = fmt.Sprintf(`<div class="filament-alert filament-alert-danger" role="alert" style="margin-bottom: 1rem; padding: 0.75rem; border-radius: 0.5rem; background: #fef2f2; color: #b91c1c; font-size: 0.875rem;">%s</div>`, html.EscapeString(errMsg))
+		errHTML = fmt.Sprintf(`<div class="filament-alert filament-alert-danger" role="alert">%s</div>`, html.EscapeString(errMsg))
 	}
 	if errMsg == "" {
 		errHTML = alertHTML("ok", loginNotice(ctx.Context))
 	}
 	register := ""
 	if p.registrationOpen(ctx) {
-		register = fmt.Sprintf(`<p style="text-align: center; margin-top: 1rem; font-size: 0.8125rem;">No account yet? <a href="%s/register">Create one</a></p>`, p.path)
+		register = fmt.Sprintf(`<p class="filament-auth-foot">No account yet? <a href="%s/register">Create one</a></p>`, p.path)
 	}
 	forgot := ""
 	if p.canResetPassword() {
-		forgot = fmt.Sprintf(`<a href="%s/forgot-password" style="font-size: 0.8125rem;">Forgot password?</a>`, p.path)
+		forgot = fmt.Sprintf(`<a href="%s/forgot-password">Forgot password?</a>`, p.path)
 	}
-	page := fmt.Sprintf(`<!DOCTYPE html>
-<html lang="%s" dir="%s">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sign In - %s</title>
-  <link rel="stylesheet" href="%s/assets/filament.css">
-  <script src="%s/assets/filament.js"></script>
-%s
-</head>
-<body style="min-height: 100vh; display: flex; align-items: center; justify-content: center; background-color: var(--gray-50);">
-  <div class="filament-card" style="width: 100%%; max-width: 26rem; padding: 2rem;">
-    <div style="text-align: center; margin-bottom: 1.5rem;">
-      <h2 style="font-size: 1.5rem; font-weight: 700; color: var(--primary-600);">%s</h2>
-      <p style="font-size: 0.875rem; color: var(--gray-500); margin-top: 0.25rem;">Sign in to your administration panel</p>
-    </div>
-    %s
+	body := fmt.Sprintf(`%s
     %s
     <form method="POST" action="%s/login">
       %s%s
-      <div class="form-group">
+      <div class="form-group form-group-icon">
         <label class="form-label" for="email">Email address</label>
-        <input type="email" id="email" name="email" required placeholder="admin@example.com" value="%s" class="form-control" />
-      </div>
-      <div class="form-group">
-        <label class="form-label" for="password">Password</label>
-        <input type="password" id="password" name="password" required placeholder="••••••••" class="form-control" />
-      </div>
-      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.25rem;">
-        <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.8125rem; cursor: pointer;">
-          <input type="checkbox" name="remember" value="1" /> Remember me
-        </label>
+        <input type="email" id="email" name="email" required placeholder="admin@example.com" value="%s" class="form-control" autocomplete="username" />
         %s
       </div>
-      <button type="submit" class="btn btn-primary" style="width: 100%%;">Sign In</button>
+      <div class="form-group form-group-icon">
+        <label class="form-label" for="password">Password</label>
+        <input type="password" id="password" name="password" required placeholder="••••••••" class="form-control" autocomplete="current-password" />
+        %s
+        <button type="button" class="filament-icon-btn" data-reveal="password" title="Show password" aria-label="Show password" aria-pressed="false">%s%s</button>
+      </div>
+      <div class="filament-auth-row">
+        <label><input type="checkbox" name="remember" value="1" /> Remember me</label>
+        %s
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Sign In</button>
     </form>
-    %s
-  </div>
-  %s
-</body>
-</html>`, ctx.Locale(), ctx.Direction(), p.brandHTML(ctx), p.path, p.path, p.RenderHeadHTML(ctx), p.brandHTML(ctx), errHTML, p.socialButtonsHTML(ctx), p.path, p.csrfHiddenInput(ctx.Context, ""), returnToInput(ctx.Context), html.EscapeString(identifier), forgot, register, p.RenderBodyEndHTML(ctx))
-
-	return ctx.HTML(status, page)
+    %s`, errHTML, p.socialButtonsHTML(ctx), p.path, p.csrfHiddenInput(ctx.Context, ""), returnToInput(ctx.Context), html.EscapeString(identifier),
+		icons.SVG("person"), icons.SVG("lock"), icons.SVG("visibility", "gf-eye"), icons.SVG("visibility_off", "gf-eye-off"), forgot, register)
+	return p.renderAuthPage(ctx, status, "Sign In", "Sign in", "Enter your details to continue.", body, false)
 }
 
 func (p *Panel) mountFlutter(r *router.Router) {
