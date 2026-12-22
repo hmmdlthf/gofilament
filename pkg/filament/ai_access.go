@@ -7,9 +7,9 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/golaravel/golaravel/pkg/features"
-	"github.com/golaravel/golaravel/pkg/mcp"
-	"github.com/golaravel/golaravel/pkg/mcp/oauth"
+	"github.com/hmmdlthf/golaravel/pkg/features"
+	"github.com/hmmdlthf/golaravel/pkg/mcp"
+	"github.com/hmmdlthf/golaravel/pkg/mcp/oauth"
 )
 
 // AI permissions: what an AI app connected to the panel (Panel.MCP) may do

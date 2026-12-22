@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	gcontext "github.com/golaravel/golaravel/pkg/context"
-	"github.com/golaravel/golaravel/pkg/mcp"
-	"github.com/golaravel/golaravel/pkg/mcp/oauth"
-	"github.com/golaravel/golaravel/pkg/router"
+	gcontext "github.com/hmmdlthf/golaravel/pkg/context"
+	"github.com/hmmdlthf/golaravel/pkg/mcp"
+	"github.com/hmmdlthf/golaravel/pkg/mcp/oauth"
+	"github.com/hmmdlthf/golaravel/pkg/router"
 )
 
 // aiAppSteps are short how-to steps per AI app, shown on Connect AI.

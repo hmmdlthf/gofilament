@@ -1,8 +1,8 @@
 package support
 
 import (
-	"github.com/golaravel/golaravel/pkg/ai"
-	gsupport "github.com/golaravel/golaravel/pkg/support"
+	"github.com/hmmdlthf/golaravel/pkg/ai"
+	gsupport "github.com/hmmdlthf/golaravel/pkg/support"
 )
 
 // Provider is the chat model that answers support messages (GoLaravel's

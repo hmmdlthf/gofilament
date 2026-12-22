@@ -11,9 +11,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/golaravel/golaravel/pkg/imaging"
-	"github.com/golaravel/golaravel/pkg/storage"
-	gltest "github.com/golaravel/golaravel/pkg/testing"
+	"github.com/hmmdlthf/golaravel/pkg/imaging"
+	"github.com/hmmdlthf/golaravel/pkg/storage"
+	gltest "github.com/hmmdlthf/golaravel/pkg/testing"
 )
 
 func stageBanner(t *testing.T, app http.Handler, f gltest.FakeFile) (value, url string, status int) {

@@ -11,9 +11,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/golaravel/golaravel/pkg/golaravel"
-	"github.com/golaravel/golaravel/pkg/storage"
-	gltest "github.com/golaravel/golaravel/pkg/testing"
+	"github.com/hmmdlthf/golaravel/pkg/golaravel"
+	"github.com/hmmdlthf/golaravel/pkg/storage"
+	gltest "github.com/hmmdlthf/golaravel/pkg/testing"
 )
 
 func TestDemoUploads(t *testing.T) {

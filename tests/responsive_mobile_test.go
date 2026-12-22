@@ -8,7 +8,7 @@ import (
 
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/tables"
-	"github.com/golaravel/golaravel/pkg/golaravel"
+	"github.com/hmmdlthf/golaravel/pkg/golaravel"
 )
 
 func TestMobileFirst_ResponsiveSidebarAndTopbar(t *testing.T) {

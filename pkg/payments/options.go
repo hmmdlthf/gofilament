@@ -3,8 +3,8 @@ package payments
 import (
 	"context"
 
-	"github.com/golaravel/golaravel/pkg/payment"
-	"github.com/golaravel/golaravel/pkg/privacy"
+	"github.com/hmmdlthf/golaravel/pkg/payment"
+	"github.com/hmmdlthf/golaravel/pkg/privacy"
 )
 
 // Option configures the payment resources.

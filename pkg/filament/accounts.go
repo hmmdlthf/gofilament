@@ -12,14 +12,14 @@ import (
 	"sync"
 	"time"
 
-	"github.com/golaravel/golaravel/pkg/auth"
-	"github.com/golaravel/golaravel/pkg/auth/oauth"
-	"github.com/golaravel/golaravel/pkg/auth/verify"
-	"github.com/golaravel/golaravel/pkg/cache"
-	gcontext "github.com/golaravel/golaravel/pkg/context"
-	"github.com/golaravel/golaravel/pkg/hash"
-	"github.com/golaravel/golaravel/pkg/router"
-	"github.com/golaravel/golaravel/pkg/session"
+	"github.com/hmmdlthf/golaravel/pkg/auth"
+	"github.com/hmmdlthf/golaravel/pkg/auth/oauth"
+	"github.com/hmmdlthf/golaravel/pkg/auth/verify"
+	"github.com/hmmdlthf/golaravel/pkg/cache"
+	gcontext "github.com/hmmdlthf/golaravel/pkg/context"
+	"github.com/hmmdlthf/golaravel/pkg/hash"
+	"github.com/hmmdlthf/golaravel/pkg/router"
+	"github.com/hmmdlthf/golaravel/pkg/session"
 )
 
 // Accounts connects the panel's account screens to the application's user

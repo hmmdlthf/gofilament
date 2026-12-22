@@ -8,7 +8,7 @@ import (
 	"github.com/golaravel/gofilament/pkg/forms"
 	"github.com/golaravel/gofilament/pkg/infolists"
 	"github.com/golaravel/gofilament/pkg/tables"
-	"github.com/golaravel/golaravel/pkg/payment"
+	"github.com/hmmdlthf/golaravel/pkg/payment"
 )
 
 // SubscriptionRow is a subscription as the panel shows it.

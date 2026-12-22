@@ -5,7 +5,7 @@ import (
 	"html"
 	"strings"
 
-	"github.com/golaravel/golaravel/pkg/qrcode"
+	"github.com/hmmdlthf/golaravel/pkg/qrcode"
 
 	"github.com/golaravel/gofilament/pkg/filament"
 )

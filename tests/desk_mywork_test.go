@@ -13,10 +13,10 @@ import (
 
 	"github.com/golaravel/gofilament/pkg/desk"
 	"github.com/golaravel/gofilament/pkg/filament"
-	"github.com/golaravel/golaravel/pkg/auth"
-	"github.com/golaravel/golaravel/pkg/golaravel"
-	"github.com/golaravel/golaravel/pkg/requests"
-	"github.com/golaravel/golaravel/pkg/support"
+	"github.com/hmmdlthf/golaravel/pkg/auth"
+	"github.com/hmmdlthf/golaravel/pkg/golaravel"
+	"github.com/hmmdlthf/golaravel/pkg/requests"
+	"github.com/hmmdlthf/golaravel/pkg/support"
 )
 
 var (

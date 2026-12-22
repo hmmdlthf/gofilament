@@ -3,8 +3,8 @@ package filament
 import (
 	"net/http"
 
-	gcontext "github.com/golaravel/golaravel/pkg/context"
-	"github.com/golaravel/golaravel/pkg/router"
+	gcontext "github.com/hmmdlthf/golaravel/pkg/context"
+	"github.com/hmmdlthf/golaravel/pkg/router"
 )
 
 func (p *Panel) mountRoleAPI(r *router.Router, prefix string, preflight func(c *gcontext.Context) error) {

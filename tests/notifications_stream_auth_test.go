@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/golaravel/gofilament/pkg/filament"
-	"github.com/golaravel/golaravel/pkg/golaravel"
+	"github.com/hmmdlthf/golaravel/pkg/golaravel"
 )
 
 func TestNotificationStreamRequiresAuth(t *testing.T) {

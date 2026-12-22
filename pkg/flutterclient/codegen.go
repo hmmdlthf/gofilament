@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"sort"
 
-	"github.com/golaravel/golaravel/pkg/auth"
+	"github.com/hmmdlthf/golaravel/pkg/auth"
 
 	"github.com/golaravel/gofilament/pkg/filament"
 )

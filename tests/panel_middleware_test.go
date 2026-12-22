@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"github.com/golaravel/gofilament/pkg/filament"
-	gcontext "github.com/golaravel/golaravel/pkg/context"
-	"github.com/golaravel/golaravel/pkg/golaravel"
+	gcontext "github.com/hmmdlthf/golaravel/pkg/context"
+	"github.com/hmmdlthf/golaravel/pkg/golaravel"
 )
 
 func TestPanelMiddlewareAppliesToPanelRoutes(t *testing.T) {

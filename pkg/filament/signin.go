@@ -26,11 +26,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/golaravel/golaravel/pkg/auth"
-	"github.com/golaravel/golaravel/pkg/auth/oauth"
-	"github.com/golaravel/golaravel/pkg/auth/verify"
-	gcontext "github.com/golaravel/golaravel/pkg/context"
-	"github.com/golaravel/golaravel/pkg/router"
+	"github.com/hmmdlthf/golaravel/pkg/auth"
+	"github.com/hmmdlthf/golaravel/pkg/auth/oauth"
+	"github.com/hmmdlthf/golaravel/pkg/auth/verify"
+	gcontext "github.com/hmmdlthf/golaravel/pkg/context"
+	"github.com/hmmdlthf/golaravel/pkg/router"
 )
 
 // VerificationPolicy says what an unverified email address may do.

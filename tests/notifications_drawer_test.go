@@ -9,8 +9,8 @@ import (
 
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/notifications"
-	"github.com/golaravel/golaravel/pkg/broadcast"
-	"github.com/golaravel/golaravel/pkg/golaravel"
+	"github.com/hmmdlthf/golaravel/pkg/broadcast"
+	"github.com/hmmdlthf/golaravel/pkg/golaravel"
 )
 
 func TestNotificationStoreAndDispatch(t *testing.T) {

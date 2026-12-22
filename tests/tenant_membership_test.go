@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/golaravel/gofilament/pkg/filament"
-	"github.com/golaravel/golaravel/pkg/golaravel"
+	"github.com/hmmdlthf/golaravel/pkg/golaravel"
 )
 
 // The tenant loader only knows the signed-in user's tenants.

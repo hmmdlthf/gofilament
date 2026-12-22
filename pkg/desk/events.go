@@ -4,9 +4,9 @@ import (
 	"context"
 	"time"
 
-	"github.com/golaravel/golaravel/pkg/guide"
-	"github.com/golaravel/golaravel/pkg/requests"
-	"github.com/golaravel/golaravel/pkg/support"
+	"github.com/hmmdlthf/golaravel/pkg/guide"
+	"github.com/hmmdlthf/golaravel/pkg/requests"
+	"github.com/hmmdlthf/golaravel/pkg/support"
 )
 
 // eventTimeout bounds the work one event handler does, so an event never

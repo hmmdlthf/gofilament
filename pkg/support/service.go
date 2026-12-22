@@ -1,7 +1,7 @@
 package support
 
 import (
-	gsupport "github.com/golaravel/golaravel/pkg/support"
+	gsupport "github.com/hmmdlthf/golaravel/pkg/support"
 )
 
 // Service provides high-level support assistance, live agent escalation, and voice feature requests.

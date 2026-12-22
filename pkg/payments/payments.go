@@ -28,7 +28,7 @@ package payments
 
 import (
 	"github.com/golaravel/gofilament/pkg/filament"
-	"github.com/golaravel/golaravel/pkg/payment"
+	"github.com/hmmdlthf/golaravel/pkg/payment"
 )
 
 // Group is the navigation group both resources go in.

@@ -2,7 +2,7 @@ package activitylog
 
 import (
 	"github.com/golaravel/gofilament/pkg/filament"
-	"github.com/golaravel/golaravel/pkg/mcp"
+	"github.com/hmmdlthf/golaravel/pkg/mcp"
 )
 
 // MCPAudit logs every AI tool call of a panel's connector as the user,

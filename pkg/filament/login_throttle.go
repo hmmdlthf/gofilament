@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	gcontext "github.com/golaravel/golaravel/pkg/context"
-	"github.com/golaravel/golaravel/pkg/ratelimit"
+	gcontext "github.com/hmmdlthf/golaravel/pkg/context"
+	"github.com/hmmdlthf/golaravel/pkg/ratelimit"
 )
 
 // loginThrottle limits failed sign-in attempts. Counters live in golaravel's

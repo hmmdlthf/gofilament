@@ -10,8 +10,8 @@ import (
 	"testing"
 
 	"github.com/golaravel/gofilament/pkg/filament"
-	"github.com/golaravel/golaravel/pkg/features"
-	"github.com/golaravel/golaravel/pkg/privacy"
+	"github.com/hmmdlthf/golaravel/pkg/features"
+	"github.com/hmmdlthf/golaravel/pkg/privacy"
 )
 
 // panelAPI calls the panel's JSON API with a panel sign-in token.

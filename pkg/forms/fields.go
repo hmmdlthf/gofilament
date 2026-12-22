@@ -2,7 +2,7 @@ package forms
 
 import (
 	"fmt"
-	"github.com/golaravel/golaravel/pkg/imaging"
+	"github.com/hmmdlthf/golaravel/pkg/imaging"
 	"html"
 	"strings"
 

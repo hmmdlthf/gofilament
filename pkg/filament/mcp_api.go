@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	gcontext "github.com/golaravel/golaravel/pkg/context"
-	"github.com/golaravel/golaravel/pkg/mcp"
-	"github.com/golaravel/golaravel/pkg/mcp/oauth"
-	"github.com/golaravel/golaravel/pkg/router"
+	gcontext "github.com/hmmdlthf/golaravel/pkg/context"
+	"github.com/hmmdlthf/golaravel/pkg/mcp"
+	"github.com/hmmdlthf/golaravel/pkg/mcp/oauth"
+	"github.com/hmmdlthf/golaravel/pkg/router"
 )
 
 // mountMCPAPI serves the JSON API behind the Connect AI, Connected apps

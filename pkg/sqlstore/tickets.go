@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	gsupport "github.com/golaravel/golaravel/pkg/support"
+	gsupport "github.com/hmmdlthf/golaravel/pkg/support"
 )
 
 // Tickets implements golaravel's support.Store, IntakeStore and

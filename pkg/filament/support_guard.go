@@ -5,8 +5,8 @@ import (
 	"encoding/hex"
 	"net/http"
 
-	gcontext "github.com/golaravel/golaravel/pkg/context"
-	gosupport "github.com/golaravel/golaravel/pkg/support"
+	gcontext "github.com/hmmdlthf/golaravel/pkg/context"
+	gosupport "github.com/hmmdlthf/golaravel/pkg/support"
 )
 
 // guestSupportKey owns tickets opened by visitors who are not signed in.

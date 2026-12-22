@@ -1,7 +1,7 @@
 package filament
 
 import (
-	"github.com/golaravel/golaravel/pkg/router"
+	"github.com/hmmdlthf/golaravel/pkg/router"
 )
 
 // GlobalSearchAction represents a quick action on a search result.

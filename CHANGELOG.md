@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **GoLaravel v1.45.0, under its new module path (breaking)**: GoFilament now imports `github.com/hmmdlthf/golaravel` instead of `github.com/golaravel/golaravel`. To upgrade an app, change the same path in its imports, remove the `replace` line for the old path from its `go.mod`, and run `go get github.com/hmmdlthf/golaravel@v1.45.0`. Other packages the app uses that share GoLaravel types with GoFilament, such as plugins, need a release on the new path too.
+
 ## [v1.91.0] - 2026-12-20
 
 ### Added

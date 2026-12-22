@@ -7,8 +7,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/golaravel/golaravel/pkg/requests"
-	"github.com/golaravel/golaravel/pkg/support"
+	"github.com/hmmdlthf/golaravel/pkg/requests"
+	"github.com/hmmdlthf/golaravel/pkg/support"
 )
 
 // retryEvery is how often Run tries waiting work again between sweeps, so

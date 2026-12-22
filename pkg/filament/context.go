@@ -5,11 +5,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/golaravel/golaravel/pkg/auth"
-	gcontext "github.com/golaravel/golaravel/pkg/context"
-	"github.com/golaravel/golaravel/pkg/features"
-	"github.com/golaravel/golaravel/pkg/privacy"
-	_ "github.com/golaravel/golaravel/pkg/translation"
+	"github.com/hmmdlthf/golaravel/pkg/auth"
+	gcontext "github.com/hmmdlthf/golaravel/pkg/context"
+	"github.com/hmmdlthf/golaravel/pkg/features"
+	"github.com/hmmdlthf/golaravel/pkg/privacy"
+	_ "github.com/hmmdlthf/golaravel/pkg/translation"
 )
 
 // Context wraps GoLaravel request context with Filament-specific metadata and helpers.

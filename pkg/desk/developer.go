@@ -8,7 +8,7 @@ import (
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/forms"
 	"github.com/golaravel/gofilament/pkg/tables"
-	"github.com/golaravel/golaravel/pkg/requests"
+	"github.com/hmmdlthf/golaravel/pkg/requests"
 )
 
 // The developer screen's tabs: one per state an item can have at the

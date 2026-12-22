@@ -10,9 +10,9 @@ import (
 
 	"github.com/golaravel/gofilament/pkg/filament"
 	fsupport "github.com/golaravel/gofilament/pkg/support"
-	"github.com/golaravel/golaravel/pkg/auth"
-	"github.com/golaravel/golaravel/pkg/golaravel"
-	"github.com/golaravel/golaravel/pkg/support"
+	"github.com/hmmdlthf/golaravel/pkg/auth"
+	"github.com/hmmdlthf/golaravel/pkg/golaravel"
+	"github.com/hmmdlthf/golaravel/pkg/support"
 )
 
 // infolistOf returns a Find answer's infolist entries by name.

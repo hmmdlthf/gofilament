@@ -12,7 +12,7 @@ import (
 	"github.com/golaravel/gofilament/pkg/commands"
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/flutterclient"
-	"github.com/golaravel/golaravel/pkg/golaravel"
+	"github.com/hmmdlthf/golaravel/pkg/golaravel"
 )
 
 type MockProduct struct {

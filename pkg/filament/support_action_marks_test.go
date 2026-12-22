@@ -7,7 +7,7 @@ import (
 
 	"github.com/golaravel/gofilament/pkg/forms"
 	"github.com/golaravel/gofilament/pkg/tables"
-	gosupport "github.com/golaravel/golaravel/pkg/support"
+	gosupport "github.com/hmmdlthf/golaravel/pkg/support"
 )
 
 // A row action's confirm page is where a walk lands after pressing the

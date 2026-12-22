@@ -2,13 +2,11 @@ module github.com/golaravel/gofilament
 
 go 1.26.0
 
-replace github.com/golaravel/golaravel => github.com/hmmdlthf/golaravel v1.43.0
-
 require (
 	entgo.io/ent v0.14.3
 	github.com/a-h/templ v0.3.1100
 	github.com/goccy/go-json v0.12.0
-	github.com/golaravel/golaravel v1.43.0
+	github.com/hmmdlthf/golaravel v1.45.0
 	github.com/mattn/go-sqlite3 v1.14.52
 )
 
@@ -31,6 +29,7 @@ require (
 	github.com/zclconf/go-cty-yaml v1.1.0 // indirect
 	golang.org/x/crypto v0.58.0 // indirect
 	golang.org/x/image v0.49.0 // indirect
+	golang.org/x/mod v0.43.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/text v0.45.0 // indirect
 )

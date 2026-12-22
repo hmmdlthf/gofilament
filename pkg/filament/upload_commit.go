@@ -8,8 +8,8 @@ import (
 	"path"
 	"strings"
 
-	"github.com/golaravel/golaravel/pkg/imaging"
-	"github.com/golaravel/golaravel/pkg/storage"
+	"github.com/hmmdlthf/golaravel/pkg/imaging"
+	"github.com/hmmdlthf/golaravel/pkg/storage"
 
 	"github.com/golaravel/gofilament/pkg/forms"
 	"github.com/golaravel/gofilament/pkg/tables"

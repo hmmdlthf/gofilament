@@ -5,9 +5,9 @@ import (
 	"log"
 
 	"github.com/golaravel/gofilament/pkg/filament"
-	gcontext "github.com/golaravel/golaravel/pkg/context"
-	"github.com/golaravel/golaravel/pkg/features"
-	"github.com/golaravel/golaravel/pkg/privacy"
+	gcontext "github.com/hmmdlthf/golaravel/pkg/context"
+	"github.com/hmmdlthf/golaravel/pkg/features"
+	"github.com/hmmdlthf/golaravel/pkg/privacy"
 )
 
 // The demo is one shop, so every request runs as this tenant. A real app

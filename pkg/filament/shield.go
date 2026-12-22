@@ -1,7 +1,7 @@
 package filament
 
 import (
-	"github.com/golaravel/golaravel/pkg/auth"
+	"github.com/hmmdlthf/golaravel/pkg/auth"
 )
 
 // ShieldUser extends auth.Authenticatable with role and permission checking.

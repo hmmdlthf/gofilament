@@ -118,7 +118,7 @@ GoFilament supports two distinct, first-class execution engines configured on th
 
 ```bash
 go get github.com/golaravel/gofilament
-go get github.com/golaravel/golaravel
+go get github.com/hmmdlthf/golaravel
 ```
 
 ### Recommended Directory Layout
@@ -165,7 +165,7 @@ import (
     "time"
     "github.com/golaravel/gofilament/pkg/filament"
     "github.com/golaravel/gofilament/pkg/colors"
-    "github.com/golaravel/golaravel/pkg/golaravel"
+    "github.com/hmmdlthf/golaravel/pkg/golaravel"
 )
 
 func main() {
@@ -399,7 +399,7 @@ adminPanel.
 
 ### Internationalization (i18n) & RTL Layout
 
-GoFilament integrates natively with `github.com/golaravel/golaravel/pkg/translation`:
+GoFilament integrates natively with `github.com/hmmdlthf/golaravel/pkg/translation`:
 
 ```go
 adminPanel.
@@ -1544,7 +1544,7 @@ import (
     "os"
 
     "github.com/golaravel/gofilament/pkg/support"
-    "github.com/golaravel/golaravel/pkg/ai/anthropic"
+    "github.com/hmmdlthf/golaravel/pkg/ai/anthropic"
 )
 
 claude, err := anthropic.New(anthropic.Config{APIKey: os.Getenv("ANTHROPIC_API_KEY")})
@@ -1919,7 +1919,7 @@ import (
     "github.com/golaravel/gofilament/pkg/support"
     "github.com/golaravel/gofilament/pkg/tables"
     "github.com/golaravel/gofilament/pkg/widgets"
-    "github.com/golaravel/golaravel/pkg/golaravel"
+    "github.com/hmmdlthf/golaravel/pkg/golaravel"
 )
 
 // 1. Data Model

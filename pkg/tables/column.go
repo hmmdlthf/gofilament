@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/golaravel/golaravel/pkg/storage"
+	"github.com/hmmdlthf/golaravel/pkg/storage"
 )
 
 // BaseColumn defines shared attributes for table columns.

@@ -6,11 +6,11 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/golaravel/golaravel/pkg/features"
+	"github.com/hmmdlthf/golaravel/pkg/features"
 )
 
 // ---------------------------------------------------------------------------
-// Per-tenant features (github.com/golaravel/golaravel/pkg/features)
+// Per-tenant features (github.com/hmmdlthf/golaravel/pkg/features)
 // ---------------------------------------------------------------------------
 
 // Condition decides, for one request, whether something is shown and

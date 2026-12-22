@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"strings"
 
-	gcontext "github.com/golaravel/golaravel/pkg/context"
-	"github.com/golaravel/golaravel/pkg/router"
+	gcontext "github.com/hmmdlthf/golaravel/pkg/context"
+	"github.com/hmmdlthf/golaravel/pkg/router"
 )
 
 // RenderPage writes content inside the panel layout: head, theme, sidebar and
