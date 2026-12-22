@@ -198,11 +198,11 @@ func (tc *TimelineComponent) RenderActivities(activities []*Activity) string {
 		filterBarHTML = `
 <div class="timeline-filter-bar" style="display: flex; gap: 0.75rem; align-items: center; margin-bottom: 1.25rem; flex-wrap: wrap;">
   <div style="flex: 1; min-width: 12rem;">
-    <input type="text" x-model="searchTerm" placeholder="Filter audit trail events or descriptions..." 
+    <input type="text" data-timeline-search aria-label="Search events" placeholder="Filter audit trail events or descriptions..." 
       class="form-control" style="width: 100%; font-size: 0.8125rem; padding: 0.375rem 0.625rem; border-radius: 0.375rem; border: 1px solid var(--gf-line);" />
   </div>
   <div>
-    <select x-model="filterEvent" class="form-control" style="font-size: 0.8125rem; padding: 0.375rem 0.625rem; border-radius: 0.375rem; border: 1px solid var(--gf-line);">
+    <select data-timeline-event aria-label="Event" class="form-control" style="font-size: 0.8125rem; padding: 0.375rem 0.625rem; border-radius: 0.375rem; border: 1px solid var(--gf-line);">
       <option value="">All Events</option>
       <option value="created">Created</option>
       <option value="updated">Updated</option>
@@ -248,7 +248,7 @@ func (tc *TimelineComponent) RenderActivities(activities []*Activity) string {
 	}
 
 	return fmt.Sprintf(`
-<div class="filament-card activity-timeline-container" x-data="{ searchTerm: '', filterEvent: '' }" style="background-color: var(--gf-surface); border-radius: 0.5rem; padding: 1.25rem; border: 1px solid var(--gf-line); margin-bottom: 1.25rem;">
+<div class="filament-card activity-timeline-container" data-timeline style="background-color: var(--gf-surface); border-radius: 0.5rem; padding: 1.25rem; border: 1px solid var(--gf-line); margin-bottom: 1.25rem;">
   %s
   %s
   <div class="activity-timeline-spine" style="position: relative; margin-left: 1rem; padding-left: 1.5rem; border-left: 2px solid var(--gf-line);">
@@ -384,12 +384,12 @@ func (tc *TimelineComponent) renderActivityItem(a *Activity, isLast bool) string
 
 		if tc.collapsibleDiffs {
 			diffHTML = fmt.Sprintf(`
-<div x-data="{ openDiff: false }" style="margin-top: 0.375rem;">
-  <button type="button" @click="openDiff = !openDiff" 
+<div style="margin-top: 0.375rem;">
+  <button type="button" data-timeline-diff aria-expanded="false" 
     class="btn btn-ghost" style="padding: 0.2rem 0.5rem; font-size: 0.75rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.25rem; border-radius: 0.25rem; background-color: var(--gf-wash-2); color: var(--gf-text); border: 1px solid var(--gf-line); cursor: pointer;">
-    <span x-text="openDiff ? '▾ Hide Changes (%d)' : '▸ Show Changes (%d)'"></span>
+    <span class="gf-diff-show">▸ Show Changes (%d)</span><span class="gf-diff-hide">▾ Hide Changes (%d)</span>
   </button>
-  <div x-show="openDiff" style="display: none;" :style="openDiff ? 'display: block;' : 'display: none;'">
+  <div hidden>
     %s
   </div>
 </div>`, len(diffs), len(diffs), diffTable)
@@ -423,7 +423,6 @@ func (tc *TimelineComponent) renderActivityItem(a *Activity, isLast bool) string
 <div class="activity-timeline-item" 
   data-event="%s"
   data-search="%s"
-  x-show="(filterEvent === '' || filterEvent.toLowerCase() === '%s') && (searchTerm === '' || '%s'.includes(searchTerm.toLowerCase()))"
   style="position: relative; margin-bottom: %s;">
   <!-- Node Icon Circle -->
   <div class="activity-node-icon" style="position: absolute; left: -2.3125rem; top: 0; width: 1.625rem; height: 1.625rem; border-radius: 9999px; background-color: %s; border: 1.5px solid %s; color: %s; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">
@@ -457,8 +456,6 @@ func (tc *TimelineComponent) renderActivityItem(a *Activity, isLast bool) string
     %s
   </div>
 </div>`,
-		html.EscapeString(eventLower),
-		html.EscapeString(searchContent),
 		html.EscapeString(eventLower),
 		html.EscapeString(searchContent),
 		bottomMargin,

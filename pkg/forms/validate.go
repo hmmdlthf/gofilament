@@ -177,6 +177,15 @@ func (v *validator) field(c Component, data, out map[string]any, prefix string) 
 	}
 	key := prefix + name
 	val, present := data[name]
+	if _, ok := c.(*KeyValueField); ok && present {
+		// the web form sends the pairs as JSON text, the API as an object
+		pairs, ok := keyValues(val)
+		if !ok {
+			v.fail(key, b.displayName()+" must be a list of names and values.")
+			return
+		}
+		val = pairs
+	}
 	if !present || isEmpty(val) {
 		if v.required(b) && (v.creating || present) {
 			v.fail(key, b.displayName()+" is required.")

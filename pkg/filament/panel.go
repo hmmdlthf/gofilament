@@ -44,7 +44,7 @@ const (
 type PanelEngine string
 
 const (
-	EngineWeb     PanelEngine = "web"     // Default: Templ SSR + Alpine.js + HTMX
+	EngineWeb     PanelEngine = "web"     // Default: Templ SSR + HTMX + filament.js
 	EngineFlutter PanelEngine = "flutter" // Flutter Multiplatform (Mobile-First Web, iOS, Android, Desktop)
 )
 

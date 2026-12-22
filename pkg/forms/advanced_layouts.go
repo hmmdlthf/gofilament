@@ -3,6 +3,7 @@ package forms
 import (
 	"context"
 	"fmt"
+	"github.com/golaravel/gofilament/pkg/icons"
 	"html"
 	"regexp"
 	"strings"
@@ -273,45 +274,37 @@ func (w *WizardComponent) Render(ctx context.Context, state map[string]any, erro
 	if activeStep < 1 || activeStep > len(w.steps) {
 		activeStep = 1
 	}
-	if len(errors) > 0 {
-		for i, step := range w.steps {
-			for _, comp := range step.schema {
-				if name := comp.GetName(); name != "" && errors[name] != "" {
-					activeStep = i + 1
-					break
-				}
-			}
+	for i, step := range w.steps {
+		if hasErrorIn(step.schema, errors) {
+			activeStep = i + 1
+			break
 		}
 	}
 
 	totalSteps := len(w.steps)
 
-	// Build titles array for Alpine
-	titlesJS := make([]string, len(w.steps))
-	for i, s := range w.steps {
-		titlesJS[i] = fmt.Sprintf("%q", s.title)
+	show := func(on bool) string {
+		if on {
+			return ""
+		}
+		return " hidden"
 	}
-	titlesListStr := strings.Join(titlesJS, ", ")
 
 	// Optional Progress Bar
 	var progressBarHTML string
 	if w.hasProgressBar {
 		progressBarHTML = fmt.Sprintf(`
-<div class="wizard-progress-bar-container" style="background-color: var(--gf-wash-2); height: 4px; border-radius: 9999px; overflow: hidden; margin-bottom: 1.5rem;">
-  <div class="wizard-progress-bar" style="background-color: var(--primary-600); height: 100%%; transition: width 0.3s ease;" :style="'width: ' + ((currentStep / totalSteps) * 100) + '%%'"></div>
-</div>`)
+<div class="wizard-progress-bar-container"><div class="wizard-progress-bar" style="width: %d%%"></div></div>`, activeStep*100/totalSteps)
 	}
 
-	// Mobile step header
+	// Phones show the step's number and name instead of every step
 	mobileHeader := fmt.Sprintf(`
-<div class="wizard-mobile-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--gf-line); font-size: 0.875rem;">
-  <span style="font-weight: 600; color: var(--gf-text);">Step <span x-text="currentStep"></span> of %d</span>
-  <span style="font-weight: 600; color: var(--primary-600);" x-text="stepTitles[currentStep - 1]"></span>
-</div>`, totalSteps)
+<div class="wizard-mobile-header"><span>Step <span data-step-count>%d</span> of %d</span><span data-step-title>%s</span></div>`,
+		activeStep, totalSteps, html.EscapeString(w.steps[activeStep-1].title))
 
 	// Build Step Header Bar
 	var header strings.Builder
-	header.WriteString(`<div class="wizard-header" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--gf-line); padding-bottom: 1.25rem; margin-bottom: 1.5rem; gap: 0.5rem; overflow-x: auto;">`)
+	header.WriteString(`<div class="wizard-header">`)
 
 	for i, step := range w.steps {
 		stepNum := i + 1
@@ -345,41 +338,34 @@ func (w *WizardComponent) Render(ctx context.Context, state map[string]any, erro
 		if step.icon != "" {
 			if strings.HasPrefix(strings.TrimSpace(step.icon), "<svg") {
 				indicatorHTML = fmt.Sprintf(`<span class="wizard-step-icon" style="display: inline-flex; align-items: center; justify-content: center; width: 1.125rem; height: 1.125rem;">%s</span>`, step.icon)
+			} else if icons.Has(step.icon) {
+				indicatorHTML = fmt.Sprintf(`<span class="wizard-step-icon" data-icon="%s">%s</span>`, html.EscapeString(step.icon), icons.SVG(step.icon))
 			} else {
 				indicatorHTML = fmt.Sprintf(`<i class="%s wizard-step-icon"></i>`, html.EscapeString(step.icon))
 			}
 		}
 
-		header.WriteString(fmt.Sprintf(`
-<div class="wizard-step-pill" @click="goToStep(%d)" style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer; flex: 1; min-width: 8rem;">
-  <span class="wizard-step-num" 
-    :style="currentStep === %d ? 'background-color: var(--primary-600); color: #fff;' : (currentStep > %d ? 'background-color: #10b981; color: #fff;' : 'background-color: var(--gf-wash-2); color: var(--gf-muted);')"
-    style="width: 1.875rem; height: 1.875rem; border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 700; transition: all 0.2s ease;">
-    <template x-if="currentStep > %d"><span>✓</span></template>
-    <template x-if="currentStep <= %d">%s</template>
-  </span>
-  <div>
-    <div style="font-size: 0.875rem; font-weight: 600; color: var(--gf-text); display: flex; align-items: center;" :style="currentStep === %d ? 'color: var(--primary-600);' : ''">%s%s</div>
-    %s
-  </div>
-</div>`,
-			stepNum,
-			stepNum, stepNum,
-			stepNum,
-			stepNum, indicatorHTML,
-			stepNum, html.EscapeString(step.title), badgeHTML,
-			func() string {
-				if step.description != "" {
-					return fmt.Sprintf(`<div style="font-size: 0.75rem; color: var(--gf-muted);">%s</div>`, html.EscapeString(step.description))
-				}
-				return ""
-			}(),
-		))
-
-		// Separator line between steps
-		if i < totalSteps-1 {
-			header.WriteString(`<div style="height: 2px; flex: 1; background-color: var(--gf-wash-2); margin: 0 0.5rem;" :style="currentStep > ` + fmt.Sprintf("%d", stepNum) + ` ? 'background-color: #10b981;' : 'background-color: var(--gf-wash-2);'"></div>`)
+		state := ""
+		if stepNum == activeStep {
+			state = " is-current"
+		} else if stepNum < activeStep {
+			state = " is-done"
 		}
+		description := ""
+		if step.description != "" {
+			description = fmt.Sprintf(`<span class="wizard-step-description">%s</span>`, html.EscapeString(step.description))
+		}
+		current := ""
+		if stepNum == activeStep {
+			current = ` aria-current="step"`
+		}
+		fmt.Fprintf(&header, `
+<button type="button" class="wizard-step-pill%s" data-step-go="%d" data-title="%s"%s>
+  <span class="wizard-step-num"><span class="wizard-step-mark">%s</span><span class="wizard-step-check">%s</span></span>
+  <span class="wizard-step-text"><span class="wizard-step-title">%s%s</span>%s</span>
+</button>`,
+			state, stepNum, html.EscapeString(step.title), current,
+			indicatorHTML, icons.SVG("check"), html.EscapeString(step.title), badgeHTML, description)
 	}
 	header.WriteString(`</div>`)
 
@@ -389,16 +375,17 @@ func (w *WizardComponent) Render(ctx context.Context, state map[string]any, erro
 		stepNum := i + 1
 		var stepBody strings.Builder
 		for _, comp := range step.schema {
-			if !gateAllows(ctx, comp) {
-				continue
-			}
-			stepBody.WriteString(comp.Render(ctx, state, errors))
+			stepBody.WriteString(renderChild(ctx, comp, state, errors))
 		}
 
-		content.WriteString(fmt.Sprintf(`
-<div id="wizard_step_%d" class="wizard-step-pane" x-show="currentStep === %d" style="display: none;" :style="currentStep === %d ? 'display: block;' : 'display: none;'">
+		display := "none"
+		if stepNum == activeStep {
+			display = "block"
+		}
+		fmt.Fprintf(&content, `
+<div id="wizard_step_%d" class="wizard-step-pane" data-step-pane="%d" style="display: %s;">
   %s
-</div>`, stepNum, stepNum, stepNum, stepBody.String()))
+</div>`, stepNum, stepNum, display, stepBody.String())
 	}
 
 	// Cancel button if configured
@@ -409,68 +396,21 @@ func (w *WizardComponent) Render(ctx context.Context, state map[string]any, erro
 
 	// Build Navigation Footer
 	footer := fmt.Sprintf(`
-<div class="wizard-footer" style="display: flex; justify-content: space-between; align-items: center; margin-top: 2rem; border-top: 1px solid var(--gf-line); padding-top: 1.25rem;">
-  <div style="display: flex; gap: 0.5rem; align-items: center;">
-    %s
-    <button type="button" class="btn btn-secondary wizard-btn-prev" x-show="currentStep > 1" @click="prevStep()">%s</button>
-  </div>
-  <div style="display: flex; gap: 0.75rem; align-items: center;">
-    <button type="button" class="btn btn-primary wizard-btn-next" x-show="currentStep < totalSteps" @click="nextStep()">%s</button>
-    <button type="submit" form="filament-form" class="btn btn-primary wizard-btn-submit" x-show="currentStep === totalSteps">%s</button>
-  </div>
-</div>`, cancelBtnHTML, html.EscapeString(w.previousActionLabel), html.EscapeString(w.nextActionLabel), html.EscapeString(w.submitAction))
+<div class="wizard-footer">
+  <div>%s<button type="button" class="btn btn-secondary wizard-btn-prev" data-step-by="-1"%s>%s</button></div>
+  <div><button type="button" class="btn btn-primary wizard-btn-next" data-step-by="1"%s>%s</button>
+    <button type="submit" class="btn btn-primary wizard-btn-submit"%s>%s</button></div>
+</div>`, cancelBtnHTML, show(activeStep > 1), html.EscapeString(w.previousActionLabel),
+		show(activeStep < totalSteps), html.EscapeString(w.nextActionLabel), show(activeStep == totalSteps), html.EscapeString(w.submitAction))
 
 	return fmt.Sprintf(`
-<div class="filament-card wizard-container" x-data="{
-  currentStep: %d,
-  totalSteps: %d,
-  maxStep: %d,
-  skippable: %t,
-  stepTitles: [%s],
-  validateCurrentStep() {
-    const pane = document.getElementById('wizard_step_' + this.currentStep);
-    if (!pane) return true;
-    const inputs = pane.querySelectorAll('input, select, textarea');
-    for (let el of inputs) {
-      if (!el.checkValidity()) {
-        el.reportValidity();
-        return false;
-      }
-    }
-    return true;
-  },
-  goToStep(step) {
-    if (this.skippable || step < this.currentStep || step <= this.maxStep) {
-      this.currentStep = step;
-      return;
-    }
-    if (step === this.currentStep + 1) {
-      if (this.validateCurrentStep()) {
-        this.currentStep = step;
-        if (this.currentStep > this.maxStep) this.maxStep = this.currentStep;
-      }
-    }
-  },
-  nextStep() {
-    if (this.skippable || this.validateCurrentStep()) {
-      if (this.currentStep < this.totalSteps) {
-        this.currentStep++;
-        if (this.currentStep > this.maxStep) this.maxStep = this.currentStep;
-      }
-    }
-  },
-  prevStep() {
-    if (this.currentStep > 1) {
-      this.currentStep--;
-    }
-  }
-}">
+<div class="filament-card wizard-container" data-steps="wizard" data-step="%d" data-max-step="%d" data-total="%d" data-skippable="%t">
   %s
   %s
   %s
   %s
   %s
-</div>`, activeStep, totalSteps, activeStep, w.skippable, titlesListStr, progressBarHTML, mobileHeader, header.String(), content.String(), footer)
+</div>`, activeStep, activeStep, totalSteps, w.skippable, progressBarHTML, mobileHeader, header.String(), content.String(), footer)
 }
 
 // ----------------------------------------------------
@@ -618,8 +558,8 @@ func (r *RepeaterComponent) GetSchema() []Component {
 }
 
 var (
-	nameAttrRegex = regexp.MustCompile(`name="([^"\[\]]+)"`)
-	idAttrRegex   = regexp.MustCompile(`id="([^"\[\]]+)"`)
+	nameAttrRegex = regexp.MustCompile(`(\s)name="([^"\[\]]+)(\[\])?"`)
+	idAttrRegex   = regexp.MustCompile(`(\s)(id|for)="([^"\[\]]+)"`)
 )
 
 // rowErrors picks the errors of row i of the list name ("items.0.name") and
@@ -645,8 +585,8 @@ func rowErrors(errors map[string]string, name string, i int) (out map[string]str
 const rowErrorBox = "border-color: #ef4444; box-shadow: 0 0 0 1px #ef4444;"
 
 func scopeFieldNames(content, parentName, indexStr string) string {
-	res := nameAttrRegex.ReplaceAllString(content, fmt.Sprintf(`name="%s[%s][$1]"`, parentName, indexStr))
-	res = idAttrRegex.ReplaceAllString(res, fmt.Sprintf(`id="%s_%s_$1"`, parentName, indexStr))
+	res := nameAttrRegex.ReplaceAllString(content, fmt.Sprintf(`${1}name="%s[%s][$2]$3"`, parentName, indexStr))
+	res = idAttrRegex.ReplaceAllString(res, fmt.Sprintf(`${1}$2="%s_%s_$3"`, parentName, indexStr))
 	return res
 }
 
@@ -675,7 +615,6 @@ func (r *RepeaterComponent) Render(ctx context.Context, state map[string]any, er
 		}
 	}
 
-	initialCount := len(items)
 	addLabel := r.addActionLabel
 	if addLabel == "" {
 		addLabel = "+ Add Item"
@@ -686,164 +625,83 @@ func (r *RepeaterComponent) Render(ctx context.Context, state map[string]any, er
 		gridStyle = fmt.Sprintf(`style="display: grid; grid-template-columns: repeat(%d, minmax(0, 1fr)); gap: 1rem;"`, r.gridColumns)
 	}
 
-	// Render existing items
+	itemPrefix := ""
+	if r.itemLabel != "" {
+		itemPrefix = r.itemLabel + " "
+	}
+	row := func(data map[string]any, idx, title string, numbered, collapsed bool, errs map[string]string, hasErr bool, msg string) string {
+		var body strings.Builder
+		for _, comp := range r.schema {
+			body.WriteString(renderRowChild(ctx, comp, data, errs))
+		}
+		boxStyle, number, collapseButton, bodyHidden := "", "", "", ""
+		if hasErr {
+			boxStyle, collapsed = ` style="`+rowErrorBox+`"`, false
+		}
+		if numbered {
+			number = fmt.Sprintf(` data-repeater-number="%s"`, html.EscapeString(itemPrefix))
+		}
+		if r.collapsible {
+			if collapsed {
+				bodyHidden = " hidden"
+			}
+			collapseButton = fmt.Sprintf(`<button type="button" class="gf-row-btn gf-row-collapse" data-repeater-collapse aria-expanded="%t" title="Show or hide" aria-label="Show or hide">%s</button>`, !collapsed, icons.SVG("expand_more"))
+		}
+		return fmt.Sprintf(`
+<div class="repeater-item-row"%s>
+  <div class="gf-row-head"><div>%s<span class="gf-row-title"%s>%s</span></div>%s</div>
+  <div class="repeater-item-body"%s><div %s>%s</div></div>%s
+</div>`, boxStyle, collapseButton, number, html.EscapeString(title), r.rowControls(), bodyHidden, gridStyle, scopeFieldNames(body.String(), r.name, idx), msg)
+	}
+
 	var rowsHTML strings.Builder
 	for i, itemData := range items {
 		rowErrs, hasErr := rowErrors(errors, r.name, i)
-		var rowBody strings.Builder
-		for _, comp := range r.schema {
-			if !gateAllows(ctx, comp) {
-				continue
-			}
-			rowBody.WriteString(comp.Render(ctx, itemData, rowErrs))
-		}
-		rowStyle, rowMsg := "", r.rowError(errors, i)
-		if hasErr {
-			rowStyle = rowErrorBox
-		}
-
-		scopedBody := scopeFieldNames(rowBody.String(), r.name, fmt.Sprintf("%d", i))
-		itemTitle := fmt.Sprintf("#%d", i+1)
+		title, numbered := fmt.Sprintf("%s#%d", itemPrefix, i+1), true
 		if r.itemLabelFunc != nil {
-			itemTitle = r.itemLabelFunc(itemData, i)
-		} else if r.itemLabel != "" {
-			itemTitle = fmt.Sprintf("%s #%d", r.itemLabel, i+1)
+			title, numbered = r.itemLabelFunc(itemData, i), false
 		}
-
-		reorderControls := ""
-		if r.reorderable {
-			reorderControls = `
-<div style="display: flex; gap: 0.25rem; margin-right: 0.5rem;">
-  <button type="button" title="Move Up" style="background: none; border: 1px solid var(--gf-line); border-radius: 0.25rem; padding: 0.125rem 0.375rem; font-size: 0.75rem; cursor: pointer; color: var(--gf-muted);"
-          onclick="const row = this.closest('.repeater-item-row'); const prev = row.previousElementSibling; if (prev && prev.classList.contains('repeater-item-row')) { row.parentNode.insertBefore(row, prev); }">&uarr;</button>
-  <button type="button" title="Move Down" style="background: none; border: 1px solid var(--gf-line); border-radius: 0.25rem; padding: 0.125rem 0.375rem; font-size: 0.75rem; cursor: pointer; color: var(--gf-muted);"
-          onclick="const row = this.closest('.repeater-item-row'); const next = row.nextElementSibling; if (next && next.classList.contains('repeater-item-row')) { row.parentNode.insertBefore(next, row); }">&darr;</button>
-</div>`
-		}
-
-		deleteButton := ""
-		if r.deletable {
-			deleteButton = `<button type="button" class="repeater-btn-remove" onclick="this.closest('.repeater-item-row').remove();" style="background: none; border: none; color: #ef4444; font-size: 0.75rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 0.25rem;">&times; Remove</button>`
-		}
-
-		collapseButton := ""
-		collapseDirective := ""
-		if r.collapsible {
-			collapseButton = `<button type="button" @click="collapsed = !collapsed" style="background: none; border: none; font-size: 0.75rem; cursor: pointer; color: var(--gf-muted); margin-right: 0.375rem;" x-text="collapsed ? '▶' : '▼'"></button>`
-			collapseDirective = `x-show="!collapsed"`
-		}
-
-		rowsHTML.WriteString(fmt.Sprintf(`
-<div class="repeater-item-row" x-data="{ collapsed: %v }" style="border: 1px solid var(--gf-line); border-radius: 0.5rem; padding: 1.25rem; background-color: var(--gf-wash); margin-bottom: 0.75rem; position: relative; box-shadow: 0 1px 2px rgba(0,0,0,0.02);`+rowStyle+`">
-  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; border-bottom: 1px solid var(--gf-line); padding-bottom: 0.5rem;">
-    <div style="display: flex; align-items: center;">
-      %s
-      <span style="font-weight: 600; font-size: 0.8125rem; color: var(--gf-text);">%s</span>
-    </div>
-    <div style="display: flex; align-items: center;">
-      %s
-      %s
-    </div>
-  </div>
-  <div class="repeater-item-body" %s %s>
-    %s
-  </div>`+rowMsg+`
-</div>`, r.collapsed, collapseButton, html.EscapeString(itemTitle), reorderControls, deleteButton, collapseDirective, gridStyle, scopedBody))
+		rowsHTML.WriteString(row(itemData, fmt.Sprintf("%d", i), title, numbered, r.collapsed, rowErrs, hasErr, r.rowError(errors, i)))
 	}
-
-	// Build template for dynamically added rows
-	var tmplBody strings.Builder
-	for _, comp := range r.schema {
-		if !gateAllows(ctx, comp) {
-			continue
-		}
-		tmplBody.WriteString(comp.Render(ctx, make(map[string]any), nil))
-	}
-	scopedTmpl := scopeFieldNames(tmplBody.String(), r.name, "__INDEX__")
-	tmplTitle := "#__DISPLAY_INDEX__"
-	if r.itemLabel != "" {
-		tmplTitle = fmt.Sprintf("%s #__DISPLAY_INDEX__", r.itemLabel)
-	}
-
-	reorderTmpl := ""
-	if r.reorderable {
-		reorderTmpl = `
-<div style="display: flex; gap: 0.25rem; margin-right: 0.5rem;">
-  <button type="button" title="Move Up" style="background: none; border: 1px solid var(--gf-line); border-radius: 0.25rem; padding: 0.125rem 0.375rem; font-size: 0.75rem; cursor: pointer; color: var(--gf-muted);"
-          onclick="const row = this.closest('.repeater-item-row'); const prev = row.previousElementSibling; if (prev && prev.classList.contains('repeater-item-row')) { row.parentNode.insertBefore(row, prev); }">&uarr;</button>
-  <button type="button" title="Move Down" style="background: none; border: 1px solid var(--gf-line); border-radius: 0.25rem; padding: 0.125rem 0.375rem; font-size: 0.75rem; cursor: pointer; color: var(--gf-muted);"
-          onclick="const row = this.closest('.repeater-item-row'); const next = row.nextElementSibling; if (next && next.classList.contains('repeater-item-row')) { row.parentNode.insertBefore(next, row); }">&darr;</button>
-</div>`
-	}
-
-	deleteTmpl := ""
-	if r.deletable {
-		deleteTmpl = `<button type="button" class="repeater-btn-remove" onclick="this.closest('.repeater-item-row').remove();" style="background: none; border: none; color: #ef4444; font-size: 0.75rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 0.25rem;">&times; Remove</button>`
-	}
-
-	collapseTmplButton := ""
-	collapseTmplDirective := ""
-	if r.collapsible {
-		collapseTmplButton = `<button type="button" @click="collapsed = !collapsed" style="background: none; border: none; font-size: 0.75rem; cursor: pointer; color: var(--gf-muted); margin-right: 0.375rem;" x-text="collapsed ? '▶' : '▼'"></button>`
-		collapseTmplDirective = `x-show="!collapsed"`
-	}
-
-	tmplRow := fmt.Sprintf(`
-<div class="repeater-item-row" x-data="{ collapsed: false }" style="border: 1px solid var(--gf-line); border-radius: 0.5rem; padding: 1.25rem; background-color: var(--gf-wash); margin-bottom: 0.75rem; position: relative; box-shadow: 0 1px 2px rgba(0,0,0,0.02);">
-  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; border-bottom: 1px solid var(--gf-line); padding-bottom: 0.5rem;">
-    <div style="display: flex; align-items: center;">
-      %s
-      <span style="font-weight: 600; font-size: 0.8125rem; color: var(--gf-text);">%s</span>
-    </div>
-    <div style="display: flex; align-items: center;">
-      %s
-      %s
-    </div>
-  </div>
-  <div class="repeater-item-body" %s %s>
-    %s
-  </div>
-</div>`, collapseTmplButton, tmplTitle, reorderTmpl, deleteTmpl, collapseTmplDirective, gridStyle, scopedTmpl)
-
-	repeaterID := fmt.Sprintf("repeater_%s", r.name)
-	tmplID := fmt.Sprintf("tmpl_%s", r.name)
-	listID := fmt.Sprintf("list_%s", r.name)
+	tmplRow := row(map[string]any{}, "__INDEX__", itemPrefix+"#", true, false, nil, false, "")
 
 	addButtonHTML := ""
 	if r.addable {
-		addButtonHTML = fmt.Sprintf(`
-    <button type="button" class="btn btn-secondary btn-sm repeater-btn-add"
-      @click="
-        if (max > 0 && count >= max) return;
-        const tmpl = document.getElementById('%s');
-        const nextIdx = count;
-        const displayIdx = nextIdx + 1;
-        const row = tmpl.innerHTML.replace(/__INDEX__/g, nextIdx).replace(/__DISPLAY_INDEX__/g, displayIdx);
-        document.getElementById('%s').insertAdjacentHTML('beforeend', row);
-        count++;
-      "
-      :style="max > 0 && count >= max ? 'display: none;' : ''">%s</button>`, tmplID, listID, html.EscapeString(addLabel))
+		hidden := ""
+		if r.maxItems > 0 && len(items) >= r.maxItems {
+			hidden = " hidden"
+		}
+		addButtonHTML = fmt.Sprintf(`<button type="button" class="btn btn-secondary btn-sm repeater-btn-add" data-repeater-add%s>%s</button>`, hidden, html.EscapeString(addLabel))
 	}
 
 	return fmt.Sprintf(`
-<div id="%s" class="form-group repeater-wrapper" x-data="{ count: %d, min: %d, max: %d }">
-  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
-    <label class="form-label" style="margin-bottom: 0; font-weight: 600;">%s%s</label>
-    %s
-  </div>
-  <div id="%s" class="repeater-list">
-    %s
-  </div>%s
-  <template id="%s">%s</template>
+<div id="repeater_%s" class="form-group repeater-wrapper" %s>
+  <div class="gf-row-head"><label class="form-label">%s%s</label>%s</div>
+  <div id="list_%s" class="repeater-list" data-repeater-list>%s</div>%s
+  <template id="tmpl_%s">%s</template>
 </div>`,
-		repeaterID, initialCount, r.minItems, r.maxItems,
-		html.EscapeString(r.formatLabel()), r.requiredMark(),
-		addButtonHTML,
-		listID,
-		rowsHTML.String(),
-		r.ownError(errors),
-		tmplID, tmplRow,
-	)
+		r.name, r.listAttrs(len(items)),
+		html.EscapeString(r.formatLabel()), r.requiredMark(), addButtonHTML,
+		r.name, rowsHTML.String(), r.ownError(errors),
+		r.name, tmplRow)
+}
+
+// listAttrs are what filament.js needs to add, remove and move rows.
+func (r *RepeaterComponent) listAttrs(rows int) string {
+	return fmt.Sprintf(`data-repeater="%s" data-next="%d" data-min="%d" data-max="%d"`, html.EscapeString(r.name), rows, r.minItems, r.maxItems)
+}
+
+// rowControls are a row's move and remove buttons.
+func (r *RepeaterComponent) rowControls() string {
+	out := ""
+	if r.reorderable {
+		out += `<button type="button" class="gf-row-btn" data-repeater-move="-1" title="Move Up" aria-label="Move up">` + icons.SVG("arrow_upward") + `</button>` +
+			`<button type="button" class="gf-row-btn" data-repeater-move="1" title="Move Down" aria-label="Move down">` + icons.SVG("arrow_downward") + `</button>`
+	}
+	if r.deletable {
+		out += `<button type="button" class="gf-row-btn repeater-btn-remove" data-repeater-remove title="Remove" aria-label="Remove">` + icons.SVG("close") + `</button>`
+	}
+	return `<div class="gf-row-controls">` + out + `</div>`
 }
 
 // requiredMark is the red * of a required list; MinItems(1+) makes it

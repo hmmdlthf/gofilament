@@ -82,20 +82,20 @@ func TestWizard_FullFeaturesAndCustomizations(t *testing.T) {
 	form := forms.New().Schema(wizard)
 	html := form.Render(context.Background())
 
-	// Verifies Alpine.js controller state
-	if !strings.Contains(html, "currentStep: 2") {
-		t.Fatalf("expected Alpine currentStep: 2 due to StartStep(2), got: %s", html)
+	// Verifies the starting state
+	if !strings.Contains(html, `data-step="2"`) {
+		t.Fatalf("expected step 2 due to StartStep(2), got: %s", html)
 	}
-	if !strings.Contains(html, "skippable: true") {
-		t.Fatalf("expected skippable: true in Alpine x-data")
+	if !strings.Contains(html, `data-skippable="true"`) {
+		t.Fatalf("expected a skippable wizard")
 	}
-	if !strings.Contains(html, "stepTitles: [\"Account Setup\", \"Company Details\", \"Review & Complete\"]") {
-		t.Fatalf("expected stepTitles array in Alpine x-data")
+	if !strings.Contains(html, "Review &amp; Complete") {
+		t.Fatalf("expected the step titles, escaped")
 	}
 
-	// Verifies Validation & Navigation logic
-	if !strings.Contains(html, "validateCurrentStep()") || !strings.Contains(html, "goToStep(") {
-		t.Fatalf("expected validateCurrentStep and goToStep methods in Alpine controller")
+	// Verifies navigation
+	if !strings.Contains(html, `data-step-go="1"`) || !strings.Contains(html, `data-step-by="1"`) {
+		t.Fatalf("expected step buttons")
 	}
 	if !strings.Contains(html, `id="wizard_step_1"`) || !strings.Contains(html, `id="wizard_step_2"`) || !strings.Contains(html, `id="wizard_step_3"`) {
 		t.Fatalf("expected step pane IDs wizard_step_1, wizard_step_2, wizard_step_3")
@@ -107,7 +107,7 @@ func TestWizard_FullFeaturesAndCustomizations(t *testing.T) {
 	}
 
 	// Verifies Mobile Step Header
-	if !strings.Contains(html, "wizard-mobile-header") || !strings.Contains(html, "Step <span x-text=\"currentStep\"></span> of 3") {
+	if !strings.Contains(html, "wizard-mobile-header") || !strings.Contains(html, `<span data-step-count>2</span> of 3`) {
 		t.Fatalf("expected mobile header counter in HTML")
 	}
 

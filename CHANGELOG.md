@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Web form controls that did nothing without Alpine.js**, which the panel never loaded: wizard steps, form tabs, repeater and builder rows (add, remove, move, fold), the rich text and Markdown editors, tags, the colour picker, upload lists and previews, and the activity timeline's search and "Show Changes". They run on `filament.js`; nothing needs to be added to an app, and a strict `script-src` without `unsafe-eval` works.
+- **Files sent with a web form are stored.** Before, only the file's name reached `OnCreate` / `OnUpdate` and the file was dropped. They now go through the same checks, disk, directory and clean-up as uploads from the Flutter admin, in tabs and repeater rows too; an edit keeps, replaces or removes the files a record has. When a field's disk is not set up, the handler still gets the file name and can read the request itself.
+- **A web form refused by validation keeps its Save button**, its heading and what was entered, picked files included, and opens at the first step or tab with an error.
+- `KeyValue` was a placeholder on the web and saved nothing; tags loaded from JSON were lost; `VisibleWhen` now works inside steps, tabs and repeater rows; moved repeater rows are saved in their new order.
+- Stored values are escaped in every form control, and the editors clean HTML before showing it.
+
+### Changed
+- The markup of these controls uses `data-` attributes instead of Alpine expressions. Tests that match the old markup need the new markup.
+
 ## [v1.92.0] - 2026-12-22
 
 ### Changed
