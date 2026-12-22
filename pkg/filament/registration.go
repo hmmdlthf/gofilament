@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"html"
 	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"strconv"
@@ -81,13 +82,33 @@ func (p *Panel) verificationBroker() *auth.EmailVerificationBroker {
 	return p.verifyBroker
 }
 
-// emailUnverified reports whether user must still verify their address.
-func (p *Panel) emailUnverified(ctx *Context, user auth.Authenticatable) bool {
+// verificationUnknown is shown when it could not be looked up whether the
+// user's address is verified.
+const verificationUnknown = "Your email address could not be checked right now. Please try again."
+
+// emailUnverified reports whether user must still verify their address. An
+// error means it is not known: the address then counts as unverified.
+func (p *Panel) emailUnverified(ctx *Context, user auth.Authenticatable) (bool, error) {
 	if !p.verificationAvailable() || user == nil {
-		return false
+		return false, nil
 	}
 	ok, err := p.accounts.EmailVerified(ctx, user)
-	return err == nil && !ok
+	if err != nil {
+		slog.ErrorContext(ctx.GoContext(), "filament: looking up whether an email address is verified failed", "error", err)
+		return true, err
+	}
+	return !ok, nil
+}
+
+// addEmailVerified puts email_verified in an API answer when the panel
+// verifies addresses, and leaves it out when it is not known.
+func (p *Panel) addEmailVerified(ctx *Context, user auth.Authenticatable, out map[string]any) {
+	if !p.verificationAvailable() {
+		return
+	}
+	if unverified, err := p.emailUnverified(ctx, user); err == nil {
+		out["email_verified"] = !unverified
+	}
 }
 
 // verificationExempt lists the routes an unverified user may still use.
@@ -211,7 +232,11 @@ func (p *Panel) handleVerifyNotice(c *gcontext.Context) error {
 	if err != nil {
 		return err
 	}
-	if !p.emailUnverified(ctx, user) {
+	unverified, err := p.emailUnverified(ctx, user)
+	if err != nil {
+		return p.renderVerifyNoticeMsg(ctx, http.StatusServiceUnavailable, verificationUnknown)
+	}
+	if !unverified {
 		return c.Redirect(http.StatusSeeOther, p.path)
 	}
 	return p.renderVerifyNotice(ctx, http.StatusOK, c.Query("status") == "sent")
@@ -231,7 +256,11 @@ func (p *Panel) handleResendVerification(c *gcontext.Context) error {
 		return p.renderVerifyNotice(ctx, statusTooManyRequests, false)
 	}
 	p.loginFailed(c, key)
-	if p.emailUnverified(ctx, user) {
+	unverified, err := p.emailUnverified(ctx, user)
+	if err != nil {
+		return p.renderVerifyNoticeMsg(ctx, http.StatusServiceUnavailable, verificationUnknown)
+	}
+	if unverified {
 		_ = p.sendVerification(c, ctx, user)
 	}
 	return c.Redirect(http.StatusSeeOther, p.path+"/email/verify?status=sent")
@@ -251,8 +280,8 @@ func (p *Panel) verifyLink(ctx *Context, id, hashHex, expiresRaw, signature stri
 	if err != nil || email == "" || !p.verificationBroker().VerifySignature(id, strings.ToLower(email), expires, signature) {
 		return false
 	}
-	_ = hashHex // the signature covers the address's hash
-	if p.emailUnverified(ctx, user) {
+	_ = hashHex                                                    // the signature covers the address's hash
+	if unverified, _ := p.emailUnverified(ctx, user); unverified { // or unknown: the link proves it
 		return p.accounts.MarkEmailVerified(ctx, user) == nil
 	}
 	return true
@@ -275,7 +304,7 @@ func (p *Panel) verifyCodeLink(ctx *Context, token string) bool {
 	if _, email, err := p.accounts.Profile(ctx, user); err != nil || !res.Matches(email) {
 		return false
 	}
-	if p.emailUnverified(ctx, user) {
+	if unverified, _ := p.emailUnverified(ctx, user); unverified { // or unknown: the link proves it
 		return p.accounts.MarkEmailVerified(ctx, user) == nil
 	}
 	return true
