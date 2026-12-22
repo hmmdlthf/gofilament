@@ -65,9 +65,11 @@ func (p *Panel) apiAccountsFeatures(ctx *Context) map[string]bool {
 
 // apiBeginTwoFactor parks an issued token until the second step, when the
 // user has two-factor sign-in on. It returns the challenge id ("" when no
-// second step is needed).
+// second step is needed); with an error, the token must not be handed out.
 func (p *Panel) apiBeginTwoFactor(ctx *Context, user auth.Authenticatable, login apiLoginChallenge) (string, error) {
-	if p.userTwoFactorSecret(ctx, user) == "" {
+	if secret, err := p.userTwoFactorSecret(ctx, user); err != nil {
+		return "", err
+	} else if secret == "" {
 		return "", nil
 	}
 	buf := make([]byte, 24)
@@ -118,7 +120,10 @@ func (p *Panel) handleAPILoginTwoFactor(c *gcontext.Context) error {
 	if err != nil || user == nil {
 		return c.JSON(http.StatusUnauthorized, map[string]string{"error": "Your sign-in expired. Please sign in again."})
 	}
-	secret := p.userTwoFactorSecret(ctx, user)
+	secret, err := p.userTwoFactorSecret(ctx, user)
+	if err != nil {
+		return apiFail(c, http.StatusServiceUnavailable, twoFactorUnknown)
+	}
 	code := strings.TrimSpace(in.Code)
 	ok, step := p.totp.VerifyCodeStep(secret, code)
 	valid := secret != "" && ok && p.acceptTOTPStep(login.UserID, secret, step)
@@ -176,7 +181,9 @@ func (p *Panel) apiAccountState(ctx *Context, user auth.Authenticatable) map[str
 		}
 	}
 	if p.twoFactorAvailable() {
-		out["two_factor_enabled"] = p.userTwoFactorSecret(ctx, user) != ""
+		if secret, err := p.userTwoFactorSecret(ctx, user); err == nil { // left out when unknown
+			out["two_factor_enabled"] = secret != ""
+		}
 		if p.recoveryCodesAvailable() {
 			if hashes, err := p.accounts.RecoveryCodes(ctx, user); err == nil {
 				out["recovery_codes_left"] = len(hashes)
@@ -338,7 +345,10 @@ func (p *Panel) mountAccountAPIRoutes(r *router.Router, prefix string, preflight
 		}
 		data := parseRequestData(c)
 		if !p.verifyPassword(ctx, user, formString(data, "current_password")) {
-			secret := p.userTwoFactorSecret(ctx, user)
+			secret, err := p.userTwoFactorSecret(ctx, user)
+			if err != nil {
+				return apiFail(c, http.StatusServiceUnavailable, twoFactorUnknown)
+			}
 			ok, step := p.totp.VerifyCodeStep(secret, strings.TrimSpace(formString(data, "code")))
 			if secret == "" || !ok || !p.acceptTOTPStep(user.GetAuthIdentifier(), secret, step) {
 				return apiFail(c, http.StatusUnprocessableEntity, "Enter your current password (or a code) to turn two-factor sign-in off.")
@@ -358,7 +368,11 @@ func (p *Panel) mountAccountAPIRoutes(r *router.Router, prefix string, preflight
 		if !ok {
 			return nil
 		}
-		if !p.recoveryCodesAvailable() || p.userTwoFactorSecret(ctx, user) == "" {
+		secret, err := p.userTwoFactorSecret(ctx, user)
+		if err != nil {
+			return apiFail(c, http.StatusServiceUnavailable, twoFactorUnknown)
+		}
+		if !p.recoveryCodesAvailable() || secret == "" {
 			return apiFail(c, http.StatusNotFound, "Not found")
 		}
 		if p.accounts.PasswordHash != nil && !p.verifyPassword(ctx, user, formString(parseRequestData(c), "current_password")) {

@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- **A failed two-factor lookup no longer signs the user in**: when `Accounts.TwoFactorSecret` returned an error (a database outage, say), the user was treated as having two-factor off, and the password alone signed them in. Every sign-in (web, API, code, link, social, AI connector) now answers `503` instead, and the account screens no longer show two-factor as off; `two_factor_enabled` is left out of `GET <panel>/api/account`. **Check your `TwoFactorSecret`**: for a user without two-factor it must return `"", nil`, not an error such as `sql.ErrNoRows`, or they can no longer sign in.
+- **Login limits hold while the rate limit store is failing**: failed sign-ins that golaravel's rate limit store (Redis, say) cannot record are counted in the process, instead of not at all. The limit is then per process.
+
 ## [v1.91.0] - 2026-12-20
 
 ### Added

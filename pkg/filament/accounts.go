@@ -62,7 +62,9 @@ type Accounts struct {
 	ResetTTL time.Duration
 
 	// TwoFactorSecret returns the user's TOTP secret, or "" when two-factor
-	// sign-in is off for them.
+	// sign-in is off for them. Return an error only when that is unknown (the
+	// database is down): the user is then not signed in (503). For a user
+	// with nothing stored, return "" and no error, not sql.ErrNoRows.
 	TwoFactorSecret func(ctx *Context, user auth.Authenticatable) (string, error)
 	// SaveTwoFactorSecret stores a confirmed secret, or "" to turn it off.
 	// Store it encrypted if you can.
@@ -330,15 +332,23 @@ func (p *Panel) handleProfilePassword(c *gcontext.Context) error {
 
 // ------------------------------------------------------------ two-factor
 
-func (p *Panel) userTwoFactorSecret(ctx *Context, user auth.Authenticatable) string {
+// twoFactorUnknown is shown when the user's two-factor secret could not be
+// looked up.
+const twoFactorUnknown = "Two-factor sign-in could not be checked right now. Please try again."
+
+// userTwoFactorSecret returns the user's TOTP secret, "" when two-factor is
+// off. An error means it is not known whether it is on: never treat that as
+// off.
+func (p *Panel) userTwoFactorSecret(ctx *Context, user auth.Authenticatable) (string, error) {
 	if !p.twoFactorAvailable() {
-		return ""
+		return "", nil
 	}
 	s, err := p.accounts.TwoFactorSecret(ctx, user)
 	if err != nil {
-		return ""
+		slog.ErrorContext(ctx.GoContext(), "filament: looking up a two-factor secret failed", "error", err)
+		return "", err
 	}
-	return s
+	return s, nil
 }
 
 func (p *Panel) handleTwoFactorEnable(c *gcontext.Context) error {
@@ -408,7 +418,10 @@ func (p *Panel) handleTwoFactorDisable(c *gcontext.Context) error {
 	// keeps no passwords.
 	okPw := p.verifyPassword(ctx, user, c.FormValue("current_password"))
 	if !okPw {
-		secret := p.userTwoFactorSecret(ctx, user)
+		secret, err := p.userTwoFactorSecret(ctx, user)
+		if err != nil {
+			return p.renderProfile(ctx, user, http.StatusServiceUnavailable, "", twoFactorUnknown, nil)
+		}
 		ok, step := p.totp.VerifyCodeStep(secret, strings.TrimSpace(c.FormValue("code")))
 		if secret == "" || !ok || !p.acceptTOTPStep(user.GetAuthIdentifier(), secret, step) {
 			return p.renderProfile(ctx, user, http.StatusUnprocessableEntity, "", "Enter your current password (or a code) to turn two-factor sign-in off.", nil)
@@ -444,9 +457,12 @@ func (p *Panel) acceptTOTPStep(userID, secret string, step int64) bool {
 }
 
 // beginTwoFactor parks a password-checked login until the code is given.
-// It reports whether a challenge is needed.
+// It reports whether a challenge is needed; with an error, the user must not
+// be signed in.
 func (p *Panel) beginTwoFactor(c *gcontext.Context, ctx *Context, user auth.Authenticatable, remember bool) (bool, error) {
-	if p.userTwoFactorSecret(ctx, user) == "" {
+	if secret, err := p.userTwoFactorSecret(ctx, user); err != nil {
+		return true, err
+	} else if secret == "" {
 		return false, nil
 	}
 	sess := session.FromContext(c)
@@ -498,7 +514,10 @@ func (p *Panel) handleTwoFactorChallenge(c *gcontext.Context) error {
 	if err != nil || user == nil {
 		return c.Redirect(http.StatusSeeOther, p.path+"/login")
 	}
-	secret := p.userTwoFactorSecret(ctx, user)
+	secret, err := p.userTwoFactorSecret(ctx, user)
+	if err != nil {
+		return p.renderTwoFactorChallenge(ctx, http.StatusServiceUnavailable, twoFactorUnknown)
+	}
 	code := strings.TrimSpace(c.FormValue("code"))
 	ok, step := p.totp.VerifyCodeStep(secret, code)
 	valid := secret != "" && ok && p.acceptTOTPStep(uid, secret, step)
@@ -775,8 +794,11 @@ func (p *Panel) renderProfile(ctx *Context, user auth.Authenticatable, status in
 		if p.accounts.PasswordHash != nil {
 			pwField = p.field("current_password", "Current password", "password", "", `required autocomplete="current-password"`)
 		}
+		secret, err := p.userTwoFactorSecret(ctx, user)
 		switch {
-		case p.userTwoFactorSecret(ctx, user) != "":
+		case err != nil:
+			fmt.Fprintf(&b, `<p style="font-size: 0.875rem;">%s</p>`, html.EscapeString(twoFactorUnknown))
+		case secret != "":
 			fmt.Fprintf(&b, `<p style="font-size: 0.875rem; margin-bottom: 0.75rem;">Two-factor sign-in is <strong>on</strong>.</p>
 <form method="POST" action="%s/profile/two-factor/disable">%s%s<button type="submit" class="btn btn-danger">Turn off</button></form>`, p.path, csrf, pwField)
 			b.WriteString(p.recoveryCodesHTML(ctx, user, csrf, pwField))
