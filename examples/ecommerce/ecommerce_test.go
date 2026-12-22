@@ -131,10 +131,10 @@ func TestEcommerce_ProductResource_TableAndWizard(t *testing.T) {
 	if !strings.Contains(wizardBody, "Basic Info") {
 		t.Errorf("expected wizard step 'Basic Info' in create product form")
 	}
-	if !strings.Contains(wizardBody, "Pricing & Stock") {
+	if !strings.Contains(wizardBody, "Pricing &amp; Stock") {
 		t.Errorf("expected wizard step 'Pricing & Stock' in create product form")
 	}
-	if !strings.Contains(wizardBody, "Media & Description") {
+	if !strings.Contains(wizardBody, "Media &amp; Description") {
 		t.Errorf("expected wizard step 'Media & Description' in create product form")
 	}
 }

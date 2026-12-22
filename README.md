@@ -4,7 +4,7 @@
 >
 > 📖 **Comprehensive AI & Developer Documentation**: See [DOCUMENTATION.md](DOCUMENTATION.md) for the complete API reference, dual-engine architecture guide, and end-to-end code blueprints.
 
-Inspired by Laravel's renowned Filament ecosystem, **GoFilament** reimagines rapid admin panel and portal development for Go. Built natively on top of the **GoLaravel** kernel and **Ent ORM**, GoFilament combines compile-time type safety with sub-millisecond execution, Templ SSR, Alpine.js client reactivity, and HTMX micro-swaps—all within a single compiled Go binary.
+Inspired by Laravel's renowned Filament ecosystem, **GoFilament** reimagines rapid admin panel and portal development for Go. Built natively on top of the **GoLaravel** kernel and **Ent ORM**, GoFilament combines compile-time type safety with sub-millisecond execution, Templ SSR, a small plain browser script, and HTMX micro-swaps—all within a single compiled Go binary.
 
 ---
 
@@ -12,9 +12,9 @@ Inspired by Laravel's renowned Filament ecosystem, **GoFilament** reimagines rap
 
 - **Compiled Type-Safety (`Resource[T]`)**: Full CRUD schemas, forms, tables, and filters are bound to your Ent models at compile time without reflection bottlenecks.
 - **Ent ORM Direct Graph Integration**: Native hooks for predicates, mutations, eager-loading, soft deletes, and multi-tenancy privacy scopes.
-- **Zero-Node Reactive Frontend**: Powered by **Templ** (compile-time SSR), **Alpine.js** (client state), and **HTMX** (targeted DOM morphing) with no Node.js, Webpack, or npm runtime dependency.
+- **Zero-Node Reactive Frontend**: Powered by **Templ** (compile-time SSR), one plain script, `filament.js` (client state), and **HTMX** (targeted DOM morphing) with no Node.js, Webpack, or npm runtime dependency.
 - **Micro-Millisecond Performance**: Table rendering under 1ms, form hydration under 0.8ms, and throughput exceeding 85,000 requests/sec on GoLaravel's zero-allocation radix router.
-- **Embedded Web Assets**: Tailwind CSS, Alpine.js micro-runtime, and Heroicons SVGs are compiled directly into the binary via `//go:embed`.
+- **Embedded Web Assets**: The stylesheet, `filament.js`, the font and the SVG icons are compiled directly into the binary via `//go:embed`.
 - **Artisan Code Generators**: `artisan make:filament-panel`, `artisan make:filament-resource`, `artisan make:filament-widget`, etc.
 
 ---
@@ -608,7 +608,7 @@ panel := filament.NewPanel("admin").
 ```
 
 ### 🌍 Key Localization Features:
-- **Automatic Topbar Language Switcher**: An interactive Alpine.js dropdown pill in the Topbar displays current flags, localized names, and active checkmarks when more than one locale is configured.
+- **Automatic Topbar Language Switcher**: An interactive dropdown pill in the Topbar displays current flags, localized names, and active checkmarks when more than one locale is configured.
 - **Direction-Aware (RTL/LTR)**: Evaluates `ctx.IsRTL()` and `ctx.Direction()`, automatically rendering `<html lang="%s" dir="%s">` across dashboards, resource CRUD views, and login screens.
 - **Dedicated RTL Stylesheet**: Reverses sidebar borders, mirrors notification drawers to slide in from the left, flips unread indicators, and aligns text appropriately.
 - **Flexible Resolution**: Automatically resolves language from URL query parameters (`?lang=ar`), persistent cookies (`locale=ar`), context defaults, or panel configuration with fallback validation.
@@ -706,7 +706,7 @@ ordersRM := filament.NewRelationManager[*Order]("orders", "Customer Orders").
 customerResource.Relations(ordersRM, addressesRM)
 ```
 
-- **In-Place Modals**: Create and Edit operations open clean Alpine.js modal dialogs directly on the parent edit page without full-page navigation.
+- **In-Place Modals**: Create and Edit operations open clean modal dialogs directly on the parent edit page without full-page navigation.
 - **Multi-Relation Tabs**: Automatically generates responsive tabs (`activeRelTab`) when multiple relation managers are attached.
 - **REST API Support**: Native endpoints for mobile/Flutter clients at `/admin/api/resources/:slug/:id/relations/:rel`.
 

@@ -263,7 +263,7 @@ func TestTimelineComponent_RenderingAndInfolist(t *testing.T) {
 	}
 
 	// Verifies filter bar
-	if !strings.Contains(html, "timeline-filter-bar") || !strings.Contains(html, "x-model=\"searchTerm\"") || !strings.Contains(html, "x-model=\"filterEvent\"") {
+	if !strings.Contains(html, "timeline-filter-bar") || !strings.Contains(html, "data-timeline-search") || !strings.Contains(html, "data-timeline-event") {
 		t.Fatalf("expected live filter controls in HTML")
 	}
 
@@ -279,8 +279,8 @@ func TestTimelineComponent_RenderingAndInfolist(t *testing.T) {
 	}
 
 	// Verifies Diff Table & interactive accordion
-	if !strings.Contains(html, "openDiff") || !strings.Contains(html, "Hide Changes (2)") {
-		t.Fatalf("expected Alpine diff accordion toggle")
+	if !strings.Contains(html, "data-timeline-diff") || !strings.Contains(html, "Hide Changes (2)") {
+		t.Fatalf("expected diff accordion toggle")
 	}
 	if !strings.Contains(html, "city") || !strings.Contains(html, "Boston") || !strings.Contains(html, "New York") {
 		t.Fatalf("expected city diff row in table")

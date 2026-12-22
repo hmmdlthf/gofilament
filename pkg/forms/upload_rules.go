@@ -292,7 +292,7 @@ func HasFileFields(ctx context.Context, components []Component) bool {
 		return true
 	}
 	for _, r := range reps {
-		if HasFileFields(ctx, r.schema) {
+		if HasFileFields(ctx, r.GetSchema()) {
 			return true
 		}
 	}

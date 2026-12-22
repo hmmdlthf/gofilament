@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Web form controls that did nothing without Alpine.js**, which the panel never loaded: wizard steps, form tabs, repeater and builder rows (add, remove, move, fold), the rich text and Markdown editors, tags, the colour picker, upload lists and previews, and the activity timeline's search and "Show Changes". They run on `filament.js`; nothing needs to be added to an app, and a strict `script-src` without `unsafe-eval` works.
+- **Files sent with a web form are stored.** Before, only the file's name reached `OnCreate` / `OnUpdate` and the file was dropped. They now go through the same checks, disk, directory and clean-up as uploads from the Flutter admin, in tabs and repeater rows too; an edit keeps, replaces or removes the files a record has. When a field's disk is not set up, the handler still gets the file name and can read the request itself.
+- **A web form refused by validation keeps its Save button**, its heading and what was entered, picked files included, and opens at the first step or tab with an error.
+- `KeyValue` was a placeholder on the web and saved nothing; tags loaded from JSON were lost; `VisibleWhen` now works inside steps, tabs and repeater rows; moved repeater rows are saved in their new order.
+- Stored values are escaped in every form control, and the editors clean HTML before showing it.
+
+### Changed
+- The markup of these controls uses `data-` attributes instead of Alpine expressions. Tests that match the old markup need the new markup.
+
 ### Security
 - **A failed two-factor lookup no longer signs the user in**: when `Accounts.TwoFactorSecret` returned an error (a database outage, say), the user was treated as having two-factor off, and the password alone signed them in. Every sign-in (web, API, code, link, social, AI connector) now answers `503` instead, and the account screens no longer show two-factor as off; `two_factor_enabled` is left out of `GET <panel>/api/account`. **Check your `TwoFactorSecret`**: for a user without two-factor it must return `"", nil`, not an error such as `sql.ErrNoRows`, or they can no longer sign in.
 - **A failed email verification lookup no longer counts as verified**: when `Accounts.EmailVerified` returned an error, an unverified user could use the panel and connect AI apps. With required verification (the default) the panel now answers `503` until the lookup works, AI connections are refused, and `email_verified` is left out of API answers. With soft verification people keep their access to the panel. Return an error only when the answer is unknown, and `false, nil` for a user with nothing stored.

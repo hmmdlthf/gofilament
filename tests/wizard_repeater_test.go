@@ -33,9 +33,9 @@ func TestWizardComponent_StepNavigationAndErrorAutoActivation(t *testing.T) {
 	form := forms.New().Schema(wizard)
 	html := form.Render(context.Background())
 
-	// Verifies Stepper Navigation & Alpine state
-	if !strings.Contains(html, "currentStep: 1") || !strings.Contains(html, "totalSteps: 3") {
-		t.Fatalf("expected Alpine currentStep: 1, totalSteps: 3 in wizard HTML, got: %s", html)
+	// Verifies Stepper Navigation & state
+	if !strings.Contains(html, `data-step="1"`) || !strings.Contains(html, `data-total="3"`) {
+		t.Fatalf("expected step 1 of 3 in wizard HTML, got: %s", html)
 	}
 	if !strings.Contains(html, "Personal Information") || !strings.Contains(html, "Shipping Details") || !strings.Contains(html, "Confirmation") {
 		t.Fatalf("expected all 3 step titles in wizard HTML")
@@ -50,7 +50,7 @@ func TestWizardComponent_StepNavigationAndErrorAutoActivation(t *testing.T) {
 		AddError("postal_code", "Postal code is invalid")
 
 	htmlWithErrors := formWithErrors.Render(context.Background())
-	if !strings.Contains(htmlWithErrors, "currentStep: 2") || !strings.Contains(htmlWithErrors, "totalSteps: 3") {
+	if !strings.Contains(htmlWithErrors, `data-step="2"`) || !strings.Contains(htmlWithErrors, `data-total="3"`) {
 		t.Fatalf("expected wizard to auto-activate step 2 due to postal_code error, got: %s", htmlWithErrors)
 	}
 }
@@ -80,8 +80,8 @@ func TestRepeaterComponent_DynamicRowGenerationAndFieldScoping(t *testing.T) {
 
 	html := form.Render(context.Background())
 
-	// Verifies Alpine container with count, min, max
-	if !strings.Contains(html, `x-data="{ count: 2, min: 1, max: 5 }"`) {
+	// Verifies container with, min, max
+	if !strings.Contains(html, `data-repeater="line_items" data-next="2" data-min="1" data-max="5"`) {
 		t.Fatalf("expected count: 2, min: 1, max: 5 in repeater HTML, got: %s", html)
 	}
 

@@ -9,7 +9,7 @@
 
 1. [Executive Overview & Philosophy](#1-executive-overview--philosophy)
 2. [Dual-Engine Architecture](#2-dual-engine-architecture)
-   - [Engine 1: Zero-Node Reactive SSR (Templ + Alpine.js + HTMX)](#engine-1-zero-node-reactive-ssr-templ--alpinejs--htmx)
+   - [Engine 1: Zero-Node Reactive SSR (Templ + HTMX)](#engine-1-zero-node-reactive-ssr-enginedefault)
    - [Engine 2: Flutter Multiplatform Engine](#engine-2-flutter-multiplatform-engine)
 3. [Installation & Project Structure](#3-installation--project-structure)
 4. [Panel Builder Architecture (`pkg/filament`)](#4-panel-builder-architecture-pkgfilament)
@@ -66,7 +66,7 @@ Inspired by the developer ergonomics of Laravel's Filament, GoFilament is design
 
 1. **Compile-Time Type Safety (`Resource[T]`)**: All schemas, forms, tables, filters, and actions are bound to your Go structs and Ent models using generics—eliminating reflection bottlenecks and runtime type crashes.
 2. **Sub-Millisecond Performance**: Table rendering occurs under 1ms, form hydration under 0.8ms, and HTTP throughput exceeds 85,000 requests/sec on GoLaravel's zero-allocation radix router.
-3. **Zero-Node Reactive Frontend**: In default SSR mode, the UI is powered by compile-time **Templ** components, lightweight **Alpine.js**, and targeted **HTMX** DOM morphs. No Node.js, Webpack, or npm runtime dependency is required.
+3. **Zero-Node Reactive Frontend**: In default SSR mode, the UI is powered by compile-time **Templ** components, one plain script (`filament.js`), and targeted **HTMX** DOM morphs. No Node.js, Webpack, or npm runtime dependency is required.
 4. **Native Multiplatform Capabilities**: Beyond SSR, GoFilament includes a native multiplatform engine that powers mobile-first **Flutter** clients (iOS, Android, macOS, Linux, Windows, and Web) fed by a uniform JSON REST API.
 
 ---
@@ -81,7 +81,7 @@ GoFilament supports two distinct, first-class execution engines configured on th
 │   ┌──────────────────────────────────┬─────────────────────────────┐   │
 │   │   EngineDefault (SSR Templ)      │   EngineFlutter (REST API)  │   │
 │   │   • Templ compile-time SSR       │   • Material 3 Flutter UI   │   │
-│   │   • Alpine.js reactive state     │   • Mobile-First cards      │   │
+│   │   • Plain script, no Alpine.js   │   • Mobile-First cards      │   │
 │   │   • HTMX dynamic micro-swaps     │   • Desktop Navigation Rail │   │
 │   │   • Embedded Tailwind & Icons    │   • iOS/Android/Desktop/Web │   │
 │   └──────────────────────────────────┴─────────────────────────────┘   │
@@ -96,7 +96,7 @@ GoFilament supports two distinct, first-class execution engines configured on th
 ```
 
 ### Engine 1: Zero-Node Reactive SSR (`EngineDefault`)
-- **Technology**: Templ + Alpine.js 3.x + HTMX 1.9.x + Tailwind CSS.
+- **Technology**: Templ + HTMX 1.9.x + one plain script and stylesheet.
 - **Delivery**: A single self-contained compiled Go binary with all CSS, JS, and SVG assets embedded via `//go:embed`.
 - **Ideal for**: Classic internal tools, enterprise portals, high-throughput desktop web dashboards, and deployments where zero external dependencies are paramount.
 

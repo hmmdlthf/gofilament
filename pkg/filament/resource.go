@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"html"
 	"io"
+	"maps"
 	"net/http"
 	"reflect"
 	"regexp"
@@ -1663,60 +1664,31 @@ func (r *BaseResource[T]) handleStore(ctx *Context, basePath string) error {
 		return ctx.String(http.StatusForbidden, "403 Forbidden: Access denied")
 	}
 
-	_ = ctx.Request.ParseMultipartForm(32 << 20)
-	if ctx.Request.PostForm == nil {
-		_ = ctx.Request.ParseForm()
+	data, stored, err := r.readWebForm(ctx)
+	if r.onCreate == nil && err == nil {
+		return ctx.Redirect(http.StatusSeeOther, basePath)
 	}
-	data := forms.ParseFormData(ctx.Request.PostForm)
-
-	// Attach uploaded multipart filenames to data
-	if ctx.Request.MultipartForm != nil && ctx.Request.MultipartForm.File != nil {
-		for fileKey, fileHeaders := range ctx.Request.MultipartForm.File {
-			if len(fileHeaders) == 1 {
-				data[fileKey] = fileHeaders[0].Filename
-			} else if len(fileHeaders) > 1 {
-				names := make([]string, len(fileHeaders))
-				for i, fh := range fileHeaders {
-					names[i] = fh.Filename
-				}
-				data[fileKey] = names
-			}
-		}
+	entered := maps.Clone(data) // resolveFiles rewrites file values
+	var clean map[string]any
+	if err == nil {
+		clean, err = r.validateInput(ctx, data, true)
 	}
-
-	// Fallback to existing file if no new file uploaded
-	for k := range data {
-		if strings.HasSuffix(k, "_existing") {
-			baseKey := strings.TrimSuffix(k, "_existing")
-			if cur, exists := data[baseKey]; !exists || cur == "" {
-				data[baseKey] = data[k]
-			}
-		}
+	var files *fileCommit
+	if err == nil && stored {
+		files, err = r.resolveFiles(ctx, nil, clean)
 	}
-
-	if r.onCreate != nil {
-		clean, err := r.validateInput(ctx, data, true)
-		if err == nil {
-			err = r.onCreate(ctx, clean)
-		}
-		if err != nil {
-			form := forms.New()
-			if r.formBuilder != nil {
-				form = r.formBuilder(form)
-			}
-			form.Fill(data)
-			status := http.StatusOK
-			var verr *forms.ValidationError
-			if errors.As(err, &verr) {
-				form.SetErrors(verr.Errors)
-				status = http.StatusUnprocessableEntity
-			}
-			form.AddError("error", err.Error())
-			content := fmt.Sprintf(`<div class="badge badge-danger mb-4">%s</div>%s`, html.EscapeString(err.Error()), form.Render(r.guideFormContext(ctx)))
-			return r.renderPageStatus(ctx, status, fmt.Sprintf("Create %s", r.modelName), content)
-		}
+	if err == nil {
+		err = r.onCreate(ctx, clean)
+		files.finish(err == nil)
 	}
-
+	if err != nil {
+		status := http.StatusOK
+		var verr *forms.ValidationError
+		if errors.As(err, &verr) {
+			status = http.StatusUnprocessableEntity
+		}
+		return r.renderFormError(ctx, status, "Create "+r.modelName, basePath+"/create", basePath, "Create Record", "", entered, err)
+	}
 	return ctx.Redirect(http.StatusSeeOther, basePath)
 }
 
@@ -1876,63 +1848,38 @@ func (r *BaseResource[T]) handleUpdate(ctx *Context, basePath, id string) error 
 		return ctx.String(webStatus(err), "%s", err.Error())
 	}
 
-	_ = ctx.Request.ParseMultipartForm(32 << 20)
-	if ctx.Request.PostForm == nil {
-		_ = ctx.Request.ParseForm()
+	data, stored, err := r.readWebForm(ctx)
+	if r.onUpdate == nil && err == nil {
+		return ctx.Redirect(http.StatusSeeOther, basePath)
 	}
-	data := forms.ParseFormData(ctx.Request.PostForm)
-
-	// Attach uploaded multipart filenames to data
-	if ctx.Request.MultipartForm != nil && ctx.Request.MultipartForm.File != nil {
-		for fileKey, fileHeaders := range ctx.Request.MultipartForm.File {
-			if len(fileHeaders) == 1 {
-				data[fileKey] = fileHeaders[0].Filename
-			} else if len(fileHeaders) > 1 {
-				names := make([]string, len(fileHeaders))
-				for i, fh := range fileHeaders {
-					names[i] = fh.Filename
-				}
-				data[fileKey] = names
-			}
+	version := ""
+	if v, ok := data[VersionField].(string); ok {
+		version = v
+	}
+	if err == nil {
+		var conflict *EditConflictError
+		if cerr := r.checkVersion(ctx, id, data); errors.As(cerr, &conflict) {
+			return r.renderConflict(ctx, basePath, id, data, conflict)
 		}
 	}
-
-	// Fallback to existing file if no new file uploaded
-	for k := range data {
-		if strings.HasSuffix(k, "_existing") {
-			baseKey := strings.TrimSuffix(k, "_existing")
-			if cur, exists := data[baseKey]; !exists || cur == "" {
-				data[baseKey] = data[k]
-			}
-		}
+	entered := maps.Clone(data) // resolveFiles rewrites file values
+	var clean map[string]any
+	if err == nil {
+		clean, err = r.validateInput(ctx, data, false)
 	}
-
-	if r.onUpdate != nil {
-		if err := r.checkVersion(ctx, id, data); err != nil {
-			var conflict *EditConflictError
-			if errors.As(err, &conflict) {
-				return r.renderConflict(ctx, basePath, id, data, conflict)
-			}
-		}
-		clean, err := r.validateInput(ctx, data, false)
-		if err != nil {
-			form := forms.New()
-			if r.formBuilder != nil {
-				form = r.formBuilder(form)
-			}
-			form.Fill(data)
-			var verr *forms.ValidationError
-			if errors.As(err, &verr) {
-				form.SetErrors(verr.Errors)
-			}
-			content := fmt.Sprintf(`<div class="badge badge-danger mb-4">%s</div>%s`, html.EscapeString(err.Error()), form.Render(r.guideFormContext(ctx)))
-			return r.renderPageStatus(ctx, http.StatusUnprocessableEntity, fmt.Sprintf("Edit %s", r.modelName), content)
-		}
-		if err := r.onUpdate(ctx, id, clean); err != nil {
-			return ctx.String(http.StatusInternalServerError, "Update error: %v", err)
-		}
+	var files *fileCommit
+	if err == nil && stored {
+		files, err = r.resolveFiles(ctx, r.oldRecordFor(ctx, id), clean)
 	}
-
+	if err != nil {
+		return r.renderFormError(ctx, http.StatusUnprocessableEntity, fmt.Sprintf("Edit %s #%s", r.modelName, id),
+			fmt.Sprintf("%s/%s/edit", basePath, id), basePath, "Save Changes", version, entered, err)
+	}
+	err = r.onUpdate(ctx, id, clean)
+	files.finish(err == nil)
+	if err != nil {
+		return ctx.String(http.StatusInternalServerError, "Update error: %v", err)
+	}
 	return ctx.Redirect(http.StatusSeeOther, basePath)
 }
 
