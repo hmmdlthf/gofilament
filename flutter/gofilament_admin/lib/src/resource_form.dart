@@ -14,6 +14,7 @@ import 'files.dart';
 import 'form_editors.dart';
 import 'help/guide_bridge.dart';
 import 'format.dart';
+import 'icons.dart';
 import 'relations.dart';
 
 /// Opens the create / edit / view form of a resource. Resolves to true when a
@@ -178,6 +179,19 @@ class _ResourceFormState extends State<ResourceForm> {
   String? _version;
   bool _conflict = false;
   bool _saving = false;
+
+  /// The field button that is running, as `<field>.<action>`.
+  String? _runningAction;
+
+  /// What the last field button said, shown under it: the form is a dialog,
+  /// so a snack bar would sit behind it. [before] holds the values it
+  /// replaced, for Undo.
+  ({
+    String field,
+    String text,
+    bool error,
+    Map<String, dynamic>? before,
+  })? _notice;
 
   /// Set when this form created a record and turned into its edit form
   /// (the resource's after_create is "edit").
@@ -524,6 +538,7 @@ class _ResourceFormState extends State<ResourceForm> {
       _values.clear();
       _labels.clear();
       _fields.clear();
+      _notice = null;
       _createdId = id;
       _payload = null;
       _version = null;
@@ -863,7 +878,9 @@ class _ResourceFormState extends State<ResourceForm> {
     switch ('${node['kind']}') {
       case 'field':
         final editor = _field(context, node);
-        return editor == null ? null : _mark(node, editor);
+        return editor == null
+            ? null
+            : _withActions(context, node, _mark(node, editor));
       case 'section':
         return titled(
             node['heading'] as String?,
@@ -933,6 +950,179 @@ class _ResourceFormState extends State<ResourceForm> {
         ));
     }
     return null;
+  }
+
+  /// Field [f]'s [editor] with the field's buttons (forms.FieldAction) under
+  /// it. Only a resource's own create and edit form has them.
+  Widget _withActions(
+    BuildContext context,
+    Map<String, dynamic> f,
+    Widget editor,
+  ) {
+    final actions = f['actions'];
+    if (actions is! List ||
+        actions.isEmpty ||
+        _locked ||
+        _isRelation ||
+        _isAction ||
+        _isCreateOption ||
+        f['disabled'] == true) {
+      return editor;
+    }
+    final name = '${f['name']}';
+    final theme = Theme.of(context);
+    final notice = _notice?.field == name ? _notice : null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        editor,
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            for (final a in actions.whereType<Map>())
+              Tooltip(
+                message: '${a['tooltip'] ?? ''}',
+                child: OutlinedButton.icon(
+                  key: Key('field-action-$name-${a['name']}'),
+                  style: OutlinedButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  onPressed: _runningAction != null || _saving
+                      ? null
+                      : () => _runFieldAction(name, '${a['name']}'),
+                  icon: _runningAction == '$name.${a['name']}'
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Icon(
+                          adminIcon(
+                            '${a['icon'] ?? ''}',
+                            fallback: Icons.bolt_outlined,
+                          ),
+                          size: 18,
+                        ),
+                  label: Text('${a['label'] ?? humanize('${a['name']}')}'),
+                ),
+              ),
+          ],
+        ),
+        if (notice != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    notice.text,
+                    key: Key('field-notice-$name'),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: notice.error
+                          ? theme.colorScheme.error
+                          : theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                if (notice.before != null)
+                  TextButton(
+                    key: Key('field-undo-$name'),
+                    onPressed: () {
+                      _fill(notice.before!);
+                      setState(() => _notice = null);
+                    },
+                    child: Text(tr('Undo')),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Future<void> _runFieldAction(String field, String action) async {
+    setState(() {
+      _runningAction = '$field.$action';
+      _notice = null;
+    });
+    void say(
+      String text, {
+      bool error = false,
+      Map<String, dynamic>? before,
+    }) {
+      if (!mounted) return;
+      setState(() =>
+          _notice = (field: field, text: text, error: error, before: before));
+    }
+
+    try {
+      final out = await widget.admin.api.runFieldAction(
+        widget.slug,
+        field,
+        action,
+        _collect(),
+        id: _id,
+      );
+      if (!mounted) return;
+      setState(() => _runningAction = null);
+      final before = _fill(out.set);
+      if (before.isNotEmpty) {
+        say(
+          out.message.isEmpty ? tr('Filled in. Save to keep it.') : out.message,
+          before: before,
+        );
+      } else if (out.message.isNotEmpty) {
+        say(out.message);
+      }
+      if (out.copy != null && out.copy!.texts.isNotEmpty) {
+        await showDialog<void>(
+          context: context,
+          builder: (_) => CopyTextsDialog(texts: out.copy!),
+        );
+      }
+    } on ApiException catch (e) {
+      say(e.message, error: true);
+    } catch (_) {
+      say(tr('Something went wrong. Please try again.'), error: true);
+    } finally {
+      if (mounted) setState(() => _runningAction = null);
+    }
+  }
+
+  /// Puts [values] into the form's fields and returns what they replaced.
+  /// Names the form doesn't have, and disabled fields, are left out.
+  Map<String, dynamic> _fill(Map<String, dynamic> values) {
+    final before = <String, dynamic>{};
+    setState(() {
+      for (final f in _fields) {
+        final name = '${f['name']}';
+        if (!values.containsKey(name) || f['disabled'] == true) continue;
+        final type = '${f['type']}';
+        final value = values[name];
+        final text = _text[name];
+        if (text != null) {
+          before[name] = text.text;
+          text.text = displayValue(value);
+        } else {
+          before[name] = _values[name];
+          _values[name] = switch (type) {
+            'select' || 'radio' => value == null ? null : displayValue(value),
+            'toggle' => value == true,
+            'checkbox_list' =>
+              value is List ? value.map((e) => '$e').toList() : <String>[],
+            _ => value,
+          };
+        }
+      }
+      if (before.keys.any(_fieldErrors.containsKey)) {
+        _fieldErrors = {..._fieldErrors}
+          ..removeWhere((k, _) => before.containsKey(k));
+      }
+    });
+    return before;
   }
 
   /// Field [f]'s [editor] marked for walkthroughs as
@@ -1583,6 +1773,107 @@ class _OptionPickerState extends State<_OptionPicker> {
           ),
         ]),
       ),
+    );
+  }
+}
+
+/// Texts to choose from and copy, from a button under a form field.
+class CopyTextsDialog extends StatefulWidget {
+  const CopyTextsDialog({super.key, required this.texts});
+
+  final CopyTexts texts;
+
+  @override
+  State<CopyTextsDialog> createState() => _CopyTextsDialogState();
+}
+
+class _CopyTextsDialogState extends State<CopyTextsDialog> {
+  int _chosen = 0;
+  bool _copied = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final texts = widget.texts.texts;
+    final text = texts[_chosen];
+    return AlertDialog(
+      title: Text(widget.texts.title),
+      content: SizedBox(
+        width: 560,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (widget.texts.help.isNotEmpty) ...[
+                Text(widget.texts.help, style: theme.textTheme.bodyMedium),
+                const SizedBox(height: 14),
+              ],
+              if (texts.length > 1) ...[
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    for (var i = 0; i < texts.length; i++)
+                      ChoiceChip(
+                        key: Key('copy-text-$i'),
+                        label: Text(texts[i].label),
+                        selected: i == _chosen,
+                        onSelected: (_) => setState(() {
+                          _chosen = i;
+                          _copied = false;
+                        }),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+              ],
+              if (text.description.isNotEmpty) ...[
+                Text(text.description, style: muted),
+                const SizedBox(height: 10),
+              ],
+              Container(
+                constraints: const BoxConstraints(maxHeight: 280),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surfaceContainerHighest.withValues(
+                    alpha: 0.4,
+                  ),
+                  border: Border.all(color: theme.dividerColor),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: SingleChildScrollView(
+                  key: ValueKey(_chosen),
+                  primary: false,
+                  padding: const EdgeInsets.all(12),
+                  child: SelectableText(
+                    text.text,
+                    key: const Key('copy-text'),
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(tr('Close')),
+        ),
+        FilledButton.icon(
+          key: const Key('copy-text-button'),
+          onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: text.text));
+            if (mounted) setState(() => _copied = true);
+          },
+          icon: Icon(_copied ? Icons.check : Icons.copy_outlined, size: 18),
+          label: Text(_copied ? tr('Copied') : tr('Copy')),
+        ),
+      ],
     );
   }
 }

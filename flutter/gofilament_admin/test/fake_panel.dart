@@ -46,6 +46,11 @@ class FakePanel {
   /// always answer.
   bool withTickets = false;
 
+  /// Buttons under the remarks field, and what pressing one answers.
+  List<Map<String, dynamic>> remarksActions = [];
+  Map<String, dynamic> fieldActionAnswer = {};
+  int fieldActionStatus = 200;
+
   /// The panel's path in the schema (`schema['path']`).
   String panelPath = '/app';
   final List<Map<String, dynamic>> tickets = [
@@ -579,6 +584,9 @@ class FakePanel {
     if (path == '/resources/items/form') {
       return _form(req.url.queryParameters['id']);
     }
+    if (path == '/resources/items/form/field-action') {
+      return _json(fieldActionAnswer, fieldActionStatus);
+    }
     if (path == '/resources/items/form/options/create') {
       if (req.method == 'GET') {
         return _json({
@@ -1049,7 +1057,8 @@ class FakePanel {
             'type': 'textarea',
             'name': 'remarks',
             'label': 'Remarks',
-            'rows': 2
+            'rows': 2,
+            if (remarksActions.isNotEmpty) 'actions': remarksActions,
           },
           {
             'kind': 'field',

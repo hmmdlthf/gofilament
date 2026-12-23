@@ -33,6 +33,7 @@ type BaseField struct {
 	visibleWhen      *Condition
 	gate             func(ctx context.Context) bool
 	dehydrateFunc    func(state any) bool
+	actions          []FieldAction
 }
 
 func (f *BaseField) GetName() string {

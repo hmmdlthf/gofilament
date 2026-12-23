@@ -6,6 +6,9 @@ import "strings"
 // English text (see Panel.UITranslations). Generated from the app's tr() calls.
 var defaultUITranslations = map[string]map[string]string{
 	"ar": {
+		"Filled in. Save to keep it.": "تم الملء. احفظ للاحتفاظ به.",
+		"Undo":                        "تراجع",
+		"Something went wrong. Please try again.": "حدث خطأ ما. حاول مرة أخرى.",
 		"AI is switched off for your role here: connected apps only see who you are. Ask an admin to turn it on.": "الذكاء الاصطناعي متوقف لدورك هنا: التطبيقات المتصلة ترى من أنت فقط. اطلب من المسؤول تفعيله.",
 		"Area": "المجال",
 		"Connected AI apps only see who the user is": "تطبيقات الذكاء الاصطناعي المتصلة ترى من هو المستخدم فقط",
@@ -412,6 +415,9 @@ var defaultUITranslations = map[string]map[string]string{
 		"Waiting":                            "في الانتظار",
 	},
 	"de": {
+		"Filled in. Save to keep it.": "Ausgefüllt. Speichern Sie, um es zu behalten.",
+		"Undo":                        "Rückgängig",
+		"Something went wrong. Please try again.": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.",
 		"AI is switched off for your role here: connected apps only see who you are. Ask an admin to turn it on.": "KI ist für Ihre Rolle hier ausgeschaltet: verbundene Apps sehen nur, wer Sie sind. Bitten Sie einen Admin, sie einzuschalten.",
 		"Area": "Bereich",
 		"Connected AI apps only see who the user is": "Verbundene KI-Apps sehen nur, wer der Benutzer ist",
@@ -818,6 +824,9 @@ var defaultUITranslations = map[string]map[string]string{
 		"Waiting":                            "Wartend",
 	},
 	"es": {
+		"Filled in. Save to keep it.": "Rellenado. Guarde para conservarlo.",
+		"Undo":                        "Deshacer",
+		"Something went wrong. Please try again.": "Algo salió mal. Inténtelo de nuevo.",
 		"AI is switched off for your role here: connected apps only see who you are. Ask an admin to turn it on.": "La IA está desactivada para tu rol aquí: las apps conectadas solo ven quién eres. Pide a un administrador que la active.",
 		"Area": "Área",
 		"Connected AI apps only see who the user is": "Las apps de IA conectadas solo ven quién es el usuario",
@@ -1224,6 +1233,9 @@ var defaultUITranslations = map[string]map[string]string{
 		"Waiting":                            "En espera",
 	},
 	"fr": {
+		"Filled in. Save to keep it.": "Rempli. Enregistrez pour le conserver.",
+		"Undo":                        "Annuler",
+		"Something went wrong. Please try again.": "Une erreur s'est produite. Veuillez réessayer.",
 		"AI is switched off for your role here: connected apps only see who you are. Ask an admin to turn it on.": "L'IA est désactivée pour votre rôle ici : les apps connectées voient seulement qui vous êtes. Demandez à un administrateur de l'activer.",
 		"Area": "Domaine",
 		"Connected AI apps only see who the user is": "Les apps d'IA connectées voient seulement qui est l'utilisateur",

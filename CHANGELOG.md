@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Buttons under form fields: `forms.FieldAction`** (`forms.Textarea("description").Actions(…)`). `Run` gets what the user has typed so far and answers with values to fill in (the user can undo, and still has to save), a dialog of texts to choose from and copy, or a message. It needs the right to create or edit the record. Drawn by the Flutter admin; the web panel leaves the buttons out.
+- `CheckboxList(…).OptionsUsing(fn)` loads its choices per request, in order, and has `HelperText`.
 - **A bulk action can open a page for the selected records: `BulkActionDef.URL(fn)`.** `fn` gets the selected IDs and returns the address, for example one print page for several orders. Works in the Flutter admin and the web panel. It needs the right to see the list; add `RequiresFeature` for a further permission. `BulkActionDef.Icon` sets the button's icon.
 - **The help chat knows what is on your screens: `filament.GuideDetails`.** Set it as `guide.Config.Details` next to `GuideCanOpen`, and the assistant reads a dashboard's widgets, a list's columns, filters and actions or a form's fields before it asks. It sends names, never values.
 - **Help chat, from GoLaravel:** the assistant's questions come as a card with answers to tap, a **Requests** tab shows how far each reported problem or feature is, and Shift+Enter starts a new line.

@@ -475,6 +475,7 @@ func (p *Panel) registerClientRoutes(r *router.Router) {
 		p.registerUploadRoute(r, res, resPath, preflight)
 		p.registerActionRoutes(r, res, resPath, preflight)
 		p.registerCreateOptionRoutes(r, res, resPath, preflight)
+		p.registerFieldActionRoute(r, res, resPath, preflight)
 
 		// GET .../form/options?field=<name>&q=<text>&limit=<n>
 		r.OPTIONS(resPath+"/form/options", preflight)

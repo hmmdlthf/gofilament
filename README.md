@@ -557,6 +557,31 @@ panel := filament.NewPanel("admin").
 
 ---
 
+## 🪄 Buttons Under Form Fields
+
+A `forms.FieldAction` is a button under a field that runs on the server with what the user has typed so far, saved or not:
+
+```go
+forms.Textarea("description").Label("Description").Actions(forms.FieldAction{
+    Name: "write", Label: "Write with AI", Icon: "sparkles",
+    Feature: filament.FeatureEnabled(appfeatures.AI), // optional
+    Run: func(ctx context.Context, in forms.FieldActionInput) (forms.FieldActionResult, error) {
+        text, err := write(ctx, in.Text("name"), in.Text("description"))
+        if err != nil {
+            return forms.FieldActionResult{}, err // its text is shown to the user
+        }
+        return forms.FieldActionResult{Set: map[string]any{"description": text}, Message: "Written. Check it, then save."}, nil
+    },
+})
+```
+
+- `Set` fills fields of the form. The user can undo it, and nothing is stored until they save.
+- `Copy` opens a dialog with texts to choose from and copy; `Message` alone shows a short message.
+- `in.State` comes straight from the client and is not validated. The action needs the right to create records, or to edit the record that is open.
+- The Flutter admin draws the buttons on a resource's create and edit form, not inside repeaters, relation forms or action forms. The web panel leaves them out.
+
+---
+
 ## 🎛️ Per-Tenant Features & Settings
 
 GoLaravel's [`pkg/features`](https://github.com/hmmdlthf/golaravel/blob/main/docs/tenant-features-and-settings.md) gives each tenant its own value for features and settings whose defaults live in code. GoFilament builds a settings page from them and hides whatever a tenant doesn't have:
