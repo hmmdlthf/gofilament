@@ -1100,6 +1100,15 @@ class AdminApi {
   Future<void> deleteMany(String slug, List<String> ids) => _send('POST',
       '/resources/$slug/bulk', {'bulk_action': 'delete_bulk', 'ids': ids});
 
+  /// The page a link bulk action (`BulkActionDef.URL`) opens for the records
+  /// [ids]; null when the server gave none.
+  Future<String?> bulkLink(String slug, String action, List<String> ids) async {
+    final res = _map(await _send('POST', '/resources/$slug/bulk',
+        {'bulk_action': action, 'ids': ids}));
+    final url = res['url'];
+    return url is String && url.isNotEmpty ? url : null;
+  }
+
   /// Saves one cell. With [version] (the row's version from row meta) the
   /// server refuses the change with 409 when the record changed meanwhile.
   /// Returns the record's new version, when the resource is versioned.
