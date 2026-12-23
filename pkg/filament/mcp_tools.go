@@ -136,6 +136,11 @@ type mcpResourceConfig struct {
 	hidden      []string
 	description string
 	permission  string
+
+	// tools that change data (mcp_writes.go)
+	create, update                                       bool
+	createPermission, updatePermission, actionPermission string
+	relations, actions                                   []string
 }
 
 // MCPResourceOption configures a resource's AI tools.
@@ -167,7 +172,8 @@ func MCPDescription(s string) MCPResourceOption {
 // MCP lets AI apps connected to the panel read this resource:
 // <slug>_list (search, filters, sort, paging) and <slug>_get. They show
 // the table's columns the user can see (plus MCPFields), and apply the
-// resource's own access checks and feature gate. Writes are not offered.
+// resource's own access checks and feature gate. Tools that change data are
+// added with MCPCreate, MCPUpdate, MCPRelations and MCPActions.
 func (r *BaseResource[T]) MCP(opts ...MCPResourceOption) *BaseResource[T] {
 	cfg := &mcpResourceConfig{}
 	for _, o := range opts {
@@ -207,6 +213,17 @@ func (r *BaseResource[T]) mcpColumns(ctx *Context) []string {
 		}
 	}
 	return names
+}
+
+// mcpGetFields are the fields <slug>_get shows.
+func (r *BaseResource[T]) mcpGetFields(ctx *Context) []string {
+	fields := r.mcpColumns(ctx)
+	for _, f := range r.mcp.fields {
+		if !slices.Contains(fields, f) && !slices.Contains(r.mcp.hidden, f) {
+			fields = append(fields, f)
+		}
+	}
+	return fields
 }
 
 // mcpPermission is the permission AI read of the resource stands for.
@@ -385,18 +402,8 @@ func (r *BaseResource[T]) mcpTools(p *Panel) []mcp.Tool {
 			if !ok {
 				return mcp.Error("record not readable"), nil
 			}
-			fields := r.mcpColumns(fctx)
-			seen := map[string]bool{}
-			for _, f := range fields {
-				seen[f] = true
-			}
-			for _, f := range r.mcp.fields {
-				if !seen[f] && !slices.Contains(r.mcp.hidden, f) {
-					fields = append(fields, f)
-				}
-			}
-			return mcp.JSON(r.mcpRow(fctx, t, fields)), nil
+			return mcp.JSON(r.mcpRow(fctx, t, r.mcpGetFields(fctx))), nil
 		},
 	}
-	return []mcp.Tool{list, get}
+	return append([]mcp.Tool{list, get}, p.tellFailures(r.mcpWriteTools(p))...)
 }

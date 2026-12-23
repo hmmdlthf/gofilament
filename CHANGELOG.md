@@ -9,7 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v1.94.0] - 2026-12-23
+
 ### Added
+- **AI apps can create and change records, where a resource opts in.** `.MCP(MCPCreate(…), MCPUpdate(…), MCPRelations(…), MCPActions(…))` adds `<slug>_form` (fields, choices, current values), `<slug>_create`, `<slug>_update`, `<slug>_related_list` / `_related_save` and `<slug>_action`. They need AI change on the permission and use the panel's own checks, form rules and handlers. Unknown, hidden or not-applicable fields are refused with the reason; passwords, uploads and deletes are never offered.
+- `MCPOptions.SettingsPermission` adds `settings_get` and `settings_update` for the tenant settings page, without the settings that decide what AI apps may do.
+- `MCPOptions.ChangeFailed` is called when a tool that changes records fails, for apps that must roll the request's transaction back.
+- `MCPDelegate.ListTool`, `Label`, `Tools` and `Always`, and `DelegatedAccess.Refuse`, for delegates other than partners.
 - **A panel's own web login page: `Panel.LoginPage(filament.LoginPage{…})`.** Two layouts beside today's card: `LoginSplit` (artwork beside the form) and `LoginCover` (artwork behind it), with a headline, a picture or your own HTML / SVG as the artwork, colours, a self-hosted font, the page's words and links under the form. The forgotten password, two-factor and registration pages follow the layout. A panel that does not call it keeps the card.
 
 ### Fixed
