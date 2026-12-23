@@ -74,6 +74,7 @@ func newRelWebApp(t *testing.T) *relWebApp {
 			}
 			return nil
 		}).
+		Versioned(func(r map[string]any) string { return "v" + fmt.Sprint(r["name"]) }).
 		OnDelete(func(_ *filament.Context, _, child string) error { delete(a.parts, child); return nil })
 	notes := filament.NewRelationManager[map[string]any]("notes", "Notes").RecordID(id).Table(cols).
 		OnList(func(*filament.Context, string, string, string, string, int, int) ([]map[string]any, int, error) {
@@ -197,5 +198,27 @@ func TestRelationWindowsFollowTheParentsRights(t *testing.T) {
 	}
 	if len(a.parts) != 2 || a.parts["5"]["name"] != "Bolt" {
 		t.Errorf("records changed: %v", a.parts)
+	}
+}
+
+func TestRelationWindowEditConflict(t *testing.T) {
+	a := newRelWebApp(t)
+	const edit = "/admin/items/1/relations/parts/5/edit"
+	if body := a.get(edit).Body.String(); !strings.Contains(body, `value="vBolt"`) {
+		t.Fatal("the form does not carry the record's version")
+	}
+	a.parts["5"]["name"] = "Changed" // by someone else, meanwhile
+
+	rec := postForm(a, edit, formPart{name: "name", value: "Mine"}, formPart{name: "_version", value: "vBolt"})
+	body := rec.Body.String()
+	if rec.Code != http.StatusConflict || a.parts["5"]["name"] != "Changed" {
+		t.Fatalf("a stale save: %d, %v", rec.Code, a.parts["5"]["name"])
+	}
+	if !strings.Contains(body, ">Overwrite</button>") || !strings.Contains(body, `value="Mine"`) || !strings.Contains(body, `value="vChanged"`) {
+		t.Fatal("the page should keep the entry, take the new version and offer Overwrite")
+	}
+	rec = postForm(a, edit, formPart{name: "name", value: "Mine"}, formPart{name: "_version", value: "vChanged"})
+	if rec.Code != http.StatusSeeOther || a.parts["5"]["name"] != "Mine" {
+		t.Fatalf("overwrite: %d, %v", rec.Code, a.parts["5"]["name"])
 	}
 }
