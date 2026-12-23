@@ -13,7 +13,7 @@ import (
 )
 
 // MCPDelegate gives a partner panel's AI connector the tools of the client
-// workspaces its user has delegated access to: clients_list, and every tool
+// workspaces its user has delegated access to: clients_list (ListTool), and every tool
 // of the workspace panel as <Prefix><tool> with a required "workspace"
 // argument. Each call runs in the workspace panel as the delegate, exactly
 // like a delegated session there (DelegatedAccess): the grant's role, its
@@ -33,6 +33,19 @@ type MCPDelegate struct {
 	// Prepare sets up the workspace Context for the delegation, for apps
 	// that resolve the tenant themselves (by host); optional.
 	Prepare func(ctx *Context, d *Delegation) error
+	// ListTool names the tool that lists the workspaces; default
+	// "clients_list".
+	ListTool string
+	// Label is what the workspaces are to the user, for the tools' titles
+	// and area; default "Client" (area "Clients").
+	Label string
+	// Tools picks the workspace panel's tools to offer; nil offers all.
+	Tools func(t *mcp.Tool) bool
+	// Always offers the tools to a user without an active grant too, when
+	// it returns true: AI apps read the tool list when they connect, so
+	// tools that only appear once a workspace exists would be missed. A
+	// call still needs an active grant.
+	Always func(ctx *Context) bool
 }
 
 const ctxDelegateCache = "filament_mcp_delegate_cache"
@@ -42,6 +55,14 @@ func (m *MCPDelegate) prefix() string {
 		return "client_"
 	}
 	return m.Prefix
+}
+
+func (m *MCPDelegate) listTool() string { return firstNonEmpty(m.ListTool, "clients_list") }
+
+func (m *MCPDelegate) label() string { return firstNonEmpty(m.Label, "Client") }
+
+func (m *MCPDelegate) always(ctx *Context) bool {
+	return ctx != nil && m.Always != nil && m.Always(ctx)
 }
 
 // activeGrants are the user's unexpired grants, one per tenant.
@@ -145,16 +166,19 @@ func (p *Panel) delegateTools(m *MCPDelegate) []mcp.Tool {
 		panic("filament: MCPDelegate needs a Target panel and Grants")
 	}
 	target := m.Target
-	prefix := m.prefix()
+	prefix, listTool, label := m.prefix(), m.listTool(), m.label()
+	lower := strings.ToLower(label)
 	tools := []mcp.Tool{{
-		Name:        "clients_list",
-		Title:       "Client workspaces",
-		Group:       "Clients",
-		Description: "The client workspaces you have delegated access to, with your role and when it ends. Use a workspace key with the " + prefix + "* tools. Changes nothing.",
+		Name:        listTool,
+		Title:       label + " workspaces",
+		Group:       label + "s",
+		Description: "The " + lower + " workspaces you have delegated access to, with your role and when it ends. Use a workspace key with the " + prefix + "* tools. Changes nothing.",
 		Annotations: mcp.Annotations{ReadOnly: true},
-		Allow:       func(ctx context.Context, c *mcp.Caller) bool { return len(m.activeGrants(callerCtx(c))) > 0 },
+		Allow: func(ctx context.Context, c *mcp.Caller) bool {
+			return m.always(callerCtx(c)) || len(m.activeGrants(callerCtx(c))) > 0
+		},
 		Handle: func(ctx context.Context, c *mcp.Caller, _ mcp.Args) (mcp.Result, error) {
-			var items []map[string]any
+			items := []map[string]any{}
 			for _, d := range m.activeGrants(FromContext(ctx)) {
 				items = append(items, map[string]any{"workspace": d.TenantID, "name": firstNonEmpty(d.TenantName, d.TenantID),
 					"role": d.Role, "expires_at": d.ExpiresAt, "on_behalf_of": d.OnBehalfOf})
@@ -166,6 +190,9 @@ func (p *Panel) delegateTools(m *MCPDelegate) []mcp.Tool {
 	targetTools, paths := target.mcpToolList()
 	for _, t := range targetTools {
 		t := t
+		if m.Tools != nil && !m.Tools(&t) {
+			continue
+		}
 		path := paths[t.Name]
 		// The workspace context for listing, built once per request and grant.
 		cached := func(partner *Context, d *Delegation) *Context {
@@ -195,7 +222,7 @@ func (p *Panel) delegateTools(m *MCPDelegate) []mcp.Tool {
 				props[k] = v
 			}
 		}
-		props["workspace"] = mcp.String("Client workspace key from clients_list")
+		props["workspace"] = mcp.String(label + " workspace key from " + listTool)
 		input["properties"] = props
 		var req []string
 		switch r := t.Input["required"].(type) {
@@ -210,15 +237,18 @@ func (p *Panel) delegateTools(m *MCPDelegate) []mcp.Tool {
 
 		ct := mcp.Tool{
 			Name:        prefix + t.Name,
-			Group:       "Clients",
-			Title:       strings.TrimSpace("Client: " + firstNonEmpty(t.Title, t.Name)),
-			Description: t.Description + " Runs in a client workspace (pass workspace from clients_list) with the access the client gave you.",
+			Group:       label + "s",
+			Title:       strings.TrimSpace(label + ": " + firstNonEmpty(t.Title, t.Name)),
+			Description: t.Description + " Runs in a " + lower + " workspace (pass workspace from " + listTool + ") with the access you have there.",
 			Input:       input,
 			Output:      t.Output,
 			Annotations: t.Annotations,
 			Confirm:     t.Confirm,
 			Allow: func(ctx context.Context, c *mcp.Caller) bool {
 				partner := callerCtx(c)
+				if m.always(partner) {
+					return true
+				}
 				for _, d := range m.activeGrants(partner) {
 					if tctx := cached(partner, d); tctx != nil && target.mcpAllows(tctx, asCaller(c, tctx, d), &t) {
 						return true
@@ -231,14 +261,14 @@ func (p *Panel) delegateTools(m *MCPDelegate) []mcp.Tool {
 				if t.Summary != nil {
 					s = t.Summary(a)
 				}
-				return strings.TrimSpace(firstNonEmpty(s, "Run "+t.Name) + " in client workspace " + a.String("workspace"))
+				return strings.TrimSpace(firstNonEmpty(s, "Run "+t.Name) + " in " + lower + " workspace " + a.String("workspace"))
 			},
 			Handle: func(ctx context.Context, c *mcp.Caller, a mcp.Args) (mcp.Result, error) {
 				partner := FromContext(ctx)
 				ws := a.String("workspace")
 				d := m.grantFor(partner, ws)
 				if d == nil {
-					return mcp.Error(fmt.Sprintf("You have no active access to workspace %q.", ws), "call clients_list for the workspaces you can use"), nil
+					return mcp.Error(fmt.Sprintf("You have no active access to workspace %q.", ws), "call "+listTool+" for the workspaces you can use"), nil
 				}
 				tctx, err := target.delegateContext(partner, d, m.Prepare, path)
 				if err != nil {

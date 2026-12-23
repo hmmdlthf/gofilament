@@ -79,6 +79,11 @@ type DelegatedAccess struct {
 	// never open (e.g. "/api/resources/users"), besides the account,
 	// role and impersonation pages that are always refused.
 	RefusePaths []string
+	// Refuse decides per delegation instead of RefusePaths, for apps with
+	// more than one kind of delegate: it is asked for the path under the
+	// panel and returns true to refuse it. The account, role and
+	// impersonation pages are refused before it is asked.
+	Refuse func(ctx *Context, d *Delegation, path string) bool
 }
 
 // DelegatedUser is the signed-in user of a delegated session.
@@ -215,13 +220,16 @@ func (p *Panel) delegationRefused(ctx *Context) bool {
 		return false
 	}
 	path := strings.TrimPrefix(ctx.Request.URL.Path, strings.TrimRight(p.path, "/"))
-	refused := append([]string{"/profile", "/api/account", "/roles", "/api/roles", "/impersonate"}, p.delegation.RefusePaths...)
+	refused := []string{"/profile", "/api/account", "/roles", "/api/roles", "/impersonate"}
+	if p.delegation.Refuse == nil {
+		refused = append(refused, p.delegation.RefusePaths...)
+	}
 	for _, pre := range refused {
 		if strings.HasPrefix(path, pre) {
 			return true
 		}
 	}
-	return false
+	return p.delegation.Refuse != nil && p.delegation.Refuse(ctx, d, path)
 }
 
 // delegatePermissions are the permissions of the delegation's role in its

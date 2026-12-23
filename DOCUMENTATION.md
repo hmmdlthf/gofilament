@@ -2316,7 +2316,7 @@ panel.MCP(filament.MCPOptions{
     Audit:        activitylog.MCPAudit(),
     Confirm:      mcp.ConfirmPolicy{Destructive: mcp.ConfirmInChat},
 })
-products.MCP() // read-only tools for this resource
+products.MCP() // read-only tools for this resource; see "Creating and changing records" for more
 ```
 
 What it mounts (on the root router, so call it before `Register`/`Mount`):
@@ -2345,7 +2345,27 @@ What it mounts (on the root router, so call it before `Register`/`Mount`):
 - **Resource tools.** `.MCP()` adds `<slug>_list` (search, filters from the table, sort, `limit` up to
   50, `cursor`; returns `{items, next_cursor, total}`) and `<slug>_get`. They show only the table's
   columns (plus `filament.MCPFields(...)`) and use the resource's own `CanViewAny`/`CanView`, roles and
-  feature gate. There are no write tools for resources yet.
+  feature gate.
+- **Creating and changing records** is off until a resource opts in:
+
+  ```go
+  products.MCP(
+      filament.MCPCreate("products.create"),        // products_create
+      filament.MCPUpdate("products.update"),        // products_update: only the fields sent change
+      filament.MCPRelations("variants", "images"),  // products_related_list / _related_save
+      filament.MCPActions("products.update", "publish"), // products_action, these actions only
+      filament.MCPHidden("cost_price", "variants.cost_price"),
+  )
+  ```
+
+  Any of them also adds `<slug>_form`, which describes the fields to send: types, choices (with a `search` for
+  long lists), what is required, and the current values. Each tool needs *AI change* on its permission, and goes
+  through the panel's own handlers: `CanCreate`/`CanEdit`, feature gates, form rules, `OnCreate`/`OnUpdate`.
+  What a form would silently drop is refused with the reason instead (unknown, disabled, hidden or
+  not-applicable fields); defaults are filled in when creating. AI apps never see or set password fields, upload
+  files (a field with `AllowURL` takes a link) or delete anything.
+- **Workspace settings.** `MCPOptions.SettingsPermission: "…"` adds `settings_get` and `settings_update` for the
+  tenant settings page. The settings that decide what AI apps may do (`ai.…`) are not among them.
 - **Audit.** `activitylog.MCPAudit(store...)` logs every call as the user, "… via Claude (AI)", with the
   tool, an argument summary and the outcome. Record changes made during an AI call are logged with
   "via <app> (AI)" too.
@@ -2425,6 +2445,12 @@ delegated session: the grant's role, its tenant, `RefusePaths` (resource tools s
 `/api/resources/<slug>`, other tools for `/mcp/tools/<name>`) and the workspace's `Enabled` check
 apply; no grant or an expired one is a tool error. A client tool is listed when at least one active
 grant allows it. Calls are audited in both panels.
+
+`ListTool`, `Prefix` and `Label` rename the tools for other uses than partners (an operator setting up shops:
+`shops_list`, `shop_products_create`), `Tools` picks which of the workspace's tools to offer, and `Always` offers
+them before the user has a grant: AI apps read the tool list when they connect, so they would miss tools that
+appear with the first workspace. A call always needs an active grant. When a panel has more than one kind of
+delegate, `DelegatedAccess.Refuse(ctx, delegation, path)` decides per delegation instead of `RefusePaths`.
 
 ## 19. Sales Presentations (`pkg/presentations`)
 

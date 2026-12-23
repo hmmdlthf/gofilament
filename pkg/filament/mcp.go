@@ -35,8 +35,13 @@ type MCPOptions struct {
 	// Providers add module tools. Their handlers get the panel Context with
 	// FromContext(ctx).
 	Providers []mcp.Provider
-	// Resources adds <slug>_list and <slug>_get for resources marked .MCP().
+	// Resources adds the tools of resources marked .MCP(): <slug>_list and
+	// <slug>_get, and the ones that change data they opted in to.
 	Resources bool
+	// SettingsPermission adds settings_get and settings_update for the
+	// tenant settings page (Panel.Features), standing for this permission.
+	// The settings that decide what AI apps may do are never included.
+	SettingsPermission string
 	// Scopes offered when connecting; default read and write.
 	Scopes []string
 
@@ -349,7 +354,7 @@ func (p *Panel) buildMCP() {
 	}
 	if o.Delegate != nil {
 		for _, t := range p.delegateTools(o.Delegate) {
-			if t.Name != "clients_list" {
+			if t.Name != o.Delegate.listTool() {
 				m.clientTools[t.Name] = true
 			}
 			tools = append(tools, t)
@@ -382,6 +387,12 @@ func (p *Panel) mcpToolList() ([]mcp.Tool, map[string]string) {
 					tools = append(tools, t)
 				}
 			}
+		}
+	}
+	if p.mcp != nil && p.mcp.o.SettingsPermission != "" && p.tenantSettingsOn() {
+		for _, t := range p.mcpSettingsTools() {
+			paths[t.Name] = "/api/" + p.tenantSettings.slug()
+			tools = append(tools, t)
 		}
 	}
 	if p.mcp != nil {
