@@ -14,7 +14,8 @@ type ActionDTO struct {
 	Custom  bool `json:"custom,omitempty"`
 	HasForm bool `json:"has_form,omitempty"`
 	// Link marks actions that open a per-row URL (row meta "links") instead
-	// of running on the server.
+	// of running on the server. A bulk action's URL comes from the bulk
+	// endpoint, as "url".
 	Link bool `json:"link,omitempty"`
 	// RefreshOnReturn: reload the list when the user comes back from the
 	// link (TableAction.RefreshOnReturn).
@@ -40,6 +41,7 @@ func (b *BulkActionDef) ToDTO() ActionDTO {
 	return ActionDTO{
 		Name: b.name, Label: b.label, Icon: b.icon, Color: b.color,
 		RequiresConfirmation: b.requiresConfirmation, Formats: b.formats,
+		Link: b.IsLink(),
 	}
 }
 

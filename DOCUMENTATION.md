@@ -1100,6 +1100,16 @@ table.
     )
 ```
 
+A bulk action with `URL` opens a page about the selected records, such as one print page for several orders. The function gets the selected IDs and must check that the user may see them. The list and its selection stay as they are.
+
+```go
+tables.BulkAction("print-labels").Label("Print labels").Icon("printer").
+    RequiresFeature(mayPrintLabels). // hides it, and refuses the request
+    URL(func(ctx context.Context, ids []string) (string, error) {
+        return labels.LinkForOrders(ctx, ids)
+    })
+```
+
 ### When someone else got there first
 
 An action's `Handle` can lose a race: another agent took the work, another approver decided the item. Return `filament.ActionConflict(message)` (it may be wrapped) instead of an ordinary error:

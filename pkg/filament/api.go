@@ -1637,6 +1637,17 @@ func (p *Panel) registerResourceAPI(res ResourceInterface, apiPrefix string, r *
 			}
 		}
 
+		if l, ok := res.(interface {
+			BulkLink(ctx *Context, name string, ids []string) (string, bool, error)
+		}); ok {
+			if url, isLink, err := l.BulkLink(ctx, action, ids); isLink {
+				if err != nil {
+					return p.apiError(c, err)
+				}
+				return c.JSON(http.StatusOK, map[string]any{"success": true, "url": url})
+			}
+		}
+
 		if action == "delete_bulk" && len(ids) > 0 {
 			if invoker, ok := res.(interface {
 				InvokeDeleteBulk(ctx *Context, ids []string) error
