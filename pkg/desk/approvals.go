@@ -78,7 +78,7 @@ func (d *Desk) approvals() *filament.BaseResource[*ApprovalRow] {
 		tabs = append(tabs, filament.Tab("Price").KeyName(tabPrice).QueryParam("tab", tabPrice))
 	}
 	res.ModelName("Request").PluralModelName("Approvals").
-		NavigationGroup(navGroup).
+		NavigationGroup(d.cfg.NavigationGroup).
 		NavigationIcon("heroicon-check-badge").
 		RecordID(func(r *ApprovalRow) string { return r.Item.ID }).
 		Tabs(tabs...).
@@ -303,7 +303,7 @@ func running(ctx context.Context) bool {
 
 // approver is the signed-in user's Approver, or nil.
 func (d *Desk) approver(ctx *filament.Context) *requests.Approver {
-	if ctx == nil || d.cfg.Approver == nil || userID(ctx) == "" {
+	if ctx == nil || d.cfg.Approver == nil || d.userID(ctx) == "" {
 		return nil
 	}
 	return d.cfg.Approver(ctx)
@@ -430,7 +430,7 @@ func (d *Desk) decidePrice(ctx context.Context, r *ApprovalRow, choice string, p
 // price decision, a quote or a developer move: some of them fire no queue
 // event, so the desk's work would otherwise wait for the next sweep.
 func (d *Desk) reconcileMe(ctx context.Context) {
-	me := userID(filament.FromContext(ctx))
+	me := d.userID(filament.FromContext(ctx))
 	if me == "" {
 		return
 	}

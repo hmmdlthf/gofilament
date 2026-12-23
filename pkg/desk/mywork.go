@@ -44,7 +44,7 @@ const tookIt = "Someone else already took this."
 func (d *Desk) myWork(p *filament.Panel) *filament.BaseResource[*WorkRow] {
 	res := filament.NewResource[*WorkRow]("desk-work")
 	res.ModelName("Work").PluralModelName("My work").
-		NavigationGroup(navGroup).
+		NavigationGroup(d.cfg.NavigationGroup).
 		NavigationIcon("heroicon-inbox-stack").
 		RecordID(func(r *WorkRow) string { return r.Assignment.ID }).
 		Tabs(
@@ -57,7 +57,7 @@ func (d *Desk) myWork(p *filament.Panel) *filament.BaseResource[*WorkRow] {
 		CanDelete(func(*filament.Context, *WorkRow) bool { return false }).
 		CanDeleteAny(func(*filament.Context) bool { return false }).
 		NavigationBadge(func(ctx *filament.Context) string {
-			me := userID(ctx)
+			me := d.userID(ctx)
 			if me == "" {
 				return ""
 			}
@@ -91,7 +91,7 @@ func (d *Desk) myWork(p *filament.Panel) *filament.BaseResource[*WorkRow] {
 					// open the work but not take it.
 					VisibleUsing(func(ctx context.Context, r *WorkRow) bool {
 						fc := filament.FromContext(ctx)
-						return r != nil && r.Assignment.Open && r.Assignment.AgentID != userID(fc) &&
+						return r != nil && r.Assignment.Open && r.Assignment.AgentID != d.userID(fc) &&
 							coversAny(d.myPools(fc), r.Assignment.Pool)
 					}).
 					Handle(func(ctx context.Context, r *WorkRow, _ map[string]any) error {
@@ -110,17 +110,17 @@ func (d *Desk) myWork(p *filament.Panel) *filament.BaseResource[*WorkRow] {
 						return len(d.myPools(filament.FromContext(ctx))) > 0
 					}).
 					Form(func(f *forms.Form) *forms.Form {
-						return f.Schema(d.statusFields(func(ctx context.Context) string { return userID(filament.FromContext(ctx)) })...)
+						return f.Schema(d.statusFields(func(ctx context.Context) string { return d.userID(filament.FromContext(ctx)) })...)
 					}).
 					Handle(func(ctx context.Context, _ *WorkRow, data map[string]any) error {
-						return d.saveStatus(ctx, userID(filament.FromContext(ctx)), data)
+						return d.saveStatus(ctx, d.userID(filament.FromContext(ctx)), data)
 					}),
 			).
 			Poll("15s")
 	})
 
 	res.OnList(func(ctx *filament.Context, _, _, _ string, page, perPage int, filters map[string]string) ([]*WorkRow, int, error) {
-		me := userID(ctx)
+		me := d.userID(ctx)
 		if me == "" {
 			return nil, 0, nil
 		}
@@ -155,7 +155,7 @@ func (d *Desk) myWork(p *filament.Panel) *filament.BaseResource[*WorkRow] {
 	// Anything else, closed work and other pools' work included, is not
 	// found, the same as an unknown ID.
 	res.OnFind(func(ctx *filament.Context, id string) (*WorkRow, error) {
-		me := userID(ctx)
+		me := d.userID(ctx)
 		if me == "" {
 			return nil, filament.ErrRecordNotFound
 		}
@@ -179,7 +179,7 @@ func (d *Desk) myWork(p *filament.Panel) *filament.BaseResource[*WorkRow] {
 // the work, a conversation or queue work, to another member of its pool.
 func (d *Desk) workHandOverAction() *tables.TableAction[*WorkRow] {
 	held := func(ctx context.Context, r *WorkRow) bool {
-		me := userID(filament.FromContext(ctx))
+		me := d.userID(filament.FromContext(ctx))
 		return r != nil && me != "" && r.Assignment.Open && r.Assignment.AgentID == me
 	}
 	return tables.Action[*WorkRow]("hand_over").Label("Hand over").
@@ -189,7 +189,7 @@ func (d *Desk) workHandOverAction() *tables.TableAction[*WorkRow] {
 		Authorize(held).
 		Form(func(f *forms.Form) *forms.Form { return f.Schema(moveFields(d.workColleagues)...) }).
 		Handle(func(ctx context.Context, r *WorkRow, data map[string]any) error {
-			me := userID(filament.FromContext(ctx))
+			me := d.userID(filament.FromContext(ctx))
 			return moveError(d.HandOver(ctx, me, r.Assignment.ID, text(data["to"]), text(data["note"])))
 		})
 }
@@ -207,7 +207,7 @@ func (d *Desk) workReassignAction() *tables.TableAction[*WorkRow] {
 		Authorize(leads).
 		Form(func(f *forms.Form) *forms.Form { return f.Schema(moveFields(d.workColleagues)...) }).
 		Handle(func(ctx context.Context, r *WorkRow, data map[string]any) error {
-			me := userID(filament.FromContext(ctx))
+			me := d.userID(filament.FromContext(ctx))
 			return moveError(d.Reassign(ctx, me, r.Assignment.ID, text(data["to"]), text(data["note"])))
 		})
 }
@@ -252,7 +252,7 @@ func (d *Desk) waitingIn(ctx context.Context, pools []Pool) ([]*Assignment, erro
 
 // take runs the Take row action for the signed-in user.
 func (d *Desk) take(ctx context.Context, r *WorkRow) error {
-	me := userID(filament.FromContext(ctx))
+	me := d.userID(filament.FromContext(ctx))
 	if me == "" || r == nil {
 		return filament.ErrRecordNotFound
 	}
@@ -267,10 +267,10 @@ func (d *Desk) take(ctx context.Context, r *WorkRow) error {
 }
 
 // myPools is every pool the signed-in user works now: the conversation
-// pools Hook.Me names and the stage pool of their Approver (the developer
-// pool for a developer).
+// pools Hook.Me names, the stage pool of their Approver and, for a
+// developer, the developer pool. An Approver may be both.
 func (d *Desk) myPools(ctx *filament.Context) []Pool {
-	if ctx == nil || userID(ctx) == "" {
+	if ctx == nil || d.userID(ctx) == "" {
 		return nil
 	}
 	pools := slices.Clone(d.cfg.Hook.Me(ctx).Pools)
@@ -278,7 +278,8 @@ func (d *Desk) myPools(ctx *filament.Context) []Pool {
 		if a := d.cfg.Approver(ctx); a != nil {
 			if a.Developer {
 				pools = append(pools, developerPool)
-			} else if a.Stage != "" {
+			}
+			if a.Stage != "" && a.Stage != requests.StageDeveloper {
 				pools = append(pools, stagePool(requests.Stage{Name: a.Stage, TenantID: a.TenantID}))
 			}
 		}
@@ -321,10 +322,14 @@ func (d *Desk) workRow(ctx *filament.Context, p *filament.Panel, a *Assignment) 
 	return row
 }
 
-// userID is the signed-in user's ID, or "".
-func userID(ctx *filament.Context) string {
+// userID is the signed-in user's desk ID (Config.UserID, else their auth
+// identifier), or "".
+func (d *Desk) userID(ctx *filament.Context) string {
 	if ctx == nil || ctx.User() == nil {
 		return ""
+	}
+	if d.cfg.UserID != nil {
+		return d.cfg.UserID(ctx)
 	}
 	return ctx.User().GetAuthIdentifier()
 }

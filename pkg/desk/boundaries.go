@@ -30,7 +30,7 @@ func (d *Desk) boundaries() *filament.BaseResource[*BoundariesRow] {
 	res := filament.NewResource[*BoundariesRow]("desk-boundaries")
 	may := func(ctx *filament.Context) bool { return d.boundariesApprover(ctx) != nil }
 	res.ModelName("Boundaries").PluralModelName("Boundaries").
-		NavigationGroup(navGroup).
+		NavigationGroup(d.cfg.NavigationGroup).
 		NavigationIcon("heroicon-shield-check").
 		RecordID(func(r *BoundariesRow) string { return r.Level }).
 		CanViewAny(may).
@@ -94,7 +94,7 @@ func (d *Desk) boundaries() *filament.BaseResource[*BoundariesRow] {
 func (d *Desk) refusals() *filament.BaseResource[*requests.Refusal] {
 	res := filament.NewResource[*requests.Refusal]("desk-refusals")
 	res.ModelName("Refusal").PluralModelName("Refusals").
-		NavigationGroup(navGroup).
+		NavigationGroup(d.cfg.NavigationGroup).
 		NavigationIcon("heroicon-no-symbol").
 		RecordID(func(r *requests.Refusal) string { return r.IntakeID }).
 		CanViewAny(func(ctx *filament.Context) bool { return d.boundariesApprover(ctx) != nil }).

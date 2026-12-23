@@ -58,7 +58,7 @@ func (d *Desk) developer() *filament.BaseResource[*ApprovalRow] {
 	tracked := d.trackerDecides()
 
 	res.ModelName("Request").PluralModelName("Developer").
-		NavigationGroup(navGroup).
+		NavigationGroup(d.cfg.NavigationGroup).
 		NavigationIcon("heroicon-wrench-screwdriver").
 		RecordID(func(r *ApprovalRow) string {
 			if r.Job != nil {

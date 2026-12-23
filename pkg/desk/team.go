@@ -31,7 +31,7 @@ type TeamRow struct {
 func (d *Desk) team() *filament.BaseResource[*TeamRow] {
 	res := filament.NewResource[*TeamRow]("desk-team")
 	res.ModelName("Team member").PluralModelName("Team").
-		NavigationGroup(navGroup).
+		NavigationGroup(d.cfg.NavigationGroup).
 		NavigationIcon("heroicon-user-group").
 		RecordID(func(r *TeamRow) string { return r.Agent.UserID }).
 		CanViewAny(func(ctx *filament.Context) bool { return len(d.myLeads(ctx)) > 0 }).
@@ -100,7 +100,7 @@ func (d *Desk) team() *filament.BaseResource[*TeamRow] {
 
 // myLeads is the pools the signed-in user leads.
 func (d *Desk) myLeads(ctx *filament.Context) []Pool {
-	if ctx == nil || userID(ctx) == "" {
+	if ctx == nil || d.userID(ctx) == "" {
 		return nil
 	}
 	return d.cfg.Hook.Me(ctx).Leads
@@ -188,7 +188,7 @@ func (d *Desk) teamColleagues(ctx context.Context) []forms.Option {
 // was nothing (filament.ActionNotice: the moves made are kept).
 func (d *Desk) reassignAll(ctx context.Context, r *TeamRow, toUserID string) error {
 	fc := filament.FromContext(ctx)
-	lead, leads := userID(fc), d.myLeads(fc)
+	lead, leads := d.userID(fc), d.myLeads(fc)
 	if r == nil || lead == "" || len(leads) == 0 {
 		return filament.ErrRecordNotFound
 	}
