@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v1.95.0] - 2026-12-23
+
 ### Added
 - **Sidebar groups that open and close: `Panel.CollapsibleNavigationGroups()`.** Groups start closed, the one with the current screen is open, and each device remembers what its user left open. Works in the Flutter admin, on phones and on the icon rail (one icon per group), and in the web panel.
 - **`Panel.NavigationLayout(filament.NavGroup(…))`** arranges the whole sidebar in one place, with folders inside groups. It can also place screens from other packages.
