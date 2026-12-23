@@ -11,6 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **A bulk action can open a page for the selected records: `BulkActionDef.URL(fn)`.** `fn` gets the selected IDs and returns the address, for example one print page for several orders. Works in the Flutter admin and the web panel. It needs the right to see the list; add `RequiresFeature` for a further permission. `BulkActionDef.Icon` sets the button's icon.
+- **The help chat knows what is on your screens: `filament.GuideDetails`.** Set it as `guide.Config.Details` next to `GuideCanOpen`, and the assistant reads a dashboard's widgets, a list's columns, filters and actions or a form's fields before it asks. It sends names, never values.
+- **Help chat, from GoLaravel:** the assistant's questions come as a card with answers to tap, a **Requests** tab shows how far each reported problem or feature is, and Shift+Enter starts a new line.
+- Desk: the developer screen has an **In progress** tab and a **Start** action for GoLaravel's new `in_progress` state.
+
+### Changed
+- The Flutter admin's help button sits in the bottom corner on wide screens. Lists leave room for it at the end of their pagination bar.
+- Requires GoLaravel's request steps and `ask_user` (newer than v1.45.0), in Go and in the Flutter package.
 
 ## [v1.95.0] - 2026-12-23
 

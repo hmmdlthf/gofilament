@@ -236,7 +236,7 @@ func (d *Desk) catchUp(ctx context.Context) error {
 		errs = append(errs, err)
 		items = append(items, pending...)
 	}
-	atDev, err := d.cfg.Queue.DeveloperItems(ctx, deskDeveloper, []requests.State{requests.StateWithDeveloper, requests.StateAccepted, requests.StateAgreed})
+	atDev, err := d.cfg.Queue.DeveloperItems(ctx, deskDeveloper, []requests.State{requests.StateWithDeveloper, requests.StateAccepted, requests.StateAgreed, requests.StateInProgress})
 	errs = append(errs, err)
 	items = append(items, atDev...)
 	for _, i := range items {

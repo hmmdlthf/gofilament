@@ -2754,8 +2754,12 @@ class _ResourceListPageState extends State<ResourceListPage> {
     // count and controls share a line when both fit at their natural size;
     // otherwise the count goes above the controls, which shrink only when
     // they are wider than the screen on their own
+    // on wide screens the help button is in the corner: "Next page" stops
+    // before it
+    final besideHelp =
+        admin.helpChatUrl != null && !AdminSizes.of(context).isPhone;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      padding: EdgeInsetsDirectional.fromSTEB(14, 6, besideHelp ? 72 : 14, 6),
       child: OverflowBar(
         alignment: MainAxisAlignment.spaceBetween,
         overflowAlignment: OverflowBarAlignment.end,
