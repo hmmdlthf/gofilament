@@ -305,6 +305,27 @@ func TestMCPResourceChanges(t *testing.T) {
 	okText(t, e.call(alice, "cakes_action", map[string]any{"action": "import"}))
 }
 
+// An app that runs each request in a transaction hears of every failed
+// change, because the response is HTTP 200, and of nothing else.
+func TestMCPChangeFailed(t *testing.T) {
+	res, _ := newCakes()
+	var failed []string
+	mcpEnvChangeFailed = func(ctx *filament.Context) { failed = append(failed, ctx.Tenant()) }
+	e := newMCPEnv(t, filament.MCPRateLimit{Disabled: true}, func(p *filament.Panel, _ *filament.BaseResource[*mcpItem]) { p.Resources(res) })
+	mcpEnvChangeFailed = nil
+	alice := e.connect(e.browser(), "alice", nil)
+	e.saveRole(cakeOwner)
+	okText(t, e.call(alice, "cakes_create", map[string]any{"values": values("name", "Fine", "price", 1)}))
+	refused(t, e.call(alice, "cakes_get", map[string]any{"id": "nope"}), "")
+	if len(failed) != 0 {
+		t.Fatalf("told of %v", failed)
+	}
+	refused(t, e.call(alice, "cakes_create", map[string]any{"values": values("name", "Taken", "price", 1)}), "that name is taken")
+	if len(failed) != 1 || failed[0] == "" {
+		t.Fatalf("told of %v, want one failure with its tenant", failed)
+	}
+}
+
 func TestMCPSettingsTools(t *testing.T) {
 	db, err := sql.Open("sqlite3", ":memory:")
 	if err != nil {

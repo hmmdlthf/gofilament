@@ -2366,6 +2366,9 @@ What it mounts (on the root router, so call it before `Register`/`Mount`):
   files (a field with `AllowURL` takes a link) or delete anything.
 - **Workspace settings.** `MCPOptions.SettingsPermission: "…"` adds `settings_get` and `settings_update` for the
   tenant settings page. The settings that decide what AI apps may do (`ai.…`) are not among them.
+- **Failed changes.** A tool that fails still answers HTTP 200, so middleware that rolls a request's transaction
+  back on an error status keeps what was half done. `MCPOptions.ChangeFailed: func(ctx *filament.Context)` is
+  called when a tool that changes a resource's records fails: roll back there.
 - **Audit.** `activitylog.MCPAudit(store...)` logs every call as the user, "… via Claude (AI)", with the
   tool, an argument summary and the outcome. Record changes made during an AI call are logged with
   "via <app> (AI)" too.

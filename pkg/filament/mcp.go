@@ -42,6 +42,11 @@ type MCPOptions struct {
 	// tenant settings page (Panel.Features), standing for this permission.
 	// The settings that decide what AI apps may do are never included.
 	SettingsPermission string
+	// ChangeFailed is told when a tool that changes a resource's records
+	// failed, with the call's Context. The response is still HTTP 200, so
+	// an app that runs each request in a database transaction must roll it
+	// back here.
+	ChangeFailed func(ctx *Context)
 	// Scopes offered when connecting; default read and write.
 	Scopes []string
 

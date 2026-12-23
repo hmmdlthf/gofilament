@@ -1016,6 +1016,32 @@ func (p *Panel) mcpSettingsTools() []mcp.Tool {
 	}}
 }
 
+// tellFailures calls MCPOptions.ChangeFailed when a tool that changes data
+// returns an error.
+func (p *Panel) tellFailures(tools []mcp.Tool) []mcp.Tool {
+	if p.mcp == nil || p.mcp.o.ChangeFailed == nil {
+		return tools
+	}
+	for i := range tools {
+		if tools[i].Annotations.ReadOnly || tools[i].Handle == nil {
+			continue
+		}
+		handle := tools[i].Handle
+		tools[i].Handle = func(ctx context.Context, c *mcp.Caller, a mcp.Args) (mcp.Result, error) {
+			failed := true // also when it panics
+			defer func() {
+				if failed {
+					p.mcp.o.ChangeFailed(FromContext(ctx))
+				}
+			}()
+			res, err := handle(ctx, c, a)
+			failed = err != nil || res.IsError
+			return res, err
+		}
+	}
+	return tools
+}
+
 // aiSetting reports a setting that decides what AI apps may do
 // ("ai.<panel>.<area>"): never shown to them or changed by them.
 func aiSetting(key string) bool { return strings.HasPrefix(key, "ai.") }

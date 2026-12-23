@@ -56,6 +56,9 @@ type mcpEnv struct {
 // mcpEnvSettings is MCPOptions.SettingsPermission of the next newMCPEnv.
 var mcpEnvSettings string
 
+// mcpEnvChangeFailed is MCPOptions.ChangeFailed of the next newMCPEnv.
+var mcpEnvChangeFailed func(*filament.Context)
+
 var mcpUsers = map[string]string{"alice": "pw-alice", "bob": "pw-bob", "carol": "pw-carol"}
 
 func newMCPEnv(t *testing.T, rl filament.MCPRateLimit, setup ...func(p *filament.Panel, items *filament.BaseResource[*mcpItem])) *mcpEnv {
@@ -173,7 +176,7 @@ func newMCPEnv(t *testing.T, rl filament.MCPRateLimit, setup ...func(p *filament
 		f(p, items)
 	}
 	p.MCP(filament.MCPOptions{
-		Store: oauth.NewMemoryStore(), SignInSecret: []byte(strings.Repeat("x", 32)), User: loadUser, Resources: true, SettingsPermission: mcpEnvSettings,
+		Store: oauth.NewMemoryStore(), SignInSecret: []byte(strings.Repeat("x", 32)), User: loadUser, Resources: true, SettingsPermission: mcpEnvSettings, ChangeFailed: mcpEnvChangeFailed,
 		Enabled: func(ctx *filament.Context) error {
 			if ctx.Tenant() == "globex" {
 				return errors.New("The AI connector is not in your plan.")

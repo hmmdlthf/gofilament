@@ -405,5 +405,5 @@ func (r *BaseResource[T]) mcpTools(p *Panel) []mcp.Tool {
 			return mcp.JSON(r.mcpRow(fctx, t, r.mcpGetFields(fctx))), nil
 		},
 	}
-	return append([]mcp.Tool{list, get}, r.mcpWriteTools(p)...)
+	return append([]mcp.Tool{list, get}, p.tellFailures(r.mcpWriteTools(p))...)
 }
