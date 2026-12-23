@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"html"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/golaravel/gofilament/pkg/globalsearch"
@@ -125,22 +126,38 @@ func (p *Panel) renderSidebarHTML(ctx *Context) string {
 	}
 
 	for _, g := range p.BuildNavigation(ctx) {
-		if g.Name != "" {
-			fmt.Fprintf(&sb, `<div class="nav-group-title">%s</div>`, g.Name)
+		if g.Collapsible {
+			icon := g.Icon
+			if icon == "" {
+				icon = "folder"
+			}
+			openNavSection(&sb, "nav-group", g.Name, g.Name, icon, g.Items)
+		} else if g.Name != "" {
+			fmt.Fprintf(&sb, `<div class="nav-group-title">%s</div>`, html.EscapeString(g.Name))
 		}
-		for _, item := range g.Items {
-			activeClass := ""
-			if item.Active {
-				activeClass = "active"
+		for i := 0; i < len(g.Items); {
+			folder := g.Items[i].Folder
+			end := i + 1
+			for folder != "" && end < len(g.Items) && g.Items[end].Folder == folder {
+				end++
 			}
-			badgeHTML := ""
-			if item.Badge != "" {
-				badgeHTML = fmt.Sprintf(`<span class="nav-badge">%s</span>`, item.Badge)
+			if folder != "" {
+				openNavSection(&sb, "nav-folder", g.Name+"/"+folder, folder, "folder", g.Items[i:end])
 			}
-			fmt.Fprintf(&sb, `<a href="%s" class="nav-link %s"%s>%s<span>%s</span>%s</a>`,
-				item.URL, activeClass, guideAttr(item.GuideKey), icons.SVG(item.Icon), item.Label, badgeHTML)
+			for _, item := range g.Items[i:end] {
+				writeNavLink(&sb, item)
+			}
+			if folder != "" {
+				sb.WriteString(`</div></details>`)
+			}
+			i = end
+		}
+		if g.Collapsible {
+			sb.WriteString(`</div></details>`)
 		}
 	}
+	// what this device left open, before anything is painted
+	sb.WriteString(`<script>if(window.Filament&&Filament.sidebar.restoreGroups)Filament.sidebar.restoreGroups()</script>`)
 
 	if hook := p.renderHook(PanelsRenderHookSidebarNavEnd, ctx); hook != "" {
 		sb.WriteString(hook)
@@ -278,4 +295,56 @@ func (p *Panel) renderAuthDocument(ctx *Context, status int, pageTitle, headEnd,
 </body>
 </html>`, ctx.Locale(), ctx.Direction(), html.EscapeString(pageTitle), p.brandHTML(ctx), p.path, p.path, p.RenderHeadHTML(ctx),
 		headEnd, body, p.RenderBodyEndHTML(ctx)))
+}
+
+// openNavSection starts a group or folder that opens and closes; it is open
+// when it holds the current screen. key names it in the browser's storage.
+func openNavSection(sb *strings.Builder, class, key, label, icon string, items []*NavigationItem) {
+	open := ""
+	for _, item := range items {
+		if item.Active {
+			open = " open data-current"
+		}
+	}
+	badge := ""
+	if text := navBadgeSum(items); text != "" {
+		badge = `<span class="nav-badge">` + html.EscapeString(text) + `</span>`
+	}
+	fmt.Fprintf(sb, `<details class="%s" data-nav-section="%s"%s><summary class="nav-link">%s<span>%s</span>%s%s</summary><div>`,
+		class, html.EscapeString(key), open, icons.SVG(icon), html.EscapeString(label), badge,
+		`<i class="nav-chevron" aria-hidden="true">`+icons.SVG("expand_more")+`</i>`)
+}
+
+// navBadgeSum is the badge of a closed group: the sum of its items' badges,
+// or a dot when they are not all numbers.
+func navBadgeSum(items []*NavigationItem) string {
+	sum, any := 0, false
+	for _, item := range items {
+		if item.Badge == "" {
+			continue
+		}
+		n, err := strconv.Atoi(item.Badge)
+		if err != nil {
+			return "•"
+		}
+		any = true
+		sum += n
+	}
+	if !any {
+		return ""
+	}
+	return strconv.Itoa(sum)
+}
+
+func writeNavLink(sb *strings.Builder, item *NavigationItem) {
+	activeClass := ""
+	if item.Active {
+		activeClass = "active"
+	}
+	badgeHTML := ""
+	if item.Badge != "" {
+		badgeHTML = fmt.Sprintf(`<span class="nav-badge">%s</span>`, item.Badge)
+	}
+	fmt.Fprintf(sb, `<a href="%s" class="nav-link %s"%s>%s<span>%s</span>%s</a>`,
+		item.URL, activeClass, guideAttr(item.GuideKey), icons.SVG(item.Icon), item.Label, badgeHTML)
 }

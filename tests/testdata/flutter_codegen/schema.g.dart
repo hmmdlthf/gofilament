@@ -70,16 +70,19 @@ const Map<String, dynamic> panelSchema = <String, dynamic>{
       'items': <dynamic>[
         <String, dynamic>{
           'icon': 'heroicon-home',
+          'id': 'dashboard',
           'label': 'Dashboard',
           'url': '/admin',
         },
         <String, dynamic>{
           'icon': 'heroicon-rectangle-stack',
+          'id': 'resource:docs',
           'label': 'Docs',
           'url': '/admin/docs',
         },
         <String, dynamic>{
           'icon': 'heroicon-o-shopping-cart',
+          'id': 'page:pos',
           'label': 'Point of sale',
           'url': '/admin/pos',
         },
@@ -90,11 +93,13 @@ const Map<String, dynamic> panelSchema = <String, dynamic>{
       'items': <dynamic>[
         <String, dynamic>{
           'icon': 'heroicon-rectangle-stack',
+          'id': 'resource:sales-orders',
           'label': 'Sales Orders',
           'url': '/admin/sales-orders',
         },
         <String, dynamic>{
           'icon': '',
+          'id': 'page:stock-take',
           'label': 'Stock take',
           'url': '/admin/stock-take',
         },

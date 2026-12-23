@@ -58,8 +58,12 @@ const (
 
 // NavigationGroup aggregates items under a named section in the sidebar.
 type NavigationGroup struct {
-	Name  string
+	Name string
+	// Icon is shown for a collapsible group.
+	Icon  string
 	Items []*NavigationItem
+	// Collapsible groups open and close (Panel.CollapsibleNavigationGroups).
+	Collapsible bool
 }
 
 // Panel represents an isolated administrative portal.
@@ -93,6 +97,8 @@ type Panel struct {
 	topNavigation                   bool
 	maxContentWidth                 ContentWidth
 	navigationGroups                []string
+	navigationLayout                []*NavigationGroupDef
+	navigationCollapsible           bool
 	userMenu                        *UserMenu
 	hasNotifications                bool
 	hasGlobalSearch                 bool
@@ -1199,6 +1205,7 @@ func (p *Panel) BuildNavigation(ctx *Context) []NavigationGroup {
 	}
 	dashURL := basePrefix
 	allItems = append(allItems, &NavigationItem{
+		ID:       "dashboard",
 		Label:    "Dashboard",
 		URL:      dashURL,
 		Icon:     "heroicon-home",
@@ -1220,6 +1227,7 @@ func (p *Panel) BuildNavigation(ctx *Context) []NavigationGroup {
 				}
 				item.Active = navPathActive(currentPath, item.URL) ||
 					(p.webScreenAliases() && navPathActive(currentPath, p.GetPath()+"/resources/"+res.Slug()))
+				item.ID = "resource:" + res.Slug()
 				item.GuideKey = "nav.resources." + res.Slug()
 				allItems = append(allItems, item)
 			}
@@ -1238,6 +1246,7 @@ func (p *Panel) BuildNavigation(ctx *Context) []NavigationGroup {
 					item.URL = fmt.Sprintf("%s/%s", basePrefix, pg.Slug())
 				}
 				item.Active = navPathActive(currentPath, item.URL)
+				item.ID = "page:" + pg.Slug()
 				item.GuideKey = pageGuideKey(pg)
 				allItems = append(allItems, item)
 			}
@@ -1254,45 +1263,7 @@ func (p *Panel) BuildNavigation(ctx *Context) []NavigationGroup {
 		})
 	}
 
-	// Group items
-	groupMap := make(map[string][]*NavigationItem)
-	for _, item := range allItems {
-		groupName := item.Group
-		groupMap[groupName] = append(groupMap[groupName], item)
-	}
-
-	// Sort items in each group by Sort
-	for _, items := range groupMap {
-		sort.SliceStable(items, func(i, j int) bool {
-			return items[i].Sort < items[j].Sort
-		})
-	}
-
-	var result []NavigationGroup
-	// Add configured groups first in order
-	usedGroups := make(map[string]bool)
-
-	// Ungrouped items first (or dashboard)
-	if items, ok := groupMap[""]; ok {
-		result = append(result, NavigationGroup{Name: "", Items: items})
-		usedGroups[""] = true
-	}
-
-	for _, g := range p.navigationGroups {
-		if items, ok := groupMap[g]; ok {
-			result = append(result, NavigationGroup{Name: g, Items: items})
-			usedGroups[g] = true
-		}
-	}
-
-	// Remaining groups
-	for g, items := range groupMap {
-		if !usedGroups[g] {
-			result = append(result, NavigationGroup{Name: g, Items: items})
-		}
-	}
-
-	return result
+	return p.groupNavigation(allItems)
 }
 
 // Mount attaches all routes for this panel into the given GoLaravel router.

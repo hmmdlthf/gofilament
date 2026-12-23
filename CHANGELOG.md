@@ -10,9 +10,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Sidebar groups that open and close: `Panel.CollapsibleNavigationGroups()`.** Groups start closed, the one with the current screen is open, and each device remembers what its user left open. Works in the Flutter admin, on phones and on the icon rail (one icon per group), and in the web panel.
+- **`Panel.NavigationLayout(filament.NavGroup(…))`** arranges the whole sidebar in one place, with folders inside groups. It can also place screens from other packages.
+- The schema's navigation items carry `id` and `folder`, and its groups `icon` and `collapsible`.
 - **One desk on several panels.** `desk.Screens(panel, desk)` puts the desk screens on further panels, so shop owners approve their staff's requests in the shop's admin and the operator works the same queue in theirs. `desk.Config.UserID` names the signed-in user in the desk's records, for panels whose users come from different tables or whose IDs repeat; `desk.Config.NavigationGroup` renames the "Desk" group.
 
 ### Fixed
+- **The Flutter sidebar follows `NavigationSort`.** It listed an app's Flutter pages first and then the resources in the order they were registered, whatever their sort. Menus of existing panels may change order. Update the Go module and the Flutter package together to get it.
+- Groups missing from `NavigationGroups` are listed by name. Their order changed from request to request.
 - An approver of a stage who is the developer too sees that stage's waiting work in My work, not only the developer's.
 - An open help chat no longer holds the request's database session (`database.Session`): its live updates end the session once the user is known.
 

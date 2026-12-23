@@ -43,6 +43,20 @@
         const modes = this.modes();
         this.apply(modes.indexOf(saved) >= 0 ? saved : (el && el.getAttribute('data-default')) || 'expanded');
       },
+      // Groups and folders of the menu that open and close: this device keeps
+      // what its user left open; the one with the current screen is open.
+      restoreGroups: function() {
+        let kept = {};
+        try { kept = JSON.parse(localStorage.getItem('filament_nav_open') || '{}') || {}; } catch (e) {}
+        document.querySelectorAll('details[data-nav-section]').forEach(function(d) {
+          const key = d.getAttribute('data-nav-section');
+          if (!d.hasAttribute('data-current')) d.open = kept[key] === true;
+          d.querySelector('summary').addEventListener('click', function() {
+            kept[key] = !d.open;
+            try { localStorage.setItem('filament_nav_open', JSON.stringify(kept)); } catch (e) {}
+          });
+        });
+      },
       apply: function(mode) { document.documentElement.setAttribute('data-sidebar', mode); },
       toggle: function() {
         if (!this.isDrawer()) {

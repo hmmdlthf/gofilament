@@ -241,6 +241,17 @@ html:not(.dark) .filament-only-dark, .dark .filament-only-light { display: none 
 .nav-link.active { background-color: var(--gf-active); color: var(--gf-primary); font-weight: 600; }
 .nav-link.active .gf-icon, .nav-link.active > svg { color: var(--gf-primary); }
 
+.nav-group > summary, .nav-folder > summary { cursor: pointer; list-style: none; }
+.nav-group > summary::-webkit-details-marker, .nav-folder > summary::-webkit-details-marker { display: none; }
+.nav-group > summary { font-weight: 700; }
+.nav-group > div, .nav-folder > div { padding-inline-start: 14px; }
+.nav-chevron { margin-inline-start: auto; display: inline-flex; }
+.nav-badge + .nav-chevron { margin-inline-start: 0; }
+.nav-chevron .gf-icon { width: 18px; height: 18px; color: var(--gf-muted); }
+details[open] > summary > .nav-chevron { transform: rotate(180deg); }
+details[open] > summary > .nav-badge { display: none; }
+details[open] > summary > .nav-badge + .nav-chevron { margin-inline-start: auto; }
+
 .nav-badge {
   margin-inline-start: auto;
   font-size: 0.6875rem;
@@ -265,6 +276,9 @@ html:not(.dark) .filament-only-dark, .dark .filament-only-light { display: none 
   [data-sidebar="icons"] .nav-link { position: relative; justify-content: center; height: 44px; margin: 2px 10px; padding: 0; }
   [data-sidebar="icons"] .nav-link .gf-icon { width: 22px; height: 22px; }
   [data-sidebar="icons"] .nav-badge { position: absolute; top: 3px; inset-inline-end: 3px; padding: 1px 5px; background: var(--primary-600); color: #ffffff; font-size: 0.625rem; }
+  [data-sidebar="icons"] .nav-chevron { display: none; }
+  [data-sidebar="icons"] .nav-group > div, [data-sidebar="icons"] .nav-folder > div { padding: 0; }
+  [data-sidebar="icons"] .nav-group[open] { background: var(--gf-hover); }
   [data-sidebar="icons"] .nav-group-title { height: 1px; margin: 8px 16px; padding: 0; font-size: 0; line-height: 0; background: var(--gf-line); overflow: hidden; }
   html:not([data-sidebar="icons"]):not([data-sidebar="hidden"]) .gf-menu-closed,
   [data-sidebar="icons"] .gf-menu-open,

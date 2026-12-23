@@ -22,7 +22,8 @@ import 'theme.dart';
 import 'workflow_map.dart';
 
 class NavEntry {
-  NavEntry(this.id, this.label, this.icon, this.group, {this.badge = ''});
+  NavEntry(this.id, this.label, this.icon, this.group,
+      {this.badge = '', this.folder = ''});
 
   final String id;
   final String label;
@@ -31,7 +32,40 @@ class NavEntry {
 
   /// Count or label shown beside the entry ('' for none).
   final String badge;
+
+  /// The folder of the group the entry is in ('' for none).
+  final String folder;
+
+  NavEntry _at(String group, String folder) =>
+      NavEntry(id, label, icon, group, badge: badge, folder: folder);
 }
+
+/// A named part of the sidebar. A collapsible one opens and closes (Go:
+/// Panel.CollapsibleNavigationGroups).
+class _NavGroup {
+  _NavGroup(this.name, {this.icon, this.collapsible = false});
+
+  final String name;
+  final IconData? icon;
+  final bool collapsible;
+  final entries = <NavEntry>[];
+
+  /// The entries in runs: a run with a folder name is that folder.
+  List<({String folder, List<NavEntry> entries})> get runs {
+    final out = <({String folder, List<NavEntry> entries})>[];
+    for (final e in entries) {
+      if (out.isEmpty || out.last.folder != e.folder) {
+        out.add((folder: e.folder, entries: []));
+      }
+      out.last.entries.add(e);
+    }
+    return out;
+  }
+}
+
+/// How the open state of a group, or of a [folder] in it, is remembered.
+String _navKey(String group, [String folder = '']) =>
+    folder.isEmpty ? group : '$group/$folder';
 
 /// The signed-in layout: grouped sidebar, top bar and the current page.
 class AdminShell extends StatefulWidget {
@@ -248,8 +282,11 @@ class _AdminShellState extends State<AdminShell> {
 
   AdminController get admin => widget.admin;
 
-  /// Navigation entries grouped in the order the server lists its groups.
-  Map<String, List<NavEntry>> _groups() {
+  /// Navigation entries in the groups, folders and order the server lists
+  /// them. Entries it does not list (workflow maps, the app's own pages,
+  /// everything from an older server) keep their own group: maps come first,
+  /// the others last.
+  List<_NavGroup> _groups() {
     final entries = <NavEntry>[];
     final maps = [...admin.workflowMaps]..sort((a, b) =>
         ((a['sort'] as num?) ?? 0).compareTo((b['sort'] as num?) ?? 0));
@@ -276,25 +313,70 @@ class _AdminShellState extends State<AdminShell> {
       ));
     }
 
-    final order = <String>[''];
+    final groups = <String, _NavGroup>{'': _NavGroup('')};
+    final byId = {for (final e in entries) e.id: e};
+    final placed = <String, List<NavEntry>>{};
     final nav = admin.schema['navigation'];
     if (nav is List) {
       for (final g in nav) {
-        if (g is Map && g['name'] is String && !order.contains(g['name'])) {
-          order.add(g['name'] as String);
+        if (g is! Map || g['name'] is! String) continue;
+        final name = g['name'] as String;
+        final icon = g['icon'];
+        groups[name] = _NavGroup(name,
+            icon: icon is String && icon.isNotEmpty ? adminIcon(icon) : null,
+            collapsible: name.isNotEmpty && g['collapsible'] == true);
+        final items = g['items'];
+        if (items is! List) continue;
+        for (final it in items) {
+          final e = it is Map ? byId.remove('${it['id'] ?? ''}') : null;
+          if (e == null) continue;
+          (placed[name] ??= []).add(e._at(name, '${it['folder'] ?? ''}'));
         }
       }
     }
-    for (final e in entries) {
-      if (!order.contains(e.group)) order.add(e.group);
+    final anyCollapsible = groups.values.any((g) => g.collapsible);
+    for (final e in byId.values) {
+      groups.putIfAbsent(
+          e.group,
+          () => _NavGroup(e.group,
+              collapsible: anyCollapsible && e.group.isNotEmpty));
     }
+    for (final g in groups.values) {
+      final rest = byId.values.where((e) => e.group == g.name);
+      g.entries
+        ..addAll(rest.where((e) => e.id.startsWith('map:')))
+        ..addAll(placed[g.name] ?? const [])
+        ..addAll(rest.where((e) => !e.id.startsWith('map:')));
+    }
+    return [
+      for (final g in groups.values)
+        if (g.entries.isNotEmpty) g
+    ];
+  }
 
-    final grouped = <String, List<NavEntry>>{};
-    for (final name in order) {
-      final items = entries.where((e) => e.group == name).toList();
-      if (items.isNotEmpty) grouped[name] = items;
-    }
-    return grouped;
+  /// The group and folder of the current screen are open without the user
+  /// opening them, until the user closes them or goes elsewhere.
+  Set<String> _autoOpen = {};
+  String _autoOpenFor = '';
+
+  void _openCurrent(List<_NavGroup> groups) {
+    final now = '$_current ${admin.schemaIsLive}';
+    if (_autoOpenFor == now) return;
+    _autoOpenFor = now;
+    _autoOpen = {
+      for (final g in groups)
+        for (final e in g.entries)
+          if (e.id == _current) ...{
+            _navKey(g.name),
+            if (e.folder.isNotEmpty) _navKey(g.name, e.folder),
+          }
+    };
+  }
+
+  void _toggleNav(String key) {
+    final open = _autoOpen.contains(key) || admin.navOpen.contains(key);
+    setState(() => _autoOpen.remove(key));
+    admin.setNavOpen(key, !open);
   }
 
   void _go(String id, {bool closeDrawer = false}) {
@@ -385,9 +467,13 @@ class _AdminShellState extends State<AdminShell> {
     final mode = wide ? admin.sidebarMode : 'expanded';
     final modes = admin.sidebarOptions;
     final next = modes[(modes.indexOf(mode) + 1) % modes.length];
+    final groups = _groups();
+    _openCurrent(groups);
     _Sidebar sidebarFor({required bool compact}) => _Sidebar(
           admin: admin,
-          groups: _groups(),
+          groups: groups,
+          open: {...admin.navOpen, ..._autoOpen},
+          onToggle: _toggleNav,
           current: _current,
           badges: _badges,
           compact: compact,
@@ -400,7 +486,7 @@ class _AdminShellState extends State<AdminShell> {
         entries: [
           NavEntry(
               _dashboard, tr('Overview'), Icons.space_dashboard_outlined, ''),
-          for (final g in _groups().values) ...g
+          for (final g in groups) ...g.entries
         ],
         current: _current,
         onSelect: _go,
@@ -452,20 +538,27 @@ class _Sidebar extends StatelessWidget {
   const _Sidebar(
       {required this.admin,
       required this.groups,
+      required this.open,
+      required this.onToggle,
       required this.current,
       required this.onSelect,
       required this.badges,
       this.compact = false});
 
   final AdminController admin;
-  final Map<String, List<NavEntry>> groups;
+  final List<_NavGroup> groups;
+
+  /// The groups and folders that are open ([_navKey]).
+  final Set<String> open;
+  final ValueChanged<String> onToggle;
   final String current;
   final ValueChanged<String> onSelect;
 
   /// Badges the lists reported since the schema (nav id -> badge).
   final ValueListenable<Map<String, String>> badges;
 
-  /// Icon rail: icons only, labels as tooltips, groups as dividers.
+  /// Icon rail: icons only, labels as tooltips, groups as dividers. A
+  /// collapsible group is one icon that lists its entries in a menu.
   final bool compact;
 
   @override
@@ -473,6 +566,16 @@ class _Sidebar extends StatelessWidget {
       valueListenable: badges, builder: (context, _, __) => _build(context));
 
   String _badge(NavEntry e) => badges.value[e.id] ?? e.badge;
+
+  /// The badge of a closed group or folder: the sum of its entries' badges,
+  /// or a dot when they are not all numbers.
+  String _badgeSum(List<NavEntry> entries) {
+    final all = entries.map(_badge).where((b) => b.isNotEmpty);
+    if (all.isEmpty) return '';
+    final numbers = all.map(int.tryParse).toList();
+    if (numbers.contains(null)) return '•';
+    return '${numbers.fold<int>(0, (sum, n) => sum + n!)}';
+  }
 
   Widget _build(BuildContext context) {
     final theme = Theme.of(context);
@@ -483,19 +586,46 @@ class _Sidebar extends StatelessWidget {
           NavEntry(
               'dashboard', 'Dashboard', Icons.space_dashboard_outlined, '')),
     ];
-    groups.forEach((name, items) {
-      if (name.isNotEmpty) {
+    for (final g in groups) {
+      final isOpen = !g.collapsible || open.contains(_navKey(g.name));
+      if (g.collapsible) {
+        children.add(_section(context, _navKey(g.name), g.name,
+            g.icon ?? Icons.folder_outlined, g.entries,
+            isOpen: isOpen, bold: true));
+      } else if (g.name.isNotEmpty) {
         children.add(Padding(
           padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
-          child: Text(name.toUpperCase(),
+          child: Text(g.name.toUpperCase(),
               style: theme.textTheme.labelSmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.8)),
         ));
       }
-      children.addAll(items.map((e) => _item(context, e)));
-    });
+      if (!isOpen) continue;
+      final indent = g.collapsible ? 14.0 : 0.0;
+      for (final run in g.runs) {
+        if (run.folder.isEmpty) {
+          children.addAll(
+              run.entries.map((e) => _item(context, e, indent: indent)));
+          continue;
+        }
+        final key = _navKey(g.name, run.folder);
+        final folderOpen = open.contains(key);
+        children.add(_section(
+            context,
+            key,
+            run.folder,
+            folderOpen ? Icons.folder_open_outlined : Icons.folder_outlined,
+            run.entries,
+            isOpen: folderOpen,
+            indent: indent));
+        if (folderOpen) {
+          children.addAll(
+              run.entries.map((e) => _item(context, e, indent: indent + 14)));
+        }
+      }
+    }
 
     return Column(children: [
       Padding(
@@ -527,14 +657,18 @@ class _Sidebar extends StatelessWidget {
           NavEntry(
               'dashboard', 'Dashboard', Icons.space_dashboard_outlined, '')),
     ];
-    groups.forEach((name, items) {
-      if (name.isNotEmpty) {
+    for (final g in groups) {
+      if (g.collapsible) {
+        children.add(_railGroup(context, g));
+        continue;
+      }
+      if (g.name.isNotEmpty) {
         children.add(const Padding(
             padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Divider(height: 1)));
       }
-      children.addAll(items.map((e) => _railItem(context, e)));
-    });
+      children.addAll(g.entries.map((e) => _railItem(context, e)));
+    }
     return Column(children: [
       Padding(
         padding: const EdgeInsets.symmetric(vertical: 16),
@@ -547,6 +681,149 @@ class _Sidebar extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 8),
               children: children)),
     ]);
+  }
+
+  /// The row that opens and closes a group or folder.
+  Widget _section(BuildContext context, String key, String label,
+      IconData icon, List<NavEntry> entries,
+      {required bool isOpen, bool bold = false, double indent = 0}) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final badge = isOpen ? '' : _badgeSum(entries);
+    return Padding(
+      padding: EdgeInsetsDirectional.fromSTEB(8 + indent, 1, 8, 1),
+      child: Semantics(
+        button: true,
+        expanded: isOpen,
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+          child: InkWell(
+            key: Key('nav-section-$key'),
+            borderRadius: BorderRadius.circular(10),
+            onTap: () => onToggle(key),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+              child: Row(children: [
+                Icon(icon, size: 20, color: muted),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontWeight:
+                              bold ? FontWeight.w700 : FontWeight.w500)),
+                ),
+                if (badge.isNotEmpty)
+                  _badgePill(context, badge, Key('nav-badge-$key')),
+                const SizedBox(width: 4),
+                Icon(isOpen ? Icons.expand_less : Icons.expand_more,
+                    size: 20, color: muted),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// A collapsible group on the icon rail: its icon opens a menu of its
+  /// entries, folders as headings.
+  Widget _railGroup(BuildContext context, _NavGroup g) {
+    final theme = Theme.of(context);
+    final palette = AdminPalette.of(context);
+    final selected = g.entries.any((e) => e.id == current);
+    final badge = _badgeSum(g.entries);
+    final icon = Icon(g.icon ?? Icons.folder_outlined,
+        size: 22,
+        semanticLabel: g.name,
+        color: selected
+            ? theme.colorScheme.primary
+            : theme.colorScheme.onSurfaceVariant);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+      child: Material(
+        color: selected
+            ? palette.color('primary', 500).withValues(alpha: 0.12)
+            : Colors.transparent,
+        borderRadius: BorderRadius.circular(10),
+        child: PopupMenuButton<String>(
+          key: Key('nav-section-${g.name}'),
+          tooltip: g.name,
+          borderRadius: BorderRadius.circular(10),
+          // beside the rail, not over it
+          offset: const Offset(60, 0),
+          onSelected: onSelect,
+          itemBuilder: (_) => [
+            for (final run in g.runs) ...[
+              if (run.folder.isNotEmpty)
+                PopupMenuItem<String>(
+                  enabled: false,
+                  height: 32,
+                  child: Text(run.folder,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w700)),
+                ),
+              for (final e in run.entries)
+                PopupMenuItem<String>(
+                  key: Key('nav-${e.id}'),
+                  value: e.id,
+                  height: 40,
+                  child: Row(children: [
+                    if (run.folder.isNotEmpty) const SizedBox(width: 12),
+                    Icon(e.icon,
+                        size: 20,
+                        color: e.id == current
+                            ? theme.colorScheme.primary
+                            : theme.colorScheme.onSurfaceVariant),
+                    const SizedBox(width: 12),
+                    Flexible(
+                        child: Text(e.label,
+                            overflow: TextOverflow.ellipsis,
+                            style: e.id == current
+                                ? TextStyle(color: theme.colorScheme.primary)
+                                : null)),
+                    if (_badge(e).isNotEmpty)
+                      _badgePill(
+                          context, _badge(e), Key('nav-badge-${e.id}')),
+                  ]),
+                ),
+            ],
+          ],
+          child: SizedBox(
+            height: 44,
+            child: Center(
+              child: badge.isEmpty
+                  ? icon
+                  : Badge(
+                      key: Key('nav-badge-${g.name}'),
+                      label: Text(badge),
+                      child: icon),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _badgePill(BuildContext context, String badge, Key key) {
+    final theme = Theme.of(context);
+    return Container(
+      key: key,
+      margin: const EdgeInsets.only(left: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: AdminPalette.of(context)
+            .color('primary', 500)
+            .withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(badge,
+          style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.primary, fontWeight: FontWeight.w700)),
+    );
   }
 
   Widget _railItem(BuildContext context, NavEntry e) {
@@ -608,7 +885,7 @@ class _Sidebar extends StatelessWidget {
     );
   }
 
-  Widget _item(BuildContext context, NavEntry e) {
+  Widget _item(BuildContext context, NavEntry e, {double indent = 0}) {
     final theme = Theme.of(context);
     final palette = AdminPalette.of(context);
     final selected = e.id == current;
@@ -616,7 +893,7 @@ class _Sidebar extends StatelessWidget {
         selected ? theme.colorScheme.primary : theme.colorScheme.onSurface;
     final badge = _badge(e);
     return _navLink(e, (onTap) => Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+      padding: EdgeInsetsDirectional.fromSTEB(8 + indent, 1, 8, 1),
       child: Material(
         color: selected
             ? palette.color('primary', 500).withValues(alpha: 0.12)
@@ -643,21 +920,7 @@ class _Sidebar extends StatelessWidget {
                             selected ? FontWeight.w600 : FontWeight.w500)),
               ),
               if (badge.isNotEmpty)
-                Container(
-                  key: Key('nav-badge-${e.id}'),
-                  margin: const EdgeInsets.only(left: 8),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                    color:
-                        palette.color('primary', 500).withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(badge,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                          color: theme.colorScheme.primary,
-                          fontWeight: FontWeight.w700)),
-                ),
+                _badgePill(context, badge, Key('nav-badge-${e.id}')),
             ]),
           ),
         ),
