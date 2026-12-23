@@ -14,9 +14,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Help chat, from GoLaravel:** the assistant's questions come as a card with answers to tap, a **Requests** tab shows how far each reported problem or feature is, and Shift+Enter starts a new line.
 - Desk: the developer screen has an **In progress** tab and a **Start** action for GoLaravel's new `in_progress` state.
 
+### Fixed
+- **No white page and no second loader while the Flutter admin starts.** The loading screen (`Panel.FlutterLoading…`) stays until the admin, the sign-in or an error is on screen. Update the Go module and the Flutter package together to get it.
+- **Reloading the Flutter admin no longer downloads the whole app again.** GoLaravel sends it compressed and browsers keep it until it changes.
+
 ### Changed
 - The Flutter admin's help button sits in the bottom corner on wide screens. Lists leave room for it at the end of their pagination bar.
-- Requires GoLaravel's request steps and `ask_user` (newer than v1.45.0), in Go and in the Flutter package.
+- Requires GoLaravel's request steps, `ask_user`, `flutter.Options.FS` and `AppLoading` (newer than v1.45.0), in Go and in the Flutter package.
 
 ## [v1.95.0] - 2026-12-23
 

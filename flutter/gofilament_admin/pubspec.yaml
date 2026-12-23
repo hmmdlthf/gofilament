@@ -22,7 +22,7 @@ dependencies:
   golaravel:
     git:
       url: https://github.com/hmmdlthf/golaravel.git
-      ref: 1a807e23e647f5b1b02cda62d28875abfa354cd5
+      ref: 81c73722cf0404b84acd552acd728b7e7569f027
       path: clients/flutter
 
 dev_dependencies:
