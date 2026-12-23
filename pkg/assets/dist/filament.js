@@ -113,16 +113,27 @@
     // Modal Manager
     openModal: function(modalId) {
       const modal = document.getElementById(modalId);
-      if (modal) {
-        modal.style.display = 'flex';
-      }
+      if (!modal) return;
+      const body = modal.querySelector('.modal-body');
+      // what the server sent, put back on close: Cancel drops the changes
+      if (body && modal._filamentBody === undefined) modal._filamentBody = body.innerHTML;
+      modal._filamentOpener = document.activeElement;
+      modal.style.display = 'flex';
+      const first = body && body.querySelector('input:not([type=hidden]):not([disabled]):not(.sr-only), select:not([disabled]), textarea:not([disabled])');
+      if (first) first.focus();
     },
 
     closeModal: function(modalId) {
       const modal = document.getElementById(modalId);
-      if (modal) {
-        modal.style.display = 'none';
+      if (!modal) return;
+      modal.style.display = 'none';
+      const body = modal.querySelector('.modal-body');
+      if (body && modal._filamentBody !== undefined) {
+        body.innerHTML = modal._filamentBody;
+        if (Filament.wireForms) Filament.wireForms();
+        if (Filament.conditions) Filament.conditions.apply();
       }
+      if (modal._filamentOpener && modal._filamentOpener.focus) modal._filamentOpener.focus();
     },
 
     // Inline Cell Editing
@@ -1082,7 +1093,11 @@
   document.addEventListener('click', function(e) {
     if (window.Alpine || !e.target.closest) return;
     var tab = e.target.closest('[data-rel-tab]');
-    if (tab) { showRelation(tab.closest('.filament-relations-section'), tab.getAttribute('data-rel-tab')); return; }
+    if (tab) {
+      showRelation(tab.closest('.filament-relations-section'), tab.getAttribute('data-rel-tab'));
+      try { sessionStorage.setItem(relationKey(), tab.getAttribute('data-rel-tab')); } catch (err) {}
+      return;
+    }
     var wrap = e.target.closest(MENUS), btn = e.target.closest('button');
     closeMenus(wrap);
     if (!wrap || !btn || btn.parentNode !== wrap) return;
@@ -1094,6 +1109,36 @@
   });
   document.addEventListener('keydown', function(e) { if (e.key === 'Escape' && !window.Alpine) closeMenus(); });
 
+  // Dialogs with a form (New and Edit of related records): a link to the
+  // form's page opens the dialog that holds the same form.
+  document.addEventListener('click', function(e) {
+    if (!e.target.closest || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var close = e.target.closest('[data-modal-close]');
+    if (close) { Filament.closeModal(close.closest('.modal-backdrop').id); return; }
+    var link = e.target.closest('a[href]');
+    if (!link) return;
+    var href = link.getAttribute('href');
+    var modal = Array.prototype.find.call(document.querySelectorAll('[data-modal-for]'), function(m) { return m.getAttribute('data-modal-for') === href; });
+    if (!modal) return;
+    e.preventDefault();
+    Filament.openModal(modal.id);
+  });
+  document.addEventListener('keydown', function(e) {
+    var open = Array.prototype.find.call(document.querySelectorAll('[data-modal-for]'), function(m) { return m.style.display !== 'none'; });
+    if (!open) return;
+    if (e.key === 'Escape' && !e.defaultPrevented) { Filament.closeModal(open.id); return; }
+    if (e.key !== 'Tab') return;
+    // keep the focus inside the dialog
+    var stops = Array.prototype.filter.call(open.querySelectorAll('a[href], button, input, select, textarea, [contenteditable="true"]'), function(el) { return !el.disabled && el.tabIndex >= 0 && el.getClientRects().length; });
+    if (!stops.length) return;
+    var last = stops[stops.length - 1], at = document.activeElement;
+    if (e.shiftKey && (at === stops[0] || !open.contains(at))) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && (at === last || !open.contains(at))) { e.preventDefault(); stops[0].focus(); }
+  });
+
+  // The open relation tab is remembered per record, so saving a related
+  // record comes back to its tab.
+  function relationKey() { return 'filament_rel_' + location.pathname.replace(/\/edit$/, ''); }
   function showRelation(box, name) {
     if (!box) return;
     box.querySelectorAll('[data-rel-tab]').forEach(function(t) { t.classList.toggle('active', t.getAttribute('data-rel-tab') === name); });
@@ -1126,7 +1171,11 @@
     document.querySelectorAll('[data-cols]').forEach(applyColumns);
     document.querySelectorAll('.filament-relations-section').forEach(function(box) {
       var first = box.querySelector('[data-rel-tab]');
-      if (first && !box.querySelector('[data-rel-tab].active')) showRelation(box, first.getAttribute('data-rel-tab'));
+      if (!first || box.querySelector('[data-rel-tab].active')) return;
+      var kept = null;
+      try { kept = sessionStorage.getItem(relationKey()); } catch (err) {}
+      var has = Array.prototype.some.call(box.querySelectorAll('[data-rel-tab]'), function(t) { return t.getAttribute('data-rel-tab') === kept; });
+      showRelation(box, has ? kept : first.getAttribute('data-rel-tab'));
     });
   };
 

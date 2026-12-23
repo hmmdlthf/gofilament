@@ -42,6 +42,13 @@ func (s webFileSlot) key() string {
 // rest of data. stored is false when a field's disk is not set up: data
 // then holds file names only, for handlers that read the request themselves.
 func (r *BaseResource[T]) readWebForm(ctx *Context) (data map[string]any, stored bool, err error) {
+	withSelf(ctx)
+	return readFormData(ctx, r.Slug(), r.Slug(), r.formComponents())
+}
+
+// readFormData is readWebForm for any form: scope names its temporary
+// upload area, as in resolveFormFiles.
+func readFormData(ctx *Context, resource, scope string, comps []forms.Component) (data map[string]any, stored bool, err error) {
 	if err := ctx.Request.ParseMultipartForm(32 << 20); err != nil && !errors.Is(err, http.ErrNotMultipart) {
 		msg := "The form could not be read. Try again."
 		var tooLarge *http.MaxBytesError
@@ -86,8 +93,6 @@ func (r *BaseResource[T]) readWebForm(ctx *Context) (data map[string]any, stored
 		}
 	}
 
-	withSelf(ctx)
-	comps := r.formComponents()
 	errs := map[string]string{}
 	stored = true
 	for key, s := range slots {
@@ -102,7 +107,7 @@ func (r *BaseResource[T]) readWebForm(ctx *Context) (data map[string]any, stored
 				out = append(out, fh.Filename)
 				continue
 			}
-			value, _, err := ctx.Panel().storeUpload(ctx, r.Slug(), r.Slug(), field, storage.NewUploadedFile(fh))
+			value, _, err := ctx.Panel().storeUpload(ctx, resource, scope, field, storage.NewUploadedFile(fh))
 			if err != nil {
 				errs[errorKey(values, s)] = uploadMessage(field, err)
 				continue
