@@ -15,6 +15,7 @@ type embedding struct {
 	pageURL string
 	prefix  string
 	keep    neturl.Values
+	query   string
 }
 
 // Embed renders the table as part of the page at pageURL. Its search, sort
@@ -24,6 +25,22 @@ type embedding struct {
 func (t *Table[T]) Embed(pageURL, prefix string, keep neturl.Values) *Table[T] {
 	t.embed = &embedding{pageURL: pageURL, prefix: prefix, keep: keep}
 	return t
+}
+
+// ActionQuery adds a query to the addresses of an embedded table's own row
+// and bulk actions, such as the page to come back to.
+func (t *Table[T]) ActionQuery(q neturl.Values) *Table[T] {
+	if t.embed != nil && len(q) > 0 {
+		t.embed.query = "?" + q.Encode()
+	}
+	return t
+}
+
+func (t *Table[T]) actionQuery() string {
+	if t.embed == nil {
+		return ""
+	}
+	return t.embed.query
 }
 
 func (t *Table[T]) listURL(basePath string) string {

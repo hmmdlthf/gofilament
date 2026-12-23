@@ -1452,6 +1452,33 @@ func (r *BaseResource[T]) RegisterRoutes(p *Panel, router *router.Router) {
 		router.POST(relURL+"/create", serve(save))
 		router.POST(relURL+"/:child_id/edit", serve(save))
 
+		// The table's own row and bulk actions, and the header actions
+		if web, ok := relManager.(relationWebActions); ok {
+			act := func(run func(ctx *Context, basePath, parentID, childID, name string) error) gcontext.HandlerFunc {
+				return func(c *gcontext.Context) error {
+					return serve(func(ctx *Context, basePath, parentID, childID string) error {
+						return run(ctx, basePath, parentID, childID, c.Param("action"))
+					})(c)
+				}
+			}
+			for _, path := range []string{relURL + "/actions/:action", relURL + "/:child_id/actions/:action"} {
+				router.GET(path, act(web.webAction))
+				router.POST(path, act(web.webRunAction))
+			}
+			router.POST(relURL+"/bulk", func(c *gcontext.Context) error {
+				ctx, err := p.AuthorizeAccess(c)
+				if err != nil {
+					return err
+				}
+				name := c.Request.PostFormValue("bulk_action")
+				// an export only reads
+				if err := p.authorizeRelationTab(ctx, r, relManager, c.Param("id"), name != bulkExport); err != nil {
+					return relationRefused(ctx, err)
+				}
+				return web.webBulk(ctx, basePath, c.Param("id"), name)
+			})
+		}
+
 		// In-place Delete
 		deleteRelHandler := func(c *gcontext.Context) error {
 			ctx, err := p.AuthorizeAccess(c)

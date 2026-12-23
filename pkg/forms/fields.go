@@ -310,7 +310,7 @@ func (f *TextInputField) Render(ctx context.Context, state map[string]any, error
 
 	liveAttr := ""
 	if f.live {
-		liveAttr = fmt.Sprintf(`oninput="Filament.liveUpdate('filament-form', '%s')" data-live-debounce="%d"`, f.name, f.liveDebounce)
+		liveAttr = fmt.Sprintf(`oninput="Filament.liveUpdate('filament-form', this.name)" data-live-debounce="%d"`, f.liveDebounce)
 	}
 
 	errHTML := ""
@@ -546,7 +546,7 @@ func (f *SelectField) Render(ctx context.Context, state map[string]any, errors m
 
 	liveAttr := ""
 	if f.live {
-		liveAttr = fmt.Sprintf(`onchange="Filament.liveUpdate('filament-form', '%s')"`, f.name)
+		liveAttr = `onchange="Filament.liveUpdate('filament-form', this.name)"`
 	}
 
 	if f.optionsFunc != nil && f.searchFunc == nil {

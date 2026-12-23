@@ -194,6 +194,11 @@ func (a *TableAction[T]) IsVisible(record T) bool {
 }
 
 func (a *TableAction[T]) Render(record T, recordID string, basePath string) string {
+	return a.render(record, recordID, basePath, "")
+}
+
+// render is Render with a query for the page that runs the action.
+func (a *TableAction[T]) render(record T, recordID, basePath, query string) string {
 	url := fmt.Sprintf("%s/%s/%s", basePath, recordID, a.name)
 	if a.name == "view" { // the record's page; there is no <id>/view route
 		url = fmt.Sprintf("%s/%s", basePath, recordID)
@@ -206,7 +211,7 @@ func (a *TableAction[T]) Render(record T, recordID string, basePath string) stri
 	if runnable {
 		// Opens the panel's confirm / form page, which POSTs (with a CSRF
 		// token) to the same URL to run the Handle runner.
-		url = fmt.Sprintf("%s/%s/actions/%s", basePath, neturl.PathEscape(recordID), neturl.PathEscape(a.name))
+		url = fmt.Sprintf("%s/%s/actions/%s", basePath, neturl.PathEscape(recordID), neturl.PathEscape(a.name)) + query
 	}
 	if a.urlFunc != nil {
 		url = a.urlFunc(record)

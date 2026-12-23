@@ -1,8 +1,11 @@
 package filament
 
 import (
+	"fmt"
 	"maps"
 	"net/http"
+	"regexp"
+	"strconv"
 
 	"github.com/golaravel/gofilament/pkg/forms"
 )
@@ -27,7 +30,7 @@ func readLiveForm(ctx *Context, comps []forms.Component) (data map[string]any, c
 		_ = m.RemoveAll()
 		m.File = nil
 	}
-	changed = ctx.Request.PostForm[liveFieldParam]
+	changed = livePlaces(ctx.Request.PostForm, ctx.Request.PostForm[liveFieldParam])
 	data, _, _ = readFormData(ctx, "", "", comps)
 	version, _ = data[VersionField].(string)
 	for _, k := range []string{VersionField, CSRFFormField, liveFieldParam} {
@@ -36,21 +39,48 @@ func readLiveForm(ctx *Context, comps []forms.Component) (data map[string]any, c
 	return data, changed, version
 }
 
-// applyLive fills form with the posted values and runs AfterStateUpdated of
-// the changed fields. A field inside a repeater row has no value of its own
-// in data, so its hook does not run.
-func applyLive(form *forms.Form, data map[string]any, changed []string) {
-	form.Fill(maps.Clone(data)) // hooks write to the form, not to data
+// livePlaces renames changed fields in repeater rows to their row's place in
+// the posted data: after rows were moved or removed, the numbers in the
+// names have gaps, which the data does not.
+func livePlaces(values map[string][]string, changed []string) []string {
+	out := make([]string, 0, len(changed))
 	for _, name := range changed {
-		value, sent := data[name]
-		if !sent {
-			continue
+		if m := rowFieldRegex.FindStringSubmatch(name); m != nil {
+			at, _ := strconv.Atoi(m[2])
+			before := map[int]bool{}
+			for key := range values {
+				if k := rowFieldRegex.FindStringSubmatch(key); k != nil && k[1] == m[1] {
+					if n, _ := strconv.Atoi(k[2]); n < at {
+						before[n] = true
+					}
+				}
+			}
+			name = fmt.Sprintf("%s[%d]%s", m[1], len(before), m[3])
 		}
-		if hook, ok := form.GetField(name).(interface {
-			TriggerAfterUpdated(state any, f *forms.Form)
-		}); ok {
-			hook.TriggerAfterUpdated(value, form)
+		out = append(out, name)
+	}
+	return out
+}
+
+// rowFieldRegex takes "lines[3][price]" apart: list, number, "[price]".
+var rowFieldRegex = regexp.MustCompile(`^([a-zA-Z0-9_\-]+)\[([0-9]+)\](\[.+)$`)
+
+// applyLive fills form with the posted values and runs AfterStateUpdated of
+// the changed fields.
+func applyLive(form *forms.Form, data map[string]any, changed []string) {
+	data = maps.Clone(data) // hooks write to the form, not to data
+	for k, v := range data {
+		if rows, ok := v.([]map[string]any); ok {
+			own := make([]map[string]any, len(rows))
+			for i, row := range rows {
+				own[i] = maps.Clone(row)
+			}
+			data[k] = own
 		}
+	}
+	form.Fill(data)
+	for _, name := range changed {
+		form.FieldUpdated(name)
 	}
 }
 

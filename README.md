@@ -408,6 +408,19 @@ forms.TextInput("title").
     })
 ```
 
+In a repeater or builder row, the hook's form is that row; `Parent()` is the whole form:
+
+```go
+forms.Repeater("lines").Schema(
+    forms.TextInput("price"),
+    forms.TextInput("qty").Live().AfterStateUpdated(func(state any, row *forms.Form) {
+        row.SetState("sum", multiply(state, row.GetState("price")))
+        row.Parent().SetState("total", total(row.Parent().GetState("lines")))
+    }),
+    forms.TextInput("sum"),
+)
+```
+
 ---
 
 ## 📊 Table Builder Features
