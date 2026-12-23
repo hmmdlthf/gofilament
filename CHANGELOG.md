@@ -18,12 +18,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `TimelineItem.State` draws the ticks on any timeline.
 - Desk: the developer screen has an **In progress** tab and a **Start** action for GoLaravel's new `in_progress` state.
 
+### Fixed
+- **No white page and no second loader while the Flutter admin starts.** The loading screen (`Panel.FlutterLoading…`) stays until the admin, the sign-in or an error is on screen. Update the Go module and the Flutter package together to get it.
+- **Help chat, from GoLaravel:** "A person from the support team will answer here." keeps its place in the conversation, so the person's reply comes below it. It used to stay under every later message.
+- **Reloading the Flutter admin no longer downloads the whole app again.** GoLaravel sends it compressed and browsers keep it until it changes.
+
 ### Changed
 - The Flutter admin's help button sits in the bottom corner on wide screens. Lists leave room for it at the end of their pagination bar.
-- Requires GoLaravel's request steps, `ask_user` and message ticks (newer than v1.45.0), in Go and in the Flutter package.
-
-### Fixed
-- **Help chat, from GoLaravel:** "A person from the support team will answer here." keeps its place in the conversation, so the person's reply comes below it. It used to stay under every later message.
+- Requires GoLaravel's request steps, `ask_user`, message ticks, `flutter.Options.FS` and `AppLoading` (newer than v1.45.0), in Go and in the Flutter package.
 
 ## [v1.95.0] - 2026-12-23
 

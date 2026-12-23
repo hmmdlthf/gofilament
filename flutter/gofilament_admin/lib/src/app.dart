@@ -80,12 +80,26 @@ class _GoFilamentAdminState extends State<GoFilamentAdmin>
     // which has no named routes to build (the app draws its screens from
     // shell state, not routes).
     WidgetsBinding.instance.addObserver(this);
+    // On the web the page's own loading screen covers the app until there is
+    // a screen to show, so [_Splash] is only seen elsewhere and on a retry.
+    AppLoading.hold();
+    _admin.addListener(_endLoading);
     _admin.start();
+  }
+
+  /// Takes the page's loading screen away once the first real screen (the
+  /// admin, the sign-in or an error) is drawn.
+  void _endLoading() {
+    if (_admin.stage == AdminStage.loading) return;
+    _admin.removeListener(_endLoading);
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => AppLoading.release());
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _admin.removeListener(_endLoading);
     _guideNavigator.dispose();
     _guideClient?.close();
     super.dispose();

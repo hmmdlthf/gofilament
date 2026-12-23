@@ -1936,18 +1936,18 @@ func (p *Panel) renderLoginScreen(ctx *Context, status int, errMsg, identifier s
 }
 
 func (p *Panel) mountFlutter(r *router.Router) {
-	if p.flutterFS != nil {
-		p.serveFlutterFS(r)
-		return
-	}
 	distDir := p.GetFlutterDistDir()
-	indexPath := filepath.Join(distDir, "index.html")
-
-	if _, err := os.Stat(indexPath); err == nil {
+	built := p.flutterFS != nil
+	if !built {
+		_, err := os.Stat(filepath.Join(distDir, "index.html"))
+		built = err == nil
+	}
+	if built {
 		// Serve compiled Flutter Web SPA with customizable pre-loader and version meta
 		flutter.ServeWeb(r, flutter.Options{
 			MountPath:     p.path,
 			DistDir:       distDir,
+			FS:            p.flutterFS,
 			FallbackSPA:   true,
 			LoadingConfig: p.GetFlutterLoadingConfig(),
 			Version:       p.GetVersion(),
