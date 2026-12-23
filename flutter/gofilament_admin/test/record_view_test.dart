@@ -291,6 +291,58 @@ void main() {
     expect(find.text('Nothing yet'), findsOneWidget);
   });
 
+  testWidgets('an open conversation refreshes its messages and ticks', (
+    tester,
+  ) async {
+    List<Map<String, dynamic>> entries(String state) => [
+      {
+        'name': 'messages',
+        'type': 'timeline',
+        'label': 'Conversation',
+        'items': [
+          {
+            'at': '2026-12-15T10:00:00Z',
+            'title': 'Bo',
+            'body': 'On it',
+            'state': state,
+          },
+          {'title': 'Cara', 'body': 'Where is my order?'},
+        ],
+      },
+    ];
+    final panel = FakePanel()
+      ..withTickets = true
+      ..ticketPoll = '5s'
+      ..ticketInfolist = entries('sent');
+    await _openView(tester, await _admin(panel));
+    expect(find.byIcon(Icons.done), findsOneWidget);
+
+    panel.ticketInfolist = entries('delivered');
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.done), findsNothing);
+    expect(find.byIcon(Icons.done_all), findsOneWidget);
+    expect(find.byTooltip('Delivered'), findsOneWidget);
+
+    // not on screen: nothing is fetched, so nothing counts as seen
+    panel.ticketInfolist = entries('read');
+    final context = tester.element(find.byType(RecordView));
+    showDialog<void>(
+      context: context,
+      builder: (_) => const AlertDialog(title: Text('Up')),
+    );
+    await tester.pump(const Duration(seconds: 11));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Delivered'), findsOneWidget);
+    Navigator.of(tester.element(find.text('Up'))).pop();
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Seen'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox()); // stops the timer
+  });
+
   testWidgets('unknown type shows its value', (tester) async {
     final panel = FakePanel()
       ..withTickets = true

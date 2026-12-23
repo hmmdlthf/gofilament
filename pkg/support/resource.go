@@ -339,6 +339,7 @@ func NewSupportResource(opts ...SupportResourceOption) *filament.BaseResource[*T
 		)
 
 		return t.
+			Poll("10s").
 			Columns(cols...).
 			Filters(
 				tables.SelectFilter("category").
@@ -480,6 +481,10 @@ func NewSupportResource(opts ...SupportResourceOption) *filament.BaseResource[*T
 				}
 			}
 			filtered = append(filtered, tk)
+			// The customer sees two ticks once staff have the message.
+			if tk.Mode == ModeLive {
+				markSeen(c, service, tk, false)
+			}
 		}
 
 		return filtered, len(filtered), nil
@@ -503,8 +508,9 @@ func NewSupportResource(opts ...SupportResourceOption) *filament.BaseResource[*T
 
 	// The view page plays the voice recording.
 	res.Infolist(func(il *infolists.Infolist) *infolists.Infolist {
-		return il.Schema(
-			conversationEntry(),
+		// An open conversation shows new messages and ticks by itself.
+		return il.Poll("5s").Schema(
+			conversationEntry(service),
 			infolists.AudioEntry("voice").
 				Label("Voice Recording").
 				Source(func(record any) (string, string) {

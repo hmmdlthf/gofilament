@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:golaravel/golaravel.dart';
 
 import 'api.dart';
 import 'audio_player.dart';
@@ -202,6 +203,13 @@ Widget _repeatable(
   ]);
 }
 
+/// The ticks and their words for a timeline item's `state`.
+const _ticks = <Object?, (SupportTick, String)>{
+  'sent': (SupportTick.sent, 'Sent'),
+  'delivered': (SupportTick.delivered, 'Delivered'),
+  'read': (SupportTick.read, 'Seen'),
+};
+
 Widget _timeline(BuildContext context, Map<String, dynamic> entry) {
   final theme = Theme.of(context);
   final palette = AdminPalette.of(context);
@@ -226,10 +234,21 @@ Widget _timeline(BuildContext context, Map<String, dynamic> entry) {
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('${item['title'] ?? ''}',
                   style: const TextStyle(fontWeight: FontWeight.w600)),
-              if ('${item['at'] ?? ''}'.isNotEmpty)
-                Text(formatDateTime(item['at']),
-                    style: theme.textTheme.bodySmall
-                        ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+              if ('${item['at'] ?? ''}'.isNotEmpty ||
+                  _ticks[item['state']] != null)
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  if ('${item['at'] ?? ''}'.isNotEmpty)
+                    Flexible(
+                      child: Text(formatDateTime(item['at']),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant)),
+                    ),
+                  if (_ticks[item['state']] case (final tick, final label))
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(start: 4),
+                      child: SupportTickMark(tick, label: tr(label)),
+                    ),
+                ]),
               if ('${item['body'] ?? ''}'.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 2),

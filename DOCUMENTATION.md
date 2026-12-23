@@ -1257,6 +1257,18 @@ tables.AudioColumn[*Call]("recording").Label("Voice note").
 
 The player is `<audio controls preload="none">`, so nothing is downloaded until it is played. The URL and type are escaped. When the source is empty nothing is shown. Prefer a URL to a `data:` URI in a list: a `data:` URI puts the whole recording into the page.
 
+### Refreshing an open view page
+
+`Infolist.Poll` refreshes the entries on an interval while the record's page is open, like `Table.Poll` does for a list:
+
+```go
+res.Infolist(func(il *infolists.Infolist) *infolists.Infolist {
+    return il.Poll("5s").Schema(/* ... */)
+})
+```
+
+The web page swaps only the infolist and skips a round while the browser tab is hidden, the focus is inside or a recording is playing. The Flutter admin skips rounds while something is open above the page or the app is not in front. The client API sends the interval as `"poll"` in the record answer.
+
 ### Timeline entry
 
 `infolists.TimelineEntry` shows a record's events as a vertical timeline, newest first, whatever order they come in:
@@ -1272,7 +1284,7 @@ infolists.TimelineEntry("history").Label("History").
     })
 ```
 
-Without `Items` it reads a `[]infolists.TimelineItem` from the field of the same name. Each item shows its title, its time as `2006-01-02 15:04` and its body; all text is escaped. `Color` is `success`, `danger`, `warning`, `info`, `primary`, `gray` (the default) or a `#hex` color. With no items the entry says "Nothing yet". (For an audit trail of a resource's changes, use `activitylog.TimelineEntry` below.)
+Without `Items` it reads a `[]infolists.TimelineItem` from the field of the same name. Each item shows its title, its time as `2006-01-02 15:04` and its body; all text is escaped. `Color` is `success`, `danger`, `warning`, `info`, `primary`, `gray` (the default) or a `#hex` color. With no items the entry says "Nothing yet". `State` (`"sent"`, `"delivered"` or `"read"`) draws ticks after the time, as in a messaging app: one, two, or two blue ones. (For an audit trail of a resource's changes, use `activitylog.TimelineEntry` below.)
 
 ### Customers' own domains
 
@@ -1636,7 +1648,9 @@ The assistant hands a chat to a person, records a bug or records a feature reque
 
 ### Conversation and replies
 
-A ticket's view page shows its **Conversation**: every message with its sender (Customer, Assistant, Agent or System) and time, newest first. It is an infolist timeline, so the Flutter admin's view page shows it too.
+A ticket's view page shows its **Conversation**: every message with its sender (Customer, Assistant, Agent or System) and time, newest first. It is an infolist timeline, so the Flutter admin's view page shows it too. An open ticket refreshes every 5 seconds and the ticket list every 10.
+
+**Ticks.** Staff replies show one tick (sent), two (delivered to the customer's chat) or two blue ones (seen), and the customer's chat shows the same for their messages once a person has the conversation: delivered when the ticket list loads them, seen when someone opens the ticket. Opening a conversation that only the assistant has leaves no ticks. This needs a store with `MarkReceipt` (GoLaravel's `ReceiptStore`): the memory store, `SQLStore` and `sqlstore` have it (`sqlstore` keeps it in the ticket's document, so there is nothing to migrate). With another store no ticks are shown.
 
 **Reply** is a row action on live tickets that are still open (not resolved or closed). It asks for a message and posts it as the signed-in user with the service's `SendAgentMessage`: the sender name is `filament.UserLabel`'s name (the user's `GetName()`, or the `name` of its `ToMap()`, as `filament.PanelUser` has), else its identifier; the role is `super_admin`, `tenant_admin` or `support_agent` by the resource's scope. The ticket goes to `pending`, and the customer's open chat shows the reply live. It is on the list's rows and on the ticket page, and anyone who may open the ticket in that panel may reply; add an `Authorize` through `WithExtension` and `res.ExtendTable` to narrow it. The list's View button opens the ticket under the panel's own path.
 
@@ -1760,6 +1774,7 @@ When a panel runs with `.Engine(filament.EngineFlutter)`, it powers native mobil
 A resource with an infolist sends it as data, and the client draws it. `GET /admin/api/resources/{slug}/{id}` answers `data` and `relations` as before, plus:
 
 - `"infolist"`: a list of entry maps, built for this record and this user (an entry hidden for the record is left out).
+- `"poll"`: how often to refresh the open page (`"5s"`), when `Infolist.Poll` is set.
 - `"row"`: the row meta of this one record (`update`, `delete`, `actions`, `links`), so a view page shows the same actions the list does.
 
 `/api/schema` adds `has_infolist: true` to each resource that has an infolist, and `badge` (the navigation badge text for the signed-in user) to a resource that has one. A list answer adds `badge` next to `poll`, so the client can refresh the badge without reloading the schema. `row_meta[id]` adds `display` (`{column: text}` for columns whose text is computed by `Value(...)` or a format function) and `audio` (`{column: {url, mime}}` for `tables.AudioColumn` columns that have a source).
@@ -1775,7 +1790,7 @@ Every entry map has `name`, `type` and `label`:
 | `repeatable` | `RepeatableEntry` | `columns`, `items` (a list of lists of entry maps) |
 | `section` | `Section` | `heading`, `columns`, `entries` (a list of entry maps) |
 | `audio` | `AudioEntry` | `url` (the audio endpoint below), `mime` |
-| `timeline` | `TimelineEntry` | `items`: `[{at (RFC 3339), title, body, color}]`, newest first. A timeline with an `Items` func always sends `items` (`[]` when empty); one with no `Items` func and no items is left out |
+| `timeline` | `TimelineEntry` | `items`: `[{at (RFC 3339), title, body, color, state?}]`, newest first; `state` is `sent`, `delivered` or `read` (ticks). A timeline with an `Items` func always sends `items` (`[]` when empty); one with no `Items` func and no items is left out |
 | `assignee` | desk "Assigned to" | `agent` (name), or `waiting: true` |
 | `sources` | desk Approvals sources | `items`: `[{words, audio_url}]`. There is no MIME type; the client reads it from the audio response's `Content-Type` |
 
