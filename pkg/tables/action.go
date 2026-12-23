@@ -283,6 +283,7 @@ type BulkActionDef struct {
 	requiresConfirmation bool
 	formats              []string
 	gate                 func(ctx context.Context) bool
+	urlFunc              func(ctx context.Context, ids []string) (string, error)
 }
 
 func BulkAction(name string) *BulkActionDef {
@@ -353,6 +354,29 @@ func (b *BulkActionDef) Label(l string) *BulkActionDef {
 	return b
 }
 
+func (b *BulkActionDef) Icon(i string) *BulkActionDef {
+	b.icon = i
+	return b
+}
+
+// URL makes the bulk action open a page about the selected records, such as
+// one print page for several orders. fn gets their IDs as the client sent
+// them and returns the address; an error is shown to the user. It changes no
+// records, so seeing the list is enough to use it; add RequiresFeature for a
+// further permission. fn must check that the user may see the records.
+func (b *BulkActionDef) URL(fn func(ctx context.Context, ids []string) (string, error)) *BulkActionDef {
+	b.urlFunc = fn
+	return b
+}
+
+// IsLink reports whether the bulk action opens a page (set with URL).
+func (b *BulkActionDef) IsLink() bool { return b.urlFunc != nil }
+
+// LinkFor returns the page to open for the selected records.
+func (b *BulkActionDef) LinkFor(ctx context.Context, ids []string) (string, error) {
+	return b.urlFunc(ctx, ids)
+}
+
 func (b *BulkActionDef) Render() string {
 	btnClass := "btn-secondary"
 	if b.color == "danger" {
@@ -361,6 +385,9 @@ func (b *BulkActionDef) Render() string {
 		btnClass = "btn-success"
 	}
 	confirmAttr := ""
+	if b.IsLink() { // the list stays; its page opens beside it
+		confirmAttr = `formtarget="_blank"`
+	}
 	if b.requiresConfirmation {
 		confirmAttr = `onclick="return confirm('Are you sure you want to perform this action on selected records?');"`
 	}
