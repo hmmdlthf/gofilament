@@ -42,6 +42,7 @@ export 'src/tenant_settings_screen.dart';
 export 'src/session_store.dart';
 export 'src/shell.dart';
 export 'src/sign_in_options.dart';
+export 'src/sorter_page.dart';
 export 'src/storefront_layout.dart';
 export 'src/theme.dart';
 export 'src/workflow_map.dart';

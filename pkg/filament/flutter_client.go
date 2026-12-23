@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -148,6 +149,51 @@ func (f *FlutterPageDef) NavigationItem(ctx *Context) *NavigationItem {
 // RegisterRoutes does nothing: the page is drawn by the Flutter client.
 func (f *FlutterPageDef) RegisterRoutes(p *Panel, r *router.Router) {}
 
+// ClientRoute is one address of a page's own API, under <panel>/api.
+type ClientRoute struct {
+	Method, Path string
+	Handle       func(ctx *Context) error
+}
+
+// ClientRouter is implemented by panel pages that bring an API for their
+// Flutter screen. The routes run behind the panel's sign-in and answer only
+// users who may see the page.
+type ClientRouter interface {
+	ClientRoutes() []ClientRoute
+}
+
+func (p *Panel) registerPageRoutes(r *router.Router, preflight gcontext.HandlerFunc) {
+	for _, pg := range p.pages {
+		cr, ok := pg.(ClientRouter)
+		if !ok {
+			continue
+		}
+		seen := map[string]bool{}
+		for _, route := range cr.ClientRoutes() {
+			path := p.path + "/api" + route.Path
+			if !seen[path] {
+				seen[path] = true
+				r.OPTIONS(path, preflight)
+			}
+			r.Handle(route.Method, path, func(c *gcontext.Context) error {
+				p.setCorsHeaders(c)
+				ctx, err := p.AuthorizeAccess(c)
+				if err != nil {
+					return err
+				}
+				if !clientPageVisible(ctx, pg) {
+					return p.apiError(c, ErrForbidden)
+				}
+				withSelf(ctx)
+				if err := route.Handle(ctx); err != nil {
+					return p.apiError(c, err)
+				}
+				return nil
+			})
+		}
+	}
+}
+
 // clientPages lists the Flutter pages the current user may open.
 func (p *Panel) clientPages(ctx *Context) []FlutterPageInfo {
 	out := []FlutterPageInfo{}
@@ -162,6 +208,11 @@ func (p *Panel) clientPages(ctx *Context) []FlutterPageInfo {
 		out = append(out, fp.FlutterPage())
 	}
 	return out
+}
+
+// showsClientPage reports whether the current user may open the Flutter page.
+func (p *Panel) showsClientPage(ctx *Context, id string) bool {
+	return slices.ContainsFunc(p.clientPages(ctx), func(i FlutterPageInfo) bool { return i.ID == id })
 }
 
 // clientPageVisible reports whether the current user may see the page.

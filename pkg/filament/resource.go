@@ -96,6 +96,7 @@ type CellUpdateHandlerFunc func(ctx *Context, id, column string, value any) erro
 // BaseResource implements ResourceInterface with generic Ent/model type T.
 type BaseResource[T any] struct {
 	afterCreate               string
+	afterImport               *ImportFollowUp
 	summariesUsing            func(ctx *Context, search string, filters map[string]string) (tables.Summaries, error)
 	facetCounts               FacetCountsFunc
 	versionOf                 func(record T) string
@@ -343,6 +344,14 @@ func (r *BaseResource[T]) EditAfterCreate(enabled ...bool) *BaseResource[T] {
 	if len(enabled) == 0 || enabled[0] {
 		r.afterCreate = "edit"
 	}
+	return r
+}
+
+// AfterImport adds a button to the result of an import in the Flutter admin,
+// for what usually comes next, such as sorting the new records. It opens the
+// Flutter page with the ID page, and shows only to users who may see that.
+func (r *BaseResource[T]) AfterImport(label, page string) *BaseResource[T] {
+	r.afterImport = &ImportFollowUp{Label: label, Page: page}
 	return r
 }
 

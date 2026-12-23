@@ -1293,13 +1293,18 @@ class _ResourceListPageState extends State<ResourceListPage> {
           label: tr('Import'),
           icon: const Icon(Icons.upload_file_outlined),
           onPressed: () async {
+            final after = _meta['after_import'];
             final n = await showImportDialog(
               context,
               api: api,
               slug: widget.slug,
               title: '${_resource['plural_model_name'] ?? widget.slug}',
+              after: after is Map ? '${after['label']}' : null,
+              onAfter: after is Map
+                  ? () => admin.open('pages/${after['page']}')
+                  : null,
             );
-            if (n != null && n > 0) _load();
+            if (n != null && n > 0 && mounted) _load();
           },
         ),
       if (_reorderable)

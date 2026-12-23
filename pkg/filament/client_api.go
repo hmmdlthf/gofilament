@@ -190,6 +190,14 @@ type ResourceMeta struct {
 	// AfterCreate is "edit" when a new record opens in its edit form
 	// after it is created (EditAfterCreate) instead of closing the form.
 	AfterCreate string `json:"after_create,omitempty"`
+	// AfterImport is offered once an import is done (Resource.AfterImport).
+	AfterImport *ImportFollowUp `json:"after_import,omitempty"`
+}
+
+// ImportFollowUp is a button in the import's result that opens a page.
+type ImportFollowUp struct {
+	Label string `json:"label"`
+	Page  string `json:"page"`
 }
 
 // DescribeForm returns the resource form as JSON nodes with dynamic options
@@ -248,6 +256,9 @@ func (r *BaseResource[T]) Meta(ctx *Context) ResourceMeta {
 		for _, a := range m.Table.HeaderActions {
 			if a.Name == "import" {
 				m.Abilities["import"] = m.Abilities["create"]
+				if r.afterImport != nil && ctx != nil && ctx.Panel().showsClientPage(ctx, r.afterImport.Page) {
+					m.AfterImport = r.afterImport
+				}
 			}
 		}
 	}
@@ -383,6 +394,7 @@ func (p *Panel) registerClientRoutes(r *router.Router) {
 	})
 
 	p.registerEndpoints(r, preflight)
+	p.registerPageRoutes(r, preflight)
 
 	for _, res := range p.resources {
 		res := res

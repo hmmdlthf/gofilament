@@ -278,6 +278,9 @@ class FakePanel {
 
   /// Items accept imports; [importRequests] keeps each request's body.
   bool canImport = false;
+
+  /// The button after an import (Resource.AfterImport).
+  Map<String, dynamic>? afterImport;
   final List<String> importRequests = [];
 
   /// Account features sent in boot (auth.accounts); empty = none.
@@ -1244,6 +1247,7 @@ class FakePanel {
           'items': {
             'has_form': true,
             if (editAfterCreate) 'after_create': 'edit',
+            if (afterImport != null) 'after_import': afterImport,
             if (bulkEdit.isNotEmpty) 'bulk_edit': bulkEdit,
             if (board) 'board': {'field': 'status'},
             'abilities': {
