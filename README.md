@@ -672,6 +672,20 @@ panel.BrandUsing(func(ctx *filament.Context) *filament.Brand {
 })
 ```
 
+- **Your own web login page**: `LoginPage` picks a layout, `LoginSplit` (artwork beside the form) or `LoginCover` (artwork behind it), and fills it. Without it the login is a card in the middle of the page. The forgotten password, two-factor and registration pages follow the same layout. The Flutter client's login is not affected.
+
+```go
+panel.LoginPage(filament.LoginPage{
+    Layout:   filament.LoginSplit,
+    Headline: "Every order, from cart to door",
+    ImageURL: "/static/warehouse.jpg", // or Artwork: func(ctx) string for your own HTML or SVG
+    Subtitle: "-",                     // no line under "Sign in"
+    Links:    []filament.LoginLink{{Before: "Are you a customer?", Label: "Go to the shop", URL: "/shop"}},
+})
+```
+
+`Background` and `TextColor` (hex) colour the artwork, the panel's primary colour with white text by default. `Font` with `FontURL` loads a font file for these pages only. What `Artwork` returns is written as it is, on a page anyone can open: escape what comes from users, and leave out what only signed-in people may see.
+
 ---
 
 ## 🔗 Interactive In-Place Relation Managers

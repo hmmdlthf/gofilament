@@ -225,9 +225,19 @@ func firstLetter(name string) string {
 	return "A"
 }
 
-// renderAuthPage answers with a card in the middle of a page of its own:
-// signing in, two-factor, a new password, the user's account.
+// renderAuthPage answers with a page for people who are not signed in: the
+// panel's LoginPage layout, or a card in the middle of the page (always for a
+// wide form).
 func (p *Panel) renderAuthPage(ctx *Context, status int, pageTitle, heading, subtitle, body string, wide bool) error {
+	if !wide && p.loginPage.Layout.valid() {
+		return p.renderLoginLayout(ctx, status, pageTitle, heading, subtitle, body)
+	}
+	return p.renderAuthCard(ctx, status, pageTitle, heading, subtitle, body, wide)
+}
+
+// renderAuthCard answers with a card in the middle of a page of its own:
+// signing in, two-factor, a new password, the user's account.
+func (p *Panel) renderAuthCard(ctx *Context, status int, pageTitle, heading, subtitle, body string, wide bool) error {
 	esc := html.EscapeString
 	card, brand := "filament-card filament-auth-card", p.BrandFor(ctx)
 	if wide {
@@ -237,7 +247,23 @@ func (p *Panel) renderAuthPage(ctx *Context, status int, pageTitle, heading, sub
 	if brand.Tagline != "" {
 		tagline = fmt.Sprintf(`<p class="filament-auth-tagline">%s</p>`, esc(brand.Tagline))
 	}
-	page := fmt.Sprintf(`<!DOCTYPE html>
+	sub := ""
+	if subtitle != "-" {
+		sub = fmt.Sprintf(`<p class="filament-auth-sub">%s</p>`, esc(subtitle))
+	}
+	return p.renderAuthDocument(ctx, status, pageTitle, "", fmt.Sprintf(`<body class="filament-auth">
+  <main class="%s">
+    <div class="filament-auth-brand">%s<div><p class="filament-brand-name">%s</p>%s</div></div>
+    <h1 class="filament-auth-title login-title">%s</h1>
+    %s
+    %s
+  </main>`, card, p.brandMarkHTML(ctx), p.brandHTML(ctx), tagline, esc(heading), sub, body))
+}
+
+// renderAuthDocument is the document around an auth page: head, then body
+// from its opening tag to before the closing scripts.
+func (p *Panel) renderAuthDocument(ctx *Context, status int, pageTitle, headEnd, body string) error {
+	return ctx.HTML(status, fmt.Sprintf(`<!DOCTYPE html>
 <html lang="%s" dir="%s">
 <head>
   <meta charset="UTF-8">
@@ -245,18 +271,11 @@ func (p *Panel) renderAuthPage(ctx *Context, status int, pageTitle, heading, sub
   <title>%s - %s</title>
   <link rel="stylesheet" href="%s/assets/filament.css">
   <script src="%s/assets/filament.js"></script>
-%s
+%s%s
 </head>
-<body class="filament-auth">
-  <main class="%s">
-    <div class="filament-auth-brand">%s<div><p class="filament-brand-name">%s</p>%s</div></div>
-    <h1 class="filament-auth-title login-title">%s</h1>
-    <p class="filament-auth-sub">%s</p>
-    %s
-  </main>
+%s
   %s
 </body>
-</html>`, ctx.Locale(), ctx.Direction(), esc(pageTitle), p.brandHTML(ctx), p.path, p.path, p.RenderHeadHTML(ctx),
-		card, p.brandMarkHTML(ctx), p.brandHTML(ctx), tagline, esc(heading), esc(subtitle), body, p.RenderBodyEndHTML(ctx))
-	return ctx.HTML(status, page)
+</html>`, ctx.Locale(), ctx.Direction(), html.EscapeString(pageTitle), p.brandHTML(ctx), p.path, p.path, p.RenderHeadHTML(ctx),
+		headEnd, body, p.RenderBodyEndHTML(ctx)))
 }

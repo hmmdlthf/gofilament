@@ -662,6 +662,71 @@ select.form-control:not([multiple]):not([size]) {
 .filament-auth a:not(.btn):hover { text-decoration: underline; }
 .filament-auth-foot { text-align: center; margin-top: 16px; font-size: 0.8125rem; }
 
+/* A panel's own LoginPage: artwork beside the form (split) or behind it (cover) */
+.filament-auth-split, .filament-auth-cover {
+  --gf-auth-art: var(--primary-700);
+  --gf-auth-ink: #ffffff;
+  align-items: stretch;
+  padding: 0;
+  background: var(--gf-surface);
+}
+.dark .filament-auth-split, .dark .filament-auth-cover { --gf-auth-art: var(--primary-800); background: var(--gf-bg); }
+.filament-auth-art { position: relative; display: flex; flex-direction: column; gap: 36px; min-width: 0; padding: clamp(28px, 4.4vw, 64px); background: var(--gf-auth-art); color: var(--gf-auth-ink); }
+.filament-auth-picture { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.filament-auth-name { position: relative; display: flex; align-items: center; gap: 12px; font-size: 1.25rem; font-weight: 700; }
+.filament-auth-name .filament-brand-logo { height: 40px; }
+.filament-auth-lead { position: relative; }
+.filament-auth-headline { max-width: 12.5em; font-size: clamp(2.25rem, 4vw, 3.625rem); line-height: 1.04; letter-spacing: -0.025em; font-weight: 800; text-wrap: balance; }
+.filament-auth-artwork svg, .filament-auth-artwork img { display: block; width: 100%; height: auto; }
+.filament-auth-side { display: flex; align-items: center; justify-content: center; padding: 48px 64px; }
+.filament-auth-form { width: 100%; max-width: 372px; }
+
+.filament-auth-split .filament-auth-art { flex: 1 1 0; }
+.filament-auth-split .filament-auth-lead { margin-block: auto; }
+.filament-auth-split .filament-auth-headline + .filament-auth-artwork { margin-top: 40px; }
+.filament-auth-split .filament-auth-side { flex: 0 0 clamp(400px, 34vw, 520px); }
+
+.filament-auth-cover { position: relative; justify-content: flex-end; }
+.filament-auth-cover .filament-auth-art { position: absolute; inset: 0; padding-inline-end: 500px; }
+.filament-auth-cover .filament-auth-lead { position: static; }
+.filament-auth-cover .filament-auth-headline { position: relative; z-index: 1; }
+.filament-auth-cover .filament-auth-name { z-index: 1; }
+.filament-auth-cover .filament-auth-artwork { position: absolute; inset: 0; }
+.filament-auth-cover .filament-auth-artwork > :is(svg, img) { height: 100%; object-fit: cover; }
+.filament-auth-cover .filament-auth-side { position: relative; width: 452px; margin: 24px; padding: 48px 44px; background: var(--gf-surface); border-radius: 28px; }
+
+/* the form there: larger, with its labels above the fields */
+.filament-auth-form { --gf-control: 50px; font-size: 0.9375rem; }
+.filament-auth-form .filament-auth-title { margin-bottom: 26px; font-size: 2.125rem; line-height: 1.15; letter-spacing: -0.02em; font-weight: 800; }
+.filament-auth-form .filament-auth-title:has(+ .filament-auth-sub) { margin-bottom: 6px; }
+.filament-auth-form .filament-auth-sub { margin: 0 0 26px; font-size: 1rem; }
+.filament-auth-form .form-group:not(.filament-filter):has(> .form-label + .form-control) { padding-top: 0; margin-bottom: 20px; }
+.filament-auth-form .form-group:not(.filament-filter) > .form-label:has(+ .form-control) { position: static; display: block; max-width: none; margin-bottom: 7px; padding: 0; background: none; color: var(--gf-text); font-size: 0.9375rem; font-weight: 600; line-height: 1.4; }
+.filament-auth-form .form-control { padding-inline: 14px; border-color: var(--gray-500); border-radius: 4px; font-size: 1rem; }
+.filament-auth-form .form-control::placeholder { color: transparent; }
+.filament-auth-form .form-group-icon > .gf-icon { display: none; }
+.filament-auth-form .form-group-icon > .filament-icon-btn { top: auto; bottom: 1px; inset-inline-end: 4px; }
+.filament-auth-form .filament-auth-row { min-height: 44px; margin: -6px 0 14px; font-size: 0.9375rem; }
+.filament-auth-form .filament-auth-row input { width: 20px; height: 20px; }
+.filament-auth-form .btn { min-height: 50px; border-radius: 4px; font-size: 1rem; font-weight: 700; }
+.filament-auth-form .btn-primary { background-color: var(--primary-700); }
+.filament-auth-form .btn-primary:hover { background-color: var(--primary-800); }
+.filament-auth-form .filament-auth-foot { margin-top: 26px; text-align: start; font-size: 0.9375rem; color: var(--gf-muted); }
+.filament-auth-form .filament-auth-foot + .filament-auth-foot { margin-top: 10px; }
+.filament-auth-form .filament-auth-foot a { text-decoration: underline; }
+@media (max-width: 900px) {
+  .filament-auth-split, .filament-auth-cover { flex-direction: column; justify-content: flex-start; }
+  .filament-auth-split .filament-auth-art { flex: none; gap: 18px; padding: 24px; }
+  .filament-auth-name { font-size: 1.0625rem; }
+  .filament-auth-headline { font-size: 1.8125rem; }
+  .filament-auth-split .filament-auth-headline + .filament-auth-artwork { margin-top: 20px; }
+  .filament-auth-split .filament-auth-side { flex: 1 0 auto; align-items: flex-start; padding: 30px 24px; }
+  .filament-auth-cover .filament-auth-art { position: relative; inset: auto; flex: none; height: 330px; padding: 24px; }
+  .filament-auth-cover .filament-auth-side { flex: 1 0 auto; align-items: flex-start; width: auto; margin: -28px 0 0; padding: 28px 24px; border-radius: 28px 28px 0 0; }
+  .filament-auth-form { max-width: 30rem; }
+  .filament-auth-form .filament-auth-title { margin-bottom: 20px; font-size: 1.625rem; }
+}
+
 /* Form & Component Grid System - Mobile-First & Responsive */
 .grid { display: grid; gap: 14px; }
 .filament-form-card .grid { gap: 4px 14px; }

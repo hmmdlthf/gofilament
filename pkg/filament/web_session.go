@@ -364,7 +364,7 @@ func (p *Panel) guardUnsafeGET(title, message string, h gcontext.HandlerFunc) gc
 // renderConfirmPage renders a minimal page with a POST button to actionURL.
 func (p *Panel) renderConfirmPage(ctx *Context, title, message, actionURL string) error {
 	back := p.safeBackURL(ctx.Context, p.path)
-	return p.renderAuthPage(ctx, http.StatusOK, title, title, message, fmt.Sprintf(`<form method="POST" action="%s" class="filament-form-actions">
+	return p.renderAuthCard(ctx, http.StatusOK, title, title, message, fmt.Sprintf(`<form method="POST" action="%s" class="filament-form-actions">
       %s
       <a href="%s" class="btn btn-secondary">Cancel</a>
       <button type="submit" class="btn btn-danger">Confirm</button>

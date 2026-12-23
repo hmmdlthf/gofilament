@@ -76,6 +76,7 @@ type Panel struct {
 	brandLogo                       string
 	favicon                         string
 	metaDescription                 string
+	loginPage                       LoginPage
 	robots                          string
 	boostOff                        bool
 	homeURL                         string
@@ -1931,6 +1932,7 @@ func (p *Panel) renderLoginScreen(ctx *Context, status int, errMsg, identifier s
 	if p.registrationOpen(ctx) {
 		register = fmt.Sprintf(`<p class="filament-auth-foot">No account yet? <a href="%s/register">Create one</a></p>`, p.path)
 	}
+	register += p.loginPage.linksHTML()
 	forgot := ""
 	if p.canResetPassword() {
 		forgot = fmt.Sprintf(`<a href="%s/forgot-password">Forgot password?</a>`, p.path)
@@ -1951,14 +1953,15 @@ func (p *Panel) renderLoginScreen(ctx *Context, status int, errMsg, identifier s
         <button type="button" class="filament-icon-btn" data-reveal="password" title="Show password" aria-label="Show password" aria-pressed="false">%s%s</button>
       </div>
       <div class="filament-auth-row">
-        <label><input type="checkbox" name="remember" value="1" /> Remember me</label>
+        <label><input type="checkbox" name="remember" value="1" /> %s</label>
         %s
       </div>
-      <button type="submit" class="btn btn-primary btn-block">Sign In</button>
+      <button type="submit" class="btn btn-primary btn-block">%s</button>
     </form>
     %s`, errHTML, p.socialButtonsHTML(ctx), p.path, p.csrfHiddenInput(ctx.Context, ""), returnToInput(ctx.Context), html.EscapeString(identifier),
-		icons.SVG("person"), icons.SVG("lock"), icons.SVG("visibility", "gf-eye"), icons.SVG("visibility_off", "gf-eye-off"), forgot, register)
-	return p.renderAuthPage(ctx, status, "Sign In", "Sign in", "Enter your details to continue.", body, false)
+		icons.SVG("person"), icons.SVG("lock"), icons.SVG("visibility", "gf-eye"), icons.SVG("visibility_off", "gf-eye-off"),
+		html.EscapeString(orDefault(p.loginPage.RememberLabel, "Remember me")), forgot, html.EscapeString(orDefault(p.loginPage.SubmitLabel, "Sign In")), register)
+	return p.renderAuthPage(ctx, status, "Sign In", orDefault(p.loginPage.Title, "Sign in"), orDefault(p.loginPage.Subtitle, "Enter your details to continue."), body, false)
 }
 
 func (p *Panel) mountFlutter(r *router.Router) {
