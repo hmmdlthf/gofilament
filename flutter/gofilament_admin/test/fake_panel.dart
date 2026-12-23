@@ -206,6 +206,11 @@ class FakePanel {
   /// The schema's desktop sidebar settings (null: none sent).
   Map<String, dynamic>? sidebar;
 
+  /// The schema's navigation groups.
+  List<Map<String, dynamic>> navigation = [
+    {'name': 'Catalogue', 'items': []},
+  ];
+
   /// Sent as the list's "summaries" (totals over all results).
   Map<String, dynamic>? listSummaries;
 
@@ -1125,9 +1130,7 @@ class FakePanel {
         'theme': {'colors': colors},
         if (layout != null) 'layout': layout,
         if (storefront != null) 'storefront': storefront,
-        'navigation': [
-          {'name': 'Catalogue', 'items': []},
-        ],
+        'navigation': navigation,
         'widgets': _widgets(),
         'export': {'max_rows': 1000},
         'currency': 'LKR',

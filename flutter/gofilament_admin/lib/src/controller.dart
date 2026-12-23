@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -175,6 +176,10 @@ class AdminController extends ChangeNotifier {
   /// remembered on this device; null until chosen (the panel's default).
   String? sidebarChoice;
 
+  /// The sidebar groups and folders this device's user left open
+  /// (`Shop`, `Shop/Themes`).
+  Set<String> navOpen = {};
+
   // ------------------------------------------------------------ derived
 
   Map<String, dynamic> get brand {
@@ -327,6 +332,7 @@ class AdminController extends ChangeNotifier {
       if (saved == 'light') themeMode = ThemeMode.light;
       final savedSidebar = await api.readPreference('sidebar_mode');
       if (sidebarModes.contains(savedSidebar)) sidebarChoice = savedSidebar;
+      navOpen = _savedNavOpen(await api.readPreference('nav_open'));
       final savedTenant = await api.readPreference('tenant');
       if (savedTenant != null && savedTenant.isNotEmpty) {
         api.tenant = savedTenant;
@@ -724,6 +730,25 @@ class AdminController extends ChangeNotifier {
     final mode =
         sidebarChoice ?? (s is Map ? '${s['default'] ?? ''}' : 'expanded');
     return sidebarOptions.contains(mode) ? mode : 'expanded';
+  }
+
+  static Set<String> _savedNavOpen(String? saved) {
+    try {
+      final list = jsonDecode(saved ?? '[]');
+      return list is List ? {for (final k in list) '$k'} : {};
+    } on FormatException {
+      return {};
+    }
+  }
+
+  /// Opens or closes a sidebar group or folder (remembered on this device).
+  void setNavOpen(String key, bool open) {
+    navOpen = {...navOpen};
+    open ? navOpen.add(key) : navOpen.remove(key);
+    api
+        .writePreference('nav_open', jsonEncode(navOpen.toList()))
+        .catchError((_) {});
+    notifyListeners();
   }
 
   /// Switches the desktop sidebar (remembered on this device).
