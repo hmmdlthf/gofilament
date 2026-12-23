@@ -1790,6 +1790,7 @@ class CopyTextsDialog extends StatefulWidget {
 class _CopyTextsDialogState extends State<CopyTextsDialog> {
   int _chosen = 0;
   bool _copied = false;
+  bool _refused = false;
 
   @override
   Widget build(BuildContext context) {
@@ -1855,6 +1856,13 @@ class _CopyTextsDialogState extends State<CopyTextsDialog> {
                   ),
                 ),
               ),
+              if (_refused) ...[
+                const SizedBox(height: 10),
+                Text(
+                  tr('Could not copy. Select the text and copy it yourself.'),
+                  style: TextStyle(color: theme.colorScheme.error),
+                ),
+              ],
             ],
           ),
         ),
@@ -1867,8 +1875,18 @@ class _CopyTextsDialogState extends State<CopyTextsDialog> {
         FilledButton.icon(
           key: const Key('copy-text-button'),
           onPressed: () async {
-            await Clipboard.setData(ClipboardData(text: text.text));
-            if (mounted) setState(() => _copied = true);
+            var copied = true;
+            try {
+              await Clipboard.setData(ClipboardData(text: text.text));
+            } catch (_) {
+              copied = false; // a browser may refuse, as on plain http
+            }
+            if (mounted) {
+              setState(() {
+                _copied = copied;
+                _refused = !copied;
+              });
+            }
           },
           icon: Icon(_copied ? Icons.check : Icons.copy_outlined, size: 18),
           label: Text(_copied ? tr('Copied') : tr('Copy')),

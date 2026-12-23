@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gofilament_admin/src/api.dart';
+import 'package:gofilament_admin/src/resource_form.dart';
 
 import 'admin_test.dart' show pumpApp, signIn, openItems;
 import 'fake_panel.dart';
@@ -93,6 +95,29 @@ void main() {
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
     expect(_textOf(tester, 'remarks'), 'rough'); // nothing was changed
+  });
+
+  testWidgets('a refused copy says so', (tester) async {
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async => call.method == 'Clipboard.setData'
+          ? throw PlatformException(code: 'copy_fail')
+          : null,
+    );
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: CopyTextsDialog(
+          texts: CopyTexts(
+            title: 'Photo prompt',
+            texts: [CopyText(label: 'Table', text: 'prompt one')],
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('copy-text-button')));
+    await tester.pumpAndSettle();
+    expect(find.text('Copied'), findsNothing);
+    expect(find.textContaining('Could not copy'), findsOneWidget);
   });
 
   testWidgets('an error is shown and the form is kept', (tester) async {
