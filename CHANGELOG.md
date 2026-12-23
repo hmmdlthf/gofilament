@@ -14,7 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Help chat, from GoLaravel:** the assistant's questions come as a card with answers to tap, a **Requests** tab shows how far each reported problem or feature is, and Shift+Enter starts a new line.
 - Desk: the developer screen has an **In progress** tab and a **Start** action for GoLaravel's new `in_progress` state.
 
+### Fixed
+- **Flutter admin: pickers in the rows of a repeater.** A select searched on the server (`SearchUsing`) showed the record's ID in a text box; it is now the same picker as elsewhere, and saved values show their name. The edit form's `option_labels` carry them as `<field>:<value>`. Update the Go module and the Flutter package together.
+
 ### Changed
+- Flutter admin: the fields of a repeater's row sit side by side, as many as `Grid(n)` says and the width allows. They were always one below the other.
 - The Flutter admin's help button sits in the bottom corner on wide screens. Lists leave room for it at the end of their pagination bar.
 - Requires GoLaravel's request steps and `ask_user` (newer than v1.45.0), in Go and in the Flutter package.
 

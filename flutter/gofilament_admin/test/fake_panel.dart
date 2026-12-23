@@ -173,6 +173,9 @@ class FakePanel {
   /// component tests).
   List<Map<String, dynamic>> extraFormFields = [];
 
+  /// More `option_labels` in the edit form of an item.
+  Map<String, String> extraOptionLabels = {};
+
   /// Extra fields of the variants relation form, extra columns of its
   /// table, and row_meta of its list.
   List<Map<String, dynamic>> extraVariantFields = [];
@@ -1079,7 +1082,10 @@ class FakePanel {
       'mode': 'edit',
       'schema': schema,
       'state': match.first,
-      'option_labels': {'supplier_id': 'Agasthi Traders'},
+      'option_labels': {
+        'supplier_id': 'Agasthi Traders',
+        ...extraOptionLabels
+      },
       'abilities': {'view': true, 'update': true, 'delete': canDelete},
       if (itemVersion != null) 'version': '$itemVersion',
       if (formFiles.isNotEmpty) 'files': formFiles,

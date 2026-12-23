@@ -432,22 +432,7 @@ func (p *Panel) registerClientRoutes(r *router.Router) {
 			if raw, err := json.Marshal(record); err == nil {
 				_ = json.Unmarshal(raw, &state)
 			}
-			labels := map[string]string{}
-			var walk func(ns []forms.Node)
-			walk = func(ns []forms.Node) {
-				for _, n := range ns {
-					if n.Kind == "field" && n.Remote {
-						if v, ok := state[n.Name]; ok && v != nil {
-							if sel, ok := describer.FormFieldFor(ctx, n.Name).(*forms.SelectField); ok {
-								val := formatScalar(v)
-								labels[n.Name] = sel.OptionLabel(ctx.GoContext(), val)
-							}
-						}
-					}
-					walk(n.Children)
-				}
-			}
-			walk(nodes)
+			labels := remoteLabels(ctx, describer.FormFieldFor, nodes, state)
 
 			out := map[string]any{
 				"mode":          "edit",
@@ -510,6 +495,52 @@ func (p *Panel) registerClientRoutes(r *router.Router) {
 			return c.JSON(http.StatusOK, map[string]any{"options": opts})
 		})
 	}
+}
+
+// remoteLabels is the labels of the values that server-searched selects hold
+// in a record's state: by field name, and for a select in the rows of a
+// repeater or builder by "<field>:<value>".
+func remoteLabels(ctx *Context, find func(*Context, string) forms.Component, nodes []forms.Node, state map[string]any) map[string]string {
+	labels := map[string]string{}
+	set := func(n forms.Node, v any, key string) {
+		if v == nil || formatScalar(v) == "" {
+			return
+		}
+		if _, done := labels[key]; done {
+			return
+		}
+		if sel, ok := find(ctx, n.Name).(*forms.SelectField); ok {
+			labels[key] = sel.OptionLabel(ctx.GoContext(), formatScalar(v))
+		}
+	}
+	var walk func(ns []forms.Node, state map[string]any, inRow bool)
+	walk = func(ns []forms.Node, state map[string]any, inRow bool) {
+		for _, n := range ns {
+			switch {
+			case n.Kind == "field" && n.Remote:
+				if v := state[n.Name]; inRow {
+					set(n, v, n.Name+":"+formatScalar(v))
+				} else {
+					set(n, v, n.Name)
+				}
+			case n.Kind == "repeater":
+				rows, _ := state[n.Name].([]any)
+				for _, r := range rows {
+					row, _ := r.(map[string]any)
+					walk(n.Children, row, true)
+					for _, b := range n.Blocks {
+						if b.Name == row["type"] {
+							walk(b.Children, row, true)
+						}
+					}
+				}
+			default:
+				walk(n.Children, state, inRow)
+			}
+		}
+	}
+	walk(nodes, state, false)
+	return labels
 }
 
 // authorizeRelation checks that the user may see (or, for writes, edit) the
@@ -609,21 +640,7 @@ func (p *Panel) registerRelationClientRoutes(r *router.Router, res ResourceInter
 			if raw, err := json.Marshal(record); err == nil {
 				_ = json.Unmarshal(raw, &state)
 			}
-			labels := map[string]string{}
-			var walk func(ns []forms.Node)
-			walk = func(ns []forms.Node) {
-				for _, n := range ns {
-					if n.Kind == "field" && n.Remote {
-						if v, ok := state[n.Name]; ok && v != nil {
-							if sel, ok := former.FormFieldFor(ctx, n.Name).(*forms.SelectField); ok {
-								labels[n.Name] = sel.OptionLabel(ctx.GoContext(), formatScalar(v))
-							}
-						}
-					}
-					walk(n.Children)
-				}
-			}
-			walk(nodes)
+			labels := remoteLabels(ctx, former.FormFieldFor, nodes, state)
 			parentAbilities := map[string]bool{"may_edit": true}
 			if guard, ok := res.(interface {
 				RecordAbilities(ctx *Context, id string) (any, map[string]bool, error)

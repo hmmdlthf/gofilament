@@ -920,6 +920,7 @@ class _ResourceFormState extends State<ResourceForm> {
                   enabled: enabled,
                   required: field['required'] == true && value == null,
                   onChanged: onChanged),
+          selectEditor: _isAction ? null : _rowSelect,
           node: node,
           items: (_values[name] as List?)?.cast<Map<String, dynamic>>() ??
               const [],
@@ -933,6 +934,40 @@ class _ResourceFormState extends State<ResourceForm> {
         ));
     }
     return null;
+  }
+
+  /// The picker of select [f] in a repeater's row.
+  Widget _rowSelect(
+    Map<String, dynamic> f,
+    dynamic value,
+    bool enabled,
+    String? errorText,
+    ValueChanged<dynamic> onChanged,
+  ) {
+    final name = '${f['name']}';
+    final label = '${f['label'] ?? humanize(name)}';
+    final required = f['required'] == true;
+    final current = value == null ? null : displayValue(value);
+    return _SelectInput(
+      search: (q) => _searchOptions(name, q),
+      field: f,
+      value: current,
+      valueLabel: _labels['$name:$current'],
+      enabled: enabled,
+      decoration: InputDecoration(
+        labelText: required ? '$label *' : label,
+        enabled: enabled,
+        errorText: errorText,
+        errorMaxLines: 3,
+      ),
+      validator: (v) => required && (v == null || v.isEmpty)
+          ? '$label is required'
+          : null,
+      onChanged: (v, label) {
+        if (label != null) _labels['$name:$v'] = label;
+        onChanged(v);
+      },
+    );
   }
 
   /// Field [f]'s [editor] marked for walkthroughs as
