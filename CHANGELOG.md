@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **One desk on several panels.** `desk.Screens(panel, desk)` puts the desk screens on further panels, so shop owners approve their staff's requests in the shop's admin and the operator works the same queue in theirs. `desk.Config.UserID` names the signed-in user in the desk's records, for panels whose users come from different tables or whose IDs repeat; `desk.Config.NavigationGroup` renames the "Desk" group.
+
+### Fixed
+- An approver of a stage who is the developer too sees that stage's waiting work in My work, not only the developer's.
+
 ## [v1.94.0] - 2026-12-23
 
 ### Added

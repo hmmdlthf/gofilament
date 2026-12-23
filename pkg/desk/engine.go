@@ -41,6 +41,17 @@ type Config struct {
 	LanguageWait time.Duration // default 2m
 	SweepEvery   time.Duration // default 3m
 	Now          func() time.Time
+
+	// UserID names the signed-in user in the desk's records: whose work,
+	// status and moves they are. Nil uses the user's auth identifier. Set
+	// it when the desk is on several panels (see Screens) whose users come
+	// from different tables, or whose IDs repeat between tenants, so two
+	// people are never taken for one ("platform:7", "app:7"). Hook.Members
+	// and the Approver must name users by the same IDs.
+	UserID func(ctx *filament.Context) string
+	// NavigationGroup is the desk screens' navigation group (default
+	// "Desk").
+	NavigationGroup string
 }
 
 // Desk is the assignment engine: it assigns arriving work to the least
@@ -78,6 +89,9 @@ func New(cfg Config) (*Desk, error) {
 	}
 	if cfg.Now == nil {
 		cfg.Now = time.Now
+	}
+	if cfg.NavigationGroup == "" {
+		cfg.NavigationGroup = defaultNavGroup
 	}
 	return &Desk{cfg: cfg}, nil
 }

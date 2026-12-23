@@ -305,7 +305,7 @@ func (d *Desk) openChat(ctx context.Context, ticketID string) *Assignment {
 // assignee.
 func (d *Desk) handOverAction() *tables.TableAction[*support.Ticket] {
 	holds := func(ctx context.Context, t *support.Ticket) *Assignment {
-		me := userID(filament.FromContext(ctx))
+		me := d.userID(filament.FromContext(ctx))
 		if t == nil || me == "" {
 			return nil
 		}
@@ -325,7 +325,7 @@ func (d *Desk) handOverAction() *tables.TableAction[*support.Ticket] {
 			if a == nil {
 				return filament.ActionConflict(changedIt)
 			}
-			me := userID(filament.FromContext(ctx))
+			me := d.userID(filament.FromContext(ctx))
 			return moveError(d.HandOver(ctx, me, a.ID, text(data["to"]), text(data["note"])))
 		})
 }
@@ -335,7 +335,7 @@ func (d *Desk) handOverAction() *tables.TableAction[*support.Ticket] {
 func (d *Desk) reassignAction() *tables.TableAction[*support.Ticket] {
 	leads := func(ctx context.Context, t *support.Ticket) *Assignment {
 		fc := filament.FromContext(ctx)
-		if t == nil || userID(fc) == "" {
+		if t == nil || d.userID(fc) == "" {
 			return nil
 		}
 		if a := d.openChat(ctx, t.ID); a != nil && coversAny(d.cfg.Hook.Me(fc).Leads, a.Pool) {
@@ -354,7 +354,7 @@ func (d *Desk) reassignAction() *tables.TableAction[*support.Ticket] {
 			if a == nil {
 				return filament.ActionConflict(changedIt)
 			}
-			me := userID(filament.FromContext(ctx))
+			me := d.userID(filament.FromContext(ctx))
 			return moveError(d.Reassign(ctx, me, a.ID, text(data["to"]), text(data["note"])))
 		})
 }

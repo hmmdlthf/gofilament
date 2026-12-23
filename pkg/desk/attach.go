@@ -6,8 +6,9 @@ import (
 	"github.com/golaravel/gofilament/pkg/filament"
 )
 
-// navGroup is the navigation group of every desk screen.
-const navGroup = "Desk"
+// defaultNavGroup is the desk screens' navigation group when
+// Config.NavigationGroup is empty.
+const defaultNavGroup = "Desk"
 
 // screens builds the desk's resources for a panel, in navigation order. A
 // builder returns ok false when its screen does not apply to this desk (a
@@ -33,6 +34,22 @@ func queueScreen[R filament.ResourceInterface](build func(d *Desk) R) func(d *De
 	}
 }
 
+// Screens registers the desk screens on p, a panel the desk also serves
+// besides the one given to Attach: a shop's admin where owners approve
+// their staff's requests, say, next to the operator's panel. It neither
+// subscribes to events nor starts the sweep; Attach does both, once for the
+// whole desk. Call it before p.Register. Each screen shows only to the users
+// it is for, as on the first panel: Hook.Me and Config.Approver are asked
+// with the panel's own request, and Config.UserID keeps the panels' users
+// apart.
+func Screens(p *filament.Panel, d *Desk) {
+	for _, build := range screens {
+		if res, ok := build(d, p); ok {
+			p.Resources(res)
+		}
+	}
+}
+
 // Attach puts the desk on a web panel and starts it:
 //
 //   - it registers the desk screens with p.Resources, in the "Desk"
@@ -48,7 +65,8 @@ func queueScreen[R filament.ResourceInterface](build func(d *Desk) R) func(d *De
 //   - it starts Desk.Run with ctx, so the desk reconciles on start and
 //     every Config.SweepEvery until ctx is done.
 //
-// Call it once, before p.Register. Guide events are not subscribed here:
+// Call it once, before p.Register; put the screens on further panels with
+// Screens. Guide events are not subscribed here:
 // guide.Config.OnEvent is fixed when the app builds its Guide, so the app
 // passes Desk.GuideEvent as that func (or calls it from its own).
 //
@@ -56,11 +74,7 @@ func queueScreen[R filament.ResourceInterface](build func(d *Desk) R) func(d *De
 // assignment and walks on it, the app builds it with the desk's
 // extension: support.NewSupportResource(..., support.WithExtension(d.Extension())).
 func Attach(ctx context.Context, p *filament.Panel, d *Desk) {
-	for _, build := range screens {
-		if res, ok := build(d, p); ok {
-			p.Resources(res)
-		}
-	}
+	Screens(p, d)
 	d.Attach()
 	go d.Run(ctx)
 }
