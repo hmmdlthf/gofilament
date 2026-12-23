@@ -241,6 +241,26 @@ resource.
     })
 ```
 
+A panel with many screens can arrange the whole sidebar in one place, with groups that open and close and folders inside them:
+
+```go
+adminPanel.
+    CollapsibleNavigationGroups().
+    NavigationLayout(
+        filament.NavGroup("Shop",
+            "shop-dashboard", // the slug of a resource or page
+            filament.NavGroup("Themes", "theme-studio", "my-themes"), // a folder
+            "collections",
+        ).Icon("shopping-bag"),
+        filament.NavGroup("Reports", "sales-report").Icon("chart-bar"),
+    )
+```
+
+- The layout wins over `NavigationGroup` and `NavigationSort`, so it can also place screens from other packages. Screens it does not name stay in their own group, after the named ones. `NavigationLayoutSlugs()` lists what it names, for a test that catches a misspelt slug.
+- Users see only the screens they may open. A folder left with one screen shows as that screen, and an empty group is not shown.
+- With `CollapsibleNavigationGroups()`, groups start closed. The group of the current screen is open, and each device remembers what its user left open. A closed group shows the sum of the badges inside it (a dot when they are not all numbers). On the icon rail, each group is one icon.
+- Folders open and close with or without `CollapsibleNavigationGroups()`.
+
 `NavigationIcon`, a page's `Icon` and an action's `Icon` also take a name, on both engines: a Heroicons-style name (`heroicon-o-users` or just `users`) or a Material one. The web panel draws them from `pkg/icons`; `icons.Has(name)` says whether it knows a name. An entry without an icon gets a plain table picture.
 
 ### Mobile Navigation & Bottom Navigation Bar

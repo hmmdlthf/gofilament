@@ -2,6 +2,9 @@ package filament
 
 // NavigationItem represents a link in the panel's sidebar or topbar navigation.
 type NavigationItem struct {
+	// ID is how clients know the item: dashboard, resource:<slug> or
+	// page:<slug>. BuildNavigation sets it.
+	ID         string
 	Label      string
 	URL        string
 	Icon       string
@@ -9,7 +12,10 @@ type NavigationItem struct {
 	BadgeColor string
 	Group      string
 	Sort       int
-	Active     bool
+	// Folder is the folder of the group the item is in, "" for none (see
+	// Panel.NavigationLayout).
+	Folder string
+	Active bool
 	// GuideKey is the walkthrough mark of the sidebar link (data-guide), e.g.
 	// nav.resources.tickets. BuildNavigation sets it for the dashboard,
 	// resources and pages.

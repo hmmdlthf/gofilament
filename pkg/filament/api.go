@@ -284,6 +284,8 @@ func (p *Panel) RegisterAPIRoutes(r *router.Router) {
 
 		navGroups := p.BuildNavigation(ctx)
 		type navItemDTO struct {
+			ID     string `json:"id,omitempty"`
+			Folder string `json:"folder,omitempty"`
 			Label  string `json:"label"`
 			URL    string `json:"url"`
 			Icon   string `json:"icon"`
@@ -291,15 +293,19 @@ func (p *Panel) RegisterAPIRoutes(r *router.Router) {
 			Active bool   `json:"active"`
 		}
 		type navGroupDTO struct {
-			Name  string       `json:"name"`
-			Items []navItemDTO `json:"items"`
+			Name        string       `json:"name"`
+			Icon        string       `json:"icon,omitempty"`
+			Collapsible bool         `json:"collapsible,omitempty"`
+			Items       []navItemDTO `json:"items"`
 		}
 
 		var navDTOs []navGroupDTO
 		for _, g := range navGroups {
-			groupDTO := navGroupDTO{Name: g.Name}
+			groupDTO := navGroupDTO{Name: g.Name, Icon: g.Icon, Collapsible: g.Collapsible}
 			for _, it := range g.Items {
 				groupDTO.Items = append(groupDTO.Items, navItemDTO{
+					ID:     it.ID,
+					Folder: it.Folder,
 					Label:  it.Label,
 					URL:    it.URL,
 					Icon:   it.Icon,
