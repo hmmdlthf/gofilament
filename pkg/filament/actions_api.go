@@ -48,6 +48,7 @@ func (r *BaseResource[T]) table(ctx *Context) *tables.Table[T] {
 	}
 	tbl := r.tableBuilder(tables.New[T]())
 	if tbl != nil && ctx != nil {
+		withSelf(ctx) // gates and links may ask who is signed in
 		tbl.WithContext(ctx.GoContext())
 	}
 	return tbl

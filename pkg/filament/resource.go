@@ -536,6 +536,29 @@ func (r *BaseResource[T]) BulkActionAllowed(ctx *Context, name string) bool {
 	return false
 }
 
+// BulkLink returns the page a link bulk action (BulkActionDef.URL) opens for
+// the selected records. ok is false when the table has no such action.
+func (r *BaseResource[T]) BulkLink(ctx *Context, name string, ids []string) (url string, ok bool, err error) {
+	tbl := r.table(ctx)
+	if tbl == nil {
+		return "", false, nil
+	}
+	for _, b := range tbl.GetBulkActions() {
+		if b.GetName() != name || !b.IsLink() {
+			continue
+		}
+		if r.canViewAny != nil && !r.canViewAny(ctx) {
+			return "", true, &endpointError{status: http.StatusForbidden, msg: "You are not allowed to see these records"}
+		}
+		if len(ids) == 0 {
+			return "", true, &endpointError{status: http.StatusUnprocessableEntity, msg: "Select at least one record"}
+		}
+		url, err = b.LinkFor(ctx.GoContext(), ids)
+		return url, true, err
+	}
+	return "", false, nil
+}
+
 // FeatureGate returns the condition set with RequiresFeature (nil if none).
 func (r *BaseResource[T]) FeatureGate() Condition { return r.featureGate }
 
@@ -1937,6 +1960,13 @@ func (r *BaseResource[T]) handleBulk(ctx *Context, basePath string) error {
 	selectedIDs := ctx.Request.PostForm["selected_ids[]"]
 	if !r.BulkActionAllowed(ctx, action) {
 		return ctx.String(http.StatusNotFound, "404 Not Found: this bulk action is not available")
+	}
+
+	if url, ok, err := r.BulkLink(ctx, action, selectedIDs); ok {
+		if err != nil {
+			return ctx.String(webStatus(err), "%s", err.Error())
+		}
+		return ctx.Redirect(http.StatusSeeOther, url)
 	}
 
 	// Only deleting needs the delete permission (export, edit and restore
