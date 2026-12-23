@@ -362,6 +362,8 @@ Clients poll `GET /admin/api/version`. If a new `BuildID` or `Version` is publis
 
 ### Customizable Pre-Flutter Loading Screen
 
+The loading screen stays until the admin, the sign-in or an error is on screen, so the app never shows an empty page or a second loader.
+
 Eliminate blank screens while the multiplatform engine hydrates:
 
 ```go
@@ -1097,6 +1099,16 @@ table.
                 return publishBatch(ids)
             }),
     )
+```
+
+A bulk action with `URL` opens a page about the selected records, such as one print page for several orders. The function gets the selected IDs and must check that the user may see them. The list and its selection stay as they are.
+
+```go
+tables.BulkAction("print-labels").Label("Print labels").Icon("printer").
+    RequiresFeature(mayPrintLabels). // hides it, and refuses the request
+    URL(func(ctx context.Context, ids []string) (string, error) {
+        return labels.LinkForOrders(ctx, ids)
+    })
 ```
 
 ### When someone else got there first

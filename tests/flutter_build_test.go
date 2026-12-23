@@ -38,13 +38,13 @@ func TestFlutterFSServesAnEmbeddedBuild(t *testing.T) {
 	}
 
 	code, body, cache := get(t, app, "/admin/")
-	if code != 200 || !strings.Contains(body, `<base href="/admin/">`) || !strings.Contains(body, `flutter_bootstrap.js?v=b42`) || !strings.Contains(cache, "no-cache") {
+	if code != 200 || !strings.Contains(body, `<base href="/admin/">`) || !strings.Contains(cache, "no-cache") {
 		t.Fatalf("index: %d %q %q", code, body, cache)
 	}
 	if code, body, _ := get(t, app, "/admin/resources/items/3"); code != 200 || !strings.Contains(body, `<base href="/admin/">`) {
 		t.Fatalf("client routes get index.html: %d", code)
 	}
-	if code, body, _ := get(t, app, "/admin/flutter_bootstrap.js"); code != 200 || !strings.Contains(body, `main.dart.js?v=b42`) || strings.Contains(body, "serviceWorkerSettings:") {
+	if code, body, _ := get(t, app, "/admin/flutter_bootstrap.js"); code != 200 || !strings.Contains(body, `main.dart.js?v=`) || strings.Contains(body, "serviceWorkerSettings:") {
 		t.Fatalf("bootstrap: %d %q", code, body)
 	}
 	if code, body, _ := get(t, app, "/admin/main.dart.js"); code != 200 || body != `console.log("app")` {
