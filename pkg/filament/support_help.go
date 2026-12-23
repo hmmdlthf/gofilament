@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	gcontext "github.com/hmmdlthf/golaravel/pkg/context"
+	"github.com/hmmdlthf/golaravel/pkg/database"
 	"github.com/hmmdlthf/golaravel/pkg/guide"
 	"github.com/hmmdlthf/golaravel/pkg/router"
 	gosupport "github.com/hmmdlthf/golaravel/pkg/support"
@@ -105,6 +106,16 @@ func (p *Panel) helpIdentity(c *gcontext.Context) (*gosupport.Identity, error) {
 	}
 	id.UserEmail = email
 	c.Request = c.Request.WithContext(context.WithValue(c.Request.Context(), panelContextKey{}, ctx))
+	if strings.HasSuffix(c.Request.URL.Path, "/events") {
+		// The live updates stay open as long as the chat does. The user was
+		// the last thing read from the request's database session: end it, or
+		// every open chat would hold a transaction and its connection.
+		if s := database.SessionFromContext(c.Request.Context()); s != nil {
+			if err := s.Commit(); err != nil {
+				return nil, err
+			}
+		}
+	}
 	return id, nil
 }
 

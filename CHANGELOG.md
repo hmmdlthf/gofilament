@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - An approver of a stage who is the developer too sees that stage's waiting work in My work, not only the developer's.
+- An open help chat no longer holds the request's database session (`database.Session`): its live updates end the session once the user is known.
 
 ## [v1.94.0] - 2026-12-23
 
