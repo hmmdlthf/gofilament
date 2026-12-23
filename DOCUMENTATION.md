@@ -1787,6 +1787,7 @@ g, err := guide.New(guide.Config{
     Support: svc,
     Screens: filament.GuideScreens(admin, shop), // build the panels first
     CanOpen: filament.GuideCanOpen,
+    Details: filament.GuideDetails,
 })
 svc.SetGuide(g)
 admin.SupportGuide(g)
@@ -1826,6 +1827,10 @@ svc.SetParent(func(ctx context.Context, t *support.Ticket) string {
 | `<panel path>/pages/<id>` | `<panelID>.pages.<id>` |
 
 `Screen.Panel` is the panel ID. Only Flutter client pages become page screens, and a `/new` screen needs the resource to have a form. Record view and edit screens are not registered. `GuideCanOpen` reuses the panel's own visibility rules (the schema's resource listing, the create ability, the client page's visibility), so a walk never opens what the user could not open. Without a panel context in `ctx` it allows only the viewer's own dashboard.
+
+`filament.GuideDetails` is the matching `Details`: it lets the assistant read what is on a screen before it asks the user. For the dashboard it lists the widgets (type, heading, stat and column labels), for a list its place in the menu, columns, filters, tabs and actions, and for a form its fields, required marks and the options declared in the code. It lists only what the user may see, and **names, never values**: no record, number, default or option read from data goes to the AI provider. Labels are sent as they are, so keep customer data out of headings and labels.
+
+**The user's requests.** With a request queue (`requests.Queue.Attach`), the chat has a **Requests** tab where users follow the problems and features they reported. Nothing to set up in the panel.
 
 **Fresh chats.** The admin starts a fresh chat for each user, tenant and language, so the next person to sign in on a device never sees the previous thread.
 
@@ -2586,7 +2591,7 @@ Each screen shows only to the users it is for.
 | **Conversation additions** | on `support-tickets` | through `support.WithExtension(d.Extension())` | View entries **Assigned to** (agent, or "Waiting") and **Assignment history** (every logged move), and **Walks** with `Guide` (the AI's walks in the conversation). Row actions **hand_over** (the holder passes it to a pool member, with a note) and **reassign** (a lead of the pool moves it, held or waiting). If the work moved meanwhile: "Someone else already changed this." |
 | **Team** | `desk-team` | leads (`Me(ctx).Leads`) | Members of the pools they lead: availability, open / cap, languages, pools. **edit_status** sets a member's status. **reassign_all** moves all their open work in those pools to a colleague. If some of it could not move, it says how many did. |
 | **Approvals** | `desk-approvals` | users with an `Approver` (needs `Queue`) | Tabs **Waiting**, **Decided** and, when the queue prices features, **Price**. The view shows the summary, who asked, who it is assigned to, the history timeline, and each requester's words and recording (when their stage may hear it). Actions: **approve**, **reject**, **merge**, **quote**, **pass_on**, **pay**, **decline**, each shown when the item's state allows it. If the stage already decided: "Someone else already decided this." |
-| **Developer** | `desk-developer` | the developer, while the queue has no tracker (needs `Queue`) | Tabs **With the developer**, **Accepted**, **Quoted**, **Done**, **Rejected**, and **Failed sends** (outbox entries the queue parked; **retry** queues one again). Actions: **accept**, **quote** (when the queue prices features), **done**, **reject**, **reopen**. |
+| **Developer** | `desk-developer` | the developer, while the queue has no tracker (needs `Queue`) | Tabs **With the developer**, **Accepted**, **Quoted**, **In progress**, **Done**, **Rejected**, and **Failed sends** (outbox entries the queue parked; **retry** queues one again). Actions: **accept**, **quote** (when the queue prices features), **start**, **done**, **reject**, **reopen**. |
 | **Boundaries** | `desk-boundaries` | whoever the queue lets read the boundaries (in GoLaravel v1.43.0, the developer) | One record: what the app accepts and refuses as requests, plus notes. Saved with `Queue.SetBoundaries`. |
 | **Refusals** | `desk-refusals` | the same users as Boundaries | What the boundaries turned away, newest first. |
 

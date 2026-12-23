@@ -262,6 +262,16 @@ func TestDeveloperStageAssigns(t *testing.T) {
 	if got := w.mustOpen(t, WorkItem, id, StepDeveloper, developerPool, "dev1"); got.ID != a.ID {
 		t.Fatalf("accept replaced the assignment: %+v", got)
 	}
+	// Starting keeps it there too, also for a reconcile.
+	if err := w.q.Start(w.ctx, dev, id); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.d.Reconcile(w.ctx, []string{"dev1"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.mustOpen(t, WorkItem, id, StepDeveloper, developerPool, "dev1"); got.ID != a.ID {
+		t.Fatalf("start replaced the assignment: %+v", got)
+	}
 	if err := w.q.Done(w.ctx, dev, id); err != nil {
 		t.Fatal(err)
 	}

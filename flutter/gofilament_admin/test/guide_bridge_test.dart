@@ -427,6 +427,7 @@ void main() {
           await tester.pumpAndSettle();
         }
         await _openTickets(tester);
+        expect(tester.getRect(_helpButton).bottom, size.height - 16);
         _expectClear(tester, find.byKey(const Key('list-next')));
         _expectClear(tester, find.byKey(const Key('list-prev')));
       });

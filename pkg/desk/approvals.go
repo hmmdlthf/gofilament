@@ -785,6 +785,8 @@ func stateLabel(s requests.State) string {
 		return "Quoted"
 	case requests.StateAgreed:
 		return "Agreed"
+	case requests.StateInProgress:
+		return "In progress"
 	case requests.StateDone:
 		return "Done"
 	case requests.StateRejected:

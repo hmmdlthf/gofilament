@@ -24,6 +24,7 @@ var developerTabs = []struct {
 	{"With the developer", requests.StateWithDeveloper},
 	{"Accepted", requests.StateAccepted},
 	{"Quoted", requests.StateQuoted},
+	{"In progress", requests.StateInProgress},
 	{"Done", requests.StateDone},
 	{"Rejected", requests.StateRejected},
 }
@@ -36,7 +37,7 @@ var developerTabs = []struct {
 // Approver, like Approvals; an item the user may not open is not found.
 //
 // Row actions, each shown only when the item's state allows it: accept,
-// quote (with pricing on: an amount, or free), done, reject (a reason) and
+// quote (with pricing on: an amount, or free), start, done, reject (a reason) and
 // reopen (a finished or developer-rejected item). A submit always goes to the queue; one that comes after the item
 // moved shows the notice "Someone else already decided this." After a
 // move the user's assignments are reconciled, so the developer-stage work
@@ -226,6 +227,14 @@ func (d *Desk) developerActions() []*tables.TableAction[*ApprovalRow] {
 				return move(ctx, func(a *requests.Approver) error { return d.cfg.Queue.Accept(ctx, a, r.Item.ID) }, "")
 			}),
 		d.quoteAction(mayQuote),
+		tables.Action[*ApprovalRow]("start").Label("Start").
+			RequiresConfirmation().
+			ModalDescription("Say that work on this request has begun; the requesters are told.").
+			SuccessMessage("Started").
+			VisibleUsing(mayMove(requests.StateInProgress)).
+			Handle(func(ctx context.Context, r *ApprovalRow, _ map[string]any) error {
+				return move(ctx, func(a *requests.Approver) error { return d.cfg.Queue.Start(ctx, a, r.Item.ID) }, "")
+			}),
 		tables.Action[*ApprovalRow]("done").Label("Done").Color("success").
 			RequiresConfirmation().
 			ModalDescription("Mark this request finished; the requesters are told.").
