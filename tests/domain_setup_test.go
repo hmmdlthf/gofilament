@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/forms"
@@ -78,5 +79,25 @@ func TestViewAfterCreate(t *testing.T) {
 		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != want {
 			t.Errorf("%s: %d %q", number, rec.Code, rec.Header().Get("Location"))
 		}
+	}
+}
+
+// Nullable columns show their value, and badges their label.
+func TestEntryPointersAndBadgeLabels(t *testing.T) {
+	type rec struct {
+		Status string
+		Error  *string
+		At     *time.Time
+	}
+	il := infolists.New().Schema(infolists.BadgeEntry("Status").Colors(map[string]string{"PENDING": "warning"}).Labels(map[string]string{"PENDING": "Waiting"}),
+		infolists.TextEntry("Error"), infolists.TextEntry("At").DateTime())
+	msg, at := "no record", time.Date(2026, 12, 24, 9, 30, 0, 0, time.UTC)
+	got := infolists.APIEntries(stubAC(), il, &rec{Status: "PENDING", Error: &msg, At: &at})
+	if got[0]["value"] != "Waiting" || got[0]["color"] != "warning" || got[1]["value"] != msg || got[2]["value"] != "2026-12-24 09:30" {
+		t.Errorf("got %v", got)
+	}
+	got = infolists.APIEntries(stubAC(), il, &rec{Status: "OTHER"})
+	if got[0]["value"] != "OTHER" || got[1]["value"] != "" || got[2]["value"] != "" {
+		t.Errorf("empty: %v", got)
 	}
 }
