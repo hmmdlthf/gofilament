@@ -40,6 +40,7 @@ func detailsPanel() *filament.Panel {
 			return []widgets.Stat{*widgets.NewStat("Sales today", "SECRET-900").Description("SECRET-up")}
 		}),
 		widgets.NewChartWidget("Orders per day", widgets.ChartTypeLine),
+		widgets.NewTableWidget("Top customers").Columns(widgets.TableWidgetColumn{Name: "name", Label: "Name"}),
 	)
 }
 
@@ -61,7 +62,7 @@ func TestGuideDetails(t *testing.T) {
 		return ""
 	}
 	for key, want := range map[string][]string{
-		"shop.dashboard":           {"Widgets:", "- stats: Sales today", `- line chart "Orders per day"`},
+		"shop.dashboard":           {"Widgets:", "- stats: Sales today", `- line chart "Orders per day"`, `- table "Top customers": Name`},
 		"shop.resources.sales":     {"Menu: Money > Sales", "Columns: Customer, Total", "Tabs: Open", "Actions on a row: Refund", "New records: yes"},
 		"shop.resources.sales.new": {"Form fields:", "- Customer (required)", "- Kind: Retail", "- Cashier"},
 	} {

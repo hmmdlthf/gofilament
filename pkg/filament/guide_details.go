@@ -88,10 +88,18 @@ func widgetNames(widgets []map[string]any) []string {
 	str := func(m map[string]any, key string) string { s, _ := m[key].(string); return strings.TrimSpace(s) }
 	labels := func(list any) string {
 		var out []string
-		rows, _ := list.([]map[string]any)
-		for _, r := range rows {
-			if l := str(r, "label"); l != "" {
-				out = append(out, l)
+		switch rows := list.(type) {
+		case []map[string]any:
+			for _, r := range rows {
+				if l := str(r, "label"); l != "" {
+					out = append(out, l)
+				}
+			}
+		case []map[string]string: // a table widget's columns
+			for _, r := range rows {
+				if r["label"] != "" {
+					out = append(out, r["label"])
+				}
 			}
 		}
 		return strings.Join(out, ", ")
