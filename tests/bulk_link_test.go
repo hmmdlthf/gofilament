@@ -20,7 +20,10 @@ func TestBulkLink(t *testing.T) {
 	res.Table(func(tb *tables.Table[*bulkTask]) *tables.Table[*bulkTask] {
 		return tb.Columns(tables.TextColumn[*bulkTask]("title")).BulkActions(
 			tables.BulkAction("print").Label("Print").Icon("printer").
-				RequiresFeature(func(context.Context) bool { return feature }).
+				RequiresFeature(func(ctx context.Context) bool {
+					// the gate can ask who is signed in
+					return feature && filament.FromContext(ctx).User() != nil
+				}).
 				URL(func(_ context.Context, ids []string) (string, error) {
 					if len(ids) > 2 {
 						return "", &filament.ActionConflictError{Message: "Too many"}
