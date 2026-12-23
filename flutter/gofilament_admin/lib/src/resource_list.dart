@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'i18n.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:golaravel/golaravel.dart';
 
 import 'api.dart';
@@ -595,12 +596,33 @@ class _ResourceListPageState extends State<ResourceListPage> {
     }
   }
 
-  Set<String> get _bulkActions {
+  List<Map> get _bulkActionList {
     final table = _meta['table'];
     final list = table is Map ? table['bulk_actions'] : null;
-    return list is List
-        ? list.whereType<Map>().map((a) => '${a['name']}').toSet()
-        : const {};
+    return list is List ? list.whereType<Map>().toList() : const [];
+  }
+
+  Set<String> get _bulkActions =>
+      _bulkActionList.map((a) => '${a['name']}').toSet();
+
+  /// Opens the page a link bulk action has for the selected records, e.g.
+  /// one print page for several orders. The selection stays.
+  Future<void> _openBulkLink(String action) async {
+    try {
+      // in the order the list shows them
+      final ids = [
+        for (final r in _rows)
+          if (_selected.contains(recordId(r))) recordId(r),
+      ];
+      final url = await api.bulkLink(widget.slug, action, ids);
+      if (url == null) return;
+      if (!await openLink(url)) {
+        await Clipboard.setData(ClipboardData(text: url));
+        _toast(tr('Link copied'));
+      }
+    } on ApiException catch (e) {
+      _toast(e.message, error: true);
+    }
   }
 
   bool get _exportEnabled {
@@ -1848,6 +1870,14 @@ class _ResourceListPageState extends State<ResourceListPage> {
             onPressed: () => setState(_selected.clear),
             child: Text(tr('Clear')),
           ),
+          for (final a in _bulkActionList)
+            if (a['link'] == true)
+              TextButton.icon(
+                key: Key('bulk-link-${a['name']}'),
+                onPressed: () => _openBulkLink('${a['name']}'),
+                icon: Icon(adminIcon('${a['icon'] ?? ''}'), size: 18),
+                label: Text('${a['label'] ?? a['name']}'),
+              ),
           if (_bulkEditFields.isNotEmpty)
             TextButton.icon(
               key: const Key('bulk-edit'),
