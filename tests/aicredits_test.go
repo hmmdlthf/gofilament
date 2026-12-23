@@ -143,14 +143,13 @@ func TestAICreditsScreens(t *testing.T) {
 	}
 
 	// the profit and the packs open for editing from their lists
-	for slug, want := range map[string][]string{"ai-profit": {"name:edit"}, "ai-packs": {"name:edit", "name:delete"}} {
-		_, schema := relDo(t, app, "GET", "/admin/api/schema", "boss", nil)
-		for _, r := range schema["resources"].([]any) {
-			if r := r.(map[string]any); r["slug"] == slug {
-				has(fmt.Sprint(r["table"].(map[string]any)["actions"]), want...)
-			}
-		}
+	_, schema := relDo(t, app, "GET", "/admin/api/schema", "boss", nil)
+	edit := func(slug string, want ...string) {
+		meta := schema["resource_meta"].(map[string]any)[slug].(map[string]any)
+		has(fmt.Sprint(meta["table"].(map[string]any)["actions"]), want...)
 	}
+	edit("ai-profit", "name:edit")
+	edit("ai-packs", "name:edit", "name:delete")
 
 	// giving credits
 	give := "/admin/api/resources/ai-accounts/shop1/actions/give_credits"
