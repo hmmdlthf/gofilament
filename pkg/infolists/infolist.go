@@ -60,6 +60,7 @@ func (s *SectionComponent) Render(record any) string {
 type Infolist struct {
 	schema []Entry
 	record any
+	poll   string
 }
 
 func New() *Infolist {
@@ -82,6 +83,18 @@ func (i *Infolist) Append(entries ...Entry) *Infolist {
 // Entries returns the schema's entries in order.
 func (i *Infolist) Entries() []Entry {
 	return i.schema
+}
+
+// Poll refreshes the entries every interval ("5s", "1m", "500ms") while the
+// record's view page is open, in the web panel and the Flutter admin.
+func (i *Infolist) Poll(interval string) *Infolist {
+	i.poll = interval
+	return i
+}
+
+// GetPoll returns the refresh interval ("" when the page does not refresh).
+func (i *Infolist) GetPoll() string {
+	return i.poll
 }
 
 func (i *Infolist) SetRecord(rec any) *Infolist {

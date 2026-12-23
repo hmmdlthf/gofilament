@@ -887,8 +887,8 @@ class _SorterPageState extends State<SorterPage> {
             runSpacing: 8,
             children: [
               _text(o.units, tr('Amounts in these units'), hint: 'ml, kg'),
-              _text(o.min, tr('Numbers from'), width: 120, number: true),
-              _text(o.max, tr('Numbers to'), width: 120, number: true),
+              _text(o.min, tr('Numbers from'), width: 150, number: true),
+              _text(o.max, tr('Numbers to'), width: 150, number: true),
             ],
           ),
           CheckboxListTile(

@@ -155,7 +155,10 @@ func newDeskRig(t *testing.T) *deskRig {
 			}
 			return nil, errors.New("bad token")
 		})
-	desk.Attach(ctx, p, d)
+	// desk.Attach without its Run: a sweep in the background would race the
+	// tests, which call Reconcile when they want one.
+	desk.Screens(p, d)
+	d.Attach()
 	r.app = golaravel.New()
 	if err := p.Register(r.app); err != nil {
 		t.Fatal(err)
