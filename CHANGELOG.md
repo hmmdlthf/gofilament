@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **`AfterStateUpdated` runs in action forms and in repeater and builder rows on the web.** In a row, the hook's form is that row, so `SetState` and `GetState` use the row's own fields; the new `Form.Parent()` is the whole form, for a total outside the rows.
+- **A related-record table's own actions work on the web.** Row actions with `Handle` were left out of the table; they now open their confirm / form page, run, and come back to the same tab, search and page with their message. Link actions, a table's own `EditAction` / `DeleteAction` (label, `Visible`, `Authorize`) and `RelationAction` header buttons are shown too. Delete Selected and Export Selected run on the ticked records; bulk actions a relation cannot run, and table header actions, are no longer shown there. Changing anything needs the right to edit the parent record; an export needs the right to see it.
+- Row actions of a relation without `OnFind` run, in the API too: the record is looked up with `OnList`.
+- "Select all rows" ticks the rows of its own table only.
+
 ## [v1.93.0] - 2026-12-23
 
 ### Fixed

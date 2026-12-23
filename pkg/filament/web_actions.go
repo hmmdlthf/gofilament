@@ -53,9 +53,18 @@ func (r *BaseResource[T]) viewActionsHTML(ctx *Context, basePath, id string, rec
 
 // handleActionPage renders the confirm / form page of a runnable row action.
 func (r *BaseResource[T]) handleActionPage(ctx *Context, basePath, id, name string, status int, errMsg string, state map[string]any) error {
+	pg, err := r.actionPage(ctx, basePath, id, name)
+	if err != nil {
+		return actionPageError(ctx, err)
+	}
+	pg.errMsg, pg.state = errMsg, state
+	return pg.render(ctx, status)
+}
+
+func (r *BaseResource[T]) actionPage(ctx *Context, basePath, id, name string) (actionPage, error) {
 	_, action, err := r.findForAction(ctx, id, name)
 	if err != nil {
-		return r.actionPageError(ctx, err)
+		return actionPage{}, err
 	}
 	heading := action.GetModalHeading()
 	if heading == "" {
@@ -68,33 +77,66 @@ func (r *BaseResource[T]) handleActionPage(ctx *Context, basePath, id, name stri
 			desc = fmt.Sprintf("Run “%s”?", action.GetLabel())
 		}
 	}
-	errHTML := ""
-	if errMsg != "" {
-		errHTML = fmt.Sprintf(`<div class="filament-alert filament-alert-danger" role="alert" style="margin-bottom: 1rem; padding: 0.75rem; border-radius: 0.5rem; background: #fef2f2; color: #b91c1c;">%s</div>`, html.EscapeString(errMsg))
+	pg := actionPage{
+		heading: heading, desc: desc, label: action.GetLabel(), color: action.GetColor(),
+		url: webActionURL(basePath, id, name), back: basePath, backLabel: "Back to list", cancel: basePath,
+		// walkthrough marks: action.<slug>.<action>.<field>, .run and .cancel
+		mark: "action." + r.slug + "." + name, fields: action.FormComponents,
 	}
-	actionURL := webActionURL(basePath, id, name)
-	cancelURL := basePath
 	if fromView(ctx, id) {
-		actionURL += "?from=view"
-		cancelURL = basePath + "/" + url.PathEscape(id)
+		pg.url += "?from=view"
+		pg.cancel = basePath + "/" + url.PathEscape(id)
 	}
-	form := forms.New().Schema(action.FormComponents()...).Action(html.EscapeString(actionURL)).Method("POST")
+	return pg, nil
+}
+
+// actionPage is the confirm / form page of an action.
+type actionPage struct {
+	heading, desc, label, color string
+	url                         string // runs the action
+	back, backLabel, cancel     string
+	mark                        string // walkthrough marks ("" for none)
+	fields                      func() []forms.Component
+	errMsg                      string
+	state                       map[string]any
+}
+
+func (pg actionPage) form(ctx *Context, state map[string]any, changed []string) string {
+	form := forms.New()
+	if pg.fields != nil {
+		form.Schema(pg.fields()...)
+	}
+	form.Action(html.EscapeString(pg.url)).Method("POST").LiveUpdates()
 	if state != nil {
-		form.Fill(state)
+		applyLive(form, state, changed)
 	}
-	// walkthrough marks: action.<slug>.<action>.<field>, .run and .cancel
-	mark := "action." + r.slug + "." + name
+	gctx := ctx.GoContext()
+	if pg.mark != "" {
+		gctx = forms.WithGuidePrefix(gctx, pg.mark)
+	}
+	return form.Render(gctx)
+}
+
+func (pg actionPage) render(ctx *Context, status int) error {
+	errHTML := ""
+	if pg.errMsg != "" {
+		errHTML = fmt.Sprintf(`<div class="filament-alert filament-alert-danger" role="alert" style="margin-bottom: 1rem; padding: 0.75rem; border-radius: 0.5rem; background: #fef2f2; color: #b91c1c;">%s</div>`, html.EscapeString(pg.errMsg))
+	}
 	btnClass := "btn-primary"
-	if c := action.GetColor(); c == "danger" || c == "success" {
-		btnClass = "btn-" + c
+	if pg.color == "danger" || pg.color == "success" {
+		btnClass = "btn-" + pg.color
 	}
-	content := fmt.Sprintf(`
+	cancelMark, runMark := "", ""
+	if pg.mark != "" {
+		cancelMark, runMark = guideAttr(pg.mark+".cancel"), guideAttr(pg.mark+".run")
+	}
+	return ctx.Panel().renderShell(ctx, status, pg.heading, fmt.Sprintf(`
 <div class="filament-header">
   <div>
     <h1 class="filament-title">%s</h1>
     <p class="filament-description">%s</p>
   </div>
-  <a href="%s" class="btn btn-secondary">Back to list</a>
+  <a href="%s" class="btn btn-secondary">%s</a>
 </div>
 <div class="filament-card">
   %s
@@ -105,19 +147,32 @@ func (r *BaseResource[T]) handleActionPage(ctx *Context, basePath, id, name stri
     <button type="submit" form="filament-form" class="btn %s"%s>%s</button>
   </div>
 </div>`,
-		html.EscapeString(heading), html.EscapeString(desc), basePath,
-		errHTML,
-		form.Render(forms.WithGuidePrefix(ctx.GoContext(), mark)),
-		ctx.Panel().csrfHiddenInput(ctx.Context, "filament-form"),
-		html.EscapeString(cancelURL), guideAttr(mark+".cancel"), btnClass, guideAttr(mark+".run"), html.EscapeString(action.GetLabel()),
-	)
-	return r.renderPageStatus(ctx, status, heading, content)
+		html.EscapeString(pg.heading), html.EscapeString(pg.desc), html.EscapeString(pg.back), pg.backLabel,
+		errHTML, pg.form(ctx, pg.state, nil), ctx.Panel().csrfHiddenInput(ctx.Context, "filament-form"),
+		html.EscapeString(pg.cancel), cancelMark, btnClass, runMark, html.EscapeString(pg.label)))
+}
+
+// live answers a live request with the action's form. The action does not run.
+func (pg actionPage) live(ctx *Context) error {
+	var comps []forms.Component
+	if pg.fields != nil {
+		comps = pg.fields()
+	}
+	data, changed, _ := readLiveForm(ctx, comps)
+	return liveAnswer(ctx, changed, func(changed []string) string { return pg.form(ctx, data, changed) })
 }
 
 // handleActionRun runs a row action submitted from its confirm page.
 func (r *BaseResource[T]) handleActionRun(ctx *Context, basePath, id, name string) error {
 	if !ctx.Panel().VerifyCSRF(ctx.Context) {
 		return ctx.String(http.StatusForbidden, "403 Forbidden: CSRF token mismatch")
+	}
+	if isLiveRequest(ctx) {
+		pg, err := r.actionPage(ctx, basePath, id, name)
+		if err != nil {
+			return actionPageError(ctx, err)
+		}
+		return pg.live(ctx)
 	}
 	_ = ctx.Request.ParseMultipartForm(32 << 20)
 	data := forms.ParseFormData(ctx.Request.PostForm)
@@ -135,7 +190,7 @@ func (r *BaseResource[T]) handleActionRun(ctx *Context, basePath, id, name strin
 			return ctx.Redirect(http.StatusSeeOther, back)
 		}
 		if errors.Is(err, ErrActionUnavailable) || errors.Is(err, ErrForbidden) {
-			return r.actionPageError(ctx, err)
+			return actionPageError(ctx, err)
 		}
 		return r.handleActionPage(ctx, basePath, id, name, http.StatusUnprocessableEntity, err.Error(), data)
 	}
@@ -146,7 +201,7 @@ func (r *BaseResource[T]) handleActionRun(ctx *Context, basePath, id, name strin
 	return ctx.Redirect(http.StatusSeeOther, back)
 }
 
-func (r *BaseResource[T]) actionPageError(ctx *Context, err error) error {
+func actionPageError(ctx *Context, err error) error {
 	switch {
 	case errors.Is(err, ErrForbidden):
 		return ctx.String(http.StatusForbidden, "403 Forbidden: Access denied")

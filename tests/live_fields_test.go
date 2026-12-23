@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"mime/multipart"
 	"net/http/httptest"
 	"os"
@@ -152,5 +153,56 @@ func TestOnlyMarkedFormsAreLive(t *testing.T) {
 	}
 	if !strings.Contains(f.LiveUpdates().Render(context.Background()), "data-live>") {
 		t.Error("LiveUpdates does not mark the form")
+	}
+}
+
+// A hook in a repeater or builder row works on its own row, and reaches the
+// rest of the form through Parent.
+func TestLiveFieldsInRows(t *testing.T) {
+	saves := 0
+	line := []forms.Component{
+		forms.TextInput("qty").Live().AfterStateUpdated(func(state any, f *forms.Form) {
+			f.SetState("sum", fmt.Sprint(state, "x", f.GetState("price")))
+			f.Parent().SetState("total", fmt.Sprint(len(f.Parent().GetState("lines").([]map[string]any)), " lines"))
+		}),
+		forms.TextInput("price"), forms.TextInput("sum"),
+	}
+	res := filament.NewResource[map[string]any]("orders").
+		OnCreate(func(*filament.Context, map[string]any) error { saves++; return nil })
+	res.Form(func(f *forms.Form) *forms.Form {
+		return f.Schema(forms.TextInput("total"), forms.Repeater("lines").Schema(line...),
+			forms.Builder("blocks").Blocks(forms.Block("text").Schema(forms.TextInput("qty")), forms.Block("line").Schema(
+				forms.TextInput("qty").Live().AfterStateUpdated(func(state any, f *forms.Form) { f.SetState("twin", state) }), forms.TextInput("twin"))))
+	})
+	e := golaravel.New()
+	if err := filament.NewPanel("rows").Path("/admin").Resource(res).Register(e); err != nil {
+		t.Fatal(err)
+	}
+	a := &liveApp{Engine: e}
+	page := httptest.NewRecorder()
+	e.ServeHTTP(page, httptest.NewRequest("GET", "/admin/orders/create", nil))
+	if !strings.Contains(page.Body.String(), `name="lines[__INDEX__][qty]"`) || !strings.Contains(page.Body.String(), `Filament.liveUpdate('filament-form', this.name)`) {
+		t.Error("a row's field does not say which row it is in")
+	}
+
+	// rows 2 and 11 are left after others were removed
+	rec := a.post("/admin/orders/create", true, [2]string{"total", ""},
+		[2]string{"lines[2][qty]", "1"}, [2]string{"lines[2][price]", "10"}, [2]string{"lines[2][sum]", "old"},
+		[2]string{"lines[11][qty]", "4"}, [2]string{"lines[11][price]", "20"}, [2]string{"lines[11][sum]", ""},
+		[2]string{"blocks[0][type]", "text"}, [2]string{"blocks[0][qty]", "7"},
+		[2]string{"blocks[1][type]", "line"}, [2]string{"blocks[1][qty]", "8"}, [2]string{"blocks[1][twin]", ""},
+		[2]string{"_live_field", "lines[11][qty]"}, [2]string{"_live_field", "blocks[1][qty]"},
+		[2]string{"_live_field", "blocks[0][qty]"}, [2]string{"_live_field", "lines[99][qty]"}, [2]string{"_live_field", "gone[0][qty]"})
+	after, before, _ := strings.Cut(rec.Body.String(), "<template data-live-before>")
+	for _, want := range []string{`name="total" value="2 lines"`, `name="lines[0][sum]" value="old"`, `name="lines[1][sum]" value="4x20"`, `name="blocks[1][twin]" value="8"`} {
+		if !strings.Contains(after, want) {
+			t.Errorf("the answer lacks %s", want)
+		}
+	}
+	if strings.Contains(before, "4x20") || strings.Contains(before, "2 lines") {
+		t.Error("the form without the hooks has their changes")
+	}
+	if rec.Code != 200 || saves > 0 {
+		t.Errorf("%d, %d saves", rec.Code, saves)
 	}
 }

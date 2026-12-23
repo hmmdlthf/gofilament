@@ -95,17 +95,22 @@ func (rm *BaseRelationManager[T]) webFormURL(ctx *Context, prefix, childID strin
 // fromSuffix keeps ?from=view on the links and forms of a relation shown
 // on the parent's view page, and the state of the page's relation tables.
 func fromSuffix(ctx *Context) string {
-	if ctx.Request == nil {
+	q := returnQuery(ctx)
+	if len(q) == 0 {
 		return ""
+	}
+	return "?" + q.Encode()
+}
+
+func returnQuery(ctx *Context) url.Values {
+	if ctx.Request == nil {
+		return nil
 	}
 	q := relationListState(ctx, "")
 	if ctx.Request.URL.Query().Get("from") == "view" || ctxFlag(ctx, ctxRelationFromView) {
 		q.Set("from", "view")
 	}
-	if len(q) == 0 {
-		return ""
-	}
-	return "?" + q.Encode()
+	return q
 }
 
 // formIDAttr matches the attributes that name an element by its id.
@@ -191,29 +196,16 @@ func (rm *BaseRelationManager[T]) Render(ctx *Context, parentBasePath, parentID 
 	readOnly := ctxFlag(ctx, ctxRelationReadOnly)
 	mayCreate := rm.onCreate != nil && !readOnly
 	mayUpdate := rm.onUpdate != nil && !readOnly
-	mayDelete := rm.onDelete != nil && !readOnly
 
-	// Edit opens the record's dialog, Delete asks first
-	var actions []*tables.TableAction[T]
-	if mayUpdate {
-		actions = append(actions, tables.EditAction[T]().URL(func(rec T) string {
-			return rm.webFormURL(ctx, prefix, rm.extractID(rec))
-		}))
-	}
-	if mayDelete {
-		actions = append(actions, tables.DeleteAction[T]().URL(func(rec T) string {
-			return prefix + "/" + url.PathEscape(rm.extractID(rec)) + "/delete" + fromSuffix(ctx)
-		}))
-	}
-	tbl.Actions(actions...)
+	rm.webActions(ctx, tbl, prefix)
 
 	var modals strings.Builder
-	newButton := ""
+	newButton := rm.headerButtons(ctx, prefix, parentID)
 	if mayCreate {
 		action, formID := rm.webFormURL(ctx, prefix, ""), rm.relationFormID("")
 		modals.WriteString(modalHTML("modal_rel_"+rm.relationship+"_create", action, "New "+rm.title,
 			rm.renderForm(ctx, action, formID, nil, "", nil), formID, "Create Record"))
-		newButton = fmt.Sprintf(`<a href="%s" class="btn btn-primary" style="font-size: 0.8125rem; padding: 0.375rem 0.75rem;">+ New %s</a>`,
+		newButton += fmt.Sprintf(`<a href="%s" class="btn btn-primary" style="font-size: 0.8125rem; padding: 0.375rem 0.75rem;">+ New %s</a>`,
 			html.EscapeString(action), html.EscapeString(rm.title))
 	}
 	if mayUpdate {
@@ -235,7 +227,7 @@ func (rm *BaseRelationManager[T]) Render(ctx *Context, parentBasePath, parentID 
       <h3 style="font-size: 1.125rem; font-weight: 600; color: var(--gf-text);">%s</h3>
       <span style="font-size: 0.75rem; color: var(--gf-muted); font-weight: 500;">%d related records</span>
     </div>
-    <div>%s</div>
+    <div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem;">%s</div>
   </div>
   %s
   %s

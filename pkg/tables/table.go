@@ -871,7 +871,7 @@ func (t *Table[T]) Render(basePath string) string {
 	sb.WriteString(t.filterChipsHTML(basePath))
 
 	// Bulk Action Form Wrapper
-	sb.WriteString(fmt.Sprintf(`<form method="POST" action="%s/bulk" class="filament-bulk-form">`, basePath))
+	sb.WriteString(fmt.Sprintf(`<form method="POST" action="%s/bulk%s" class="filament-bulk-form">`, basePath, html.EscapeString(t.actionQuery())))
 
 	// Bulk action bar: the stylesheet shows it while a row is ticked
 	if len(t.bulkActions) > 0 {
@@ -909,7 +909,7 @@ func (t *Table[T]) Render(basePath string) string {
 
 	// Bulk checkbox header
 	if len(t.bulkActions) > 0 {
-		sb.WriteString(`<th style="width: 2.5rem; text-align: center;"><input type="checkbox" aria-label="Select all rows" onclick="document.querySelectorAll('.row-select-checkbox').forEach(c => c.checked = this.checked)" /></th>`)
+		sb.WriteString(`<th style="width: 2.5rem; text-align: center;"><input type="checkbox" aria-label="Select all rows" onclick="this.closest('table').querySelectorAll('.row-select-checkbox').forEach(c => c.checked = this.checked)" /></th>`)
 	}
 
 	// Columns Header
@@ -1064,7 +1064,7 @@ func (t *Table[T]) Render(basePath string) string {
 							continue // only for rows in the trash
 						}
 						if act.IsAvailable(t.ctxOrBg(), rec) {
-							sb.WriteString(t.markRowAction(act, act.Render(rec, recID, basePath), markedRow))
+							sb.WriteString(t.markRowAction(act, act.render(rec, recID, basePath, t.actionQuery()), markedRow))
 						}
 					}
 					markedRow = true

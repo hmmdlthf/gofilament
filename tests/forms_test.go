@@ -92,10 +92,10 @@ func TestFormLiveReactivityAttributes(t *testing.T) {
 
 	html := form.Render(context.Background())
 
-	if !strings.Contains(html, `oninput="Filament.liveUpdate('filament-form', 'title')"`) {
+	if !strings.Contains(html, `oninput="Filament.liveUpdate('filament-form', this.name)"`) {
 		t.Errorf("Expected live oninput attribute on title field, got:\n%s", html)
 	}
-	if !strings.Contains(html, `onchange="Filament.liveUpdate('filament-form', 'country')"`) {
+	if !strings.Contains(html, `onchange="Filament.liveUpdate('filament-form', this.name)"`) {
 		t.Errorf("Expected live onchange attribute on country field, got:\n%s", html)
 	}
 }

@@ -18,6 +18,7 @@ type Form struct {
 	method    string
 	multipart bool
 	live      bool
+	parent    *Form // of a repeater row's form
 }
 
 // New creates an empty Form instance.
@@ -110,6 +111,40 @@ func (f *Form) Action(url string) *Form {
 func (f *Form) Method(m string) *Form {
 	f.method = m
 	return f
+}
+
+// Parent returns the whole form when an AfterStateUpdated hook runs for a
+// field in a repeater or builder row, whose form is the row alone. It is nil
+// for every other form.
+func (f *Form) Parent() *Form {
+	return f.parent
+}
+
+// FieldUpdated runs the AfterStateUpdated hook of the field called name with
+// its value in the form's state. A field in a repeater row is named by the
+// row's place, as in "lines[0][price]"; its hook gets a form of that row,
+// so SetState and GetState use the row's own fields, and Parent the rest.
+func (f *Form) FieldUpdated(name string) {
+	if m := repeaterKeyRegex.FindStringSubmatch(name); m != nil {
+		rows, _ := f.state[m[1]].([]map[string]any)
+		i, err := strconv.Atoi(m[2])
+		r, ok := f.GetField(m[1]).(*RepeaterComponent)
+		if err != nil || !ok || i >= len(rows) {
+			return
+		}
+		row := &Form{schema: r.SchemaFor(rows[i]), state: rows[i], errors: map[string]string{}, method: f.method, parent: f}
+		row.FieldUpdated(m[3])
+		return
+	}
+	value, sent := f.state[name]
+	if !sent {
+		return
+	}
+	if hook, ok := f.GetField(name).(interface {
+		TriggerAfterUpdated(state any, f *Form)
+	}); ok {
+		hook.TriggerAfterUpdated(value, f)
+	}
 }
 
 // GetField finds a component by its field name recursively.

@@ -510,7 +510,7 @@ func (rm *BaseRelationManager[T]) AcceptUnvalidatedInput() *BaseRelationManager[
 
 func (rm *BaseRelationManager[T]) findRowAction(ctx *Context, parentID, childID, name string) (T, *tables.TableAction[T], error) {
 	var zero T
-	if rm.onFind == nil {
+	if rm.onFind == nil && rm.onList == nil {
 		return zero, nil, ErrActionUnavailable
 	}
 	if ctx != nil && ctx.Context != nil {
@@ -528,7 +528,7 @@ func (rm *BaseRelationManager[T]) findRowAction(ctx *Context, parentID, childID,
 	if action == nil || !action.IsRunnable() {
 		return zero, nil, ErrActionUnavailable
 	}
-	rec, err := rm.onFind(ctx, parentID, childID)
+	rec, err := rm.findForWeb(ctx, parentID, childID)
 	if err != nil {
 		return zero, nil, err
 	}

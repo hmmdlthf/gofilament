@@ -71,11 +71,16 @@ func (a *RelationAction) allowed(ctx *Context, parentID string) bool {
 	return a.handler != nil && (a.authorize == nil || a.authorize(ctx, parentID))
 }
 
-func (a *RelationAction) describe() map[string]any {
-	out := map[string]any{"name": a.name, "label": a.label}
+// text is the button's label.
+func (a *RelationAction) text() string {
 	if a.label == "" {
-		out["label"] = humanizeField(strings.ReplaceAll(a.name, "-", "_"))
+		return humanizeField(strings.ReplaceAll(a.name, "-", "_"))
 	}
+	return a.label
+}
+
+func (a *RelationAction) describe() map[string]any {
+	out := map[string]any{"name": a.name, "label": a.text()}
 	if a.icon != "" {
 		out["icon"] = a.icon
 	}

@@ -1226,35 +1226,59 @@
     return [liveName(el), el.value.replace(/\r\n?/g, '\n'), on, off ? '1' : '0', liveOptions(el)].join('\x1d');
   }
   function groupState(g) { return liveControls(g).map(liveState).join('\x1c'); }
-  function liveGroups(form) {
-    return Array.prototype.filter.call(form.querySelectorAll('.form-group'), function(g) { return !(g.parentNode.closest && g.parentNode.closest('.form-group')); });
+  function liveGroups(root) {
+    return Array.prototype.filter.call(root.querySelectorAll('.form-group'), function(g) {
+      var up = g.parentNode.closest && g.parentNode.closest('.form-group');
+      return !up || up === root || !root.contains(up);
+    });
   }
+  function liveNames(g) { return liveControls(g).map(liveName).join(' '); }
   // takeOver changes only the fields that the server's hooks changed (next
   // against before), so the focus, the caret, picked files, the open step
   // and everything else stay as they are.
   function takeOver(form, next, before) {
-    var old = liveGroups(form), fresh = liveGroups(next), focus = document.activeElement;
+    if (!takeGroups(form, next, before)) { console.error('Filament live update: the form has other fields now'); return; }
+    Filament.wireForms();
+    Filament.conditions.apply();
+  }
+  function takeGroups(root, next, before) {
+    var old = liveGroups(root), fresh = liveGroups(next), focus = document.activeElement;
     var plain = before && liveGroups(before);
     if (plain && plain.length !== fresh.length) plain = null;
-    function names(g) { return liveControls(g).map(liveName).join(' '); }
-    if (old.length !== fresh.length) { console.error('Filament live update: the form has other fields now'); return; }
+    if (old.length !== fresh.length) return false;
     old.forEach(function(group, i) {
       var other = fresh[i];
       if (plain && !other.querySelector('[data-options-using]') && groupState(plain[i]) === groupState(other)) return;
-      var a = liveControls(group), b = liveControls(other), whole = names(group) !== names(other);
+      var a = liveControls(group), b = liveControls(other), whole = liveNames(group) !== liveNames(other);
+      // the same rows: each of their fields on its own
+      if (!whole && group.matches('[data-repeater]') && takeGroups(group, other, plain && plain[i])) return;
       a.forEach(function(el, j) {
         if (whole || liveState(el) === liveState(b[j])) return;
-        if (el.closest(WIDGETS) && el.closest('[data-repeater]') !== el.closest(WIDGETS)) { whole = true; return; }
+        var widget = el.closest(WIDGETS);
+        if (widget && group.contains(widget)) { whole = true; return; }
         setLive(el, b[j]);
       });
       if (!whole) return;
       // an editor or a list of rows: replaced, unless it is in use or holds
       // picked files, which the server has not seen
       if (group.contains(focus) || Array.prototype.some.call(group.querySelectorAll('input[type=file]'), function(f) { return f.files.length; })) return;
-      group.replaceWith(document.importNode(other, true));
+      var copy = document.importNode(other, true);
+      if (group.parentNode.closest('[data-repeater]') && a[0] && b[0]) keepRow(copy, a[0].name, b[0].name);
+      group.replaceWith(copy);
     });
-    Filament.wireForms();
-    Filament.conditions.apply();
+    return true;
+  }
+  // The server numbers rows without gaps; a field put into a row of the page
+  // takes that row's number.
+  function keepRow(copy, name, theirs) {
+    var mine = /^([^\[]+)\[(\d+)\]/.exec(name), from = /^([^\[]+)\[(\d+)\]/.exec(theirs);
+    if (!mine || !from || mine[2] === from[2]) return;
+    [copy].concat(Array.prototype.slice.call(copy.querySelectorAll('[name], [id], [for]'))).forEach(function(el) {
+      ['name', 'id', 'for'].forEach(function(attr) {
+        var v = el.getAttribute(attr);
+        if (v) el.setAttribute(attr, v.replace(from[0], mine[0]).replace(from[1] + '_' + from[2] + '_', mine[1] + '_' + mine[2] + '_'));
+      });
+    });
   }
   function setLive(el, to) {
     if (liveOptions(el) !== liveOptions(to)) el.innerHTML = to.innerHTML;
