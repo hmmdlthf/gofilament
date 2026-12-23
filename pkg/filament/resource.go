@@ -1184,6 +1184,12 @@ func (r *BaseResource[T]) RecordInfolist(ctx *Context, record any, audioURL func
 	return infolists.APIEntries(infolists.APIContext{Ctx: ctx.GoContext(), AudioURL: audioURL}, il, record)
 }
 
+// RecordInfolistPoll is how often a client refreshes record's open view page
+// (Infolist.Poll); "" when it does not.
+func (r *BaseResource[T]) RecordInfolistPoll(record any) string {
+	return r.buildInfolist(record).GetPoll()
+}
+
 // buildInfolist builds the resource's infolist for record, the way the web
 // view and the API both show it.
 func (r *BaseResource[T]) buildInfolist(record any) *infolists.Infolist {
@@ -1758,11 +1764,21 @@ func (r *BaseResource[T]) handleView(ctx *Context, basePath, id string) error {
 </div>
 %s
 %s%s`,
-		r.modelName, id, r.viewActionsHTML(ctx, basePath, id, record), editButton, basePath, infolist.Render(),
+		r.modelName, id, r.viewActionsHTML(ctx, basePath, id, record), editButton, basePath, pollingInfolist(ctx, infolist),
 		r.renderRelations(ctx, basePath, id), r.historyHTML(ctx, id),
 	)
 
 	return r.renderPage(ctx, fmt.Sprintf("%s #%s", r.modelName, id), content)
+}
+
+// pollingInfolist renders the infolist, inside an element that refreshes
+// itself when Infolist.Poll is set (see startPolling in filament.js).
+func pollingInfolist(ctx *Context, il *infolists.Infolist) string {
+	if il.GetPoll() == "" {
+		return il.Render()
+	}
+	return fmt.Sprintf(`<div id="filament-infolist" hx-get="%s" hx-trigger="every %s" hx-select="#filament-infolist" hx-swap="outerHTML">%s</div>`,
+		html.EscapeString(ctx.Request.URL.RequestURI()), html.EscapeString(il.GetPoll()), il.Render())
 }
 
 func (r *BaseResource[T]) handleEditView(ctx *Context, basePath, id string) error {

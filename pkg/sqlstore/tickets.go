@@ -111,6 +111,16 @@ func (k *Tickets) ListTickets(ctx context.Context, f gsupport.TicketFilter) ([]*
 
 // change loads a ticket, applies fn and writes it back in one transaction.
 func (k *Tickets) change(ctx context.Context, id string, fn func(t *gsupport.Ticket)) error {
+	return k.changeIf(ctx, id, func(t *gsupport.Ticket) bool {
+		fn(t)
+		t.UpdatedAt = time.Now()
+		return true
+	})
+}
+
+// changeIf is change with fn deciding whether to write (and setting
+// UpdatedAt itself).
+func (k *Tickets) changeIf(ctx context.Context, id string, fn func(t *gsupport.Ticket) bool) error {
 	s := k.s
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -133,8 +143,9 @@ func (k *Tickets) change(ctx context.Context, id string, fn func(t *gsupport.Tic
 	if err := json.Unmarshal([]byte(data), &t); err != nil {
 		return err
 	}
-	fn(&t)
-	t.UpdatedAt = time.Now()
+	if !fn(&t) {
+		return nil
+	}
 	b, err := json.Marshal(&t)
 	if err != nil {
 		return err
@@ -159,10 +170,22 @@ func (k *Tickets) AddMessage(ctx context.Context, ticketID string, msg *gsupport
 
 func (k *Tickets) UpdateTicket(ctx context.Context, t *gsupport.Ticket) error {
 	return k.change(ctx, t.ID, func(cur *gsupport.Ticket) {
-		created := cur.CreatedAt
+		created, receipts := cur.CreatedAt, cur.Receipts
 		*cur = *t
-		cur.CreatedAt = created
+		cur.CreatedAt, cur.Receipts = created, receipts
 	})
+}
+
+// MarkReceipt records that side received, or with read saw, the messages up
+// to at. It leaves the ticket's place in the list alone and writes nothing
+// when it is no news.
+func (k *Tickets) MarkReceipt(ctx context.Context, ticketID string, side gsupport.Side, read bool, at time.Time) (bool, error) {
+	changed := false
+	err := k.changeIf(ctx, ticketID, func(t *gsupport.Ticket) bool {
+		changed = t.Receipts.Advance(side, read, at)
+		return changed
+	})
+	return changed && err == nil, err
 }
 
 func (k *Tickets) UpdateTicketStatus(ctx context.Context, id, status string) error {
@@ -307,4 +330,5 @@ var (
 	_ gsupport.Store          = (*Tickets)(nil)
 	_ gsupport.IntakeStore    = (*Tickets)(nil)
 	_ gsupport.RecordingStore = (*Tickets)(nil)
+	_ gsupport.ReceiptStore   = (*Tickets)(nil)
 )

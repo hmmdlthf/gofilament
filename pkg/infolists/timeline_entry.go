@@ -16,6 +16,16 @@ type TimelineItem struct {
 	Title string
 	Body  string
 	Color string
+	// State draws WhatsApp-style ticks after the time: "sent" (one),
+	// "delivered" (two) or "read" (two blue ones). Empty draws none.
+	State string
+}
+
+// timelineTicks are the ticks of each TimelineItem.State.
+var timelineTicks = map[string]struct{ marks, label string }{
+	"sent":      {"✓", "Sent"},
+	"delivered": {"✓✓", "Delivered"},
+	"read":      {"✓✓", "Seen"},
 }
 
 // TimelineEntryDef shows a record's events as a vertical timeline.
@@ -101,6 +111,10 @@ func (e *TimelineEntryDef) Render(record any) string {
 		if !it.At.IsZero() {
 			fmt.Fprintf(&sb, `<time datetime="%s" style="font-size: 0.75rem; color: var(--gf-muted);">%s</time>`,
 				it.At.Format(time.RFC3339), it.At.Format("2006-01-02 15:04"))
+		}
+		if t, ok := timelineTicks[it.State]; ok {
+			fmt.Fprintf(&sb, ` <span class="filament-timeline-tick filament-timeline-tick-%s" role="img" title="%s" aria-label="%s">%s</span>`,
+				it.State, t.label, t.label, t.marks)
 		}
 		if it.Body != "" {
 			fmt.Fprintf(&sb, `<div class="filament-timeline-body" style="margin-top: 0.125rem; font-size: 0.8125rem; white-space: pre-line;">%s</div>`, html.EscapeString(it.Body))
