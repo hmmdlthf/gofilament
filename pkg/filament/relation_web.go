@@ -134,14 +134,14 @@ func (rm *BaseRelationManager[T]) relationFormID(childID string) string {
 	return html.EscapeString("form_rel_" + rm.relationship + "_edit_" + childID)
 }
 
-func (rm *BaseRelationManager[T]) renderForm(ctx *Context, action, formID string, state map[string]any, version string, errs map[string]string) string {
+func (rm *BaseRelationManager[T]) renderForm(ctx *Context, action, formID string, state map[string]any, version string, errs map[string]string, liveFields ...string) string {
 	form := forms.New()
 	if rm.formBuilder != nil {
 		form = rm.formBuilder(form)
 	}
-	form.Action(html.EscapeString(action)).Method("POST")
+	form.Action(html.EscapeString(action)).Method("POST").LiveUpdates()
 	if state != nil {
-		form.Fill(state)
+		applyLive(form, state, liveFields)
 	}
 	if errs != nil {
 		form.SetErrors(errs)
@@ -343,15 +343,17 @@ func (rm *BaseRelationManager[T]) webForm(ctx *Context, basePath, parentID, chil
 func (rm *BaseRelationManager[T]) webSave(ctx *Context, basePath, parentID, childID string) error {
 	withSelf(ctx)
 	withRelationParent(ctx, parentID)
+	if isLiveRequest(ctx) { // nothing is saved
+		data, changed, version := readLiveForm(ctx, rm.formComponents())
+		return liveAnswer(ctx, changed, func(changed []string) string {
+			return rm.renderForm(ctx, rm.webFormURL(ctx, rm.prefix(basePath, parentID), childID), rm.relationFormID(childID), data, version, nil, changed...)
+		})
+	}
 	data, _, err := readFormData(ctx, rm.uploadResource(), rm.scope(), rm.formComponents())
 	delete(data, CSRFFormField)
 	version := ""
 	if v, ok := data[VersionField].(string); ok {
 		version = v
-	}
-	if ctx.Request.Header.Get("X-Filament-Live") != "" {
-		// a Live field asks for the form again; nothing is saved
-		return ctx.HTML(http.StatusOK, rm.renderForm(ctx, rm.webFormURL(ctx, rm.prefix(basePath, parentID), childID), rm.relationFormID(childID), data, version, nil))
 	}
 	entered := maps.Clone(data) // the handlers rewrite file values
 	if err == nil {

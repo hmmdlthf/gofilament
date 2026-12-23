@@ -199,7 +199,7 @@ func (r *BaseResource[T]) renderFormError(ctx *Context, status int, heading, act
 	if r.formBuilder != nil {
 		form = r.formBuilder(form)
 	}
-	form.Action(action).Method("POST").Fill(data)
+	form.Action(action).Method("POST").LiveUpdates().Fill(data)
 	var verr *forms.ValidationError
 	if errors.As(err, &verr) {
 		form.SetErrors(verr.Errors)

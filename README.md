@@ -395,15 +395,16 @@ forms.Wizard(
 
 ### Live Reactive Fields (`.Live()`)
 
-Form components update state reactively via HTMX micro-swaps:
+While the user types or picks an option, the server recalculates the form and the page takes over what changed. Nothing is saved until the user presses Save:
 
 ```go
-forms.TextInput("slug").Disabled(),
+forms.TextInput("slug"),
 
 forms.TextInput("title").
     Live(forms.Debounce(300 * time.Millisecond)).
     AfterStateUpdated(func(state any, form *forms.Form) {
-        form.GetField("slug").SetValue(slugify(state.(string)))
+        title, _ := state.(string)
+        form.SetState("slug", slugify(title))
     })
 ```
 

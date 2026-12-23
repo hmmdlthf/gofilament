@@ -110,7 +110,7 @@ func (r *BaseResource[T]) renderConflict(ctx *Context, basePath, id string, data
 	if r.formBuilder != nil {
 		form = r.formBuilder(form)
 	}
-	form.Action(fmt.Sprintf("%s/%s/edit", basePath, id)).Method("POST")
+	form.Action(fmt.Sprintf("%s/%s/edit", basePath, id)).Method("POST").LiveUpdates()
 	form.Fill(data)
 	content := fmt.Sprintf(`
 <div class="filament-header"><div><h1 class="filament-title">Edit %s #%s</h1></div></div>

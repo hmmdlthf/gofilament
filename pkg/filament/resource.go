@@ -1298,7 +1298,7 @@ func (r *BaseResource[T]) RegisterRoutes(p *Panel, router *router.Router) {
 		if err != nil {
 			return err
 		}
-		return r.handleLive(ctx)
+		return r.renderLive(ctx, "")
 	})
 
 	// Row Reorder endpoint
@@ -1611,7 +1611,7 @@ func (r *BaseResource[T]) handleCreateView(ctx *Context, basePath string) error 
 	if r.formBuilder != nil {
 		form = r.formBuilder(form)
 	}
-	form.Action(basePath + "/create").Method("POST")
+	form.Action(basePath + "/create").Method("POST").LiveUpdates()
 
 	content := fmt.Sprintf(`
 <div class="filament-header">
@@ -1638,6 +1638,9 @@ func (r *BaseResource[T]) handleCreateView(ctx *Context, basePath string) error 
 func (r *BaseResource[T]) handleStore(ctx *Context, basePath string) error {
 	if r.canCreate != nil && !r.canCreate(ctx) {
 		return ctx.String(http.StatusForbidden, "403 Forbidden: Access denied")
+	}
+	if isLiveRequest(ctx) {
+		return r.renderLive(ctx, basePath+"/create")
 	}
 
 	data, stored, err := r.readWebForm(ctx)
@@ -1739,7 +1742,7 @@ func (r *BaseResource[T]) handleEditView(ctx *Context, basePath, id string) erro
 	if r.formBuilder != nil {
 		form = r.formBuilder(form)
 	}
-	form.Action(fmt.Sprintf("%s/%s/edit", basePath, id)).Method("POST")
+	form.Action(fmt.Sprintf("%s/%s/edit", basePath, id)).Method("POST").LiveUpdates()
 
 	form.Fill(r.recordFormValues(ctx, record))
 	formHTML := withVersionField(form.Render(r.guideFormContext(ctx)), r.RecordVersion(record))
@@ -1826,6 +1829,9 @@ func (r *BaseResource[T]) renderRelations(ctx *Context, basePath, id string) str
 func (r *BaseResource[T]) handleUpdate(ctx *Context, basePath, id string) error {
 	if err := r.authorizeRecord(ctx, id, r.canEdit); err != nil {
 		return ctx.String(webStatus(err), "%s", err.Error())
+	}
+	if isLiveRequest(ctx) {
+		return r.renderLive(ctx, fmt.Sprintf("%s/%s/edit", basePath, id))
 	}
 
 	data, stored, err := r.readWebForm(ctx)
@@ -2345,38 +2351,6 @@ func (r *BaseResource[T]) InvokeImportRecords(ctx *Context, rows []map[string]an
 	}
 	r.notifyImport(ctx, result)
 	return result, nil
-}
-
-func (r *BaseResource[T]) handleLive(ctx *Context) error {
-	_ = ctx.Request.ParseForm()
-	data := make(map[string]any)
-	for k, v := range ctx.Request.PostForm {
-		if len(v) == 1 {
-			data[k] = v[0]
-		} else {
-			data[k] = v
-		}
-	}
-
-	form := forms.New()
-	if r.formBuilder != nil {
-		form = r.formBuilder(form)
-	}
-	form.Fill(data)
-
-	// Trigger afterUpdated hook on the changed field if specified
-	liveField := ctx.FormValue("_live_field")
-	if liveField != "" {
-		if comp := form.GetField(liveField); comp != nil {
-			if hook, ok := comp.(interface {
-				TriggerAfterUpdated(state any, f *forms.Form)
-			}); ok {
-				hook.TriggerAfterUpdated(data[liveField], form)
-			}
-		}
-	}
-
-	return ctx.HTML(http.StatusOK, form.Render(r.guideFormContext(ctx)))
 }
 
 func (r *BaseResource[T]) renderPage(ctx *Context, pageTitle, innerContent string) error {
