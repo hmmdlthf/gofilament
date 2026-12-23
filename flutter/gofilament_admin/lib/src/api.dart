@@ -1163,6 +1163,12 @@ class AdminApi {
   /// The user's tenants: {active_tenant, tenants: [{key, name, avatar}]}.
   Future<Map<String, dynamic>> tenants() async => _map(await _get('/tenants'));
 
+  /// The top bar's meter (Panel.TopbarMeter): {label, value, icon, color,
+  /// percent, rows: [{label, value}], note, links: [{label, url}]}. Empty:
+  /// nothing to show to this user.
+  Future<Map<String, dynamic>> topbarMeter() async =>
+      _map(_map(await _get('/meter'))['meter']);
+
   /// Switches tenant (checked by the panel); later requests use it.
   Future<void> switchTenant(String key) async {
     await _send('POST', '/tenants/switch', {'tenant': key});

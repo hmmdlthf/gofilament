@@ -393,6 +393,18 @@ details > summary.filament-icon-btn::-webkit-details-marker,
   border: 1px solid var(--gf-line); border-radius: var(--gf-radius); background: none; color: var(--gf-text); font-size: 0.8125rem; font-weight: 600;
 }
 .filament-tenant-btn:hover { background: var(--gf-hover); }
+.filament-meter > summary { list-style: none; font-variant-numeric: tabular-nums; }
+.filament-meter-btn .gf-icon { width: 18px; height: 18px; color: var(--gf-muted); }
+.filament-meter-warning, .filament-meter-warning .gf-icon { color: var(--warning-600); }
+.filament-meter-danger, .filament-meter-danger .gf-icon { color: var(--danger-600); }
+.dark .filament-meter-warning, .dark .filament-meter-warning .gf-icon { color: var(--warning-400); }
+.dark .filament-meter-danger, .dark .filament-meter-danger .gf-icon { color: var(--danger-400); }
+.filament-meter .filament-menu { width: 17rem; }
+.filament-meter-row { display: flex; justify-content: space-between; gap: 12px; padding: 5px 10px; font-size: 0.875rem; }
+.filament-meter-row strong { font-variant-numeric: tabular-nums; font-weight: 600; }
+.filament-meter-note { margin: 0; padding: 5px 10px 8px; font-size: 0.8125rem; color: var(--gf-muted); }
+.filament-meter-bar { height: 6px; margin: 4px 10px 8px; border-radius: 3px; background: var(--gf-active); overflow: hidden; }
+.filament-meter-bar span { display: block; height: 100%; border-radius: 3px; background: var(--primary-600); }
 
 .filament-menu {
   position: absolute;

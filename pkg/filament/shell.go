@@ -193,6 +193,7 @@ func (p *Panel) renderTopbarHTML(ctx *Context, titleHTML string) string {
 	if p.tenantConfig != nil && p.tenantConfig.Enabled {
 		sb.WriteString(p.renderTenantSwitcherHTML(ctx))
 	}
+	sb.WriteString(p.renderMeterHTML(ctx))
 	if p.hasNotifications {
 		user := "all"
 		if ctx.User() != nil {

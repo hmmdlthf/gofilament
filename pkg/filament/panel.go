@@ -143,6 +143,7 @@ type Panel struct {
 	brandResolver                   BrandResolver
 	maxPerPage                      int
 	currencyResolver                func(ctx *Context) string
+	topbarMeter                     func(ctx *Context) (*Meter, error)
 	exportMaxRows                   func(ctx *Context) int
 	canAccess                       func(ctx *Context) bool
 	middlewares                     []gcontext.HandlerFunc

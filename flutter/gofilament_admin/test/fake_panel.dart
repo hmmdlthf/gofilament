@@ -261,6 +261,7 @@ class FakePanel {
   bool bilingual = false;
   bool reorderable = false;
   bool notificationsOn = false;
+  bool topbarMeter = false;
 
   /// The receipt link action reloads the list when the app resumes.
   bool receiptRefreshOnReturn = false;
@@ -1129,6 +1130,7 @@ class FakePanel {
         if (support != null) 'support': support,
         'workflow_maps': workflowMaps,
         'notifications': notificationsOn,
+        'topbar_meter': topbarMeter,
         'saved_views': savedViews,
         'background_jobs': backgroundJobs,
         'client_pages': [

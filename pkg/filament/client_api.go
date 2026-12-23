@@ -324,6 +324,7 @@ func (p *Panel) decorateSchema(ctx *Context, schema map[string]any) {
 		schema["ai_connector"] = map[string]any{"enabled": true, "path": "/mcp", "url": p.mcp.as.Audience(ctx.Request)}
 	}
 	schema["notifications"] = p.hasNotifications
+	schema["topbar_meter"] = p.topbarMeter != nil
 	schema["background_jobs"] = p.jobs != nil
 	schema["export"] = map[string]any{
 		"enabled":      maxRows > 0,
