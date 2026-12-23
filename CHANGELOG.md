@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **A panel's own web login page: `Panel.LoginPage(filament.LoginPage{…})`.** Two layouts beside today's card: `LoginSplit` (artwork beside the form) and `LoginCover` (artwork behind it), with a headline, a picture or your own HTML / SVG as the artwork, colours, a self-hosted font, the page's words and links under the form. The forgotten password, two-factor and registration pages follow the layout. A panel that does not call it keeps the card.
+
 ### Fixed
 - **`AfterStateUpdated` runs in action forms and in repeater and builder rows on the web.** In a row, the hook's form is that row, so `SetState` and `GetState` use the row's own fields; the new `Form.Parent()` is the whole form, for a total outside the rows.
 - **A related-record table's own actions work on the web.** Row actions with `Handle` were left out of the table; they now open their confirm / form page, run, and come back to the same tab, search and page with their message. Link actions, a table's own `EditAction` / `DeleteAction` (label, `Visible`, `Authorize`) and `RelationAction` header buttons are shown too. Delete Selected and Export Selected run on the ticked records; bulk actions a relation cannot run, and table header actions, are no longer shown there. Changing anything needs the right to edit the parent record; an export needs the right to see it.
