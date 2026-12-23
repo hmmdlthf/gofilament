@@ -362,6 +362,8 @@ Clients poll `GET /admin/api/version`. If a new `BuildID` or `Version` is publis
 
 ### Customizable Pre-Flutter Loading Screen
 
+The loading screen stays until the admin, the sign-in or an error is on screen, so the app never shows an empty page or a second loader.
+
 Eliminate blank screens while the multiplatform engine hydrates:
 
 ```go
