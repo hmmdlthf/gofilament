@@ -1844,6 +1844,10 @@
     var n = parseInt(m[1], 10);
     return Math.max(1000, m[2] === 'ms' ? n : m[2] === 's' ? n * 1000 : n * 60000);
   }
+  // A recording that is playing would stop if its element were replaced.
+  function playing(el) {
+    return Array.prototype.some.call(el.querySelectorAll('audio, video'), function(m) { return !m.paused && !m.ended; });
+  }
   function startPolling() {
     document.querySelectorAll('[hx-get][hx-trigger^="every "]').forEach(function(el) {
       if (el.__polling) return;
@@ -1853,13 +1857,13 @@
       var busy = false;
       var timer = setInterval(function() {
         if (!el.isConnected) { clearInterval(timer); return; }
-        if (busy || document.hidden || el.contains(document.activeElement) || el.querySelector('input[type=checkbox]:checked')) return;
+        if (busy || document.hidden || el.contains(document.activeElement) || el.querySelector('input[type=checkbox]:checked') || playing(el)) return;
         busy = true;
         fetch(el.getAttribute('hx-get'), { headers: { 'Accept': 'text/html', 'X-Filament-Poll': '1' }, credentials: 'same-origin' })
           .then(function(res) { return res.ok && !res.redirected ? res.text() : null; })
           .then(function(text) {
             busy = false;
-            if (!text || !el.isConnected || el.contains(document.activeElement)) return;
+            if (!text || !el.isConnected || el.contains(document.activeElement) || playing(el)) return;
             var doc = new DOMParser().parseFromString(text, 'text/html');
             var sel = el.getAttribute('hx-select');
             var fresh = sel ? doc.querySelector(sel) : null;

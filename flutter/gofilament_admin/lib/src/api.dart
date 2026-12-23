@@ -127,7 +127,8 @@ class RecordAnswer {
       {required this.data,
       required this.infolist,
       required this.row,
-      required this.relations});
+      required this.relations,
+      this.poll = ''});
 
   final Map<String, dynamic> data;
 
@@ -138,6 +139,9 @@ class RecordAnswer {
   /// `{update, delete, actions: [...], links?: {name: url}}`.
   final Map<String, dynamic> row;
   final List<Map<String, dynamic>> relations;
+
+  /// How often the open page refreshes (`5s`); '' when it does not.
+  final String poll;
 }
 
 /// A fetched recording: its bytes and the content type the server answered,
@@ -735,13 +739,17 @@ class AdminApi {
       _map(_map(await _get('/resources/$slug/$id'))['data']);
 
   /// One record with its infolist and row abilities (the view page).
-  Future<RecordAnswer> record(String slug, String id) async {
-    final data = _map(await _get('/resources/$slug/$id'));
+  /// [background] marks a refresh the user did not ask for (see [list]).
+  Future<RecordAnswer> record(String slug, String id,
+      {bool background = false}) async {
+    final data = _map(await _get('/resources/$slug/$id', null,
+        background ? const {'X-Filament-Poll': '1'} : null));
     return RecordAnswer(
       data: _map(data['data']),
       infolist: _maps(data['infolist']),
       row: _map(data['row']),
       relations: _maps(data['relations']),
+      poll: '${data['poll'] ?? ''}',
     );
   }
 

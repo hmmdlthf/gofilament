@@ -9,6 +9,7 @@ import 'i18n.dart';
 import 'icons.dart';
 import 'infolist_entries.dart';
 import 'relations.dart';
+import 'resource_list.dart' show parsePollInterval;
 import 'row_actions.dart';
 import 'theme.dart';
 
@@ -49,6 +50,9 @@ class _RecordViewState extends State<RecordView> {
   String? _error;
   bool _changed = false;
   int _generation = 0;
+  String _poll = '';
+  Timer? _pollTimer;
+  bool _polling = false;
 
   AdminApi get _api => widget.admin.api;
 
@@ -58,15 +62,53 @@ class _RecordViewState extends State<RecordView> {
     _load();
   }
 
+  @override
+  void dispose() {
+    _pollTimer?.cancel();
+    super.dispose();
+  }
+
+  void _show(RecordAnswer record) {
+    setState(() {
+      _record = record;
+      _error = null;
+    });
+    if (record.poll == _poll) return;
+    _poll = record.poll;
+    _pollTimer?.cancel();
+    final every = parsePollInterval(_poll);
+    _pollTimer =
+        every == null ? null : Timer.periodic(every, (_) => _pollRound());
+  }
+
+  /// One background refresh. Skipped while a dialog or page is above this one
+  /// or the app is not in front, so what it fetches was really on screen. A
+  /// failure is silent: the next round tries again.
+  Future<void> _pollRound() async {
+    if (!mounted || _polling) return;
+    if (ModalRoute.of(context)?.isCurrent == false) return;
+    final life = WidgetsBinding.instance.lifecycleState;
+    if (life != null && life != AppLifecycleState.resumed) return;
+    final generation = _generation;
+    _polling = true;
+    try {
+      final record =
+          await _api.record(widget.slug, widget.id, background: true);
+      // a load the user started since then wins: drop this answer
+      if (mounted && generation == _generation) _show(record);
+    } catch (_) {
+      // silent: no notice every round
+    } finally {
+      _polling = false;
+    }
+  }
+
   Future<void> _load() async {
     final generation = ++_generation;
     try {
       final record = await _api.record(widget.slug, widget.id);
       if (!mounted || generation != _generation) return;
-      setState(() {
-        _record = record;
-        _error = null;
-      });
+      _show(record);
     } on ApiException catch (e) {
       if (!mounted || generation != _generation) return;
       if (e.status == 404) {

@@ -4,13 +4,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"strings"
+	"time"
 
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/forms"
 	"github.com/golaravel/gofilament/pkg/infolists"
 	"github.com/golaravel/gofilament/pkg/tables"
 	"github.com/hmmdlthf/golaravel/pkg/auth"
+	gsupport "github.com/hmmdlthf/golaravel/pkg/support"
 )
 
 // replyAction is the reply row action: a message from the signed-in agent,
@@ -66,22 +69,70 @@ var senderLabels = map[string]string{"user": "Customer", "ai": "Assistant", "age
 
 var senderColors = map[string]string{"user": "info", "ai": "primary", "agent": "success", "system": "gray"}
 
-// conversationEntry shows the ticket's messages on its view page.
-func conversationEntry() *infolists.TimelineEntryDef {
-	return infolists.TimelineEntry("messages").Label("Conversation").
+// conversation is the ticket's messages on its view page. Showing them marks
+// the customer's messages as seen.
+type conversation struct {
+	*infolists.TimelineEntryDef
+	service *Service
+}
+
+func (e conversation) Render(record any) string {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	e.seen(ctx, record)
+	return e.TimelineEntryDef.Render(record)
+}
+
+func (e conversation) APIData(ac infolists.APIContext, record any) (map[string]any, bool) {
+	ctx := ac.Ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	e.seen(ctx, record)
+	return e.TimelineEntryDef.APIData(ac, record)
+}
+
+// seen ticks the customer's messages blue in their chat, once a person has
+// the conversation: reading along with the assistant tells them nothing.
+func (e conversation) seen(ctx context.Context, record any) {
+	t, _ := record.(*Ticket)
+	if t == nil || t.Mode != ModeLive && t.EscalatedAt == nil {
+		return
+	}
+	markSeen(ctx, e.service, t, true)
+}
+
+// markSeen records that staff received, or with read saw, the messages of t.
+// A failure costs only the ticks, so it is logged.
+func markSeen(ctx context.Context, service *Service, t *Ticket, read bool) {
+	if err := service.MarkSeen(ctx, t, gsupport.SideStaff, read, time.Time{}); err != nil {
+		log.Printf("support: ticks of ticket %s: %v", t.ID, err)
+	}
+}
+
+// conversationEntry shows the ticket's messages on its view page, with ticks
+// on the replies when the service's store keeps them.
+func conversationEntry(service *Service) infolists.Entry {
+	return conversation{service: service, TimelineEntryDef: infolists.TimelineEntry("messages").Label("Conversation").
 		Items(func(record any) []infolists.TimelineItem {
 			t, _ := record.(*Ticket)
 			if t == nil {
 				return nil
 			}
 			items := make([]infolists.TimelineItem, 0, len(t.Messages))
-			for _, m := range t.Messages {
+			ticks := service.ReceiptsKept()
+			for i := range t.Messages {
+				m := &t.Messages[i]
+				state := ""
+				if ticks && m.SenderType == "agent" {
+					state = string(t.MessageState(m))
+				}
 				items = append(items, infolists.TimelineItem{
-					At: m.CreatedAt, Title: senderTitle(m), Body: m.Content, Color: senderColors[m.SenderType],
+					At: m.CreatedAt, Title: senderTitle(*m), Body: m.Content, Color: senderColors[m.SenderType], State: state,
 				})
 			}
 			return items
-		})
+		})}
 }
 
 // senderTitle is "<name> · <kind>", or the kind alone when the name adds
