@@ -322,3 +322,38 @@ func TestTicketsIntakeStore(t *testing.T) {
 		t.Fatal("an unknown recording is an error")
 	}
 }
+
+func TestTicketReceipts(t *testing.T) {
+	s, _ := open(t)
+	ctx := context.Background()
+	k := s.Tickets()
+	tk := &gsupport.Ticket{ID: "T1", Mode: "live", Status: "open"}
+	if err := k.CreateTicket(ctx, tk); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := k.GetTicket(ctx, "T1")
+	at := time.Now().Add(-time.Minute)
+	if changed, err := k.MarkReceipt(ctx, "T1", gsupport.SideStaff, true, at); err != nil || !changed {
+		t.Fatalf("mark: %v %v", changed, err)
+	}
+	for _, old := range []time.Time{at, at.Add(-time.Hour)} {
+		if changed, err := k.MarkReceipt(ctx, "T1", gsupport.SideStaff, false, old); err != nil || changed {
+			t.Fatalf("no news: %v %v", changed, err)
+		}
+	}
+	got, _ := k.GetTicket(ctx, "T1")
+	if !got.Receipts.StaffReadAt.Equal(at) || !got.Receipts.StaffDeliveredAt.Equal(at) || !got.UpdatedAt.Equal(before.UpdatedAt) {
+		t.Fatalf("receipts %+v, updated %v (was %v)", got.Receipts, got.UpdatedAt, before.UpdatedAt)
+	}
+	// A ticket loaded before the receipt must not take it back.
+	before.Priority = "high"
+	if err := k.UpdateTicket(ctx, before); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := k.GetTicket(ctx, "T1"); got.Priority != "high" || !got.Receipts.StaffReadAt.Equal(at) {
+		t.Fatalf("after an update: %+v", got)
+	}
+	if _, err := k.MarkReceipt(ctx, "missing", gsupport.SideUser, true, at); err == nil {
+		t.Fatal("missing ticket: want an error")
+	}
+}

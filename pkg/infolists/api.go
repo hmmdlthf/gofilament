@@ -198,9 +198,13 @@ func (e *TimelineEntryDef) APIData(_ APIContext, record any) (map[string]any, bo
 		if !it.At.IsZero() {
 			at = it.At.Format(time.RFC3339)
 		}
-		out = append(out, map[string]any{
+		item := map[string]any{
 			"at": at, "title": it.Title, "body": it.Body, "color": timelineColorName(it.Color),
-		})
+		}
+		if _, ok := timelineTicks[it.State]; ok {
+			item["state"] = it.State
+		}
+		out = append(out, item)
 	}
 	m := e.base("timeline")
 	m["items"] = out

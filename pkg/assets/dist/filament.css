@@ -161,9 +161,12 @@ html:not(.dark) .filament-only-dark, .dark .filament-only-light { display: none 
 .filament-entry-value,
 .filament-timeline-title { color: var(--gf-text); }
 .filament-timeline-body { color: var(--gf-muted); }
+.filament-timeline-tick { margin-inline-start: 0.25rem; font-size: 0.75rem; letter-spacing: -0.3em; padding-inline-end: 0.3em; color: var(--gf-muted); }
+.filament-timeline-tick-read { color: #0277bd; }
 .dark .filament-entry-value,
 .dark .filament-timeline-title { color: var(--gray-50); }
 .dark .filament-timeline-body { color: var(--gray-300); }
+.dark .filament-timeline-tick-read { color: #53bdeb; }
 .dark .filament-timeline { border-color: var(--gf-line) !important; }
 
 /* ---------------------------------------------------------------------------
