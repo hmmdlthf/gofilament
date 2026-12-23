@@ -1421,60 +1421,36 @@ func (r *BaseResource[T]) RegisterRoutes(p *Panel, router *router.Router) {
 		relManager := rel
 		relURL := fmt.Sprintf("%s/:id/relations/%s", basePath, relName)
 
-		// In-place Create
-		router.POST(relURL+"/create", func(c *gcontext.Context) error {
-			ctx, err := p.AuthorizeAccess(c)
-			if err != nil {
-				return err
-			}
-			if !gateAllows(ctx, relManager) {
-				return ctx.String(http.StatusNotFound, "404 Not Found")
-			}
-			parentID := c.Param("id")
-			_ = ctx.Request.ParseForm()
-			data := make(map[string]any)
-			for k, v := range ctx.Request.PostForm {
-				if len(v) == 1 {
-					data[k] = v[0]
-				} else {
-					data[k] = v
-				}
-			}
-			if err := relManager.HandleCreate(ctx, parentID, data); err != nil {
-				return ctx.String(errorStatus(err, http.StatusInternalServerError), "Relation create error: %v", err)
-			}
-			return ctx.Redirect(http.StatusSeeOther, fmt.Sprintf("%s/%s/edit", basePath, parentID))
-		})
+		// allowed checks the relation's gate and the user's rights on the
+		// parent record, as the API does.
+		allowed := func(ctx *Context, parentID string) error {
+			return p.authorizeRelationTab(ctx, r, relManager, parentID, true)
+		}
 
-		// In-place Edit
-		router.POST(relURL+"/:child_id/edit", func(c *gcontext.Context) error {
-			ctx, err := p.AuthorizeAccess(c)
-			if err != nil {
-				return err
-			}
-			if !gateAllows(ctx, relManager) {
-				return ctx.String(http.StatusNotFound, "404 Not Found")
-			}
-			parentID := c.Param("id")
-			childID := c.Param("child_id")
-			_ = ctx.Request.ParseForm()
-			data := make(map[string]any)
-			for k, v := range ctx.Request.PostForm {
-				if len(v) == 1 {
-					data[k] = v[0]
-				} else {
-					data[k] = v
+		// In-place Create and Edit: the forms open in dialogs on the parent
+		// record's page; GET shows the same form as a page.
+		serve := func(run func(ctx *Context, basePath, parentID, childID string) error) gcontext.HandlerFunc {
+			return func(c *gcontext.Context) error {
+				ctx, err := p.AuthorizeAccess(c)
+				if err != nil {
+					return err
 				}
-			}
-			if err := relManager.HandleUpdate(ctx, parentID, childID, data); err != nil {
-				if conflict, ok := err.(*EditConflictError); ok {
-					return ctx.HTML(http.StatusConflict, fmt.Sprintf(`<p>%s</p><p><a href="%s/%s/edit">Reload</a></p>`,
-						html.EscapeString(conflict.Error()), basePath, html.EscapeString(parentID)))
+				if err := allowed(ctx, c.Param("id")); err != nil {
+					return relationRefused(ctx, err)
 				}
-				return ctx.String(errorStatus(err, http.StatusInternalServerError), "Relation update error: %v", err)
+				return run(ctx, basePath, c.Param("id"), c.Param("child_id"))
 			}
-			return ctx.Redirect(http.StatusSeeOther, fmt.Sprintf("%s/%s/edit", basePath, parentID))
-		})
+		}
+		save := func(ctx *Context, basePath, parentID, childID string) error {
+			return saveRelationForm(ctx, relManager, basePath, parentID, childID)
+		}
+		if web, ok := relManager.(relationWebForms); ok {
+			save = web.webSave
+			router.GET(relURL+"/create", serve(web.webForm))
+			router.GET(relURL+"/:child_id/edit", serve(web.webForm))
+		}
+		router.POST(relURL+"/create", serve(save))
+		router.POST(relURL+"/:child_id/edit", serve(save))
 
 		// In-place Delete
 		deleteRelHandler := func(c *gcontext.Context) error {
@@ -1482,15 +1458,15 @@ func (r *BaseResource[T]) RegisterRoutes(p *Panel, router *router.Router) {
 			if err != nil {
 				return err
 			}
-			if !gateAllows(ctx, relManager) {
-				return ctx.String(http.StatusNotFound, "404 Not Found")
-			}
 			parentID := c.Param("id")
+			if err := allowed(ctx, parentID); err != nil {
+				return relationRefused(ctx, err)
+			}
 			childID := c.Param("child_id")
 			if err := relManager.HandleDelete(ctx, parentID, childID); err != nil {
 				return ctx.String(errorStatus(err, http.StatusInternalServerError), "Relation delete error: %v", err)
 			}
-			return ctx.Redirect(http.StatusSeeOther, fmt.Sprintf("%s/%s/edit", basePath, parentID))
+			return ctx.Redirect(http.StatusSeeOther, relationReturn(ctx, basePath, parentID))
 		}
 		deleteRelHandler = p.guardUnsafeGET("Delete related record", "Delete this related record?", deleteRelHandler)
 		router.GET(relURL+"/:child_id/delete", deleteRelHandler)
@@ -1804,6 +1780,10 @@ func (r *BaseResource[T]) renderRelations(ctx *Context, basePath, id string) str
 	rels := relationsFor(ctx, r)
 	if len(rels) == 0 {
 		return ""
+	}
+	ctx.Set(ctxRelationReadOnly, ctx.Panel().authorizeRelation(ctx, r, id, true) != nil)
+	if !strings.HasSuffix(ctx.Request.URL.Path, "/edit") {
+		ctx.Set(ctxRelationFromView, true)
 	}
 
 	if len(rels) == 1 {

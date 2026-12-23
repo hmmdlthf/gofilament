@@ -3,6 +3,7 @@ package filament
 import (
 	"fmt"
 	"html"
+	"maps"
 	"net/http"
 	"strconv"
 	"strings"
@@ -222,7 +223,15 @@ func (r *BaseResource[T]) formFieldLabels(ctx *Context) map[string]string {
 // recordFormValues is the record as form values: its JSON keys, plus each
 // form field matched loosely ("FullName" fills "full_name").
 func (r *BaseResource[T]) recordFormValues(ctx *Context, record any) map[string]any {
-	m := recordToMap(record)
+	return formValues(r.DescribeForm(ctx), record)
+}
+
+// formValues is a record as the state of the form described by nodes.
+func formValues(nodes []forms.Node, record any) map[string]any {
+	m := maps.Clone(recordToMap(record)) // a map record must keep what is left out here
+	if m == nil {
+		m = map[string]any{}
+	}
 	loose := func(k string) string { return strings.ToLower(strings.ReplaceAll(k, "_", "")) }
 	byLoose := map[string]any{}
 	for k, v := range m {
@@ -243,6 +252,6 @@ func (r *BaseResource[T]) recordFormValues(ctx *Context, record any) map[string]
 			walk(n.Children)
 		}
 	}
-	walk(r.DescribeForm(ctx))
+	walk(nodes)
 	return m
 }

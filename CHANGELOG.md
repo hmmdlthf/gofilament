@@ -15,6 +15,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A web form refused by validation keeps its Save button**, its heading and what was entered, picked files included, and opens at the first step or tab with an error.
 - `KeyValue` was a placeholder on the web and saved nothing; tags loaded from JSON were lost; `VisibleWhen` now works inside steps, tabs and repeater rows; moved repeater rows are saved in their new order.
 - Stored values are escaped in every form control, and the editors clean HTML before showing it.
+- **"New" and "Edit" of related records work on the web.** Their Save buttons submitted the parent record's form, and Edit led to a page that did not exist. Each window now has its own form, stores its files, and comes back to the page and tab it was opened from. A refused save opens as a page with what was entered and its Save button; a record someone else changed meanwhile offers Overwrite.
+- New, Edit and Delete of related records are shown only when the relation manager has a handler for them.
+
+### Security
+- **Changing related records on the web checks the parent record's rights**, as the API already did. Before, someone who could open the record could create, edit or delete its related records by sending the request themselves.
+- Stored password values of related records are no longer written into the web page.
 
 ### Changed
 - **GoLaravel v1.45.0, under its new module path (breaking)**: GoFilament now imports `github.com/hmmdlthf/golaravel` instead of `github.com/golaravel/golaravel`. To upgrade an app, change the same path in its imports, remove the `replace` line for the old path from its `go.mod`, and run `go get github.com/hmmdlthf/golaravel@v1.45.0`. Other packages the app uses that share GoLaravel types with GoFilament, such as plugins, need a release on the new path too.
