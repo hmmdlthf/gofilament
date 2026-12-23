@@ -341,7 +341,7 @@ func (c *Credits) calls() *filament.BaseResource[*CallRow] {
 // giveAction adds credits to an account, or takes them back: the row's
 // account, or one chosen in the form when account is nil.
 func giveAction[T any](c *Credits, account func(T) string) *tables.TableAction[T] {
-	return tables.Action[T]("give_credits").Label("Give credits").
+	return tables.Action[T]("give_credits").Label("Give credits").Icon("heroicon-gift").
 		ModalHeading("Give credits").
 		ModalDescription("A number below zero takes credits back.").
 		Authorize(func(ctx context.Context, _ T) bool { return c.manages(filament.FromContext(ctx)) }).
@@ -433,7 +433,7 @@ func (c *Credits) packs() *filament.BaseResource[*PackRow] {
 					}
 					return "Yes"
 				}),
-		)
+		).Actions(tables.EditAction[*PackRow](), tables.DeleteAction[*PackRow]())
 	})
 	row := func(s credits.Settings, p credits.Pack) *PackRow {
 		_, costs := c.cfg.Meter.PackValue(p.Credits, s.Profit)
@@ -600,7 +600,7 @@ func (c *Credits) profit() *filament.BaseResource[*ProfitRow] {
 				Value(func(r *ProfitRow) any { return strconv.FormatFloat(r.Percent, 'f', -1, 64) + "%" }),
 			tables.TextColumn[*ProfitRow]("kind").Label("How it is counted").Value(func(r *ProfitRow) any { return kinds[r.Kind] }),
 			tables.TextColumn[*ProfitRow]("example").Label("AI that costs you $1").Value(func(r *ProfitRow) any { return r.Example }),
-		)
+		).Actions(tables.EditAction[*ProfitRow]())
 	})
 	find := func(ctx *filament.Context) (*ProfitRow, error) {
 		if !c.manages(ctx) {

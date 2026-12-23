@@ -142,6 +142,16 @@ func TestAICreditsScreens(t *testing.T) {
 		}
 	}
 
+	// the profit and the packs open for editing from their lists
+	for slug, want := range map[string][]string{"ai-profit": {"name:edit"}, "ai-packs": {"name:edit", "name:delete"}} {
+		_, schema := relDo(t, app, "GET", "/admin/api/schema", "boss", nil)
+		for _, r := range schema["resources"].([]any) {
+			if r := r.(map[string]any); r["slug"] == slug {
+				has(fmt.Sprint(r["table"].(map[string]any)["actions"]), want...)
+			}
+		}
+	}
+
 	// giving credits
 	give := "/admin/api/resources/ai-accounts/shop1/actions/give_credits"
 	if code, out := relDo(t, app, "POST", give, "boss", map[string]any{"credits": "50", "note": "Sorry"}); code != http.StatusOK {
