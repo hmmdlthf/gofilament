@@ -2,6 +2,7 @@ package support_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +15,7 @@ import (
 	"github.com/golaravel/gofilament/pkg/support"
 	"github.com/hmmdlthf/golaravel/pkg/auth"
 	"github.com/hmmdlthf/golaravel/pkg/golaravel"
+	gsupport "github.com/hmmdlthf/golaravel/pkg/support"
 )
 
 // replyApp is a signed-in web panel at path with the support resource on
@@ -184,5 +186,90 @@ func TestSupportResource_ViewLinkFollowsThePanelPath(t *testing.T) {
 	}
 	if rec := a.do("GET", "/desk/support-tickets/TKT-1", nil); rec.Code != http.StatusOK {
 		t.Errorf("GET the ticket = %d", rec.Code)
+	}
+}
+
+// api asks the client API as Ana.
+func (a *replyApp) api(path string) map[string]any {
+	a.t.Helper()
+	req := httptest.NewRequest("GET", path, nil)
+	req.Header.Set("Authorization", "Bearer good")
+	rec := httptest.NewRecorder()
+	a.app.ServeHTTP(rec, req)
+	var out map[string]any
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &out) != nil {
+		a.t.Fatalf("GET %s = %d %s", path, rec.Code, rec.Body)
+	}
+	return out
+}
+
+// The customer's message is delivered when staff load the list and seen when
+// they open the ticket.
+func TestSupportResource_StaffReceipts(t *testing.T) {
+	a := newReplyApp(t, "/admin", liveTicket("TKT-1"), &support.Ticket{ID: "TKT-AI", Mode: support.ModeAI, Status: support.StatusOpen,
+		Messages: []support.SupportMessage{{SenderType: "user", Content: "Hi", CreatedAt: time.Now()}}})
+	sent := a.ticket("TKT-1").Messages[0].CreatedAt
+
+	a.api("/admin/api/resources/support-tickets")
+	r := a.ticket("TKT-1").Receipts
+	if r.StaffDeliveredAt.Before(sent) || !r.StaffReadAt.IsZero() {
+		t.Fatalf("after the list: %+v, want delivered and not seen", r)
+	}
+	a.do("GET", "/admin/support-tickets/TKT-1/actions/reply", nil)
+	if r := a.ticket("TKT-1").Receipts; !r.StaffReadAt.IsZero() {
+		t.Fatalf("the action page does not show the conversation: %+v", r)
+	}
+	a.api("/admin/api/resources/support-tickets/TKT-1")
+	if r := a.ticket("TKT-1").Receipts; r.StaffReadAt.Before(sent) {
+		t.Fatalf("after opening it: %+v, want seen", r)
+	}
+
+	a.api("/admin/api/resources/support-tickets/TKT-AI")
+	if r := a.ticket("TKT-AI").Receipts; r != (support.Ticket{}).Receipts {
+		t.Fatalf("reading along with the assistant left ticks: %+v", r)
+	}
+}
+
+func TestSupportResource_TicksOnReplies(t *testing.T) {
+	tk := liveTicket("TKT-1")
+	tk.Messages = append(tk.Messages, support.SupportMessage{SenderType: "agent", SenderName: "Bo", Content: "On it", CreatedAt: time.Now()})
+	a := newReplyApp(t, "/admin", tk)
+	state := func() (string, any) {
+		out := a.api("/admin/api/resources/support-tickets/TKT-1")
+		if out["poll"] != "5s" {
+			t.Errorf("poll = %v, want 5s", out["poll"])
+		}
+		items := out["infolist"].([]any)[0].(map[string]any)["items"].([]any)
+		for _, it := range items[1:] {
+			if s, ok := it.(map[string]any)["state"]; ok {
+				t.Errorf("ticks %v on a message staff did not write", s)
+			}
+		}
+		s, _ := items[0].(map[string]any)["state"].(string)
+		return s, a.do("GET", "/admin/support-tickets/TKT-1", nil).Body.String()
+	}
+	svc := support.NewService(a.store)
+	for _, step := range []struct {
+		want, html string
+		mark       func() error
+	}{
+		{"sent", `aria-label="Sent">✓<`, func() error { return nil }},
+		{"delivered", `aria-label="Delivered">✓✓<`, func() error {
+			return svc.MarkSeen(context.Background(), a.ticket("TKT-1"), gsupport.SideUser, false, time.Time{})
+		}},
+		{"read", `aria-label="Seen">✓✓<`, func() error {
+			return svc.MarkSeen(context.Background(), a.ticket("TKT-1"), gsupport.SideUser, true, time.Time{})
+		}},
+	} {
+		if err := step.mark(); err != nil {
+			t.Fatal(err)
+		}
+		got, page := state()
+		if got != step.want {
+			t.Errorf("state = %q, want %q", got, step.want)
+		}
+		if !strings.Contains(page.(string), step.html) || !strings.Contains(page.(string), `hx-get="/admin/support-tickets/TKT-1" hx-trigger="every 5s" hx-select="#filament-infolist"`) {
+			t.Errorf("%s: the page lacks %s or its refresh", step.want, step.html)
+		}
 	}
 }

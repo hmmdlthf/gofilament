@@ -13,15 +13,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A bulk action can open a page for the selected records: `BulkActionDef.URL(fn)`.** `fn` gets the selected IDs and returns the address, for example one print page for several orders. Works in the Flutter admin and the web panel. It needs the right to see the list; add `RequiresFeature` for a further permission. `BulkActionDef.Icon` sets the button's icon.
 - **The help chat knows what is on your screens: `filament.GuideDetails`.** Set it as `guide.Config.Details` next to `GuideCanOpen`, and the assistant reads a dashboard's widgets, a list's columns, filters and actions or a form's fields before it asks. It sends names, never values.
 - **Help chat, from GoLaravel:** the assistant's questions come as a card with answers to tap, a **Requests** tab shows how far each reported problem or feature is, and Shift+Enter starts a new line.
+- **Ticks in support conversations.** Staff replies show one tick (sent), two (delivered) or two blue ones (seen), and customers see the same for their messages. `sqlstore` keeps them; nothing to migrate.
+- **`Infolist.Poll("5s")`** refreshes an open view page, in the web panel and the Flutter admin. Support tickets use it, so a customer's next message appears without reopening the page; the ticket list refreshes every 10 seconds.
+- `TimelineItem.State` draws the ticks on any timeline.
 - Desk: the developer screen has an **In progress** tab and a **Start** action for GoLaravel's new `in_progress` state.
 
 ### Fixed
 - **No white page and no second loader while the Flutter admin starts.** The loading screen (`Panel.FlutterLoading…`) stays until the admin, the sign-in or an error is on screen. Update the Go module and the Flutter package together to get it.
+- **Help chat, from GoLaravel:** "A person from the support team will answer here." keeps its place in the conversation, so the person's reply comes below it. It used to stay under every later message.
 - **Reloading the Flutter admin no longer downloads the whole app again.** GoLaravel sends it compressed and browsers keep it until it changes.
 
 ### Changed
 - The Flutter admin's help button sits in the bottom corner on wide screens. Lists leave room for it at the end of their pagination bar.
-- Requires GoLaravel's request steps, `ask_user`, `flutter.Options.FS` and `AppLoading` (newer than v1.45.0), in Go and in the Flutter package.
+- Requires GoLaravel's request steps, `ask_user`, message ticks, `flutter.Options.FS` and `AppLoading` (newer than v1.45.0), in Go and in the Flutter package.
 
 ## [v1.95.0] - 2026-12-23
 

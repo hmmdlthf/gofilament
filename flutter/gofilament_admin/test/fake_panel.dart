@@ -54,6 +54,8 @@ class FakePanel {
   ];
 
   /// The record's infolist entries and `row` (abilities, actions, links).
+  /// How often an open ticket's page refreshes; '' for never.
+  String ticketPoll = '';
   List<Map<String, dynamic>> ticketInfolist = [
     {'name': 'subject', 'type': 'text', 'label': 'Subject'},
     {'name': 'status', 'type': 'badge', 'label': 'Status'},
@@ -932,6 +934,7 @@ class FakePanel {
         'relations': [],
         'infolist': ticketInfolist,
         'row': ticketRow,
+        if (ticketPoll.isNotEmpty) 'poll': ticketPoll,
       });
     }
     return null;
