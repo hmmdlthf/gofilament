@@ -55,6 +55,7 @@
 16. [Payment Gateways (`pkg/payments`)](#16-payment-gateways-pkgpayments)
 17. [Per-Tenant Features & Settings (`pkg/features`)](#17-per-tenant-features--settings-pkgfeatures)
 20. [Agent desk (`pkg/desk`)](#20-agent-desk-pkgdesk)
+21. [AI credits and the top bar's meter (`pkg/aicredits`, `Panel.TopbarMeter`)](#21-ai-credits-and-the-top-bars-meter-pkgaicredits-paneltopbarmeter)
 
 ---
 
@@ -2624,6 +2625,51 @@ The desk screens are plain resources. They use these general features, each docu
 - [Extending the support resource](#extending-the-support-resource) (`support.WithExtension`)
 
 ---
+
+## 21. AI credits and the top bar's meter (`pkg/aicredits`, `Panel.TopbarMeter`)
+
+`Panel.TopbarMeter` keeps one number in the top bar of every screen. Pressing it shows its details and links:
+
+```go
+panel.TopbarMeter(func(ctx *filament.Context) (*filament.Meter, error) {
+    left, err := smsLeft(ctx.GoContext(), ctx.Tenant())
+    if err != nil {
+        return nil, err // hides the meter; the page still opens
+    }
+    return &filament.Meter{Label: "SMS left", Value: strconv.Itoa(left), Icon: "bolt",
+        Links: []filament.MeterLink{{Label: "Buy more", URL: "/app/sms-packs"}}}, nil
+})
+```
+
+`fn` runs for each signed-in user; return `nil` for users who see nothing. The Flutter admin reads `GET api/meter` every minute.
+
+`pkg/aicredits` is the screens for selling AI use with golaravel's `pkg/ai/credits`:
+
+```go
+c, err := aicredits.New(aicredits.Config{
+    Meter:     meter,                                                     // *credits.Meter
+    Account:   func(ctx *filament.Context) string { return ctx.Tenant() }, // the customer
+    CanSee:    ownerOrManager,
+    CanManage: isStaff, // nobody when nil
+    AccountNames: tenantNames, Accounts: tenantOptions,
+    FeatureNames: map[string]string{"chat": "Help chat"},
+    Currencies:   []string{"LKR"},
+    BuyURL:       func(*filament.Context) string { return "/app/ai-credit-packs" },
+})
+c.CustomerScreens(tenantPanel)
+c.OperatorScreens(platformPanel)
+```
+
+| Panel | Slug | Shows |
+| --- | --- | --- |
+| Customer | `ai-usage` | Every AI call: when, what for, tokens, credits used |
+| Both | `ai-credits-added` | Credits bought, given and corrected |
+| Operator | `ai-accounts` | Real tokens and cost by customer, credits left, Give credits |
+| Operator | `ai-platform-calls` | Every AI call with its model and real cost |
+| Operator | `ai-packs` | Packs for sale, with what their AI costs you |
+| Operator | `ai-profit` | The profit percentage and how it is counted |
+
+Customers never get the real cost or the profit. Selling the packs is the app's part; gofilament-saas does it with its invoices.
 
 ## Summary Checklist for AI Agents & Developers
 
