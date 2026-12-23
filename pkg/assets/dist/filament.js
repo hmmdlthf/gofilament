@@ -215,32 +215,19 @@
       });
     },
 
-    // Live Field Debounce Update for Forms
+    // Live fields: asks the server for the form as it looks with what is
+    // entered now, and takes over what differs. Nothing is saved. Only
+    // forms marked data-live do this, or those given a triggerUrl.
     liveUpdate: function(formId, fieldName, triggerUrl) {
       const form = document.getElementById(formId);
-      if (!form) return;
-      const formData = new FormData(form);
-      formData.set('_live_field', fieldName);
-
-      fetch(triggerUrl || form.action, {
-        method: 'POST',
-        headers: {
-          'X-Filament-Live': 'true',
-          'Accept': 'text/html'
-        },
-        body: formData
-      })
-      .then(r => r.text())
-      .then(html => {
-        // Targeted swap of the form or fields
-        const parser = new DOMParser();
-        const doc = parser.parseFromString(html, 'text/html');
-        const newForm = doc.getElementById(formId);
-        if (newForm) {
-          form.replaceWith(newForm);
-        }
-      })
-      .catch(err => console.error('Filament live update error:', err));
+      if (!form || (!triggerUrl && !form.hasAttribute('data-live'))) return;
+      const live = form._live = form._live || { fields: {}, edits: 0 };
+      const field = document.activeElement;
+      live.fields[fieldName] = true;
+      live.url = triggerUrl || form.action;
+      live.wait = Number(field && field.name === fieldName && field.getAttribute('data-live-debounce')) || 0;
+      clearTimeout(live.timer);
+      live.timer = setTimeout(function() { sendLive(form); }, live.wait);
     },
 
     // Notification Drawer Management
@@ -1192,6 +1179,93 @@
     url.search = q.toString();
     loadLists(url, root.getAttribute('data-embedded-list'), ['.filament-search input']);
   });
+
+  // Live fields (Filament.liveUpdate)
+  var WIDGETS = '[data-rich], [data-md], [data-kv], [data-tags], [data-color], [data-upload], [data-repeater]';
+  function sendLive(form) {
+    var live = form._live;
+    if (!form.isConnected) return;
+    var fields = Object.keys(live.fields), edits = live.edits, sent = live.sent = (live.sent || 0) + 1;
+    var body = new FormData(form);
+    // files go with the save; what a form leaves out is sent as it stands
+    Array.prototype.forEach.call(form.elements, function(el) {
+      if (!el.name) return;
+      if (el.type === 'file') body.delete(el.name);
+      else if (el.type === 'checkbox' || el.type === 'radio') { if (!body.has(el.name)) body.append(el.name, el.checked ? el.value : ''); }
+      else if (el.disabled && el.tagName !== 'BUTTON' && el.type !== 'submit' && !body.has(el.name)) body.append(el.name, el.value);
+    });
+    fields.forEach(function(f) { body.append('_live_field', f); });
+    fetch(live.url, { method: 'POST', headers: { 'X-Filament-Live': 'true', 'Accept': 'text/html' }, credentials: 'same-origin', body: body }).then(function(res) {
+      if (!res.ok || res.redirected) throw new Error('HTTP ' + res.status);
+      return res.text();
+    }).then(function(text) {
+      if (sent !== live.sent || !form.isConnected) return;
+      // something was entered meanwhile: ask again with it
+      if (edits !== live.edits) { clearTimeout(live.timer); live.timer = setTimeout(function() { sendLive(form); }, live.wait); return; }
+      var doc = new DOMParser().parseFromString(text, 'text/html'), next = doc.getElementById(form.id);
+      var before = doc.querySelector('template[data-live-before]');
+      live.fields = {};
+      if (next) takeOver(form, next, before && before.content);
+    }).catch(function(err) { console.error('Filament live update error:', err); });
+  }
+  function liveEdited(e) { var f = e.target && e.target.form; if (!f && e.target.closest) f = e.target.closest('form'); if (f && f._live) f._live.edits++; }
+  document.addEventListener('input', liveEdited, true);
+  document.addEventListener('change', liveEdited, true);
+
+  function liveControls(group) {
+    return Array.prototype.filter.call(group.querySelectorAll('input[name], select[name], textarea[name]'), function(el) { return el.type !== 'file'; });
+  }
+  function liveName(el) { return el.name.replace(/\[\d+\]/g, '[]'); }
+  function liveOptions(el) {
+    return el.tagName !== 'SELECT' ? '' : Array.prototype.map.call(el.options, function(o) { return o.value + '\x1f' + o.text; }).join('\x1e');
+  }
+  function liveState(el) {
+    var on = el.type === 'checkbox' || el.type === 'radio' ? (el.checked ? '1' : '0') : '';
+    // a field hidden by a condition is disabled by this script, not the server
+    var off = el.disabled && !el.getAttribute('data-cond-disabled');
+    return [liveName(el), el.value.replace(/\r\n?/g, '\n'), on, off ? '1' : '0', liveOptions(el)].join('\x1d');
+  }
+  function groupState(g) { return liveControls(g).map(liveState).join('\x1c'); }
+  function liveGroups(form) {
+    return Array.prototype.filter.call(form.querySelectorAll('.form-group'), function(g) { return !(g.parentNode.closest && g.parentNode.closest('.form-group')); });
+  }
+  // takeOver changes only the fields that the server's hooks changed (next
+  // against before), so the focus, the caret, picked files, the open step
+  // and everything else stay as they are.
+  function takeOver(form, next, before) {
+    var old = liveGroups(form), fresh = liveGroups(next), focus = document.activeElement;
+    var plain = before && liveGroups(before);
+    if (plain && plain.length !== fresh.length) plain = null;
+    function names(g) { return liveControls(g).map(liveName).join(' '); }
+    if (old.length !== fresh.length) { console.error('Filament live update: the form has other fields now'); return; }
+    old.forEach(function(group, i) {
+      var other = fresh[i];
+      if (plain && !other.querySelector('[data-options-using]') && groupState(plain[i]) === groupState(other)) return;
+      var a = liveControls(group), b = liveControls(other), whole = names(group) !== names(other);
+      a.forEach(function(el, j) {
+        if (whole || liveState(el) === liveState(b[j])) return;
+        if (el.closest(WIDGETS) && el.closest('[data-repeater]') !== el.closest(WIDGETS)) { whole = true; return; }
+        setLive(el, b[j]);
+      });
+      if (!whole) return;
+      // an editor or a list of rows: replaced, unless it is in use or holds
+      // picked files, which the server has not seen
+      if (group.contains(focus) || Array.prototype.some.call(group.querySelectorAll('input[type=file]'), function(f) { return f.files.length; })) return;
+      group.replaceWith(document.importNode(other, true));
+    });
+    Filament.wireForms();
+    Filament.conditions.apply();
+  }
+  function setLive(el, to) {
+    if (liveOptions(el) !== liveOptions(to)) el.innerHTML = to.innerHTML;
+    if (el.type === 'checkbox' || el.type === 'radio') el.checked = to.checked;
+    else if (el.value !== to.value) {
+      var at = el === document.activeElement && el.selectionStart;
+      el.value = to.value;
+      if (typeof at === 'number') el.setSelectionRange(at, at);
+    }
+    if (!el.getAttribute('data-cond-disabled')) el.disabled = to.disabled;
+  }
 
   // The open relation tab is remembered per record, so saving a related
   // record comes back to its tab.

@@ -17,6 +17,7 @@ type Form struct {
 	action    string
 	method    string
 	multipart bool
+	live      bool
 }
 
 // New creates an empty Form instance.
@@ -36,6 +37,14 @@ func (f *Form) Multipart(enabled ...bool) *Form {
 	} else {
 		f.multipart = true
 	}
+	return f
+}
+
+// LiveUpdates says that the form's action answers live requests (header
+// X-Filament-Live) with the form again and without saving. The Live fields
+// of a form without it send nothing while the user types.
+func (f *Form) LiveUpdates() *Form {
+	f.live = true
 	return f
 }
 
@@ -137,6 +146,14 @@ func findFieldInComponents(components []Component, name string) Component {
 				return match
 			}
 		}
+		// Search in tabs
+		if tabs, ok := c.(*TabsComponent); ok {
+			for _, tab := range tabs.tabs {
+				if match := findFieldInComponents(tab.schema, name); match != nil {
+					return match
+				}
+			}
+		}
 		// Search in wizards
 		if w, ok := c.(*WizardComponent); ok {
 			for _, step := range w.steps {
@@ -168,7 +185,11 @@ func (f *Form) Render(ctx context.Context) string {
 		enctypeAttr = ` enctype="multipart/form-data"`
 	}
 
-	sb.WriteString(fmt.Sprintf(`<form id="filament-form" method="%s" action="%s"%s>`, f.method, f.action, enctypeAttr))
+	liveAttr := ""
+	if f.live {
+		liveAttr = ` data-live`
+	}
+	sb.WriteString(fmt.Sprintf(`<form id="filament-form" method="%s" action="%s"%s%s>`, f.method, f.action, enctypeAttr, liveAttr))
 
 	for _, comp := range f.schema {
 		sb.WriteString(renderChild(ctx, comp, f.state, f.errors))
