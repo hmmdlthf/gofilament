@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Setup steps for customers' own domains: `infolists.DomainSetup`.** It shows where to add the DNS records and each record with copy buttons, from GoLaravel's new `pkg/customdomain`.
+- `BaseResource.ViewAfterCreate()` opens a new record's view page after it is created, and `infolists.Section` takes a `Description`. The Flutter admin needs this version for both.
 - **The help chat knows what is on your screens: `filament.GuideDetails`.** Set it as `guide.Config.Details` next to `GuideCanOpen`, and the assistant reads a dashboard's widgets, a list's columns, filters and actions or a form's fields before it asks. It sends names, never values.
 - **Help chat, from GoLaravel:** the assistant's questions come as a card with answers to tap, a **Requests** tab shows how far each reported problem or feature is, and Shift+Enter starts a new line.
 - Desk: the developer screen has an **In progress** tab and a **Start** action for GoLaravel's new `in_progress` state.

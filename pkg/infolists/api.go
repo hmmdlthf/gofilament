@@ -162,14 +162,18 @@ func (e *RepeatableEntryDef) AudioSource(ctx context.Context, record any, index 
 }
 
 func (s *SectionComponent) APIData(ac APIContext, record any) (map[string]any, bool) {
-	return map[string]any{
+	m := map[string]any{
 		"name":    "",
 		"type":    "section",
 		"label":   s.heading,
 		"heading": s.heading,
 		"columns": s.columns,
 		"entries": describeEntries(ac, s.schema, record),
-	}, true
+	}
+	if s.description != "" {
+		m["description"] = s.description
+	}
+	return m, true
 }
 
 func (e *AudioEntryDef) APIData(ac APIContext, record any) (map[string]any, bool) {

@@ -565,4 +565,58 @@ void main() {
       expect(find.byKey(const Key('view-action-resolve')), findsOneWidget);
     });
   });
+
+  testWidgets('after_create view: a new record opens its view page', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final panel = FakePanel()
+      ..withTickets = true
+      ..ticketsMetaExtras = {
+        'has_form': true,
+        'after_create': 'view',
+        'abilities': {'create': true},
+      }
+      ..ticketInfolist = [
+        {
+          'name': 'steps',
+          'type': 'section',
+          'heading': 'Connect your domain',
+          'description': '1. Sign in\n2. Add the records',
+          'columns': 1,
+          'entries': [
+            {
+              'name': 'host',
+              'type': 'text',
+              'label': 'Name',
+              'value': '_v.shop',
+            },
+          ],
+        },
+      ];
+    final admin = await _admin(panel);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ResourceListPage(admin: admin, slug: 'tickets'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('list-create')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('field-subject')),
+      'shop.example.lk',
+    );
+    await tester.tap(find.byKey(const Key('form-save')));
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<RecordView>(find.byType(RecordView)).id, '77');
+    expect(find.text('Connect your domain'), findsOneWidget);
+    expect(find.text('1. Sign in\n2. Add the records'), findsOneWidget);
+    expect(find.text('_v.shop'), findsOneWidget);
+  });
 }
