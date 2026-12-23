@@ -68,6 +68,7 @@ type Table[T any] struct {
 	hasGates                  bool
 	poll                      string
 	currentURL                string
+	embed                     *embedding
 }
 
 // New creates an empty Table instance.
@@ -771,10 +772,11 @@ func (t *Table[T]) Render(basePath string) string {
 }" data-cols="%s" data-cols-key="%s"`, initialJSON, storageKey, storageKey, html.EscapeString(initialJSON), html.EscapeString(storageKey))
 	}
 
-	sb.WriteString(fmt.Sprintf(`<div class="filament-table-root" %s>`, alpineData))
+	sb.WriteString(fmt.Sprintf(`<div class="filament-table-root" %s%s>`, alpineData, t.embedAttr()))
 
 	// Top controls in one row: search, filters, columns, header actions
-	sb.WriteString(fmt.Sprintf(`<form method="GET" action="%s" class="filament-toolbar">`, basePath))
+	sb.WriteString(fmt.Sprintf(`<form method="GET" action="%s" class="filament-toolbar">`, html.EscapeString(t.listURL(basePath))))
+	sb.WriteString(t.embedInputs())
 	if adv := t.activeFilters["_advanced_search"]; adv != "" {
 		// the filter controls submit this form: keep the advanced search through it
 		sb.WriteString(fmt.Sprintf(`<input type="hidden" name="advanced_search" value="%s" />`, html.EscapeString(adv)))
@@ -782,14 +784,14 @@ func (t *Table[T]) Render(basePath string) string {
 
 	// Search bar
 	sb.WriteString(`<div class="filament-search">` + icons.SVG("search"))
-	sb.WriteString(fmt.Sprintf(`<input type="text" name="search" value="%s" placeholder="Search records..." aria-label="Search records" class="form-control"%s />`, html.EscapeString(t.searchQuery), t.guideAttr("search")))
+	sb.WriteString(fmt.Sprintf(`<input type="text" name="%s" value="%s" placeholder="Search records..." aria-label="Search records" class="form-control"%s />`, html.EscapeString(t.param("search")), html.EscapeString(t.searchQuery), t.guideAttr("search")))
 	if t.searchQuery != "" {
-		sb.WriteString(fmt.Sprintf(`<a href="%s" class="filament-icon-btn" title="Clear search" aria-label="Clear search">%s</a>`, basePath, icons.SVG("close")))
+		sb.WriteString(fmt.Sprintf(`<a href="%s" class="filament-icon-btn" title="Clear search" aria-label="Clear search">%s</a>`, html.EscapeString(t.clearSearchURL(basePath)), icons.SVG("close")))
 	}
 	sb.WriteString(`</div>`)
 
 	// Filters
-	if len(t.filters) > 0 || len(t.groups) > 0 {
+	if t.embed == nil && (len(t.filters) > 0 || len(t.groups) > 0) {
 		sb.WriteString(`<div class="filament-filters">`)
 		for _, f := range t.filters {
 			currentVal := t.activeFilters[f.GetName()]
@@ -888,8 +890,8 @@ func (t *Table[T]) Render(basePath string) string {
 		if pollURL == "" {
 			pollURL = t.pageURL(basePath, t.page)
 		}
-		sb.WriteString(fmt.Sprintf(`<div class="filament-table-wrapper" hx-get="%s" hx-trigger="every %s" hx-select=".filament-table-wrapper" hx-swap="outerHTML">`,
-			html.EscapeString(pollURL), html.EscapeString(t.poll)))
+		sb.WriteString(fmt.Sprintf(`<div class="filament-table-wrapper" hx-get="%s" hx-trigger="every %s" hx-select="%s" hx-swap="outerHTML">`,
+			html.EscapeString(pollURL), html.EscapeString(t.poll), html.EscapeString(t.pollSelector())))
 	} else {
 		sb.WriteString(`<div class="filament-table-wrapper">`)
 	}
@@ -912,10 +914,7 @@ func (t *Table[T]) Render(basePath string) string {
 
 	// Columns Header
 	for _, col := range t.columns {
-		sortLink := fmt.Sprintf("%s?sort=%s&direction=asc", basePath, col.GetName())
-		if t.sortCol == col.GetName() && t.sortDir == "asc" {
-			sortLink = fmt.Sprintf("%s?sort=%s&direction=desc", basePath, col.GetName())
-		}
+		sortLink := t.sortURL(basePath, col.GetName())
 		arrow := ""
 		if t.sortCol == col.GetName() {
 			if t.sortDir == "asc" {

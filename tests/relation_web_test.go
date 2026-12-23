@@ -222,3 +222,106 @@ func TestRelationWindowEditConflict(t *testing.T) {
 		t.Fatalf("overwrite: %d, %v", rec.Code, a.parts["5"]["name"])
 	}
 }
+
+// relListCall is what a relation table asked OnList for.
+type relListCall struct {
+	search, sort, dir string
+	page, perPage     int
+}
+
+func newRelListApp(t *testing.T, total int) (*relWebApp, map[string]*relListCall) {
+	t.Helper()
+	a := &relWebApp{}
+	calls := map[string]*relListCall{}
+	id := func(r map[string]any) string { return fmt.Sprint(r["id"]) }
+	rel := func(slug string) *filament.BaseRelationManager[map[string]any] {
+		calls[slug] = &relListCall{}
+		return filament.NewRelationManager[map[string]any](slug, slug).RecordID(id).
+			Table(func(tb *tables.Table[map[string]any]) *tables.Table[map[string]any] {
+				return tb.Columns(tables.TextColumn[map[string]any]("name")).Poll("30s")
+			}).
+			Form(func(f *forms.Form) *forms.Form { return f.Schema(forms.TextInput("name")) }).
+			OnList(func(_ *filament.Context, _, search, sort, dir string, page, perPage int) ([]map[string]any, int, error) {
+				*calls[slug] = relListCall{search, sort, dir, page, perPage}
+				var out []map[string]any
+				for i := (page-1)*perPage + 1; i <= min(page*perPage, total); i++ {
+					out = append(out, map[string]any{"id": fmt.Sprint(i), "name": fmt.Sprint("Row ", i)})
+				}
+				return out, total, nil
+			}).
+			OnUpdate(func(*filament.Context, string, string, map[string]any) error { return nil }).
+			OnDelete(func(*filament.Context, string, string) error { return nil })
+	}
+	res := filament.NewResource[map[string]any]("items").RecordID(id).
+		OnFind(func(*filament.Context, string) (map[string]any, error) { return map[string]any{"id": "1"}, nil })
+	res.Form(func(f *forms.Form) *forms.Form { return f.Schema(forms.TextInput("name")) })
+	res.Relations(rel("parts"), rel("notes"))
+	a.Engine = golaravel.New()
+	if err := filament.NewPanel("rellist").Path("/admin").Resource(res).Register(a.Engine); err != nil {
+		t.Fatal(err)
+	}
+	return a, calls
+}
+
+func TestRelationTableSearchSortAndPages(t *testing.T) {
+	a, calls := newRelListApp(t, 120)
+	body := a.get("/admin/items/1/edit").Body.String()
+	if got := *calls["parts"]; got != (relListCall{"", "", "asc", 1, 50}) {
+		t.Errorf("first page: %+v", got)
+	}
+	for _, want := range []string{
+		`<form method="GET" action="/admin/items/1/edit" class="filament-toolbar">`,
+		`name="rel_parts_search"`,
+		`href="/admin/items/1/edit?rel_parts_direction=asc&amp;rel_parts_sort=name"`,
+		`href="/admin/items/1/edit?rel_parts_page=2"`,
+		`hx-select="[data-embedded-list=&#34;rel_notes_&#34;] .filament-table-wrapper"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the page lacks %s", want)
+		}
+	}
+	if regexp.MustCompile(`(href|action|hx-get)="[^"]*/relations/(parts|notes)["?]`).MatchString(body) {
+		t.Error("a link still leads to the relation's address, which has no page")
+	}
+
+	// both tables' state, each to its own; links and windows keep it
+	const state = "rel_notes_page=3&rel_parts_direction=desc&rel_parts_search=a%26b&rel_parts_sort=name"
+	body = a.get("/admin/items/1?" + state).Body.String()
+	if got := *calls["parts"]; got != (relListCall{"a&b", "name", "desc", 1, 50}) {
+		t.Errorf("parts: %+v", got)
+	}
+	if got := *calls["notes"]; got != (relListCall{"", "", "asc", 3, 50}) {
+		t.Errorf("notes: %+v", got)
+	}
+	esc := strings.ReplaceAll(state, "&", "&amp;")
+	for _, want := range []string{
+		`value="a&amp;b"`,
+		`<input type="hidden" name="rel_notes_page" value="3" />`,
+		`href="/admin/items/1?rel_notes_page=3&amp;rel_parts_direction=desc&amp;rel_parts_page=2&amp;rel_parts_search=a%26b&amp;rel_parts_sort=name"`,
+		`data-modal-for="/admin/items/1/relations/parts/1/edit?from=view&amp;` + esc + `"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the page lacks %s", want)
+		}
+	}
+	for _, u := range []string{"parts/1/edit", "parts/1/delete"} {
+		rec := postForm(a, "/admin/items/1/relations/"+u+"?from=view&"+state, formPart{name: "name", value: "x"})
+		if loc := rec.Header().Get("Location"); rec.Code != http.StatusSeeOther || loc != "/admin/items/1?"+state {
+			t.Errorf("%s: %d %s", u, rec.Code, loc)
+		}
+	}
+
+	// a page that is gone shows the last one; an unknown column is not passed on
+	body = a.get("/admin/items/1/edit?rel_parts_page=9&rel_parts_sort=name%3Bdrop").Body.String()
+	if got := *calls["parts"]; got != (relListCall{"", "", "asc", 3, 50}) || !strings.Contains(body, "101–120 of 120") {
+		t.Errorf("past the end: %+v", got)
+	}
+
+	// without OnFind, the form finds a record that is not on the first page
+	if rec := a.get("/admin/items/1/relations/parts/110/edit"); rec.Code != 200 || !strings.Contains(rec.Body.String(), `value="Row 110"`) {
+		t.Errorf("record on page 3: %d", rec.Code)
+	}
+	if rec := a.get("/admin/items/1/relations/parts/999/edit"); rec.Code != 404 {
+		t.Errorf("unknown record: %d", rec.Code)
+	}
+}

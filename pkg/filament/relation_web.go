@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/golaravel/gofilament/pkg/forms"
@@ -40,10 +42,36 @@ func ctxFlag(ctx *Context, key string) bool {
 // when the user came from there (?from=view), else the edit page.
 func relationReturn(ctx *Context, basePath, parentID string) string {
 	page := basePath + "/" + url.PathEscape(parentID)
-	if fromView(ctx, parentID) {
-		return page
+	if !fromView(ctx, parentID) {
+		page += "/edit"
 	}
-	return page + "/edit"
+	if q := relationListState(ctx, ""); len(q) > 0 {
+		page += "?" + q.Encode()
+	}
+	return page
+}
+
+// relationParam begins the query parameters that hold the search, sort and
+// page of the relation tables on a parent record's page.
+const relationParam = "rel_"
+
+// relationListState is the search, sort and page of the relation tables on
+// the page, without those of the table whose parameters begin with except.
+func relationListState(ctx *Context, except string) url.Values {
+	q := url.Values{}
+	if ctx.Request == nil {
+		return q
+	}
+	for k, vs := range ctx.Request.URL.Query() {
+		if !strings.HasPrefix(k, relationParam) {
+			continue
+		}
+		if name, own := strings.CutPrefix(k, except); own && except != "" && slices.Contains([]string{"search", "sort", "direction", "page"}, name) {
+			continue
+		}
+		q[k] = vs
+	}
+	return q
 }
 
 // relationRefused answers a web request the parent record does not allow.
@@ -65,15 +93,19 @@ func (rm *BaseRelationManager[T]) webFormURL(ctx *Context, prefix, childID strin
 }
 
 // fromSuffix keeps ?from=view on the links and forms of a relation shown
-// on the parent's view page.
+// on the parent's view page, and the state of the page's relation tables.
 func fromSuffix(ctx *Context) string {
 	if ctx.Request == nil {
 		return ""
 	}
+	q := relationListState(ctx, "")
 	if ctx.Request.URL.Query().Get("from") == "view" || ctxFlag(ctx, ctxRelationFromView) {
-		return "?from=view"
+		q.Set("from", "view")
 	}
-	return ""
+	if len(q) == 0 {
+		return ""
+	}
+	return "?" + q.Encode()
 }
 
 // formIDAttr matches the attributes that name an element by its id.
@@ -153,18 +185,7 @@ func (rm *BaseRelationManager[T]) Render(ctx *Context, parentBasePath, parentID 
 		tbl.RecordID(rm.idExtractor)
 	}
 
-	// Fetch related records
-	var records []T
-	total := 0
-	if rm.onList != nil {
-		var err error
-		records, total, err = rm.onList(ctx, parentID, "", "", "asc", 1, 50)
-		if err != nil {
-			records = []T{}
-			total = 0
-		}
-	}
-	tbl.SetData(records, total, 1, 50, "", "", "asc", nil)
+	records, total := rm.loadRows(ctx, tbl, parentBasePath, parentID)
 
 	prefix := rm.prefix(parentBasePath, parentID)
 	readOnly := ctxFlag(ctx, ctxRelationReadOnly)
@@ -221,21 +242,75 @@ func (rm *BaseRelationManager[T]) Render(ctx *Context, parentBasePath, parentID 
 </div>`, html.EscapeString(rm.title), total, newButton, tbl.Render(prefix), modals.String())
 }
 
+// relationPageSize is the rows a relation table shows at a time, as in the
+// Flutter admin.
+const relationPageSize = 50
+
+// loadRows fills the table with the page, search and sort that the address
+// of the parent record's page asks for.
+func (rm *BaseRelationManager[T]) loadRows(ctx *Context, tbl *tables.Table[T], parentBasePath, parentID string) ([]T, int) {
+	param := relationParam + rm.relationship + "_"
+	pageURL := parentBasePath + "/" + url.PathEscape(parentID)
+	if !ctxFlag(ctx, ctxRelationFromView) {
+		pageURL += "/edit"
+	}
+	tbl.Embed(pageURL, param, relationListState(ctx, param))
+
+	var q url.Values
+	if ctx.Request != nil {
+		q = ctx.Request.URL.Query()
+	}
+	search, sortCol, dir := q.Get(param+"search"), "", "asc"
+	for _, col := range tbl.GetColumns() {
+		if col.GetName() == q.Get(param+"sort") { // only the table's own columns
+			sortCol = col.GetName()
+		}
+	}
+	if sortCol != "" && q.Get(param+"direction") == "desc" {
+		dir = "desc"
+	}
+	page, _ := strconv.Atoi(q.Get(param + "page"))
+	page = max(page, 1)
+
+	var records []T
+	total := 0
+	if rm.onList != nil {
+		var err error
+		records, total, err = rm.onList(ctx, parentID, search, sortCol, dir, page, relationPageSize)
+		if last := max(1, (total+relationPageSize-1)/relationPageSize); err == nil && len(records) == 0 && page > last {
+			// that page is gone, such as after deleting its last row
+			page = last
+			records, total, err = rm.onList(ctx, parentID, search, sortCol, dir, page, relationPageSize)
+		}
+		if err != nil {
+			records, total = nil, 0
+		}
+	}
+	tbl.SetData(records, total, page, relationPageSize, search, sortCol, dir, nil)
+	return records, total
+}
+
 // findForWeb loads the related record for its edit form: with OnFind, else
-// from the rows the parent's page lists.
+// from the rows OnList gives.
 func (rm *BaseRelationManager[T]) findForWeb(ctx *Context, parentID, childID string) (T, error) {
 	var zero T
 	if rm.onFind != nil {
 		return rm.onFind(ctx, parentID, childID)
 	}
 	if rm.onList != nil {
-		records, _, err := rm.onList(ctx, parentID, "", "", "asc", 1, 50)
-		if err != nil {
-			return zero, err
-		}
-		for _, rec := range records {
-			if rm.extractID(rec) == childID {
-				return rec, nil
+		// the record may be on any page of the table
+		for page, seen := 1, 0; ; page++ {
+			records, total, err := rm.onList(ctx, parentID, "", "", "asc", page, relationPageSize)
+			if err != nil {
+				return zero, err
+			}
+			for _, rec := range records {
+				if rm.extractID(rec) == childID {
+					return rec, nil
+				}
+			}
+			if seen += len(records); len(records) == 0 || seen >= total {
+				break
 			}
 		}
 	}

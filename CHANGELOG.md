@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `KeyValue` was a placeholder on the web and saved nothing; tags loaded from JSON were lost; `VisibleWhen` now works inside steps, tabs and repeater rows; moved repeater rows are saved in their new order.
 - Stored values are escaped in every form control, and the editors clean HTML before showing it.
 - **"New" and "Edit" of related records work on the web.** Their Save buttons submitted the parent record's form, and Edit led to a page that did not exist. Each window now has its own form, stores its files, and comes back to the page and tab it was opened from. A refused save opens as a page with what was entered and its Save button; a record someone else changed meanwhile offers Overwrite.
+- **Search, sorting and paging of related-record tables work on the web.** Their links led to an address without a page. They now stay on the parent record, only the tables are redrawn (entries in the record's own form are kept), each table has its own `rel_<relation>_…` parameters in the address, and saving a related record comes back to the same search and page. `Table.Embed` does this for a table on any page.
 - New, Edit and Delete of related records are shown only when the relation manager has a handler for them.
 
 ### Security
