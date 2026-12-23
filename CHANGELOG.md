@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **A bulk action can open a page for the selected records: `BulkActionDef.URL(fn)`.** `fn` gets the selected IDs and returns the address, for example one print page for several orders. Works in the Flutter admin and the web panel. It needs the right to see the list; add `RequiresFeature` for a further permission. `BulkActionDef.Icon` sets the button's icon.
+
 ## [v1.95.0] - 2026-12-23
 
 ### Added
