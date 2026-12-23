@@ -34,8 +34,8 @@ github.com/gorilla/websocket v1.5.3 h1:saDtZ6Pbx/0u+bgYQ3q96pZgCzfhKXGPqt7kZ72aN
 github.com/gorilla/websocket v1.5.3/go.mod h1:YR8l580nyteQvAITg2hZ9XVh4b55+EU/adAjf1fMHhE=
 github.com/hashicorp/hcl/v2 v2.13.0 h1:0Apadu1w6M11dyGFxWnmhhcMjkbAiKCv7G1r/2QgCNc=
 github.com/hashicorp/hcl/v2 v2.13.0/go.mod h1:e4z5nxYlWNPdDSNYX+ph14EvWYMFm3eP0zIUqPc2jr0=
-github.com/hmmdlthf/golaravel v1.45.1-0.20261223223620-81c73722cf04 h1:izcl1et5r4Scn/FVjrZQdO9q/hnyaqurW/owFAglD7I=
-github.com/hmmdlthf/golaravel v1.45.1-0.20261223223620-81c73722cf04/go.mod h1:ONQy32ssKa0dRcImWEQlKZuS6nZXh1kytdz1M92FCeo=
+github.com/hmmdlthf/golaravel v1.45.1-0.20261223224931-ab77cdcb4a51 h1:g1jGFsLKnyu9TaeeHwTC0iR1buln/fBhgz7/N6l9OAA=
+github.com/hmmdlthf/golaravel v1.45.1-0.20261223224931-ab77cdcb4a51/go.mod h1:ONQy32ssKa0dRcImWEQlKZuS6nZXh1kytdz1M92FCeo=
 github.com/kr/pretty v0.1.0 h1:L/CwN0zerZDmRFUapSPitk6f+Q3+0za1rQkzVuMiMFI=
 github.com/kr/pretty v0.1.0/go.mod h1:dAy3ld7l9f0ibDNOQOHHMYYIIbhfbHSm3C4ZsoJORNo=
 github.com/kr/text v0.2.0 h1:5Nx0Ya0ZqY2ygV366QzturHI13Jq95ApcVaJBhpS+AY=
