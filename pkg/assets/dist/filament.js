@@ -1136,6 +1136,63 @@
     else if (!e.shiftKey && (at === last || !open.contains(at))) { e.preventDefault(); stops[0].focus(); }
   });
 
+  // Search, sort and pages of a table inside a record's page: only the
+  // tables are fetched and swapped, so what was typed in the record's own
+  // form stays, as does the scroll position.
+  var listSeq = 0;
+  function loadLists(url, prefix, focus) {
+    var my = ++listSeq;
+    var root = document.querySelector('[data-embedded-list="' + prefix + '"]');
+    root.setAttribute('aria-busy', 'true');
+    fetch(url.href, { headers: { 'Accept': 'text/html' }, credentials: 'same-origin' }).then(function(res) {
+      if (!res.ok || res.redirected) throw new Error('not the page');
+      return res.text();
+    }).then(function(text) {
+      if (my !== listSeq || !root.isConnected) return;
+      var doc = new DOMParser().parseFromString(text, 'text/html');
+      if (!doc.querySelector('[data-embedded-list="' + prefix + '"]')) throw new Error('no table');
+      // every table: the links of each one hold the state of the others
+      document.querySelectorAll('[data-embedded-list]').forEach(function(old) {
+        var name = '[data-embedded-list="' + old.getAttribute('data-embedded-list') + '"]';
+        var box = old.closest('.relation-manager-box'), next = doc.querySelector(name);
+        next = next && next.closest('.relation-manager-box');
+        if (box && next) box.replaceWith(document.importNode(next, true));
+      });
+      history.replaceState(history.state, '', url.pathname + url.search);
+      initTables();
+      startPolling();
+      if (Filament.conditions) Filament.conditions.apply();
+      // the same control again, or on the last page its neighbour
+      var at = null;
+      focus.forEach(function(sel) { at = at || document.querySelector('[data-embedded-list="' + prefix + '"] ' + sel); });
+      if (at) {
+        at.focus({ preventScroll: true });
+        if (at.tagName === 'INPUT') at.setSelectionRange(at.value.length, at.value.length);
+      }
+    }).catch(function() { if (my === listSeq) location.assign(url.href); });
+  }
+  document.addEventListener('click', function(e) {
+    if (!e.target.closest || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var link = e.target.closest('a[href]'), root = link && link.closest('[data-embedded-list]');
+    if (!root || !window.DOMParser) return;
+    var th = link.closest('th[data-col]'), focus;
+    if (th) focus = ['th[data-col="' + th.getAttribute('data-col') + '"] a'];
+    else if (link.closest('.filament-search')) focus = ['.filament-search input'];
+    else if (link.closest('.filament-pagination')) focus = ['.filament-pagination a[title="' + link.title + '"]', '.filament-pagination a'];
+    else return;
+    e.preventDefault();
+    loadLists(new URL(link.href), root.getAttribute('data-embedded-list'), focus);
+  });
+  document.addEventListener('submit', function(e) {
+    var form = e.target, root = form.closest && form.classList.contains('filament-toolbar') && form.closest('[data-embedded-list]');
+    if (!root || e.defaultPrevented || !window.DOMParser) return;
+    e.preventDefault();
+    var url = new URL(form.getAttribute('action'), location.href), q = new URLSearchParams();
+    new FormData(form).forEach(function(v, k) { if (typeof v === 'string' && v !== '') q.append(k, v); });
+    url.search = q.toString();
+    loadLists(url, root.getAttribute('data-embedded-list'), ['.filament-search input']);
+  });
+
   // The open relation tab is remembered per record, so saving a related
   // record comes back to its tab.
   function relationKey() { return 'filament_rel_' + location.pathname.replace(/\/edit$/, ''); }

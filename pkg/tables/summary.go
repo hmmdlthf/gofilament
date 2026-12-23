@@ -257,6 +257,9 @@ func (t *Table[T]) groupSelectHTML() string {
 // pageURL links to another page of the list, keeping the search, sort,
 // page size, filters and group.
 func (t *Table[T]) pageURL(basePath string, page int) string {
+	if t.embed != nil {
+		return t.embeddedURL(t.searchQuery, t.sortCol, t.sortDir, page)
+	}
 	q := t.listQuery()
 	q.Set("page", strconv.Itoa(page))
 	if t.perPage > 0 {
