@@ -1779,6 +1779,11 @@ func (p *Panel) registerResourceAPI(res ResourceInterface, apiPrefix string, r *
 					return recordAudioURL(resPath, id, name, index)
 				}
 				out["infolist"] = h.RecordInfolist(ctx, record, audioURL)
+				if ip, ok := res.(interface{ RecordInfolistPoll(record any) string }); ok {
+					if poll := ip.RecordInfolistPoll(record); poll != "" {
+						out["poll"] = poll
+					}
+				}
 			}
 			row := map[string]any{"update": false, "delete": false, "actions": []string{}}
 			if rr, ok := res.(interface {
