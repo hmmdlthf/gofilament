@@ -1003,7 +1003,8 @@ select.form-control:not([multiple]):not([size]) {
   .gf-report .filament-table th { white-space: normal; vertical-align: bottom; }
   .gf-report .filament-table td { height: auto; padding-block: 9px; white-space: normal; }
   .gf-report .filament-table .table-cell-value { width: auto; }
-  .gf-report .filament-table td.gf-num, .gf-report .filament-table td.gf-date, .gf-report .filament-table td:first-child { white-space: nowrap; }
+  .gf-report .filament-table td.gf-num, .gf-report .filament-table td.gf-date { white-space: nowrap; }
+  .gf-report .filament-table td:first-child .table-cell-value { display: inline-block; width: max-content; max-width: 19rem; }
 }
 .gf-report .range-filter.filament-filter > input:not([type="date"]) { width: 5.5rem; }
 /* RowClass: a tint for rows that need a look */
