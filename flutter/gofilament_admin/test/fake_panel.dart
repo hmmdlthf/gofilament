@@ -902,6 +902,11 @@ class FakePanel {
         },
       });
     }
+    if (path == '/resources/tickets' && req.method == 'POST') {
+      final body = json.decode(req.body) as Map;
+      tickets.add({...tickets.first, ...body, 'id': 77});
+      return _json({'success': true, 'id': 77}, 201);
+    }
     if (path == '/resources/tickets/form' && req.method == 'GET') {
       final id = req.url.queryParameters['id'];
       final found = tickets.where((t) => '${t['id']}' == id);
