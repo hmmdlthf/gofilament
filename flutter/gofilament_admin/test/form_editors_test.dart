@@ -81,6 +81,64 @@ Future<void> tapVisible(WidgetTester tester, Finder f) async {
 }
 
 void main() {
+  testWidgets('selects in repeater rows are searched on the server',
+      (tester) async {
+    final panel = FakePanel()
+      ..extraFormFields = [
+        {
+          'kind': 'repeater',
+          'name': 'lines',
+          'label': 'Lines',
+          'columns': 2,
+          'children': [
+            {
+              'kind': 'field',
+              'type': 'select',
+              'name': 'supplier_id',
+              'label': 'Supplier',
+              'remote': true,
+              'required': true
+            },
+            {'kind': 'field', 'type': 'number', 'name': 'qty', 'label': 'Qty'},
+          ],
+        },
+      ];
+    panel.items.first['lines'] = [
+      {'supplier_id': 40, 'qty': 2}
+    ];
+    panel.extraOptionLabels = {'supplier_id:40': 'Agasthi Traders'};
+    tester.view.physicalSize = const Size(1400, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(GoFilamentAdmin(api: panel.api()));
+    await tester.pumpAndSettle();
+    await signIn(tester);
+    await openItems(tester);
+    await tester.tap(find.byIcon(Icons.edit_outlined).first);
+    await tester.pumpAndSettle();
+
+    // the saved value shows its label, beside the quantity
+    final rows = find.byKey(const Key('field-lines'));
+    Finder inRows(Finder f) => find.descendant(of: rows, matching: f);
+    final saved = inRows(find.text('Agasthi Traders'));
+    expect(saved, findsOneWidget);
+    final qty = find.byKey(const Key('lines.0.qty'));
+    expect((tester.getCenter(saved).dy - tester.getCenter(qty).dy).abs() < 20,
+        isTrue);
+
+    await tapVisible(tester, saved);
+    await tester.enterText(find.byKey(const Key('picker-search')), 'bright');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('option-41')));
+    await tester.pumpAndSettle();
+    expect(inRows(find.text('Bright Metals')), findsOneWidget);
+    await tapVisible(tester, find.byKey(const Key('form-save')));
+    expect(panel.items.first['lines'], [
+      {'supplier_id': '41', 'qty': 2}
+    ]);
+  });
+
   testWidgets('server field errors are shown on the fields and repeater rows',
       (tester) async {
     final panel = await openCreate(tester);

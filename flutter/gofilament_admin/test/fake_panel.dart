@@ -180,6 +180,9 @@ class FakePanel {
   /// component tests).
   List<Map<String, dynamic>> extraFormFields = [];
 
+  /// More `option_labels` in the edit form of an item.
+  Map<String, String> extraOptionLabels = {};
+
   /// Extra fields of the variants relation form, extra columns of its
   /// table, and row_meta of its list.
   List<Map<String, dynamic>> extraVariantFields = [];
@@ -283,6 +286,9 @@ class FakePanel {
 
   /// Items accept imports; [importRequests] keeps each request's body.
   bool canImport = false;
+
+  /// The button after an import (Resource.AfterImport).
+  Map<String, dynamic>? afterImport;
   final List<String> importRequests = [];
 
   /// Account features sent in boot (auth.accounts); empty = none.
@@ -1097,7 +1103,10 @@ class FakePanel {
       'mode': 'edit',
       'schema': schema,
       'state': match.first,
-      'option_labels': {'supplier_id': 'Agasthi Traders'},
+      'option_labels': {
+        'supplier_id': 'Agasthi Traders',
+        ...extraOptionLabels
+      },
       'abilities': {'view': true, 'update': true, 'delete': canDelete},
       if (itemVersion != null) 'version': '$itemVersion',
       if (formFiles.isNotEmpty) 'files': formFiles,
@@ -1257,6 +1266,7 @@ class FakePanel {
           'items': {
             'has_form': true,
             if (editAfterCreate) 'after_create': 'edit',
+            if (afterImport != null) 'after_import': afterImport,
             if (bulkEdit.isNotEmpty) 'bulk_edit': bulkEdit,
             if (board) 'board': {'field': 'status'},
             'abilities': {
