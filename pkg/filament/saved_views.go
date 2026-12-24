@@ -406,7 +406,7 @@ func withView(q url.Values, id string) url.Values {
 }
 
 // savedViewsHTML renders the Views menu of a web list.
-func (p *Panel) savedViewsHTML(ctx *Context, res ResourceInterface, basePath string) string {
+func (p *Panel) savedViewsHTML(ctx *Context, res ResourceInterface, basePath string, columns []string) string {
 	if p.viewStore == nil || ctx.User() == nil {
 		return ""
 	}
@@ -416,6 +416,10 @@ func (p *Panel) savedViewsHTML(ctx *Context, res ResourceInterface, basePath str
 	var b strings.Builder
 	esc := html.EscapeString
 	csrf := p.csrfHiddenInput(ctx.Context, "")
+	all := "All " + strings.ToLower(res.GetPluralModelName())
+	if rep, ok := res.(interface{ isReport() bool }); ok && rep.isReport() {
+		all = "The usual view"
+	}
 	for _, v := range views {
 		if v.ID == current {
 			label = "View: " + v.Name
@@ -423,7 +427,7 @@ func (p *Panel) savedViewsHTML(ctx *Context, res ResourceInterface, basePath str
 	}
 	fmt.Fprintf(&b, `<details class="filament-saved-views filament-dropdown"><summary class="filament-views-btn">`+icons.SVG("bookmark_border")+`<span>%s</span>`+icons.SVG("expand_more")+`</summary>
 <div class="filament-menu filament-menu-start" style="min-width: 18rem;">`, esc(label))
-	fmt.Fprintf(&b, `<a href="%s" style="display: block; padding: 0.375rem 0.5rem; font-size: 0.875rem;">All %s</a>`, basePath, esc(strings.ToLower(res.GetPluralModelName())))
+	fmt.Fprintf(&b, `<a href="%s" style="display: block; padding: 0.375rem 0.5rem; font-size: 0.875rem;">%s</a>`, basePath, esc(all))
 	for _, v := range views {
 		shared := ""
 		if v.Shared {
@@ -438,6 +442,9 @@ func (p *Panel) savedViewsHTML(ctx *Context, res ResourceInterface, basePath str
 		b.WriteString(`</div>`)
 	}
 	state := viewStateFromQuery(ctx.Request.URL.Query())
+	if len(columns) > 0 {
+		state.Columns = columns
+	}
 	shareBox := ""
 	if p.mayShareViews(ctx) {
 		shareBox = `<label style="display: flex; gap: 0.375rem; align-items: center; font-size: 0.8125rem; margin: 0.375rem 0;"><input type="checkbox" name="shared" value="1" /> Share with everyone</label>`
@@ -453,9 +460,9 @@ func viewFail(c *gcontext.Context, status int, msg string) error {
 	return c.JSON(status, map[string]string{"error": msg})
 }
 
-func savedViewsMenu(ctx *Context, res ResourceInterface, basePath string) string {
+func savedViewsMenu(ctx *Context, res ResourceInterface, basePath string, columns []string) string {
 	if p := ctx.Panel(); p != nil {
-		return p.savedViewsHTML(ctx, res, basePath)
+		return p.savedViewsHTML(ctx, res, basePath, columns)
 	}
 	return ""
 }

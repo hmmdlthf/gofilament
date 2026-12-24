@@ -87,14 +87,14 @@ func (t *Table[T]) sortURL(basePath, column string) string {
 	if t.embed != nil {
 		return html.EscapeString(t.embeddedURL(t.searchQuery, column, dir, 1))
 	}
-	return fmt.Sprintf("%s?sort=%s&direction=%s", basePath, column, dir)
+	return html.EscapeString(t.listURLWith(basePath, "sort", column, "direction", dir))
 }
 
 func (t *Table[T]) clearSearchURL(basePath string) string {
 	if t.embed != nil {
 		return t.embeddedURL("", t.sortCol, t.sortDir, 1)
 	}
-	return basePath
+	return t.listURLWith(basePath, "search", "")
 }
 
 // embedAttr marks an embedded table for the browser script, which swaps the

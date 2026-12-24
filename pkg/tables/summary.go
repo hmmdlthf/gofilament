@@ -211,11 +211,7 @@ func (t *Table[T]) summaryRowHTML(label string, s Summaries, lead, trail int, cl
 		} else if i == 0 {
 			cell = fmt.Sprintf(`<span style="color: var(--gf-muted); font-weight: 600;">%s</span>`, html.EscapeString(label))
 		}
-		colStyle := ""
-		if t.toggleable {
-			colStyle = fmt.Sprintf(` :style="!visibleCols['%s'] ? 'display: none;' : ''"`, col.GetName())
-		}
-		fmt.Fprintf(&sb, `<td data-col="%s" data-label="%s"%s>%s</td>`, col.GetName(), html.EscapeString(col.FormatLabel()), colStyle, cell)
+		fmt.Fprintf(&sb, `<td data-col="%s" data-label="%s"%s>%s</td>`, col.GetName(), html.EscapeString(col.FormatLabel()), t.cellAttrs(col), cell)
 	}
 	for i := 0; i < trail; i++ {
 		sb.WriteString(`<td></td>`)
@@ -278,6 +274,9 @@ func (t *Table[T]) pageURL(basePath string, page int) string {
 // listQuery is the list's search, sort and filters as query parameters.
 func (t *Table[T]) listQuery() url.Values {
 	q := url.Values{}
+	for k, vs := range t.keep {
+		q[k] = vs
+	}
 	if t.searchQuery != "" {
 		q.Set("search", t.searchQuery)
 	}
@@ -305,6 +304,11 @@ func (t *Table[T]) exportLinks(basePath, name, label string) string {
 		csvURL += "?" + q.Encode()
 	}
 	q.Set("format", "xlsx")
-	return fmt.Sprintf(`<details class="filament-dropdown" data-no-boost><summary class="filament-icon-btn" title="%s" aria-label="%s">%s</summary><div class="filament-menu"><a href="%s" data-export="csv">%s CSV</a><a href="%s" data-export="xlsx">Excel</a></div></details>`,
-		html.EscapeString(label), html.EscapeString(label), icons.SVG("download"), html.EscapeString(csvURL), html.EscapeString(label), html.EscapeString(basePath+"/"+name+"?"+q.Encode()))
+	// a label of the app's own is worth reading, not only hovering for
+	class, text := "filament-icon-btn", ""
+	if label != "Export" {
+		class, text = "btn btn-secondary", "<span>"+html.EscapeString(label)+"</span>"
+	}
+	return fmt.Sprintf(`<details class="filament-dropdown" data-no-boost><summary class="%s" title="%s" aria-label="%s">%s%s</summary><div class="filament-menu"><a href="%s" data-export="csv">%s CSV</a><a href="%s" data-export="xlsx">Excel</a></div></details>`,
+		class, html.EscapeString(label), html.EscapeString(label), icons.SVG("download"), text, html.EscapeString(csvURL), html.EscapeString(label), html.EscapeString(basePath+"/"+name+"?"+q.Encode()))
 }

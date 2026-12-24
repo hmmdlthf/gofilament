@@ -88,6 +88,9 @@ func (t *Table[T]) chipHref(basePath, drop string, keep []string) string {
 // chipHrefAdv is chipHref with the advanced search set to adv ("" drops it).
 func (t *Table[T]) chipHrefAdv(basePath, drop string, keep []string, adv string) string {
 	q := url.Values{}
+	for k, vs := range t.keep {
+		q[k] = vs
+	}
 	if t.searchQuery != "" {
 		q.Set("search", t.searchQuery)
 	}
@@ -153,6 +156,7 @@ func (t *Table[T]) advancedRuleChips(basePath string) []tableChip {
 		return nil
 	}
 	var chips []tableChip
+	fields := t.advFields()
 	for i, r := range cond.Rules {
 		rest := *cond
 		rest.Rules = append(append([]AdvancedSearchRule{}, cond.Rules[:i]...), cond.Rules[i+1:]...)
@@ -162,7 +166,7 @@ func (t *Table[T]) advancedRuleChips(basePath string) []tableChip {
 				adv = string(b)
 			}
 		}
-		v := ruleText(r)
+		v := ruleText(ruleLabels(fields, r))
 		if i > 0 && cond.Conjunction == "OR" {
 			v = "or " + v
 		}
@@ -176,6 +180,31 @@ var ruleOperators = map[string]string{
 	"starts_with": "starts with", "ends_with": "ends with", "greater_than": ">", "greater_or_equal": "≥",
 	"less_than": "<", "less_or_equal": "≤", "between": "between", "is_empty": "is empty",
 	"is_not_empty": "is not empty", "in": "in", "not_in": "not in",
+}
+
+// ruleLabels is the rule with its values as a reader knows them: an
+// option's label in place of what is stored.
+func ruleLabels(fields []advField, r AdvancedSearchRule) AdvancedSearchRule {
+	for _, f := range fields {
+		if f.Name != r.Field {
+			continue
+		}
+		label := func(v string) string {
+			for _, o := range f.Options {
+				if o.Value == v {
+					return o.Label
+				}
+			}
+			return v
+		}
+		r.Value = label(r.Value)
+		vals := make([]string, len(r.Values))
+		for i, v := range r.Values {
+			vals[i] = label(v)
+		}
+		r.Values = vals
+	}
+	return r
 }
 
 func ruleText(r AdvancedSearchRule) string {

@@ -1315,7 +1315,9 @@
   }
 
   function columnState(root) {
+    if (root.__cols) return root.__cols;
     var cols = JSON.parse(root.getAttribute('data-cols'));
+    if (root.getAttribute('data-cols-url')) return (root.__cols = cols); // the server keeps them
     try { Object.assign(cols, JSON.parse(localStorage.getItem(root.getAttribute('data-cols-key')) || '{}')); } catch (e) {}
     return cols;
   }
@@ -1325,6 +1327,183 @@
       if (cell.closest('[data-cols]') === root) cell.style.display = cols[cell.getAttribute('data-col')] === false ? 'none' : '';
     });
     root.querySelectorAll('[data-col-toggle]').forEach(function(box) { box.checked = cols[box.getAttribute('data-col-toggle')] !== false; });
+    foldCards(root);
+  }
+  // Panel.RememberColumns: the choice goes to the server. While the address
+  // names a view's columns, the page is loaded again without them, so its
+  // links carry the user's own.
+  function saveColumns(root, names) {
+    var csv = names.join(',');
+    document.querySelectorAll('.filament-saved-views input[name="state"]').forEach(function(i) {
+      var q = new URLSearchParams(i.value);
+      if (csv) q.set('columns', csv); else q.delete('columns');
+      i.value = q.toString();
+    });
+    var before = root.__saving || Promise.resolve();
+    root.__saving = before.then(function() {
+      return fetch(root.getAttribute('data-cols-url'), {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRF-TOKEN': root.getAttribute('data-cols-token') || '' },
+        body: 'columns=' + encodeURIComponent(csv)
+      });
+    }).then(function(res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      var url = new URL(location.href);
+      if (!csv || url.searchParams.has('columns')) {
+        url.searchParams.delete('columns');
+        location.replace(url.toString());
+      }
+    }).catch(function(err) { console.error('Filament: the columns were not saved', err); });
+  }
+  // FoldCards: on a card the first columns show and the rest wait behind
+  // "More". Only the card layout hides them (see .gf-more).
+  function foldCards(root) {
+    var n = parseInt(root.getAttribute('data-fold-cards'), 10);
+    if (!n) return;
+    root.querySelectorAll('table.filament-table > tbody > tr').forEach(function(tr) {
+      var shown = 0, folded = 0;
+      Array.prototype.forEach.call(tr.children, function(td) {
+        if (!td.hasAttribute('data-col')) return;
+        td.classList.remove('gf-more');
+        if (td.style.display === 'none' || !td.textContent.trim()) return;
+        if (++shown > n + 1) { td.classList.add('gf-more'); folded++; }
+      });
+      var cell = tr.querySelector('.gf-more-cell');
+      if (!folded || folded === 1) {
+        tr.querySelectorAll('.gf-more').forEach(function(td) { td.classList.remove('gf-more'); });
+        if (cell) cell.remove();
+        return;
+      }
+      if (cell) return;
+      cell = document.createElement('td');
+      cell.className = 'gf-more-cell';
+      cell.innerHTML = '<button type="button" class="gf-more-btn" aria-expanded="false">More</button>';
+      tr.appendChild(cell);
+    });
+  }
+  document.addEventListener('click', function(e) {
+    var btn = e.target.closest && e.target.closest('.gf-more-btn');
+    if (btn) {
+      var open = btn.closest('tr').classList.toggle('gf-open');
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      btn.textContent = open ? 'Less' : 'More';
+      return;
+    }
+    var reset = e.target.closest && e.target.closest('[data-cols-reset]');
+    if (reset) saveColumns(reset.closest('[data-cols]'), []);
+  });
+  document.addEventListener('change', function(e) {
+    if (e.target.matches && e.target.matches('select[data-go]')) location.href = e.target.value;
+  });
+
+  // Refined search: rules on any column. The panel is built from the columns
+  // in data-adv-fields and sends them as advanced_search.
+  var ADV_OPS = {
+    text: [['contains', 'contains'], ['not_contains', 'does not contain'], ['equals', 'is'], ['not_equals', 'is not'], ['starts_with', 'starts with'], ['ends_with', 'ends with'], ['is_empty', 'is empty'], ['is_not_empty', 'is not empty']],
+    choice: [['equals', 'is'], ['not_equals', 'is not'], ['is_empty', 'is empty'], ['is_not_empty', 'is not empty']],
+    number: [['equals', '='], ['not_equals', '\u2260'], ['greater_than', '>'], ['greater_or_equal', '\u2265'], ['less_than', '<'], ['less_or_equal', '\u2264'], ['between', 'between'], ['is_empty', 'is empty'], ['is_not_empty', 'is not empty']],
+    date: [['equals', 'is'], ['less_than', 'is before'], ['greater_than', 'is after'], ['less_or_equal', 'is on or before'], ['greater_or_equal', 'is on or after'], ['between', 'is between'], ['is_empty', 'is empty'], ['is_not_empty', 'is not empty']]
+  };
+  function wireRefined(box) {
+    if (box.__wired) return;
+    box.__wired = true;
+    var fields = JSON.parse(box.getAttribute('data-adv-fields')), byName = {};
+    fields.forEach(function(f) { byName[f.name] = f; });
+    var form = box.closest('form'), hidden = form.querySelector('input[name="advanced_search"]'), pop = box.querySelector('.gf-adv-pop');
+    var state = { conjunction: 'AND', rules: [] };
+    try { state = Object.assign(state, JSON.parse(hidden.value || '{}')); } catch (err) {}
+    var rules = (state.rules || []).map(function(r) {
+      var v = r.values && r.values.length ? r.values : [r.value === undefined || r.value === null ? '' : String(r.value)];
+      return { field: r.field, operator: r.operator, values: r.operator === 'in' || r.operator === 'not_in' ? [v.join(', ')] : v, not: r.not };
+    });
+    var any = String(state.conjunction).toUpperCase() === 'OR';
+    function blank() { return { field: fields[0].name, operator: opsOf(fields[0])[0][0], values: [''] }; }
+    function opsOf(f) { return ADV_OPS[f.options && f.options.length ? 'choice' : f.kind] || ADV_OPS.text; }
+    function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; }
+    function select(options, value, label, change) {
+      var s = el('select', 'form-control');
+      s.setAttribute('aria-label', label);
+      if (value !== '' && !options.some(function(o) { return o[0] === value; })) options = options.concat([[value, value.replace(/_/g, ' ')]]);
+      options.forEach(function(o) { var x = el('option', '', o[1]); x.value = o[0]; x.selected = o[0] === value; s.appendChild(x); });
+      s.addEventListener('change', function() { change(s.value); });
+      return s;
+    }
+    function draw() {
+      pop.textContent = '';
+      var head = el('div', 'gf-adv-head', 'Refined search');
+      if (rules.length > 1) head.appendChild(select([['AND', 'Match every rule'], ['OR', 'Match any rule']], any ? 'OR' : 'AND', 'How the rules join', function(v) { any = v === 'OR'; }));
+      pop.appendChild(head);
+      rules.forEach(function(r, i) {
+        var f = byName[r.field] || { name: r.field, label: r.field, kind: 'text' }, row = el('div', 'gf-adv-rule');
+        row.appendChild(select(fields.map(function(x) { return [x.name, x.label]; }), r.field, 'Column', function(v) {
+          r.field = v; r.operator = opsOf(byName[v])[0][0]; r.values = ['']; draw();
+        }));
+        row.appendChild(select(opsOf(f), r.operator, 'Comparison', function(v) { r.operator = v; draw(); }));
+        var vals = el('div', 'gf-adv-vals'), n = /^is_/.test(r.operator) ? 0 : r.operator === 'between' ? 2 : 1;
+        for (var k = 0; k < n; k++) (function(k) {
+          if (f.options && f.options.length && (r.operator === 'equals' || r.operator === 'not_equals')) {
+            vals.appendChild(select([['', 'Choose\u2026']].concat(f.options.map(function(o) { return [o.value, o.label]; })), r.values[k] || '', 'Value', function(v) { r.values[k] = v; }));
+            return;
+          }
+          var inp = el('input', 'form-control');
+          inp.type = f.kind === 'date' ? 'date' : 'text';
+          if (f.kind === 'number') inp.inputMode = 'decimal';
+          inp.value = r.values[k] || '';
+          inp.placeholder = n === 2 ? (k ? 'to' : 'from') : 'value';
+          inp.setAttribute('aria-label', n === 2 ? (k ? 'To' : 'From') : 'Value');
+          inp.addEventListener('input', function() { r.values[k] = inp.value; });
+          vals.appendChild(inp);
+        })(k);
+        row.appendChild(vals);
+        var del = el('button', 'filament-icon-btn gf-adv-del', '\u00d7');
+        del.type = 'button'; del.setAttribute('aria-label', 'Remove this rule');
+        del.addEventListener('click', function() { rules.splice(i, 1); if (!rules.length) rules.push(blank()); draw(); });
+        row.appendChild(del);
+        pop.appendChild(row);
+      });
+      var foot = el('div', 'gf-adv-foot'), add = el('button', 'btn btn-secondary btn-sm', 'Add a rule'), clear = el('button', 'btn btn-secondary btn-sm', 'Clear'), go = el('button', 'btn btn-primary btn-sm', 'Search');
+      add.type = clear.type = go.type = 'button';
+      add.addEventListener('click', function() { rules.push(blank()); draw(); });
+      clear.addEventListener('click', function() { rules = []; send(); });
+      go.addEventListener('click', send);
+      foot.appendChild(add); foot.appendChild(clear); foot.appendChild(go);
+      pop.appendChild(foot);
+    }
+    function send() {
+      var out = [];
+      rules.forEach(function(r) {
+        var f = byName[r.field] || {}, vals = r.values.map(function(v) {
+          v = String(v).trim();
+          return f.kind === 'number' && r.operator !== 'in' && r.operator !== 'not_in' ? v.replace(/[,\s]/g, '') : v;
+        });
+        var rule = { field: r.field, operator: r.operator };
+        if (r.not) rule.not = true;
+        if (r.operator === 'between') {
+          if (!vals[0] && !vals[1]) return;
+          if (!vals[0]) { rule.operator = 'less_or_equal'; rule.value = vals[1]; }
+          else if (!vals[1]) { rule.operator = 'greater_or_equal'; rule.value = vals[0]; }
+          else rule.values = [vals[0], vals[1]];
+        } else if (r.operator === 'in' || r.operator === 'not_in') {
+          rule.values = vals[0].split(',').map(function(v) { return v.trim(); }).filter(Boolean);
+          if (!rule.values.length) return;
+        } else if (!/^is_/.test(r.operator)) {
+          if (!vals[0]) return;
+          rule.value = vals[0];
+        }
+        out.push(rule);
+      });
+      hidden.value = out.length ? JSON.stringify({ conjunction: any ? 'OR' : 'AND', rules: out }) : '';
+      hidden.disabled = !out.length;
+      box.removeAttribute('open');
+      if (form.requestSubmit) form.requestSubmit(); else form.submit();
+    }
+    // the drawing replaces what was clicked, which would read as a click outside
+    pop.addEventListener('click', function(e) { e.stopPropagation(); });
+    pop.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); send(); }
+    });
+    if (!rules.length) rules.push(blank());
+    draw();
   }
   document.addEventListener('change', function(e) {
     var box = !window.Alpine && e.target.closest && e.target.closest('[data-col-toggle]');
@@ -1332,10 +1511,15 @@
     if (!root) return;
     var cols = columnState(root);
     cols[box.getAttribute('data-col-toggle')] = box.checked;
-    try { localStorage.setItem(root.getAttribute('data-cols-key'), JSON.stringify(cols)); } catch (err) {}
+    if (root.getAttribute('data-cols-url')) {
+      saveColumns(root, Object.keys(cols).filter(function(k) { return cols[k]; }));
+    } else {
+      try { localStorage.setItem(root.getAttribute('data-cols-key'), JSON.stringify(cols)); } catch (err) {}
+    }
     applyColumns(root);
   });
   Filament.wireControls = function() {
+    document.querySelectorAll('.gf-adv').forEach(wireRefined);
     if (window.Alpine) return;
     document.querySelectorAll('[data-cols]').forEach(applyColumns);
     document.querySelectorAll('.filament-relations-section').forEach(function(box) {
