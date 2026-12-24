@@ -123,15 +123,27 @@ p{margin:0}
 
 /* stats */
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:calc(var(--u)*1.6)}
-.stat{padding:calc(var(--u)*2.6) calc(var(--u)*2.2);border-radius:22px;border:1px solid var(--line);background:var(--card);position:relative;overflow:hidden}
+.stat{padding:calc(var(--u)*2.6) calc(var(--u)*2.2);border-radius:22px;border:1px solid var(--line);background:var(--card);position:relative;overflow:hidden;container-type:inline-size}
 .stat::before{content:"";position:absolute;inset:0 0 auto;height:3px;background:var(--hl);transform:scaleX(0);transform-origin:left;transition:transform 1.2s var(--ease) .5s}
 .slide.on .stat::before{transform:none}
 .stat .ico{margin-bottom:1em}
 .count small{font-size:.42em;letter-spacing:-.01em;margin:0 .2em;vertical-align:.15em}
 .count small:first-child{margin-left:0}
-.stats.n1 .count,.stats.n2 .count{font-size:clamp(2.4rem,calc(var(--u)*5.4),4.8rem)}
-.count{display:block;white-space:nowrap;font-size:clamp(2rem,calc(var(--u)*3.9),4.2rem);font-weight:800;letter-spacing:-.05em;line-height:1;margin-bottom:.35em;font-variant-numeric:tabular-nums;
+/* --w is the widest figure on the slide in ems, 100cqi the inside of its card: a figure never outgrows its card */
+.count{--size:clamp(2rem,calc(var(--u)*3.9),4.2rem);display:block;white-space:nowrap;font-size:min(var(--size),calc(100cqi/var(--w,1)));font-weight:800;letter-spacing:-.05em;line-height:1;margin-bottom:.35em;font-variant-numeric:tabular-nums;
   background:var(--hl);-webkit-background-clip:text;background-clip:text;color:transparent}
+.stats.n1 .count,.stats.n2 .count{--size:clamp(2.4rem,calc(var(--u)*5.4),4.8rem)}
+/* four or more long figures: use the width a big screen has, with no card left alone on a row */
+@media (min-width:821px) and (min-aspect-ratio:1/1){
+  .wide-figures .inner{width:min(max(1240px,calc(var(--u)*88)),100%)}
+  .wide-figures .stat{padding-inline:calc(var(--u)*1.7)}
+  .wide-figures .stats.n4{grid-template-columns:repeat(2,1fr)}
+  .wide-figures .stats:not(.n4){grid-template-columns:repeat(3,1fr)}
+}
+@media (min-width:1000px) and (min-aspect-ratio:1/1){
+  .wide-figures .stats.n4{grid-template-columns:repeat(4,1fr)}
+  .wide-figures .stats.n5{grid-template-columns:repeat(5,1fr)}
+}
 
 /* steps */
 .steps{--g:calc(var(--u)*1.6);list-style:none;margin:0;padding:0;position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:var(--g)}
@@ -260,7 +272,8 @@ body.presenting .controls{right:calc(min(420px,38vw) + 16px)}
   body.presenting .deck{right:0}
 }
 @media (prefers-reduced-motion:reduce){
-  *,*::before,*::after{animation:none!important;transition-duration:.01ms!important;transition-delay:0s!important}
+  /* 0s, not a tiny time: with any duration deck.js measures a slide before its new size is applied */
+  *,*::before,*::after{animation:none!important;transition-duration:0s!important;transition-delay:0s!important}
   .r{filter:none}
 }
 

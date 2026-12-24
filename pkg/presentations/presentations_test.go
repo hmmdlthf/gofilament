@@ -2,6 +2,7 @@ package presentations
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -318,5 +319,36 @@ func TestHandlerKeepsUnlistedDecksOutOfSearch(t *testing.T) {
 	}
 	if strings.Contains(get(Options{Index: true}), `name="robots"`) {
 		t.Error("a listed deck should not be noindex")
+	}
+}
+
+// A big figure has to fit its card: the page tells the stylesheet how wide the
+// longest one on the slide is, and long ones get the wider layout.
+func TestStatsSayHowWideTheirFiguresAre(t *testing.T) {
+	render := func(items ...Item) string {
+		t.Helper()
+		page, err := Render(&Deck{Slug: "x", Title: "x", Slides: []Slide{{Type: "stats", Title: "n", Items: items}}}, RenderOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(page)
+	}
+	item := func(v float64, prefix string) Item { return Item{Title: "t", Value: ptr(v), Prefix: prefix} }
+
+	long := render(item(300000, "LKR "), item(0, "LKR "), item(5814835, "LKR "), item(1, "LKR "))
+	if want := fmt.Sprintf(`class="stats n4" style="--w:%.2f"`, figureWidth("LKR ", "5,814,835", "")); !strings.Contains(long, want) {
+		t.Errorf("page is missing %q", want)
+	}
+	if !strings.Contains(long, `class="slide t-stats wide-figures`) {
+		t.Error("four long figures should get the wider layout")
+	}
+	if short := render(item(12, ""), item(3, ""), item(4, ""), item(99, "")); strings.Contains(short, `t-stats wide-figures`) {
+		t.Error("short figures should keep the normal layout")
+	}
+	if two := render(item(5814835, "LKR "), item(1, "LKR ")); strings.Contains(two, `t-stats wide-figures`) {
+		t.Error("two cards are wide enough already")
+	}
+	if a, b := figureWidth("LKR ", "300,000", ""), figureWidth("LKR ", "3,000,000", ""); a >= b {
+		t.Errorf("a longer figure should be wider: %v, %v", a, b)
 	}
 }
