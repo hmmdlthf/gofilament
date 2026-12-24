@@ -188,7 +188,8 @@ type ResourceMeta struct {
 	// Board is the kanban board's field and columns (Resource.Kanban).
 	Board map[string]any `json:"board,omitempty"`
 	// AfterCreate is "edit" when a new record opens in its edit form
-	// after it is created (EditAfterCreate) instead of closing the form.
+	// after it is created (EditAfterCreate) instead of closing the form,
+	// and "view" when it opens in its view page (ViewAfterCreate).
 	AfterCreate string `json:"after_create,omitempty"`
 }
 
@@ -324,6 +325,7 @@ func (p *Panel) decorateSchema(ctx *Context, schema map[string]any) {
 		schema["ai_connector"] = map[string]any{"enabled": true, "path": "/mcp", "url": p.mcp.as.Audience(ctx.Request)}
 	}
 	schema["notifications"] = p.hasNotifications
+	schema["topbar_meter"] = p.topbarMeter != nil
 	schema["background_jobs"] = p.jobs != nil
 	schema["export"] = map[string]any{
 		"enabled":      maxRows > 0,

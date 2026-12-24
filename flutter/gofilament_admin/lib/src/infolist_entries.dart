@@ -169,12 +169,20 @@ Widget _section(
   final theme = Theme.of(context);
   final heading = '${entry['heading'] ?? entry['label'] ?? ''}';
   final columns = (entry['columns'] as num?)?.toInt() ?? 2;
+  final description = '${entry['description'] ?? ''}';
   final entries = _maps(entry['entries']);
   return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     if (heading.isNotEmpty)
       Padding(
         padding: const EdgeInsets.only(top: 4, bottom: 8),
         child: Text(heading, style: theme.textTheme.titleSmall),
+      ),
+    if (description.isNotEmpty)
+      Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: SelectableText(description,
+            style: theme.textTheme.bodyMedium
+                ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
       ),
     infolistGrid(context, entries, api, columns: columns),
   ]);
