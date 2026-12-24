@@ -1287,6 +1287,29 @@ infolists.TimelineEntry("history").Label("History").
 
 Without `Items` it reads a `[]infolists.TimelineItem` from the field of the same name. Each item shows its title, its time as `2006-01-02 15:04` and its body; all text is escaped. `Color` is `success`, `danger`, `warning`, `info`, `primary`, `gray` (the default) or a `#hex` color. With no items the entry says "Nothing yet". `State` (`"sent"`, `"delivered"` or `"read"`) draws ticks after the time, as in a messaging app: one, two, or two blue ones. (For an audit trail of a resource's changes, use `activitylog.TimelineEntry` below.)
 
+### Customers' own domains
+
+`infolists.DomainSetup` shows how to connect a domain the user owns: the steps, and each DNS record with copy buttons. The records come from GoLaravel's `pkg/customdomain`, which also checks them:
+
+```go
+domains := customdomain.Config{Target: "app.example.com"}
+
+res.ViewAfterCreate() // open the steps as soon as a domain is added
+res.Infolist(func(il *infolists.Infolist) *infolists.Infolist {
+    return il.Schema(
+        infolists.DomainSetup(func(record any) (string, []customdomain.Record) {
+            d := record.(*Domain)
+            if d.Active {
+                return "", nil // no records: hidden
+            }
+            return d.Name, domains.Records(context.Background(), d.Name, d.Token)
+        }).Then("Come back here and choose Verify."),
+    )
+})
+```
+
+`ViewAfterCreate` works for any resource whose view page says what to do next, and `infolists.Section(…).Description(…)` puts text below a section's heading.
+
 ### Extending a resource you did not build
 
 `Table` and `Infolist` replace a resource's builder. To add to a resource built elsewhere (a package's ready-made resource), use `ExtendTable` and `ExtendInfolist`: the function gets what the current builder made and adds to it.

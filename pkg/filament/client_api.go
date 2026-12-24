@@ -188,7 +188,8 @@ type ResourceMeta struct {
 	// Board is the kanban board's field and columns (Resource.Kanban).
 	Board map[string]any `json:"board,omitempty"`
 	// AfterCreate is "edit" when a new record opens in its edit form
-	// after it is created (EditAfterCreate) instead of closing the form.
+	// after it is created (EditAfterCreate) instead of closing the form,
+	// and "view" when it opens in its view page (ViewAfterCreate).
 	AfterCreate string `json:"after_create,omitempty"`
 }
 

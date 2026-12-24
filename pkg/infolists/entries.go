@@ -8,8 +8,25 @@ import (
 	"time"
 )
 
-// extractValue fetches a property from a map or struct/pointer to struct.
+// extractValue fetches a property from a map or struct/pointer to struct. A
+// pointer to a plain value or a time (a nullable column) gives the value, or
+// nil.
 func extractValue(record any, name string) any {
+	raw := fieldValue(record, name)
+	v := reflect.ValueOf(raw)
+	if v.Kind() != reflect.Pointer {
+		return raw
+	}
+	if _, isTime := raw.(*time.Time); !isTime && v.Type().Elem().Kind() == reflect.Struct {
+		return raw
+	}
+	if v.IsNil() {
+		return nil
+	}
+	return v.Elem().Interface()
+}
+
+func fieldValue(record any, name string) any {
 	if record == nil {
 		return nil
 	}
@@ -218,6 +235,7 @@ func (e *TextEntryDef) Render(record any) string {
 type BadgeEntryDef struct {
 	BaseEntry
 	colors map[string]string
+	labels map[string]string
 }
 
 func BadgeEntry(name string) *BadgeEntryDef {
@@ -232,7 +250,13 @@ func (e *BadgeEntryDef) Colors(c map[string]string) *BadgeEntryDef {
 	return e
 }
 
-// badge is the entry's value and the color name it resolves to.
+// Labels gives the text shown for each value, e.g. {"PENDING": "Waiting for DNS"}.
+func (e *BadgeEntryDef) Labels(l map[string]string) *BadgeEntryDef {
+	e.labels = l
+	return e
+}
+
+// badge is the entry's text and the color name it resolves to.
 func (e *BadgeEntryDef) badge(record any) (val, colorName string) {
 	raw := extractValue(record, e.name)
 	if e.valueFunc != nil {
@@ -244,6 +268,9 @@ func (e *BadgeEntryDef) badge(record any) (val, colorName string) {
 	colorName = "gray"
 	if col, ok := e.colors[val]; ok {
 		colorName = col
+	}
+	if label, ok := e.labels[val]; ok {
+		val = label
 	}
 	return val, colorName
 }
