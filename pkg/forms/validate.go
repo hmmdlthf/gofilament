@@ -304,7 +304,11 @@ func (v *validator) check(c Component, b *BaseField, val any) string {
 	case *RadioField:
 		return checkChoices(label, val, false, optionSet(f.options))
 	case *CheckboxListField:
-		return checkChoices(label, val, true, optionSet(f.options))
+		allowed := map[string]bool{}
+		for _, o := range f.ResolveOptions(v.ctx) {
+			allowed[o.Value] = true
+		}
+		return checkChoices(label, val, true, func(s string) bool { return allowed[s] })
 	case *ToggleField:
 		switch x := val.(type) {
 		case bool:

@@ -9,6 +9,63 @@ import 'format.dart' show recordId;
 import 'session_store.dart';
 
 /// An error answered by the panel API. [message] is safe to show to the user.
+/// What a button under a form field (forms.FieldAction) answered.
+class FieldActionResult {
+  const FieldActionResult({this.set = const {}, this.message = '', this.copy});
+
+  factory FieldActionResult.fromJson(Map<String, dynamic> json) =>
+      FieldActionResult(
+        set: json['set'] is Map
+            ? Map<String, dynamic>.from(json['set'] as Map)
+            : const {},
+        message: '${json['message'] ?? ''}',
+        copy: json['copy'] is Map
+            ? CopyTexts.fromJson(Map<String, dynamic>.from(json['copy'] as Map))
+            : null,
+      );
+
+  /// Values to fill into the form, by field name.
+  final Map<String, dynamic> set;
+  final String message;
+  final CopyTexts? copy;
+}
+
+/// Texts to choose from and copy.
+class CopyTexts {
+  const CopyTexts({required this.title, this.help = '', required this.texts});
+
+  factory CopyTexts.fromJson(Map<String, dynamic> json) => CopyTexts(
+        title: '${json['title'] ?? ''}',
+        help: '${json['help'] ?? ''}',
+        texts: [
+          for (final t
+              in (json['texts'] is List ? json['texts'] as List : const [])
+                  .whereType<Map>())
+            CopyText(
+              label: '${t['label'] ?? ''}',
+              description: '${t['description'] ?? ''}',
+              text: '${t['text'] ?? ''}',
+            ),
+        ],
+      );
+
+  final String title;
+  final String help;
+  final List<CopyText> texts;
+}
+
+class CopyText {
+  const CopyText({
+    required this.label,
+    this.description = '',
+    required this.text,
+  });
+
+  final String label;
+  final String description;
+  final String text;
+}
+
 class ApiException implements Exception {
   ApiException(this.status, this.message, [this.body]);
 
@@ -751,8 +808,9 @@ class AdminApi {
           .toList(),
       state: _map(data['state']),
       abilities: _map(data['abilities']).map((k, v) => MapEntry(k, v == true)),
-      optionLabels:
-          _map(data['option_labels']).map((k, v) => MapEntry(k, '$v')),
+      optionLabels: _map(
+        data['option_labels'],
+      ).map((k, v) => MapEntry(k, '$v')),
       version: data['version'] == null ? null : '${data['version']}',
       files: _files(data['files']),
     );
@@ -784,6 +842,20 @@ class AdminApi {
     final o = _map(out['option']);
     return FieldOption('${o['value']}', '${o['label'] ?? o['value']}');
   }
+
+  /// Runs [action] of form field [field] (`actions` in the field's schema)
+  /// with the form's current values. [id] is the record being edited.
+  Future<FieldActionResult> runFieldAction(
+          String slug, String field, String action, Map<String, dynamic> data,
+          {String? id}) async =>
+      FieldActionResult.fromJson(_map(await _send(
+          'POST',
+          Uri(path: '/resources/$slug/form/field-action', queryParameters: {
+            'field': field,
+            'action': action,
+            if (id != null) 'id': id,
+          }).toString(),
+          data)));
 
   Future<List<FieldOption>> options(String slug, String field, String query,
       {int limit = 25}) async {

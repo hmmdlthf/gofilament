@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Buttons under form fields: `forms.FieldAction`** (`forms.Textarea("description").Actions(…)`). `Run` gets what the user has typed so far and answers with values to fill in (the user can undo, and still has to save), a dialog of texts to choose from and copy, or a message. It needs the right to create or edit the record. Drawn by the Flutter admin; the web panel leaves the buttons out.
+- `CheckboxList(…).OptionsUsing(fn)` loads its choices per request, in order, and has `HelperText`.
 - **A screen that sorts a long list: `pkg/sorter`.** `panel.Page(sorter.New(sorter.Config{…}))` in Go and `SorterPage` in the Flutter app put GoLaravel's `pkg/sorting` in front of the user: an AI writes the rules or the user does, the screen shows every group and label they would make, the user unticks what's wrong, runs it and can undo the run. The app gives it a `Store` (its list, how to run, how to undo), who may use it, an optional notice for accounts that don't have it, and the AI. A run is refused when the list changed since the preview. A proposal runs in the server's memory: a restart ends it, and with several servers its user must stay on one.
 - **`Resource.AfterImport(label, page)`** puts a button in the result of an import that opens a Flutter page, for users who may see that page.
 - `filament.ClientRouter`: a panel page brings the API of its own Flutter screen, behind the panel's sign-in and the page's own visibility.

@@ -77,6 +77,9 @@ type Node struct {
 	// field (SelectField.CreateOptionFrom / CreateOptionForm).
 	CreateOption *CreateOption `json:"create_option,omitempty"`
 
+	// Actions are buttons under the field (FieldAction).
+	Actions []FieldActionNode `json:"actions,omitempty"`
+
 	// Component / Props: a field drawn by a Flutter field component (Custom).
 	Component string `json:"component,omitempty"`
 	Props     any    `json:"props,omitempty"`
@@ -139,8 +142,11 @@ func Describe(ctx context.Context, components []Component) []Node {
 		}
 		if n, ok := describe(ctx, c); ok {
 			n.VisibleWhen = conditionOf(c)
-			if bf, ok := c.(basicField); ok && bf.basic().defaultFunc != nil {
-				n.Default = bf.basic().resolvedDefault(ctx)
+			if bf, ok := c.(basicField); ok {
+				if bf.basic().defaultFunc != nil {
+					n.Default = bf.basic().resolvedDefault(ctx)
+				}
+				n.Actions = describeActions(ctx, bf.basic())
 			}
 			nodes = append(nodes, n)
 		}
@@ -253,7 +259,8 @@ func describe(ctx context.Context, c Component) (Node, bool) {
 		return n, true
 	case *CheckboxListField:
 		n := baseNode(&f.BaseField, "checkbox_list")
-		n.Options = sortedOptions(f.options, f.order, nil)
+		n.Options = f.ResolveOptions(ctx)
+		n.DynamicOptions = f.optionsFunc != nil
 		n.Multiple = true
 		return n, true
 	case *TimePickerField:

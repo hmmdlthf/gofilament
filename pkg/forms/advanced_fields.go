@@ -97,8 +97,9 @@ func (f *RadioField) Render(ctx context.Context, state map[string]any, errors ma
 
 type CheckboxListField struct {
 	BaseField
-	options map[string]string
-	order   []string
+	options     map[string]string
+	order       []string
+	optionsFunc OptionsFunc
 }
 
 func CheckboxList(name string) *CheckboxListField {
@@ -114,6 +115,28 @@ func (f *CheckboxListField) Options(opts map[string]string) *CheckboxListField {
 	for k := range opts {
 		f.order = append(f.order, k)
 	}
+	return f
+}
+
+// OptionsUsing loads the options on every request, in the order fn returns
+// them. A saved value that is no longer an option fails validation, so leave
+// such values out when the record is read.
+func (f *CheckboxListField) OptionsUsing(fn OptionsFunc) *CheckboxListField {
+	f.optionsFunc = fn
+	return f
+}
+
+// ResolveOptions returns the options for this request.
+func (f *CheckboxListField) ResolveOptions(ctx context.Context) []Option {
+	if f.optionsFunc != nil {
+		return f.optionsFunc(ctx)
+	}
+	return sortedOptions(f.options, f.order, nil)
+}
+
+// HelperText explains the field.
+func (f *CheckboxListField) HelperText(h string) *CheckboxListField {
+	f.BaseField.HelperText(h)
 	return f
 }
 
@@ -139,8 +162,8 @@ func (f *CheckboxListField) Render(ctx context.Context, state map[string]any, er
 	var sb strings.Builder
 	sb.WriteString(fmt.Sprintf(`<div class="form-group"><label class="form-label">%s</label><div style="display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.375rem;">`, html.EscapeString(f.formatLabel())))
 
-	for _, k := range f.order {
-		label := f.options[k]
+	for _, o := range f.ResolveOptions(ctx) {
+		k, label := o.Value, o.Label
 		checked := ""
 		if selectedMap[k] {
 			checked = "checked"
