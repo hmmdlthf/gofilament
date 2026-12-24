@@ -136,7 +136,14 @@ void main() {
       final bodies = <Map<String, dynamic>>[];
       final panel = FakePanel();
       panel.extraRoutes.addAll({
-        'GET /sorters/sort': (_) => _state(),
+        'GET /sorters/sort': (_) => asked < 2
+            ? _state()
+            : _state({
+                'ai': {
+                  'available': true,
+                  'notice': {'text': '120 credits left.'},
+                },
+              }),
         'POST /sorters/sort/propose': (r) {
           bodies.add(json.decode(r.body) as Map<String, dynamic>);
           return {'running': true};
@@ -190,6 +197,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(bodies.single['hint'], 'Sizes last');
       expect(find.text('Sizes at the end.'), findsOneWidget);
+      expect(find.text('120 credits left.'), findsOneWidget);
       expect(
         find.textContaining('4 of 6 products go into 2 groups'),
         findsOneWidget,

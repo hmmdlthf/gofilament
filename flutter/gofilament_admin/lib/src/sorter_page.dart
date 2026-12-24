@@ -293,6 +293,7 @@ class _SorterPageState extends State<SorterPage> {
               '${res['error'] ?? tr('The AI stopped before it was done. Try again.')}';
         }
       });
+      await _refreshAI();
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -302,6 +303,15 @@ class _SorterPageState extends State<SorterPage> {
     } catch (_) {
       if (mounted) _watch(); // offline for a moment; the AI goes on
     }
+  }
+
+  /// Reads again what the page says about the AI, such as the credits left;
+  /// the rules on the screen stay as they are.
+  Future<void> _refreshAI() async {
+    try {
+      final s = _map(await _api.get(_path));
+      if (mounted) setState(() => _state = {...?_state, 'ai': s['ai']});
+    } catch (_) {} // the old line stays until the page is opened again
   }
 
   Future<bool> _sure(String title, String text, String yes) async =>
