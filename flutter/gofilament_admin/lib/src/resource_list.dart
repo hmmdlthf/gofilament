@@ -845,12 +845,14 @@ class _ResourceListPageState extends State<ResourceListPage> {
   /// that page, so View just goes back to it.
   Future<void> _openForm(
       {String? id, bool readOnly = false, bool inView = false}) async {
+    String? created;
     final saved = await showResourceForm(
       context,
       admin: admin,
       slug: widget.slug,
       id: id,
       readOnly: readOnly,
+      onCreated: (id) => created = id,
       onView: id != null && _canView()
           ? (inView ? () {} : () => _openView(id))
           : null,
@@ -858,6 +860,12 @@ class _ResourceListPageState extends State<ResourceListPage> {
     if (saved == true) {
       _toast(id == null ? 'Created' : 'Saved');
       _load();
+      if (created != null &&
+          mounted &&
+          _canView() &&
+          admin.resourceMeta(widget.slug)['after_create'] == 'view') {
+        await _openView(created!);
+      }
     }
   }
 

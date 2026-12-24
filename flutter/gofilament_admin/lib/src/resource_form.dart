@@ -33,6 +33,7 @@ Future<bool?> showResourceForm(
   String? title,
   Map<String, dynamic>? action,
   VoidCallback? onView,
+  ValueChanged<String>? onCreated,
 }) {
   final wide = AdminFormFactor.of(context) != AdminFormFactor.phone;
   final form = ResourceForm(
@@ -44,7 +45,8 @@ Future<bool?> showResourceForm(
       parentId: parentId,
       title: title,
       action: action,
-      onView: onView);
+      onView: onView,
+      onCreated: onCreated);
   // The form's location for walkthroughs; relation and action forms have
   // none (their dialog keeps the page's).
   final String? location = relation != null || action != null
@@ -121,7 +123,8 @@ class ResourceForm extends StatefulWidget {
       this.action,
       this.createOptionField,
       this.prefill,
-      this.onView});
+      this.onView,
+      this.onCreated});
 
   final AdminController admin;
   final String slug;
@@ -153,6 +156,9 @@ class ResourceForm extends StatefulWidget {
   /// When set, an edit form shows View in its toolbar: it closes the form,
   /// then calls this to open the record's view page.
   final VoidCallback? onView;
+
+  /// Told the new record's id, just before the form closes.
+  final ValueChanged<String>? onCreated;
 
   @override
   State<ResourceForm> createState() => _ResourceFormState();
@@ -417,11 +423,13 @@ class _ResourceFormState extends State<ResourceForm> {
               widget.slug, widget.parentId!, widget.relation!, data);
         } else {
           final id = await widget.admin.api.create(widget.slug, data);
-          if (id != null &&
-              widget.admin.resourceMeta(widget.slug)['after_create'] ==
-                  'edit') {
-            if (mounted) _reopenAsEdit(id);
-            return;
+          if (id != null) {
+            if (widget.admin.resourceMeta(widget.slug)['after_create'] ==
+                'edit') {
+              if (mounted) _reopenAsEdit(id);
+              return;
+            }
+            widget.onCreated?.call(id);
           }
         }
       }
