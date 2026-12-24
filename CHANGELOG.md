@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A screen that sorts a long list: `pkg/sorter`.** `panel.Page(sorter.New(sorter.Config{…}))` in Go and `SorterPage` in the Flutter app put GoLaravel's `pkg/sorting` in front of the user: an AI writes the rules or the user does, the screen shows every group and label they would make, the user unticks what's wrong, runs it and can undo the run. The app gives it a `Store` (its list, how to run, how to undo), who may use it, an optional notice for accounts that don't have it, and the AI. A run is refused when the list changed since the preview. A proposal runs in the server's memory: a restart ends it, and with several servers its user must stay on one.
 - **`Resource.AfterImport(label, page)`** puts a button in the result of an import that opens a Flutter page, for users who may see that page.
 - `filament.ClientRouter`: a panel page brings the API of its own Flutter screen, behind the panel's sign-in and the page's own visibility.
+- **A number in the top bar: `Panel.TopbarMeter(fn)`**, for the credits a tenant has left, say. Pressing it shows its details and links. Works in the web panel and the Flutter admin, which reads it from `GET api/meter`; `schema.topbar_meter` says it is on.
+- **AI credits (`pkg/aicredits`)**: the screens for selling AI use with golaravel's `pkg/ai/credits`. `CustomerScreens(panel)` shows customers their balance, every AI call in tokens and credits, and the credits they got. `OperatorScreens(panel)` shows the real tokens and cost by customer, and sets the profit and the packs for sale; operators can give credits. See `DOCUMENTATION.md`.
+- **Setup steps for customers' own domains: `infolists.DomainSetup`.** It shows where to add the DNS records and each record with copy buttons, from GoLaravel's new `pkg/customdomain`.
+- `BaseResource.ViewAfterCreate()` opens a new record's view page after it is created, and `infolists.Section` takes a `Description`. The Flutter admin needs this version for both.
+- `infolists.BadgeEntry` takes `Labels`, as badge columns do.
 - **A bulk action can open a page for the selected records: `BulkActionDef.URL(fn)`.** `fn` gets the selected IDs and returns the address, for example one print page for several orders. Works in the Flutter admin and the web panel. It needs the right to see the list; add `RequiresFeature` for a further permission. `BulkActionDef.Icon` sets the button's icon.
 - **The help chat knows what is on your screens: `filament.GuideDetails`.** Set it as `guide.Config.Details` next to `GuideCanOpen`, and the assistant reads a dashboard's widgets, a list's columns, filters and actions or a form's fields before it asks. It sends names, never values.
 - **Help chat, from GoLaravel:** the assistant's questions come as a card with answers to tap, a **Requests** tab shows how far each reported problem or feature is, and Shift+Enter starts a new line.
@@ -31,6 +36,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Flutter admin: the fields of a repeater's row sit side by side, as many as `Grid(n)` says and the width allows. They were always one below the other.
 - The Flutter admin's help button sits in the bottom corner on wide screens. Lists leave room for it at the end of their pagination bar.
 - Requires GoLaravel's request steps, `ask_user`, message ticks, `flutter.Options.FS`, `AppLoading` and `pkg/sorting` (newer than v1.45.0), in Go and in the Flutter package.
+
+### Fixed
+- View pages show the value of nullable fields (`*string`, `*time.Time`) instead of a memory address.
 
 ## [v1.95.0] - 2026-12-23
 

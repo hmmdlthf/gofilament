@@ -45,4 +45,5 @@ export 'src/sign_in_options.dart';
 export 'src/sorter_page.dart';
 export 'src/storefront_layout.dart';
 export 'src/theme.dart';
+export 'src/topbar_meter.dart';
 export 'src/workflow_map.dart';

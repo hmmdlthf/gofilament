@@ -261,6 +261,7 @@ class FakePanel {
   bool bilingual = false;
   bool reorderable = false;
   bool notificationsOn = false;
+  bool topbarMeter = false;
 
   /// The receipt link action reloads the list when the app resumes.
   bool receiptRefreshOnReturn = false;
@@ -908,6 +909,11 @@ class FakePanel {
         },
       });
     }
+    if (path == '/resources/tickets' && req.method == 'POST') {
+      final body = json.decode(req.body) as Map;
+      tickets.add({...tickets.first, ...body, 'id': 77});
+      return _json({'success': true, 'id': 77}, 201);
+    }
     if (path == '/resources/tickets/form' && req.method == 'GET') {
       final id = req.url.queryParameters['id'];
       final found = tickets.where((t) => '${t['id']}' == id);
@@ -1132,6 +1138,7 @@ class FakePanel {
         if (support != null) 'support': support,
         'workflow_maps': workflowMaps,
         'notifications': notificationsOn,
+        'topbar_meter': topbarMeter,
         'saved_views': savedViews,
         'background_jobs': backgroundJobs,
         'client_pages': [

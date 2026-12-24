@@ -8,9 +8,10 @@ import (
 
 // SectionComponent groups infolist entries.
 type SectionComponent struct {
-	heading string
-	columns int
-	schema  []Entry
+	heading     string
+	description string
+	columns     int
+	schema      []Entry
 }
 
 func Section(heading string) *SectionComponent {
@@ -23,6 +24,12 @@ func Section(heading string) *SectionComponent {
 
 func (s *SectionComponent) GetName() string {
 	return ""
+}
+
+// Description is text below the heading; its line breaks are kept.
+func (s *SectionComponent) Description(d string) *SectionComponent {
+	s.description = d
+	return s
 }
 
 func (s *SectionComponent) Columns(c int) *SectionComponent {
@@ -44,14 +51,20 @@ func (s *SectionComponent) Render(record any) string {
 	}
 	body.WriteString(`</div>`)
 
+	description := ""
+	if s.description != "" {
+		description = fmt.Sprintf(`<p class="filament-card-description" style="margin: 0.375rem 0 0; font-size: 0.875rem; color: var(--gf-muted); white-space: pre-line;">%s</p>`, html.EscapeString(s.description))
+	}
+
 	return fmt.Sprintf(`
 <div class="filament-card">
   <div style="margin-bottom: 1.25rem; border-bottom: 1px solid var(--gf-line); padding-bottom: 0.5rem;">
-    <h3 class="filament-card-title">%s</h3>
+    <h3 class="filament-card-title">%s</h3>%s
   </div>
   %s
 </div>`,
 		html.EscapeString(s.heading),
+		description,
 		body.String(),
 	)
 }

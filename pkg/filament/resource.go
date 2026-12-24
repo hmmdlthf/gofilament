@@ -10,6 +10,7 @@ import (
 	"io"
 	"maps"
 	"net/http"
+	"net/url"
 	"reflect"
 	"regexp"
 	"strconv"
@@ -352,6 +353,15 @@ func (r *BaseResource[T]) EditAfterCreate(enabled ...bool) *BaseResource[T] {
 // Flutter page with the ID page, and shows only to users who may see that.
 func (r *BaseResource[T]) AfterImport(label, page string) *BaseResource[T] {
 	r.afterImport = &ImportFollowUp{Label: label, Page: page}
+	return r
+}
+
+// ViewAfterCreate opens a new record's view page after it is created, for
+// records whose infolist says what to do next (the DNS records of a domain,
+// a key to copy). The create handler must report the new id (SetCreatedID;
+// entdriver.Bind does).
+func (r *BaseResource[T]) ViewAfterCreate() *BaseResource[T] {
+	r.afterCreate = "view"
 	return r
 }
 
@@ -1732,6 +1742,15 @@ func (r *BaseResource[T]) handleStore(ctx *Context, basePath string) error {
 			status = http.StatusUnprocessableEntity
 		}
 		return r.renderFormError(ctx, status, "Create "+r.modelName, basePath+"/create", basePath, "Create Record", "", entered, err)
+	}
+	if r.afterCreate == "view" {
+		id := CreatedID(ctx)
+		if v, ok := clean["id"]; ok && id == "" && v != nil {
+			id = fmt.Sprint(v)
+		}
+		if id != "" {
+			return ctx.Redirect(http.StatusSeeOther, basePath+"/"+url.PathEscape(id))
+		}
 	}
 	return ctx.Redirect(http.StatusSeeOther, basePath)
 }

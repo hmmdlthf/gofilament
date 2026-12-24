@@ -119,6 +119,7 @@ func (p *Panel) RegisterAPIRoutes(r *router.Router) {
 	}
 
 	p.registerClientRoutes(r)
+	p.registerMeterRoute(r)
 	p.mountHelp(r)
 
 	// Register CORS preflight handlers
