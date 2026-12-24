@@ -17,6 +17,7 @@ import 'responsive.dart';
 import 'sign_in_options.dart';
 import 'storefront_layout.dart';
 import 'tenant_switcher.dart';
+import 'topbar_meter.dart';
 import 'resource_list.dart';
 import 'theme.dart';
 import 'workflow_map.dart';
@@ -1002,6 +1003,12 @@ class _TopBar extends StatelessWidget {
         ),
         if (admin.hasTenancy && !sizes.isPhone)
           TenantSwitcher(admin: admin, compact: sizes.isTablet),
+        if (admin.schema['topbar_meter'] == true)
+          TopbarMeter(
+              key: ValueKey('meter-${admin.currentTenant}'),
+              api: admin.api,
+              onOpen: admin.open,
+              compact: sizes.isPhone),
         if (admin.schema['notifications'] == true)
           NotificationBell(api: admin.api),
         if (onSearch != null)

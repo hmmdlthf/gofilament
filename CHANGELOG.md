@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **A number in the top bar: `Panel.TopbarMeter(fn)`**, for the credits a tenant has left, say. Pressing it shows its details and links. Works in the web panel and the Flutter admin, which reads it from `GET api/meter`; `schema.topbar_meter` says it is on.
+- **AI credits (`pkg/aicredits`)**: the screens for selling AI use with golaravel's `pkg/ai/credits`. `CustomerScreens(panel)` shows customers their balance, every AI call in tokens and credits, and the credits they got. `OperatorScreens(panel)` shows the real tokens and cost by customer, and sets the profit and the packs for sale; operators can give credits. See `DOCUMENTATION.md`.
 - **Setup steps for customers' own domains: `infolists.DomainSetup`.** It shows where to add the DNS records and each record with copy buttons, from GoLaravel's new `pkg/customdomain`.
 - `BaseResource.ViewAfterCreate()` opens a new record's view page after it is created, and `infolists.Section` takes a `Description`. The Flutter admin needs this version for both.
 - `infolists.BadgeEntry` takes `Labels`, as badge columns do.

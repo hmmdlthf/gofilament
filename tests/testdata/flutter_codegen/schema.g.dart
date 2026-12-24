@@ -424,6 +424,7 @@ const Map<String, dynamic> panelSchema = <String, dynamic>{
     'scripts': <dynamic>[],
     'stylesheets': <dynamic>[],
   },
+  'topbar_meter': false,
   'translations': <String, dynamic>{
     'account': 'Account',
     'actions': 'Actions',
