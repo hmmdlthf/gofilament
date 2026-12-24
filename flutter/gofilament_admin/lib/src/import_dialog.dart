@@ -7,18 +7,26 @@ import 'files.dart';
 /// Imports a CSV, TSV or Excel file into a resource: the user picks the
 /// file, matches its columns to fields, sees every row's problems, then
 /// imports the valid rows. Returns the number of imported rows (null when
-/// cancelled).
+/// cancelled). With [after], the result has a button with that label which
+/// closes the dialog and calls [onAfter].
 Future<int?> showImportDialog(BuildContext context,
     {required AdminApi api,
     required String slug,
-    required String title}) async {
+    required String title,
+    String? after,
+    VoidCallback? onAfter}) async {
   final picked =
       await adminPickFiles(extensions: const ['csv', 'tsv', 'txt', 'xlsx']);
   if (picked.isEmpty || !context.mounted) return null;
   return showDialog<int>(
     context: context,
-    builder: (_) =>
-        _ImportDialog(api: api, slug: slug, title: title, file: picked.first),
+    builder: (_) => _ImportDialog(
+        api: api,
+        slug: slug,
+        title: title,
+        file: picked.first,
+        after: after,
+        onAfter: onAfter),
   );
 }
 
@@ -27,11 +35,15 @@ class _ImportDialog extends StatefulWidget {
       {required this.api,
       required this.slug,
       required this.title,
-      required this.file});
+      required this.file,
+      this.after,
+      this.onAfter});
   final AdminApi api;
   final String slug;
   final String title;
   final PickedFile file;
+  final String? after;
+  final VoidCallback? onAfter;
 
   @override
   State<_ImportDialog> createState() => _ImportDialogState();
@@ -267,6 +279,16 @@ class _ImportDialogState extends State<_ImportDialog> {
       content: SizedBox(width: 720, child: _body(context)),
       actions: _result != null
           ? [
+              if (widget.after != null &&
+                  (_result!['imported'] as num? ?? 0) > 0)
+                FilledButton.tonal(
+                    key: const Key('import-after'),
+                    onPressed: () {
+                      Navigator.pop(
+                          context, (_result!['imported'] as num).toInt());
+                      widget.onAfter?.call();
+                    },
+                    child: Text(widget.after!)),
               FilledButton(
                   key: const Key('import-done'),
                   onPressed: () => Navigator.pop(
