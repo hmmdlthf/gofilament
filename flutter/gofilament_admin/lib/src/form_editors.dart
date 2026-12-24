@@ -10,8 +10,9 @@ import 'format.dart';
 
 /// Edits a repeater: a list of items, each with the repeater's child fields.
 /// Supports text-like, number, toggle and select / radio (listed options)
-/// children, and lists (repeaters) inside items; other child types are
-/// edited as text. A builder (node type "builder") is a repeater whose items
+/// children, searchable ones with [RepeaterEditor.selectEditor], and lists
+/// (repeaters) inside items; other child types are edited as text.
+/// On a wide form the fields of an item sit in the node's `columns`. A builder (node type "builder") is a repeater whose items
 /// each pick one of the node's `blocks` (stored under "type") and show that
 /// block's fields. The server validates every item again on save.
 class RepeaterEditor extends StatefulWidget {
@@ -22,6 +23,7 @@ class RepeaterEditor extends StatefulWidget {
     required this.enabled,
     required this.onChanged,
     this.fileEditor,
+    this.selectEditor,
     this.errors = const {},
   });
 
@@ -41,15 +43,28 @@ class RepeaterEditor extends StatefulWidget {
     dynamic value,
     bool enabled,
     ValueChanged<dynamic> onChanged,
-  )? fileEditor;
+  )?
+  fileEditor;
+
+  /// Builds the editor of select fields in rows that are searched on the
+  /// server or have many options; without it the former are shown as text.
+  final Widget Function(
+    Map<String, dynamic> field,
+    dynamic value,
+    bool enabled,
+    String? errorText,
+    ValueChanged<dynamic> onChanged,
+  )?
+  selectEditor;
 
   @override
   State<RepeaterEditor> createState() => _RepeaterEditorState();
 }
 
 class _RepeaterEditorState extends State<RepeaterEditor> {
-  late List<Map<String, dynamic>> _items =
-      widget.items.map((m) => Map<String, dynamic>.from(m)).toList();
+  late List<Map<String, dynamic>> _items = widget.items
+      .map((m) => Map<String, dynamic>.from(m))
+      .toList();
 
   // Stable keys so text fields keep their state when items move.
   late final List<int> _ids = List.generate(_items.length, (i) => i);
@@ -188,6 +203,100 @@ class _RepeaterEditorState extends State<RepeaterEditor> {
     _emit();
   }
 
+  bool _searched(Map<String, dynamic> f) =>
+      widget.selectEditor != null &&
+      f['type'] == 'select' &&
+      (f['remote'] == true ||
+          f['searchable'] == true ||
+          (f['options'] is List && (f['options'] as List).length > 12));
+
+  /// The editor of field [f] of item [i].
+  Widget _field(int i, Map<String, dynamic> f) => f['type'] == 'repeater_list'
+      ? RepeaterEditor(
+          key: Key('$_name.${_ids[i]}.${f['name']}'),
+          node: f,
+          items:
+              (_items[i]['${f['name']}'] is List
+                      ? _items[i]['${f['name']}'] as List
+                      : const [])
+                  .whereType<Map>()
+                  .map((m) => Map<String, dynamic>.from(m))
+                  .toList(),
+          enabled: widget.enabled && f['disabled'] != true,
+          errors: {
+            for (final e in _errors.entries)
+              if (e.key == '$i.${f['name']}' ||
+                  e.key.startsWith('$i.${f['name']}.'))
+                e.key.substring('$i.${f['name']}'.length).replaceFirst('.', ''):
+                    e.value,
+          },
+          selectEditor: widget.selectEditor,
+          onChanged: (v) => _set(i, '${f['name']}', v),
+        )
+      : _searched(f)
+      ? KeyedSubtree(
+          key: Key('$_name.${_ids[i]}.${f['name']}'),
+          child: widget.selectEditor!(
+            f,
+            _items[i]['${f['name']}'],
+            widget.enabled && f['disabled'] != true,
+            _errors['$i.${f['name']}'],
+            (v) => setState(() => _set(i, '${f['name']}', v)),
+          ),
+        )
+      : widget.fileEditor != null && const {'file', 'image'}.contains(f['type'])
+      ? KeyedSubtree(
+          key: Key('$_name.${_ids[i]}.${f['name']}'),
+          child: widget.fileEditor!(
+            // field keys inside rows: <repeater>.<i>.<name>
+            {...f, 'key_prefix': '$_name.$i.'},
+            _items[i]['${f['name']}'],
+            widget.enabled && f['disabled'] != true,
+            (v) => _set(i, '${f['name']}', v),
+          ),
+        )
+      : _ItemField(
+          key: Key('$_name.$i.${f['name']}'),
+          field: f,
+          value: _items[i]['${f['name']}'],
+          errorText: _errors['$i.${f['name']}'],
+          enabled: widget.enabled && f['disabled'] != true,
+          onChanged: (v) => _set(i, '${f['name']}', v),
+        );
+
+  /// An item's fields, in the node's columns where there is room for them.
+  /// Lists and files always take the whole width.
+  Widget _row(List<(Map<String, dynamic>, Widget)> fields) => LayoutBuilder(
+    builder: (context, box) {
+      final wanted = (widget.node['columns'] as num?)?.toInt() ?? 1;
+      final columns = wanted.clamp(
+        1,
+        (box.maxWidth / 150).floor().clamp(1, 12),
+      );
+      const gap = 8.0;
+      final width = (box.maxWidth - gap * (columns - 1)) / columns;
+      return Wrap(
+        spacing: gap,
+        children: [
+          for (final (f, editor) in fields)
+            Container(
+              width:
+                  const {
+                    'repeater_list',
+                    'file',
+                    'image',
+                    'toggle',
+                  }.contains(f['type'])
+                  ? box.maxWidth
+                  : width - 0.01,
+              padding: const EdgeInsets.only(top: 8),
+              child: editor,
+            ),
+        ],
+      );
+    },
+  );
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -243,8 +352,9 @@ class _RepeaterEditorState extends State<RepeaterEditor> {
                           Flexible(
                             child: Text(
                               _blockOf(_items[i]) == null
-                                  ? tr('Unknown block ({type})',
-                                      {'type': '${_items[i]['type']}'})
+                                  ? tr('Unknown block ({type})', {
+                                      'type': '${_items[i]['type']}',
+                                    })
                                   : '${_blockOf(_items[i])!['label'] ?? humanize('${_items[i]['type']}')}',
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.labelLarge,
@@ -307,58 +417,7 @@ class _RepeaterEditorState extends State<RepeaterEditor> {
                       ],
                     ),
                     if (!_collapsed.contains(_ids[i]))
-                      for (final f in _fieldsFor(i))
-                        Padding(
-                          padding: const EdgeInsets.only(top: 8),
-                          child: f['type'] == 'repeater_list'
-                              ? RepeaterEditor(
-                                  key: Key('$_name.${_ids[i]}.${f['name']}'),
-                                  node: f,
-                                  items: (_items[i]['${f['name']}'] is List
-                                          ? _items[i]['${f['name']}'] as List
-                                          : const [])
-                                      .whereType<Map>()
-                                      .map(
-                                        (m) => Map<String, dynamic>.from(m),
-                                      )
-                                      .toList(),
-                                  enabled:
-                                      widget.enabled && f['disabled'] != true,
-                                  errors: {
-                                    for (final e in _errors.entries)
-                                      if (e.key == '$i.${f['name']}' ||
-                                          e.key.startsWith('$i.${f['name']}.'))
-                                        e.key
-                                            .substring('$i.${f['name']}'.length)
-                                            .replaceFirst('.', ''): e.value,
-                                  },
-                                  onChanged: (v) => _set(i, '${f['name']}', v),
-                                )
-                              : widget.fileEditor != null &&
-                                      const {'file', 'image'}
-                                          .contains(f['type'])
-                                  ? KeyedSubtree(
-                                      key:
-                                          Key('$_name.${_ids[i]}.${f['name']}'),
-                                      child: widget.fileEditor!(
-                                        // field keys inside rows: <repeater>.<i>.<name>
-                                        {...f, 'key_prefix': '$_name.$i.'},
-                                        _items[i]['${f['name']}'],
-                                        widget.enabled && f['disabled'] != true,
-                                        (v) => _set(i, '${f['name']}', v),
-                                      ),
-                                    )
-                                  : _ItemField(
-                                      key: Key('$_name.$i.${f['name']}'),
-                                      field: f,
-                                      value: _items[i]['${f['name']}'],
-                                      errorText: _errors['$i.${f['name']}'],
-                                      enabled: widget.enabled &&
-                                          f['disabled'] != true,
-                                      onChanged: (v) =>
-                                          _set(i, '${f['name']}', v),
-                                    ),
-                        ),
+                      _row([for (final f in _fieldsFor(i)) (f, _field(i, f))]),
                   ],
                 ),
               ),
@@ -490,8 +549,9 @@ class _ItemField extends StatelessWidget {
         if (options.isNotEmpty) {
           final current = value == null ? null : '$value';
           return DropdownButtonFormField<String>(
-            initialValue:
-                options.any((o) => '${o['value']}' == current) ? current : null,
+            initialValue: options.any((o) => '${o['value']}' == current)
+                ? current
+                : null,
             decoration: decoration,
             items: [
               for (final o in options)

@@ -24,11 +24,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Desk: the developer screen has an **In progress** tab and a **Start** action for GoLaravel's new `in_progress` state.
 
 ### Fixed
+- **Flutter admin: pickers in the rows of a repeater.** A select searched on the server (`SearchUsing`) showed the record's ID in a text box; it is now the same picker as elsewhere, and saved values show their name. The edit form's `option_labels` carry them as `<field>:<value>`. Update the Go module and the Flutter package together.
 - **No white page and no second loader while the Flutter admin starts.** The loading screen (`Panel.FlutterLoading…`) stays until the admin, the sign-in or an error is on screen. Update the Go module and the Flutter package together to get it.
 - **Help chat, from GoLaravel:** "A person from the support team will answer here." keeps its place in the conversation, so the person's reply comes below it. It used to stay under every later message.
 - **Reloading the Flutter admin no longer downloads the whole app again.** GoLaravel sends it compressed and browsers keep it until it changes.
 
 ### Changed
+- Flutter admin: the fields of a repeater's row sit side by side, as many as `Grid(n)` says and the width allows. They were always one below the other.
 - The Flutter admin's help button sits in the bottom corner on wide screens. Lists leave room for it at the end of their pagination bar.
 - Requires GoLaravel's request steps, `ask_user`, message ticks, `flutter.Options.FS` and `AppLoading` (newer than v1.45.0), in Go and in the Flutter package.
 
