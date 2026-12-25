@@ -6,6 +6,7 @@ import 'audio_player.dart';
 import 'components.dart';
 import 'controller.dart';
 import 'format.dart';
+import 'links.dart';
 import 'theme.dart';
 
 /// Renders one table cell according to its column type (text, money, date,
@@ -217,7 +218,7 @@ ImageProvider imageFrom(String url) {
       return MemoryImage(Uint8List(0));
     }
   }
-  return NetworkImage(url);
+  return NetworkImage(absoluteLink(url));
 }
 
 /// The picture of a list card on narrow screens: the row's image from an

@@ -59,7 +59,8 @@
 22. [Accounting (`pkg/accounting`)](#22-accounting-pkgaccounting)
 23. [Panel themes (`pkg/panelthemes`)](#23-panel-themes-pkgpanelthemes)
 24. [Website visitors (`pkg/visitors`)](#24-website-visitors-pkgvisitors)
-25. [Brand studio (`pkg/brandstudio`)](#25-brand-studio-pkgbrandstudio)
+25. [Wallets and payment accounts](#25-wallets-and-payment-accounts)
+26. [Brand studio (`pkg/brandstudio`)](#26-brand-studio-pkgbrandstudio)
 
 ---
 
@@ -1887,6 +1888,45 @@ An entry describes itself by implementing `infolists.APIEntry` (`APIData(ctx, re
 - **Computed labels and badges.** Cells use `row_meta[id].display[column]` when it is there. The side navigation shows each resource's `badge` and updates it from every list answer, polls included.
 - **Links.** A link in `row_meta[id].links` that points at `/admin/{slug}/{id}` (optionally `/view` or `/edit`) of a known resource opens that record in the app (the view page when the resource has an infolist, else the form). My work's `open` action is one. Any other link opens externally.
 
+### Printing receipts, tickets and labels from the Flutter admin
+
+`Printing` prints pages made by golaravel's `pkg/printing`:
+
+```dart
+final way = await Printing.instance.printPage(html, role: 'receipt', openDrawer: paidInCash);
+```
+
+On a device that uses [TraySpool](https://github.com/hmmdlthf/trayspool) the page's receipts go to the printer of that
+role (`receipt`, `kitchen`) without a dialog. Anywhere else, or while TraySpool is not running, the browser's print dialog
+opens. A printer that refuses throws a `PrintException` whose message can be shown. Each device chooses on the
+`PrintersPage`; until then the app never looks for TraySpool, so browsers do not ask people for access to it.
+
+```dart
+AdminPage(id: 'printers', label: 'Printers', builder: (_, admin) => const PrintersPage())
+```
+
+`PrintRoll` builds a receipt in the app, with the same layout as `printing.Roll`, for what has to print without a server.
+
+### The Flutter admin as a desktop app
+
+`flutter/gofilament_desktop` runs the same pages as an app for Windows. It asks for the panel's address once, opens links in the browser, and prints receipts and labels by itself: nobody installs TraySpool or allows a site.
+
+```dart
+import 'package:gofilament_desktop/gofilament_desktop.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(GoFilamentDesktop(
+    name: 'My Shop',
+    panelPath: '/app',
+    hint: 'myshop.example.com',
+    pages: appPages, // the same list the browser's main.dart uses
+  ));
+}
+```
+
+Build it with `flutter build windows -t lib/main_desktop.dart`, with `trayspool_core.dll` next to the `.exe` (from TraySpool: `go build -buildmode=c-shared -o trayspool_core.dll ./cmd/trayspool-core`). What the app cannot print itself opens in the browser with its print dialog. Links and pictures the panel sends as paths work through `linkBase`. An app with its own start-up can call `Printing.instance.useBuiltIn(open)` instead.
+
 ### Help chat and walkthroughs in the Flutter admin
 
 A Flutter panel with support turned on shows a floating help button on every screen. It opens GoLaravel's support chat (a window anchored to the corner on wide screens, a full-height sheet on phones). The assistant answers "where is it / how do I" questions with a walkthrough that opens screens and highlights the admin's controls; anything else is handed one panel up.
@@ -2880,7 +2920,35 @@ s.Screens(platformPanel)           // before Register
 
 Everything is about people who first came in the chosen period.
 
-## 25. Brand studio (`pkg/brandstudio`)
+---
+
+## 25. Wallets and payment accounts
+
+Two ways for a platform to take payments for its customers (shops, sellers), on golaravel's `pkg/wallet` and `pkg/payment/merchants`. An app can use either or both.
+
+**`pkg/wallets`**: payments arrive in the platform's own gateway account, and each owner's share waits in a wallet until it is sent on.
+
+```go
+s, err := wallets.New(wallets.Config{
+	Wallets: w, Currency: "LKR",
+	Owner:      currentShop,                       // whose wallet the user sees
+	CanSee:     isShopStaff, CanEdit: isShopOwner, // payouts, refunds, bank details
+	CanManage:  isPlatformStaff,
+	OwnerNames: shopNames,
+})
+s.OwnerScreens(shopPanel)         // wallet, wallet-movements, wallet-payouts
+s.OperatorScreens(platformPanel)  // wallets, wallet-rules
+```
+
+Owners see what is on hold, what can be sent and what is on its way; they add bank details, choose when to be paid and ask for a payout in between. Staff see every wallet, make exceptions for one owner, correct a balance, and set the rules: gateways, schedule, days on hold, fee. Bank transfers made by hand are marked paid on the Payouts screen of `pkg/payments`. Wallets take test money until someone presses "Allow real money" and writes what allows it: holding others' money is regulated in most countries.
+
+**`pkg/merchants`**: each customer gets a gateway account of their own. They fill in an application (`payment-account`); staff open the account at the payment company and enter its keys (`payment-applications`), which go straight onto the customer's own gateway. Identity and bank numbers are encrypted and masked; "Show the full numbers" reveals them to staff and calls `OnReveal`. A payment company with an API for this plugs in as a `merchants.Provider` in golaravel, and the staff step falls away.
+
+Both have slugs as constants (`wallets.OwnerSlugs()`, `merchants.SlugAccount`) for a `NavigationLayout`. `payments.Fields` and `payments.FieldValues` turn a gateway's `[]payment.Field` into form fields and back, for screens of your own.
+
+---
+
+## 26. Brand studio (`pkg/brandstudio`)
 
 Customers make what they put their name on: seals and stamps, business cards, letterheads, envelopes and email signatures. golaravel's `pkg/brandkit` draws them.
 
@@ -2908,6 +2976,8 @@ mux.Handle("GET /brand-files", studio)
 - `Business` is also asked for downloads, with the account from the signed link and no signed-in user.
 - **AI connector.** Mark the papers with `.MCP(...)` and `MCPHidden(brandstudio.HiddenFields...)`. Think twice before doing that for seals.
 
+---
+
 ## Summary Checklist for AI Agents & Developers
 
 When using this documentation to build applications with GoFilament:
@@ -2920,5 +2990,3 @@ When using this documentation to build applications with GoFilament:
 6. **Audit & Timeline**: Instrument resources with `activitylog.EnableAuditLog(res)` and mount `activitylog.NewActivityResource()`.
 7. **Support Concierge**: Integrate `support.NewSupportResource()` for AI & live customer support.
 8. **Multiplatform**: Add `.Engine(filament.EngineFlutter)` to serve Flutter clients natively and over REST API.
-
----
