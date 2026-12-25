@@ -46,6 +46,9 @@ type MCPDelegate struct {
 	// tools that only appear once a workspace exists would be missed. A
 	// call still needs an active grant.
 	Always func(ctx *Context) bool
+	// AlwaysTools limits Always to some of the workspace panel's tools; the
+	// others need an active grant that allows them. nil is all of them.
+	AlwaysTools func(t *mcp.Tool) bool
 }
 
 const ctxDelegateCache = "filament_mcp_delegate_cache"
@@ -65,7 +68,14 @@ func (m *MCPDelegate) always(ctx *Context) bool {
 	return ctx != nil && m.Always != nil && m.Always(ctx)
 }
 
-// activeGrants are the user's unexpired grants, one per tenant.
+// alwaysTool is always for one of the workspace panel's tools.
+func (m *MCPDelegate) alwaysTool(ctx *Context, t *mcp.Tool) bool {
+	return m.always(ctx) && (m.AlwaysTools == nil || m.AlwaysTools(t))
+}
+
+// activeGrants are the user's unexpired grants, one per tenant and role: a
+// user may hold several roles in a workspace, and each tool runs with the
+// first that allows it.
 func (m *MCPDelegate) activeGrants(ctx *Context) []*Delegation {
 	if ctx == nil || m.Grants == nil {
 		return nil
@@ -78,23 +88,41 @@ func (m *MCPDelegate) activeGrants(ctx *Context) []*Delegation {
 	var out []*Delegation
 	seen := map[string]bool{}
 	for _, d := range gs {
-		if d == nil || d.TenantID == "" || d.Role == "" || !now.Before(d.ExpiresAt) || seen[d.TenantID] {
+		if d == nil || d.TenantID == "" || d.Role == "" || !now.Before(d.ExpiresAt) || seen[d.TenantID+"\x1f"+d.Role] {
 			continue
 		}
-		seen[d.TenantID] = true
+		seen[d.TenantID+"\x1f"+d.Role] = true
 		out = append(out, d)
 	}
 	return out
 }
 
-func (m *MCPDelegate) grantFor(ctx *Context, workspace string) *Delegation {
+// grantsFor are the active grants of one workspace, named by its key or its
+// name. A key wins over a name, and two workspaces of one name are never
+// mixed: the first is used.
+func (m *MCPDelegate) grantsFor(ctx *Context, workspace string) []*Delegation {
 	ws := strings.TrimSpace(workspace)
-	for _, d := range m.activeGrants(ctx) {
-		if d.TenantID == ws || (d.TenantName != "" && strings.EqualFold(d.TenantName, ws)) {
-			return d
+	if ws == "" {
+		return nil
+	}
+	grants := m.activeGrants(ctx)
+	tenant := ""
+	for _, d := range grants {
+		if d.TenantID == ws {
+			tenant = ws
+			break
+		}
+		if tenant == "" && d.TenantName != "" && strings.EqualFold(d.TenantName, ws) {
+			tenant = d.TenantID
 		}
 	}
-	return nil
+	var out []*Delegation
+	for _, d := range grants {
+		if tenant != "" && d.TenantID == tenant {
+			out = append(out, d)
+		}
+	}
+	return out
 }
 
 // delegateContext is the workspace panel's Context for d, as the delegate,
@@ -196,7 +224,7 @@ func (p *Panel) delegateTools(m *MCPDelegate) []mcp.Tool {
 		path := paths[t.Name]
 		// The workspace context for listing, built once per request and grant.
 		cached := func(partner *Context, d *Delegation) *Context {
-			key := d.TenantID + "\x1f" + path
+			key := d.TenantID + "\x1f" + d.Role + "\x1f" + path
 			cache, _ := partner.Get(ctxDelegateCache)
 			mm, _ := cache.(map[string]*Context)
 			if mm == nil {
@@ -246,7 +274,7 @@ func (p *Panel) delegateTools(m *MCPDelegate) []mcp.Tool {
 			Confirm:     t.Confirm,
 			Allow: func(ctx context.Context, c *mcp.Caller) bool {
 				partner := callerCtx(c)
-				if m.always(partner) {
+				if m.alwaysTool(partner, &t) {
 					return true
 				}
 				for _, d := range m.activeGrants(partner) {
@@ -266,17 +294,33 @@ func (p *Panel) delegateTools(m *MCPDelegate) []mcp.Tool {
 			Handle: func(ctx context.Context, c *mcp.Caller, a mcp.Args) (mcp.Result, error) {
 				partner := FromContext(ctx)
 				ws := a.String("workspace")
-				d := m.grantFor(partner, ws)
-				if d == nil {
+				grants := m.grantsFor(partner, ws)
+				if len(grants) == 0 {
 					return mcp.Error(fmt.Sprintf("You have no active access to workspace %q.", ws), "call "+listTool+" for the workspaces you can use"), nil
 				}
-				tctx, err := target.delegateContext(partner, d, m.Prepare, path)
-				if err != nil {
-					return mcp.Error(err.Error() + "."), nil
+				var (
+					tctx    *Context
+					tc      *mcp.Caller
+					refused error
+					entered bool
+				)
+				for _, d := range grants {
+					dctx, err := target.delegateContext(partner, d, m.Prepare, path)
+					if err != nil {
+						refused = err
+						continue
+					}
+					entered = true
+					if dc := asCaller(c, dctx, d); target.mcpAllows(dctx, dc, &t) {
+						tctx, tc = dctx, dc
+						break
+					}
 				}
-				tc := asCaller(c, tctx, d)
-				if !target.mcpAllows(tctx, tc, &t) {
-					return mcp.Error(fmt.Sprintf("Your access in %s doesn't allow %s.", firstNonEmpty(d.TenantName, d.TenantID), t.Name)), nil
+				if tctx == nil {
+					if refused != nil && !entered {
+						return mcp.Error(refused.Error() + "."), nil
+					}
+					return mcp.Error(fmt.Sprintf("Your access in %s doesn't allow %s.", firstNonEmpty(grants[0].TenantName, grants[0].TenantID), t.Name)), nil
 				}
 				args := maps.Clone(a)
 				delete(args, "workspace")

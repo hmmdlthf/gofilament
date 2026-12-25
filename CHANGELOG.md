@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **AI connectors, partners in client workspaces:** `MCPDelegate.AlwaysTools` picks which client tools `Always` offers
+  before there is a grant. Someone with several roles in one workspace can now use the tools of all of them; before,
+  only the newest role's worked.
 - **Report pages: `filament.NewReport[T](slug, title)`** (`panel.Page(…)`). A report with a page of its own that works like a resource's list: search, filters with counts, refined search, sorting, grouping, column choice, saved views, page size, a row with the totals of everything that matches, and a download of every matching row in the columns chosen. The app's queries do the work (`Rows`, `Totals`, `FacetCounts`), one page at a time. Its columns are `tables.ReportColumn`. Web panel only. See `DOCUMENTATION.md`.
 - **Web lists have the Flutter admin's tools:** refined search (rules on any `AdvancedSearchable` column, joined by and / or), a page size from `PerPageOptions`, and a sort menu where rows are cards. Search, sorting, filters and paging keep each other.
 - **`Panel.RememberColumns(store)`** keeps the columns each user chooses in web lists on the server, so they are the same on every device and in downloads. Saved views hold their columns too.

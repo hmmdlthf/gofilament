@@ -2572,7 +2572,8 @@ grant allows it. Calls are audited in both panels.
 `ListTool`, `Prefix` and `Label` rename the tools for other uses than partners (an operator setting up shops:
 `shops_list`, `shop_products_create`), `Tools` picks which of the workspace's tools to offer, and `Always` offers
 them before the user has a grant: AI apps read the tool list when they connect, so they would miss tools that
-appear with the first workspace. A call always needs an active grant. When a panel has more than one kind of
+appear with the first workspace. `AlwaysTools` limits that to some of the tools. A call always needs an active grant.
+A user may hold several grants in one workspace, with different roles: each tool runs with the first that allows it. When a panel has more than one kind of
 delegate, `DelegatedAccess.Refuse(ctx, delegation, path)` decides per delegation instead of `RefusePaths`.
 
 ## 19. Sales Presentations (`pkg/presentations`)
