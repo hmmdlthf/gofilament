@@ -252,10 +252,6 @@ func isNumber(val any) bool {
 	return false
 }
 
-func optionSet(opts map[string]string) func(string) bool {
-	return func(s string) bool { _, ok := opts[s]; return ok }
-}
-
 func (v *validator) check(c Component, b *BaseField, val any) string {
 	label := b.displayName()
 	switch f := c.(type) {
@@ -302,7 +298,11 @@ func (v *validator) check(c Component, b *BaseField, val any) string {
 		}
 		return checkChoices(label, val, f.multiple, func(s string) bool { return allowed[s] })
 	case *RadioField:
-		return checkChoices(label, val, false, optionSet(f.options))
+		allowed := map[string]bool{}
+		for _, o := range f.ResolveOptions(v.ctx) {
+			allowed[o.Value] = true
+		}
+		return checkChoices(label, val, false, func(s string) bool { return allowed[s] })
 	case *CheckboxListField:
 		allowed := map[string]bool{}
 		for _, o := range f.ResolveOptions(v.ctx) {

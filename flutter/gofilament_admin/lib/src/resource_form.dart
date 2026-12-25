@@ -16,6 +16,7 @@ import 'form_editors.dart';
 import 'help/guide_bridge.dart';
 import 'format.dart';
 import 'icons.dart';
+import 'picture_choices.dart';
 import 'relations.dart';
 
 /// Opens the create / edit / view form of a resource. Resolves to true when a
@@ -1135,6 +1136,30 @@ class _ResourceFormState extends State<ResourceForm> {
     return before;
   }
 
+  /// The options of field [name] as picture cards.
+  Widget _pictures(
+    String name,
+    List<FieldOption> options, {
+    required bool Function(FieldOption) isSelected,
+    required ValueChanged<FieldOption>? onTap,
+  }) =>
+      Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: PictureChoices(
+          choices: [
+            for (final o in options)
+              PictureChoice(
+                key: Key('option-$name-${o.value}'),
+                label: o.label,
+                description: o.description ?? '',
+                image: o.image ?? '',
+              ),
+          ],
+          isSelected: (i) => isSelected(options[i]),
+          onTap: onTap == null ? null : (i) => onTap(options[i]),
+        ),
+      );
+
   /// The picker of select [f] in a repeater's row.
   Widget _rowSelect(
     Map<String, dynamic> f,
@@ -1441,6 +1466,29 @@ class _ResourceFormState extends State<ResourceForm> {
           dense: true,
         );
 
+      case 'radio'
+          when FieldOption.listFrom(f['options'])
+              .any((o) => (o.image ?? '').isNotEmpty):
+        final options = FieldOption.listFrom(f['options']);
+        return FormField<String>(
+          key: Key('field-$name'),
+          validator: (_) => requiredCheck(_values[name] as String?),
+          builder: (state) => InputDecorator(
+            decoration: decoration().copyWith(errorText: state.errorText),
+            child: _pictures(
+              name,
+              options,
+              isSelected: (o) => _values[name] == o.value,
+              onTap: enabled
+                  ? (o) {
+                      setState(() => _values[name] = o.value);
+                      _clearError(name);
+                    }
+                  : null,
+            ),
+          ),
+        );
+
       case 'select':
       case 'radio':
         final create = f['create_option'];
@@ -1489,25 +1537,34 @@ class _ResourceFormState extends State<ResourceForm> {
 
       case 'checkbox_list':
         final selected = (_values[name] as List?)?.cast<String>() ?? <String>[];
+        final options = FieldOption.listFrom(f['options']);
+        void pick(FieldOption o, bool on) {
+          setState(() {
+            final next = [...selected];
+            on ? next.add(o.value) : next.remove(o.value);
+            _values[name] = next;
+          });
+          _clearError(name);
+        }
         return InputDecorator(
           decoration: decoration(),
-          child: Wrap(spacing: 8, runSpacing: 4, children: [
-            for (final o in FieldOption.listFrom(f['options']))
-              FilterChip(
-                label: Text(o.label),
-                selected: selected.contains(o.value),
-                onSelected: enabled
-                    ? (on) {
-                        setState(() {
-                          final next = [...selected];
-                          on ? next.add(o.value) : next.remove(o.value);
-                          _values[name] = next;
-                        });
-                        _clearError(name);
-                      }
-                    : null,
-              ),
-          ]),
+          child: options.any((o) => (o.image ?? '').isNotEmpty)
+              ? _pictures(
+                  name,
+                  options,
+                  isSelected: (o) => selected.contains(o.value),
+                  onTap: enabled
+                      ? (o) => pick(o, !selected.contains(o.value))
+                      : null,
+                )
+              : Wrap(spacing: 8, runSpacing: 4, children: [
+                  for (final o in options)
+                    FilterChip(
+                      label: Text(o.label),
+                      selected: selected.contains(o.value),
+                      onSelected: enabled ? (on) => pick(o, on) : null,
+                    ),
+                ]),
         );
 
       case 'date':
@@ -1847,6 +1904,11 @@ class _CopyTextsDialogState extends State<CopyTextsDialog> {
   bool _copied = false;
   bool _refused = false;
 
+  void _choose(int i) => setState(() {
+        _chosen = i;
+        _copied = false;
+      });
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -1855,6 +1917,7 @@ class _CopyTextsDialogState extends State<CopyTextsDialog> {
     );
     final texts = widget.texts.texts;
     final text = texts[_chosen];
+    final pictures = texts.any((t) => t.image.isNotEmpty);
     return AlertDialog(
       title: Text(widget.texts.title),
       content: SizedBox(
@@ -1868,7 +1931,22 @@ class _CopyTextsDialogState extends State<CopyTextsDialog> {
                 Text(widget.texts.help, style: theme.textTheme.bodyMedium),
                 const SizedBox(height: 14),
               ],
-              if (texts.length > 1) ...[
+              if (pictures) ...[
+                PictureChoices(
+                  choices: [
+                    for (var i = 0; i < texts.length; i++)
+                      PictureChoice(
+                        key: Key('copy-text-$i'),
+                        label: texts[i].label,
+                        description: texts[i].description,
+                        image: texts[i].image,
+                      ),
+                  ],
+                  isSelected: (i) => i == _chosen,
+                  onTap: _choose,
+                ),
+                const SizedBox(height: 12),
+              ] else if (texts.length > 1) ...[
                 Wrap(
                   spacing: 8,
                   runSpacing: 6,
@@ -1878,16 +1956,13 @@ class _CopyTextsDialogState extends State<CopyTextsDialog> {
                         key: Key('copy-text-$i'),
                         label: Text(texts[i].label),
                         selected: i == _chosen,
-                        onSelected: (_) => setState(() {
-                          _chosen = i;
-                          _copied = false;
-                        }),
+                        onSelected: (_) => _choose(i),
                       ),
                   ],
                 ),
                 const SizedBox(height: 10),
               ],
-              if (text.description.isNotEmpty) ...[
+              if (!pictures && text.description.isNotEmpty) ...[
                 Text(text.description, style: muted),
                 const SizedBox(height: 10),
               ],

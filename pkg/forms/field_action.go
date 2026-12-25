@@ -80,7 +80,10 @@ type CopyText struct {
 	Label string `json:"label"`
 	// Description tells the choices apart. Optional.
 	Description string `json:"description,omitempty"`
-	Text        string `json:"text"`
+	// Image is the URL of a picture of the choice, with its host. The choices
+	// are picture cards when any of them has one. Square pictures fit best.
+	Image string `json:"image,omitempty"`
+	Text  string `json:"text"`
 }
 
 // FieldActionNode describes a FieldAction to clients.
