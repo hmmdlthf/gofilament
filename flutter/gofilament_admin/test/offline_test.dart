@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gofilament_admin/gofilament_admin.dart';
-import 'package:golaravel/golaravel.dart' show MemoryOfflineStore;
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
@@ -158,5 +157,18 @@ void main() {
     panel.offline = false;
     await open(tester);
     expect(device.store.values, isEmpty);
+  });
+
+  test('an app page is told in words that the server is out of reach',
+      () async {
+    device.unplug();
+    final api = device.start().api;
+    final told = throwsA(isA<ApiException>()
+        .having((e) => e.status, 'status', 0)
+        .having((e) => e.message, 'message', contains("Can't reach")));
+    await expectLater(api.get('/till'), told);
+    await expectLater(api.getText('/till'), told);
+    await expectLater(api.send('POST', '/till', {}), told);
+    expect(AdminApi.unreachable(ApiException(0, '')), isTrue);
   });
 }

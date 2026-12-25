@@ -8,6 +8,20 @@
 /// ```
 library;
 
+/// For app pages that work without the server (Go: Panel.Offline).
+export 'package:golaravel/golaravel.dart'
+    show
+        OfflineStore,
+        OfflineAnswer,
+        OfflineAnswers,
+        MemoryOfflineStore,
+        Mirror,
+        Outbox,
+        OutboxEntry,
+        OutboxFailure,
+        OutboxReport,
+        connectionRestored;
+
 export 'src/account.dart';
 export 'src/ai_apps_screen.dart';
 export 'src/settings.dart';
