@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **AI connectors, partners in client workspaces:** `MCPDelegate.AlwaysTools` picks which client tools `Always` offers
   before there is a grant. Someone with several roles in one workspace can now use the tools of all of them; before,
   only the newest role's worked.
+- **The Flutter admin's page carries the request's brand** (`BrandUsing`) before the app starts: browser tab title, favicon, home screen icon, link preview and the loading screen's name, icon and colour. It used to show the platform's until the app ran, and messaging apps never saw another. `Brand.ShareImageURL` is the link preview's picture, in the web panel too.
 - **Report pages: `filament.NewReport[T](slug, title)`** (`panel.Page(…)`). A report with a page of its own that works like a resource's list: search, filters with counts, refined search, sorting, grouping, column choice, saved views, page size, a row with the totals of everything that matches, and a download of every matching row in the columns chosen. The app's queries do the work (`Rows`, `Totals`, `FacetCounts`), one page at a time. Its columns are `tables.ReportColumn`. Web panel only. See `DOCUMENTATION.md`.
 - **Web lists have the Flutter admin's tools:** refined search (rules on any `AdvancedSearchable` column, joined by and / or), a page size from `PerPageOptions`, and a sort menu where rows are cards. Search, sorting, filters and paging keep each other.
 - **`Panel.RememberColumns(store)`** keeps the columns each user chooses in web lists on the server, so they are the same on every device and in downloads. Saved views hold their columns too.
@@ -48,7 +49,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Flutter admin: the fields of a repeater's row sit side by side, as many as `Grid(n)` says and the width allows. They were always one below the other.
 - The Flutter admin's help button sits in the bottom corner on wide screens. Lists leave room for it at the end of their pagination bar.
-- Requires GoLaravel's request steps, `ask_user`, message ticks, `flutter.Options.FS`, `AppLoading` and `pkg/sorting` (newer than v1.45.0), in Go and in the Flutter package.
+- Requires GoLaravel's request steps, `ask_user`, message ticks, `flutter.Options.FS`, `AppLoading`, `pkg/sorting` and `pkg/seo` (newer than v1.45.0), in Go and in the Flutter package.
 
 ### Fixed
 - View pages show the value of nullable fields (`*string`, `*time.Time`) instead of a memory address.
