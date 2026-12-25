@@ -2467,6 +2467,8 @@ Each field shows **Overridden** (with the inherited value and **Reset to default
 
 Who may use it: `TenantSettingsConfig.CanManage`, else the `tenant-settings.manage` permission when the panel has `Roles`, else every user of the panel. The page needs a tenant the panel resolved and checked (403 without one). With `TenantPathScoping` it is also served at `<panel>/<tenant>/tenant-settings`, and a path tenant the user may not use is refused.
 
+Settings that another screen changes can be left out with `TenantSettingsConfig.Hide` (their keys). They can still be changed by key.
+
 **SuperAdmin features** are never listed. Every endpoint checks the keys it is asked to change before writing anything, and answers 403 for a `SuperAdmin` feature (404 for an unknown key), so hiding the field is not the only protection.
 
 ### JSON API
@@ -2897,6 +2899,57 @@ panel.BrandUsing(func(ctx *filament.Context) *filament.Brand {
 
 To colour a panel without the screens, set the `Brand` fields yourself or use `Brand.WithTheme`. A resource whose changes alter the panel's look or menu can call `RefreshesPanel()`, and the Flutter admin loads both again after each change.
 
+## 24. Print studio (`pkg/printstudio`)
+
+One screen where customers choose what their receipts, invoices, labels and other prints show: what is on them, where, in which order and words, how big, with their own text, lines and QR codes, and see it at once. The documents are golaravel's `pkg/printdesign`; the app says what can be on each, draws it, and keeps the designs.
+
+```go
+panel.Page(printstudio.New(printstudio.Config{
+    ID: "print-studio", Label: "Print studio", Icon: "heroicon-printer", Group: "Settings",
+    Intro: "Choose what your prints show.",
+    Documents: []printstudio.Document{{
+        Document: receiptDocument, // a printdesign.Document: areas, fields, options, presets
+        Views:    []printdesign.Choice{{Value: "80", Label: "80 mm"}, {Value: "58", Label: "58 mm"}},
+        Preview: func(ctx *filament.Context, d printdesign.Design, view string) (printstudio.Preview, error) {
+            return printstudio.Preview{HTML: drawSample(ctx, d, view), Width: 302}, nil
+        },
+        Start: designFromOldSettings, // for accounts that saved none; nil: the document's Standard
+    }},
+    Store:   designs,         // Design, Save, Forget
+    Details: businessDetails, // optional card: registered name, tax number…
+    CanSave: isOwner,
+}))
+```
+
+```dart
+AdminPage(
+  id: 'print-studio',
+  label: 'Print studio',
+  serverControlled: true,
+  builder: (_, admin) => PrintStudioPage(admin: admin, id: 'print-studio'),
+)
+```
+
+- **Nothing changes until someone saves.** An account without a design prints the standard one, or what `Start` makes of its older settings.
+- **Designs from the client are checked** against the document (`Document.Check`): unknown parts, places and options, and parts that must stay, are refused.
+- **Previews** are drawn by the app with the same code as the real print, and shown in a sandboxed frame. `Width` is the paper's width in CSS pixels; the frame scales it to fit. Escape the design's texts as you would any user's.
+- The API is `<panel>/api/print-studio/<id>`: `GET` the state, `POST documents/<key>/preview`, `PUT` and `DELETE documents/<key>`, `PUT details`.
+
+## Summary Checklist for AI Agents & Developers
+
+When using this documentation to build applications with GoFilament:
+
+1. **Panel**: Define panels with `filament.NewPanel("admin")` and register to `app` with `adminPanel.Register(app)`.
+2. **Resources**: Define domain resources with `filament.NewResource[*T]("slug")`, implementing `OnList`, `OnFind`, `OnCreate`, `OnUpdate`, `OnDelete`.
+3. **Forms**: Use `res.Form()` with layout containers (`Section`, `Grid`, `Wizard`, `Repeater`) and typed fields (`TextInput`, `Select`, `Toggle`, `ImageUpload`).
+4. **Tables**: Use `res.Table()` with columns (`TextColumn`, `BadgeColumn`, `ToggleColumn`), filters (`SelectFilter`, `TrashedFilter`), and actions (`EditAction`, `DeleteAction`).
+5. **Reactivity**: Add `.Live()` and `.OnCellUpdate()` for zero-reload table edits and form micro-swaps.
+6. **Audit & Timeline**: Instrument resources with `activitylog.EnableAuditLog(res)` and mount `activitylog.NewActivityResource()`.
+7. **Support Concierge**: Integrate `support.NewSupportResource()` for AI & live customer support.
+8. **Multiplatform**: Add `.Engine(filament.EngineFlutter)` to serve Flutter clients natively and over REST API.
+
+---
+
 ## 24. Website visitors (`pkg/visitors`)
 
 The screens of golaravel's `pkg/visits`, which records who opens an app's public pages.
@@ -2975,18 +3028,3 @@ mux.Handle("GET /brand-files", studio)
 - **A company seal needs a registration number.** Someone without a registered company makes a business stamp.
 - `Business` is also asked for downloads, with the account from the signed link and no signed-in user.
 - **AI connector.** Mark the papers with `.MCP(...)` and `MCPHidden(brandstudio.HiddenFields...)`. Think twice before doing that for seals.
-
----
-
-## Summary Checklist for AI Agents & Developers
-
-When using this documentation to build applications with GoFilament:
-
-1. **Panel**: Define panels with `filament.NewPanel("admin")` and register to `app` with `adminPanel.Register(app)`.
-2. **Resources**: Define domain resources with `filament.NewResource[*T]("slug")`, implementing `OnList`, `OnFind`, `OnCreate`, `OnUpdate`, `OnDelete`.
-3. **Forms**: Use `res.Form()` with layout containers (`Section`, `Grid`, `Wizard`, `Repeater`) and typed fields (`TextInput`, `Select`, `Toggle`, `ImageUpload`).
-4. **Tables**: Use `res.Table()` with columns (`TextColumn`, `BadgeColumn`, `ToggleColumn`), filters (`SelectFilter`, `TrashedFilter`), and actions (`EditAction`, `DeleteAction`).
-5. **Reactivity**: Add `.Live()` and `.OnCellUpdate()` for zero-reload table edits and form micro-swaps.
-6. **Audit & Timeline**: Instrument resources with `activitylog.EnableAuditLog(res)` and mount `activitylog.NewActivityResource()`.
-7. **Support Concierge**: Integrate `support.NewSupportResource()` for AI & live customer support.
-8. **Multiplatform**: Add `.Engine(filament.EngineFlutter)` to serve Flutter clients natively and over REST API.
