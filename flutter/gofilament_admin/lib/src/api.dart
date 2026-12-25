@@ -44,6 +44,7 @@ class CopyTexts {
             CopyText(
               label: '${t['label'] ?? ''}',
               description: '${t['description'] ?? ''}',
+              image: '${t['image'] ?? ''}',
               text: '${t['text'] ?? ''}',
             ),
         ],
@@ -58,11 +59,13 @@ class CopyText {
   const CopyText({
     required this.label,
     this.description = '',
+    this.image = '',
     required this.text,
   });
 
   final String label;
   final String description;
+  final String image;
   final String text;
 }
 
@@ -221,18 +224,21 @@ typedef UploadProgress = void Function(int sent, int total);
 
 /// A choice of a select field.
 class FieldOption {
-  FieldOption(this.value, this.label, [this.description]);
+  FieldOption(this.value, this.label, [this.description, this.image]);
 
   final String value;
   final String label;
   final String? description;
+
+  /// The URL of a picture of the choice.
+  final String? image;
 
   static List<FieldOption> listFrom(dynamic raw) {
     if (raw is! List) return [];
     return raw
         .whereType<Map>()
         .map((m) => FieldOption('${m['value']}', '${m['label'] ?? m['value']}',
-            m['description'] as String?))
+            m['description'] as String?, m['image'] as String?))
         .toList();
   }
 }

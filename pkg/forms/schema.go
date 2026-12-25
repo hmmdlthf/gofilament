@@ -14,6 +14,10 @@ type Option struct {
 	Label string `json:"label"`
 	// Description is optional secondary text (shown under the label where supported).
 	Description string `json:"description,omitempty"`
+	// Image is the URL of a picture of the choice, with its host (the client
+	// may be an app). Radio and CheckboxList show their choices as picture
+	// cards when any of them has one. Square pictures fit best.
+	Image string `json:"image,omitempty"`
 }
 
 // OptionsFunc loads the options of a field for the current request, e.g. the
@@ -172,6 +176,16 @@ func baseNode(f *BaseField, typ string) Node {
 	}
 }
 
+// withImages gives the options their pictures, by value.
+func withImages(options []Option, images map[string]string) []Option {
+	for i, o := range options {
+		if img := images[o.Value]; img != "" {
+			options[i].Image = img
+		}
+	}
+	return options
+}
+
 func sortedOptions(options map[string]string, order []string, descriptions map[string]string) []Option {
 	out := make([]Option, 0, len(options))
 	for k, v := range options {
@@ -255,7 +269,8 @@ func describe(ctx context.Context, c Component) (Node, bool) {
 		return baseNode(&f.BaseField, "hidden"), true
 	case *RadioField:
 		n := baseNode(&f.BaseField, "radio")
-		n.Options = sortedOptions(f.options, f.order, f.descriptions)
+		n.Options = f.ResolveOptions(ctx)
+		n.DynamicOptions = f.optionsFunc != nil
 		return n, true
 	case *CheckboxListField:
 		n := baseNode(&f.BaseField, "checkbox_list")
