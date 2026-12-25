@@ -41,6 +41,7 @@ export 'src/roles_screen.dart';
 export 'src/tenant_features_admin_screen.dart';
 export 'src/tenant_settings_screen.dart';
 export 'src/session_store.dart';
+export 'src/setup_checklist.dart';
 export 'src/shell.dart';
 export 'src/sign_in_options.dart';
 export 'src/sorter_page.dart';

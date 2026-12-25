@@ -6,6 +6,7 @@ import 'chart.dart';
 import 'components.dart';
 import 'controller.dart';
 import 'dashboard_widgets.dart';
+import 'setup_checklist.dart';
 import 'workflow_map.dart';
 
 /// The panel dashboard: the widgets registered on the server.
@@ -86,6 +87,8 @@ class _DashboardPageState extends State<DashboardPage> {
         return DashboardQuickActions(dto: w, onOpen: open);
       case 'banner':
         return DashboardBanner(dto: w, onOpen: open);
+      case 'setup':
+        return SetupNotice(dto: w, onOpen: open);
       case 'share':
         return DashboardShare(dto: w);
       case 'custom':

@@ -6,6 +6,15 @@ import "strings"
 // English text (see Panel.UITranslations). Generated from the app's tr() calls.
 var defaultUITranslations = map[string]map[string]string{
 	"ar": {
+		"{n} of {total} done":                    "اكتمل {n} من {total}",
+		"Could not load this. Please try again.": "تعذر التحميل. حاول مرة أخرى.",
+		"Optional":                               "اختياري",
+		"Not filled in yet":                      "لم يُملأ بعد",
+		"Do this later":                          "لاحقًا",
+		"Save and continue":                      "حفظ ومتابعة",
+		"Everything is filled in":                "كل شيء مكتمل",
+		"You can change any of it here later.":   "يمكنك تغيير أي منها هنا لاحقًا.",
+
 		"Choose":                      "اختيار",
 		"Colour":                      "اللون",
 		"Give a colour like #4F46E5":  "أدخل لونًا مثل #4F46E5",
@@ -479,6 +488,15 @@ var defaultUITranslations = map[string]map[string]string{
 		"Waiting":                            "في الانتظار",
 	},
 	"de": {
+		"{n} of {total} done":                    "{n} von {total} erledigt",
+		"Could not load this. Please try again.": "Das konnte nicht geladen werden. Bitte erneut versuchen.",
+		"Optional":                               "Optional",
+		"Not filled in yet":                      "Noch nicht ausgefüllt",
+		"Do this later":                          "Später erledigen",
+		"Save and continue":                      "Speichern und weiter",
+		"Everything is filled in":                "Alles ist ausgefüllt",
+		"You can change any of it here later.":   "Sie können hier später alles ändern.",
+
 		"Choose":                      "Auswählen",
 		"Colour":                      "Farbe",
 		"Give a colour like #4F46E5":  "Gib eine Farbe wie #4F46E5 an",
@@ -952,6 +970,15 @@ var defaultUITranslations = map[string]map[string]string{
 		"Waiting":                            "Wartend",
 	},
 	"es": {
+		"{n} of {total} done":                    "{n} de {total} listos",
+		"Could not load this. Please try again.": "No se pudo cargar. Inténtalo de nuevo.",
+		"Optional":                               "Opcional",
+		"Not filled in yet":                      "Sin completar",
+		"Do this later":                          "Hacerlo más tarde",
+		"Save and continue":                      "Guardar y continuar",
+		"Everything is filled in":                "Todo está completo",
+		"You can change any of it here later.":   "Puedes cambiarlo todo aquí más tarde.",
+
 		"Choose":                      "Elegir",
 		"Colour":                      "Color",
 		"Give a colour like #4F46E5":  "Indica un color como #4F46E5",
@@ -1425,6 +1452,15 @@ var defaultUITranslations = map[string]map[string]string{
 		"Waiting":                            "En espera",
 	},
 	"fr": {
+		"{n} of {total} done":                    "{n} sur {total} terminés",
+		"Could not load this. Please try again.": "Impossible de charger. Veuillez réessayer.",
+		"Optional":                               "Facultatif",
+		"Not filled in yet":                      "Pas encore rempli",
+		"Do this later":                          "Plus tard",
+		"Save and continue":                      "Enregistrer et continuer",
+		"Everything is filled in":                "Tout est rempli",
+		"You can change any of it here later.":   "Vous pourrez tout modifier ici plus tard.",
+
 		"Choose":                      "Choisir",
 		"Colour":                      "Couleur",
 		"Give a colour like #4F46E5":  "Indiquez une couleur comme #4F46E5",

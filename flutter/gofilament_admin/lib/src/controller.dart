@@ -733,6 +733,10 @@ class AdminController extends ChangeNotifier {
   /// Reloads navigation, permissions and dashboard after something changed.
   Future<void> refresh() => _loadSchema();
 
+  /// Like [refresh], for a page that is open: the panel stays as it is when
+  /// the server can't be reached.
+  Future<void> reload() => _reload();
+
   /// After a change to a resource that can change the panel around it
   /// (Resource.RefreshesPanel), such as its theme.
   void _written(String slug) {

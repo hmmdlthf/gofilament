@@ -1535,6 +1535,47 @@ t.Choose(keys).Picker("/revenue", "cols", r.URL.Query())
 - `ParseCols` gives `nil, true` for `cols=default` and for a submit with every box unticked: show the defaults and forget any saved choice. `set` is false when `param` isn't in the query at all.
 - `Records`, `CSV` and `XLSX` hold the shown columns only, totals included. `Visible()` returns the shown keys, for saving the choice.
 
+### Profile completeness: `filament.NewSetupChecklist`
+
+Shows an account what is missing in its profile and lets it fill that in one
+step at a time: a page of steps, and a dashboard notice with the percentage,
+the missing steps and a button. The notice goes away when nothing required is
+missing.
+
+```go
+profile := filament.NewSetupChecklist("shop-profile", "Shop profile").
+	Description("Customers see these details in your shop.").
+	Steps(
+		filament.NewSetupStep("address", "Address").Icon("map-pin").
+			Description("Customers who pick up their order see it.").
+			Form(forms.Textarea("address").Label("Address").Required().MaxLength(300)).
+			Load(loadAddress).  // func(ctx) (map[string]any, error): the current values
+			Done(hasAddress).   // func(ctx) (bool, error): read from your own data
+			Save(saveAddress),  // func(ctx, data) error: the validated values
+		filament.NewSetupStep("bank", "Bank details").Optional(). // not in the percentage
+			Visible(sellsOnline). // also refuses saving
+			Form(…).Load(…).Done(…).Save(…),
+	)
+panel.Page(profile)
+panel.Widgets(profile.Widget().Heading("Complete your shop profile").Button("Complete profile").SortBy(-10))
+```
+
+Give the Flutter admin a page with the same id:
+
+```dart
+AdminPage(
+  id: 'shop-profile',
+  label: 'Shop profile',
+  icon: Icons.fact_check_outlined,
+  serverControlled: true,
+  builder: (context, admin) => SetupChecklistPage(admin: admin, id: 'shop-profile'),
+),
+```
+
+A step's `Visible` should allow only users who may change what it saves: the
+others see neither the step nor, when no step is left, the page. File fields
+work as on a resource's form. The web engine shows neither page nor notice.
+
 ### Share widget
 
 `widgets.NewShareWidget` shows links for the user to pass on (referral links, invites, a public page), each with **Copy link**, **Share** and a **QR code** to scan:
