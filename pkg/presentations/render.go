@@ -65,6 +65,7 @@ var pageTmpl = template.Must(template.New("deck").Funcs(template.FuncMap{
 	"icon":  icon,
 	"add":   func(a, b int) int { return a + b },
 	"delay": func(i int) template.CSS { return template.CSS(fmt.Sprintf("--d:%d", i)) },
+	"ems":   func(w float64) template.CSS { return template.CSS(fmt.Sprintf("--w:%.2f", w)) },
 	"pad":   func(i int) string { return fmt.Sprintf("%02d", i) },
 }).Parse(deckHTML))
 
@@ -99,6 +100,11 @@ type slideView struct {
 	Plain   string
 	// Long marks a headline long enough to need a smaller size.
 	Long bool
+	// FigureWidth is the width of the widest figure on a stats slide, in ems;
+	// the stylesheet sizes the figures so that one fits its card.
+	FigureWidth float64
+	// WideFigures marks a stats slide whose figures need wider cards.
+	WideFigures bool
 }
 
 type itemView struct {
@@ -169,9 +175,11 @@ func Render(d *Deck, o RenderOptions) ([]byte, error) {
 			if it.Value != nil {
 				iv.Final = formatNumber(*it.Value, it.Decimals)
 				iv.To = strconv.FormatFloat(*it.Value, 'f', -1, 64)
+				sv.FigureWidth = max(sv.FigureWidth, figureWidth(it.Prefix, iv.Final, it.Suffix))
 			}
 			sv.Items = append(sv.Items, iv)
 		}
+		sv.WideFigures = s.Type == "stats" && len(s.Items) >= 4 && sv.FigureWidth > 4
 		for _, a := range s.Actions {
 			a.URL = withRef(a.URL, o.Ref, o.RefParam)
 			sv.Actions = append(sv.Actions, a)
@@ -237,6 +245,26 @@ func plain(s Slide) string {
 		t = "“" + s.Quote.Text + "”"
 	}
 	return strings.ReplaceAll(strings.ReplaceAll(t, "*", ""), "\n", " ")
+}
+
+// figureWidth estimates how wide a stats figure is drawn, in ems of its own
+// size. It rounds up, for any of the page's fonts: a figure a little small is
+// fine, one cut off by its card is not.
+func figureWidth(prefix, number, suffix string) float64 {
+	w := 0.1
+	for _, c := range number {
+		if c == ',' || c == '.' {
+			w += 0.32
+		} else {
+			w += 0.67
+		}
+	}
+	for _, s := range []string{prefix, suffix} { // drawn as <small>: .42em, with margins
+		if s != "" {
+			w += 0.17 + 0.42*0.8*float64(len([]rune(s)))
+		}
+	}
+	return w
 }
 
 // formatNumber writes v with thousands separators and dec decimals.

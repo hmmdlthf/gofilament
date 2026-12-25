@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Desk: the developer screen has an **In progress** tab and a **Start** action for GoLaravel's new `in_progress` state.
 
 ### Fixed
+- **Presentations: big figures are no longer cut off by their cards.** On a `stats` slide the numbers now shrink to fit, and four or more long ones ("LKR 300,000") use more of a wide screen. With reduced motion switched on, slides no longer shrink further than they need to.
 - Web lists show the page size the table sets (`PerPage`). They always showed 15 rows. `perPage` in the address goes up to 500.
 - Sorting a web list or clearing its search no longer drops its filters, grouping and page size.
 - **Flutter admin: pickers in the rows of a repeater.** A select searched on the server (`SearchUsing`) showed the record's ID in a text box; it is now the same picker as elsewhere, and saved values show their name. The edit form's `option_labels` carry them as `<field>:<value>`. Update the Go module and the Flutter package together.

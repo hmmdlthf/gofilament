@@ -26,7 +26,7 @@
   <div class="brandmark">{{with .Theme.Logo}}<img src="{{.}}" alt="">{{end}}{{with .Theme.Name}}<span>{{.}}</span>{{end}}</div>
   <main class="stage" id="stage">
   {{range $i, $s := .Slides}}
-  <section class="slide t-{{.Type}}{{with .Background}} bg-{{.}}{{end}}{{if .Long}} long{{end}}" id="{{if .Anchor}}{{.Anchor}}{{else}}s{{.N}}{{end}}" data-n="{{.N}}" data-title="{{.Plain}}" aria-roledescription="slide" aria-label="{{.N}} of {{len $.Slides}}">
+  <section class="slide t-{{.Type}}{{if .WideFigures}} wide-figures{{end}}{{with .Background}} bg-{{.}}{{end}}{{if .Long}} long{{end}}" id="{{if .Anchor}}{{.Anchor}}{{else}}s{{.N}}{{end}}" data-n="{{.N}}" data-title="{{.Plain}}" aria-roledescription="slide" aria-label="{{.N}} of {{len $.Slides}}">
     <div class="glow" aria-hidden="true"></div>
     <div class="inner">
     {{if eq .Type "title"}}
@@ -58,7 +58,7 @@
         <div class="side after r" style="{{delay 5}}"><h3>{{.After.Title}}</h3><ul>{{range .After.Items}}<li>{{icon "check"}}<span>{{rich .}}</span></li>{{end}}</ul></div>
       </div>
       {{else if eq .Type "stats"}}
-      <div class="stats n{{len .Items}}">{{range $j, $it := .Items}}
+      <div class="stats n{{len .Items}}" style="{{ems .FigureWidth}}">{{range $j, $it := .Items}}
         <div class="stat r" style="{{delay (add $j 3)}}">{{with .Icon}}<span class="ico">{{icon .}}</span>{{end}}<strong class="count">{{with .Prefix}}<small>{{.}}</small>{{end}}<span data-to="{{.To}}" data-dec="{{.Decimals}}">{{.Final}}</span>{{with .Suffix}}<small>{{.}}</small>{{end}}</strong><h3>{{rich .Title}}</h3>{{with .Text}}<p>{{rich .}}</p>{{end}}</div>{{end}}
       </div>
       {{else if eq .Type "steps"}}
