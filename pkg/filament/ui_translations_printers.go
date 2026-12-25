@@ -3,6 +3,7 @@ package filament
 // The words of the Flutter app's Printers page.
 var printerTranslations = map[string]map[string]string{
 	"ar": {
+		"Choose a printer for this first, on the Printers page.":                                                               "اختر أولًا طابعة لهذا في صفحة الطابعات.",
 		"This version of TraySpool cannot be set up from here. Update it, or set the printers up in TraySpool itself.":         "لا يمكن إعداد هذا الإصدار من TraySpool من هنا. حدّثه، أو أعدّ الطابعات في TraySpool نفسه.",
 		"The printers could not be reached. Restart the app and try again.":                                                    "تعذّر الوصول إلى الطابعات. أعد تشغيل التطبيق وحاول مرة أخرى.",
 		"TraySpool did not answer. Start it on this computer, and choose Allow when it, or the browser, asks about this site.": "لم يستجب TraySpool. شغّله على هذا الكمبيوتر، واختر السماح عندما يسألك هو أو المتصفح عن هذا الموقع.",
@@ -46,6 +47,7 @@ var printerTranslations = map[string]map[string]string{
 		"Kitchen tickets":                 "تذاكر المطبخ",
 	},
 	"de": {
+		"Choose a printer for this first, on the Printers page.":                                                               "Wähle dafür zuerst einen Drucker auf der Seite „Drucker“.",
 		"This version of TraySpool cannot be set up from here. Update it, or set the printers up in TraySpool itself.":         "Diese Version von TraySpool lässt sich von hier nicht einrichten. Aktualisiere sie oder richte die Drucker in TraySpool selbst ein.",
 		"The printers could not be reached. Restart the app and try again.":                                                    "Die Drucker sind nicht erreichbar. Starte die App neu und versuche es noch einmal.",
 		"TraySpool did not answer. Start it on this computer, and choose Allow when it, or the browser, asks about this site.": "TraySpool hat nicht geantwortet. Starte es auf diesem Computer und wähle Zulassen, wenn es oder der Browser nach dieser Website fragt.",
@@ -89,6 +91,7 @@ var printerTranslations = map[string]map[string]string{
 		"Kitchen tickets":                 "Küchenbons",
 	},
 	"es": {
+		"Choose a printer for this first, on the Printers page.":                                                               "Elige primero una impresora para esto en la página Impresoras.",
 		"This version of TraySpool cannot be set up from here. Update it, or set the printers up in TraySpool itself.":         "Esta versión de TraySpool no se puede configurar desde aquí. Actualízala o configura las impresoras en el propio TraySpool.",
 		"The printers could not be reached. Restart the app and try again.":                                                    "No se pudo acceder a las impresoras. Reinicia la aplicación e inténtalo de nuevo.",
 		"TraySpool did not answer. Start it on this computer, and choose Allow when it, or the browser, asks about this site.": "TraySpool no respondió. Inícialo en este ordenador y elige Permitir cuando él o el navegador pregunte por este sitio.",
@@ -132,6 +135,7 @@ var printerTranslations = map[string]map[string]string{
 		"Kitchen tickets":                 "Tickets de cocina",
 	},
 	"fr": {
+		"Choose a printer for this first, on the Printers page.":                                                               "Choisissez d’abord une imprimante pour cela, sur la page Imprimantes.",
 		"This version of TraySpool cannot be set up from here. Update it, or set the printers up in TraySpool itself.":         "Cette version de TraySpool ne peut pas être configurée ici. Mettez-la à jour ou configurez les imprimantes dans TraySpool.",
 		"The printers could not be reached. Restart the app and try again.":                                                    "Impossible d'accéder aux imprimantes. Redémarrez l'application et réessayez.",
 		"TraySpool did not answer. Start it on this computer, and choose Allow when it, or the browser, asks about this site.": "TraySpool n'a pas répondu. Démarrez-le sur cet ordinateur et choisissez Autoriser quand il, ou le navigateur, vous interroge sur ce site.",

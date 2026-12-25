@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../i18n.dart';
 import 'link.dart';
 import 'link_io.dart' if (dart.library.js_interop) 'link_web.dart' as platform;
 import 'trayspool.dart';
@@ -158,7 +159,16 @@ class Printing extends ChangeNotifier {
             b.print(id: '$run-$i', kind: 'receipt', role: role, data: d),
         ]).timeout(const Duration(seconds: 75));
         return true;
-      } on PrintConnectionLost {
+      } on PrintException catch (e) {
+        if (e is! PrintConnectionLost) {
+          // the app TraySpool asks which printer; a built-in one has no
+          // question of its own
+          if (_builtIn && e.message.contains('no printer was chosen')) {
+            throw PrintException(
+                tr('Choose a printer for this first, on the Printers page.'));
+          }
+          rethrow;
+        }
         // the ids are the same, so what did print does not print again
         if (attempt > 0) rethrow;
       } on TimeoutException {
