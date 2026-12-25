@@ -6,8 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"net/http"
 	"path"
+	"strconv"
 	"strings"
 	"time"
 
@@ -34,8 +36,9 @@ type Advert struct {
 	Upload string `json:"upload"`
 	// Language is what suggested words are written in.
 	Language string `json:"language"`
-	// Shown is the price on the copies people have: the one at the last
-	// download, or when a finished design was uploaded.
+	// Shown is the price on the copies people have, and the code and the
+	// terms of an offer: those at the last download, or when a finished
+	// design was uploaded.
 	Shown string `json:"shown"`
 }
 
@@ -94,6 +97,7 @@ type AdvertRow struct {
 	KindLabel string    `json:"kind_label"`
 	Made      string    `json:"made"`
 	Notice    string    `json:"notice"` // something to act on, such as a new price
+	Tips      string    `json:"tips"`   // what would make it work better, on its own page only
 	UpdatedAt time.Time `json:"updated_at"`
 	Advert
 
@@ -151,16 +155,32 @@ func (s *Studio) load(ctx context.Context, d *Design) error {
 
 // notice is what the user should know about an advert that is out there.
 func notice(d Design) string {
+	price, _, _ := strings.Cut(d.Advert.Shown, "\n")
 	switch now := d.Advert.PriceOf(d.item); {
 	case d.gone:
-		return "No longer for sale"
-	case d.Advert.Shown == "" || now == "" || now == d.Advert.Shown:
+		return "No longer available"
+	case d.Advert.Shown == "" || shown(d) == d.Advert.Shown:
+		return ""
+	case now == price && d.Advert.Upload != "":
+		return "The offer has changed"
+	case now == price:
+		return "The offer has changed. Download it again"
+	case now == "":
 		return ""
 	case d.Advert.Upload != "":
 		return "Price is now " + now
 	default:
 		return "Price is now " + now + ". Download it again"
 	}
+}
+
+// shown is what Advert.Shown keeps.
+func shown(d Design) string {
+	price := d.Advert.PriceOf(d.item)
+	if d.item.Code == "" && d.item.Terms == "" {
+		return price
+	}
+	return price + "\n" + d.item.Code + "\n" + d.item.Terms
 }
 
 func uploadType(ref string) (mime, ext string) {
@@ -201,6 +221,14 @@ func advertFiles(d Design) []file {
 	if !brandkit.Printed(d.Advert.Size) {
 		return []file{{"png", "To post or send", "Picture, 1080 pixels wide", "image/png", "png", picture(brandkit.AdDPI(d.Advert.Size))}}
 	}
+	if brandkit.Large(d.Advert.Size) {
+		print := printFile
+		if d.Advert.Scale() > 1 {
+			print.about = fmt.Sprintf("PDF at one tenth of the size. Tell them: print at 1000%%, %d × %d cm", d.Advert.Width, d.Advert.Height)
+		}
+		return []file{print, {"png", "To send", "Picture, for WhatsApp or email", "image/png", "png",
+			first(func(p *artwork.Page) ([]byte, error) { return p.PreviewPNG(2000) })}}
+	}
 	return []file{printFile,
 		{"pdf", "To print yourself", "PDF in the real size", "application/pdf", "pdf", pdf(0)},
 		{"png", "To send", "Picture, for WhatsApp or email", "image/png", "png", picture(150)},
@@ -209,10 +237,18 @@ func advertFiles(d Design) []file {
 
 func (s *Studio) advertRow(d Design, b brandkit.Business, user string, side int) *AdvertRow {
 	made, kind := madeHere, label(brandkit.AdSizes, d.Advert.Size)
+	if brandkit.Large(d.Advert.Size) {
+		kind += fmt.Sprintf(", %d × %d cm", d.Advert.Width, d.Advert.Height)
+	}
+	tips := ""
 	if d.Advert.Upload != "" {
 		made, kind = madeUploaded, "Your own design"
+	} else if side == pageSide {
+		if list, err := d.Advert.Advice(b, d.item); err == nil && len(list) > 0 {
+			tips = strings.Join(list, ". ")
+		}
 	}
-	return &AdvertRow{ID: d.ID, Preview: s.preview(d, b, side), Title: d.Name, KindLabel: kind, Made: made, Notice: notice(d),
+	return &AdvertRow{Tips: tips, ID: d.ID, Preview: s.preview(d, b, side), Title: d.Name, KindLabel: kind, Made: made, Notice: notice(d),
 		UpdatedAt: d.UpdatedAt, Advert: d.Advert, link: s.link(d, user)}
 }
 
@@ -228,9 +264,9 @@ func (s *Studio) Marketing() *filament.BaseResource[*AdvertRow] {
 		row: s.advertRow, form: s.advertForm, fill: s.fillAdvert,
 		id: func(r *AdvertRow) string { return r.ID }, link: func(r *AdvertRow) string { return r.link },
 		title: func(r *AdvertRow) string { return r.Title }, kind: func(r *AdvertRow) string { return r.KindLabel },
-		notice: func(r *AdvertRow) string { return r.Notice },
+		notice: func(r *AdvertRow) string { return r.Notice }, tips: true,
 	})
-	return res.ModelName("Marketing design").PluralModelName("Leaflets & posts").NavigationIcon("heroicon-megaphone")
+	return res.ModelName("Marketing design").PluralModelName("Leaflets & banners").NavigationIcon("heroicon-megaphone")
 }
 
 func (s *Studio) fillAdvert(d *Design, _ brandkit.Business, data map[string]any) error {
@@ -242,6 +278,20 @@ func (s *Studio) fillAdvert(d *Design, _ brandkit.Business, data map[string]any)
 	fill(data, map[string]*string{"item": &a.Item, "size": &a.Size, "style": &a.Style, "color": &a.Color, "headline": &a.Headline, "text": &a.Text,
 		"action": &a.Action, "price": &a.Price, "language": &a.Language, "picture": &a.Picture, "upload": &a.Upload, "made": &made},
 		map[string]*bool{"serif": &a.Serif, "hide_price": &a.HidePrice, "hide_logo": &a.HideLogo, "hide_qr": &a.HideQR, "whole_photo": &a.WholePhoto})
+	for name, side := range map[string]*int{"width": &a.Width, "height": &a.Height} {
+		v, ok := data[name]
+		if !ok {
+			continue
+		}
+		*side = 0
+		if text := strings.TrimSpace(fmt.Sprint(v)); v != nil && text != "" {
+			cm, err := strconv.ParseFloat(text, 64)
+			if err != nil || !(math.Abs(cm) < 1e6) {
+				return &forms.ValidationError{Errors: map[string]string{name: "Type a number of centimetres"}}
+			}
+			*side = int(math.Round(cm))
+		}
+	}
 	switch {
 	case a.Item == "":
 		return &forms.ValidationError{Errors: map[string]string{"item": "Choose a " + strings.ToLower(s.itemWord())}}
@@ -260,7 +310,7 @@ func (s *Studio) fillAdvert(d *Design, _ brandkit.Business, data map[string]any)
 // carries the price of today.
 func saved(d *Design) {
 	if d.Group == GroupMarketing && d.Advert.Upload != "" && d.Advert.Shown == "" {
-		d.Advert.Shown = d.Advert.PriceOf(d.item)
+		d.Advert.Shown = shown(*d)
 	}
 }
 
@@ -372,6 +422,10 @@ func (s *Studio) advertForm(f *forms.Form) *forms.Form {
 		forms.Section("What for").Columns(2).Schema(
 			item,
 			forms.Select("size").Label("Size").Required().OptionList(options(brandkit.AdSizes)...).Default(brandkit.A5),
+			forms.Grid(2).VisibleWhen("size", brandkit.Banner, brandkit.RollUp, brandkit.Billboard).Schema(
+				forms.TextInput("width").Label("Width").Numeric().Suffix("cm").HelperText("A foot is 30.5 cm"),
+				forms.TextInput("height").Label("Height").Numeric().Suffix("cm").HelperText("Left empty, the usual size"),
+			),
 			forms.TextInput("title").Label("Name in your list").MaxLength(100),
 		),
 		forms.Section("Words").Columns(2).Schema(append(first,
@@ -393,14 +447,14 @@ func (s *Studio) advertForm(f *forms.Form) *forms.Form {
 			forms.Toggle("whole_photo").Label("Show the whole picture").HelperText("Otherwise its edges may be cut to fill the space"),
 			forms.Toggle("serif").Label("Classic letters"),
 			forms.Toggle("hide_logo").Label("Leave the logo out"),
-			forms.Toggle("hide_qr").Label("Leave the QR code out").VisibleWhen("size", brandkit.A5, brandkit.A4, brandkit.A3),
+			forms.Toggle("hide_qr").Label("Leave the QR code out").VisibleWhen("size", brandkit.A5, brandkit.A4, brandkit.A3, brandkit.Banner, brandkit.RollUp),
 		),
 	)
 }
 
 // shown remembers the price on a downloaded advert.
 func (s *Studio) shown(ctx context.Context, d Design) error {
-	price := d.Advert.PriceOf(d.item)
+	price := shown(d)
 	if d.Group != GroupMarketing || d.Advert.Upload != "" || d.Advert.Shown == price {
 		return nil
 	}

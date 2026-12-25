@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Banners, roll-up stands, billboards and offers in the brand studio.** `Studio.Marketing()` has the three large sizes, in the centimetres the print shop gives, and tips about too many words or a small photo. Items can carry an offer's code and terms. The screen is now called "Leaflets & banners". See `DOCUMENTATION.md`, section 26.
 - **Leaflets, posters and online posts in the brand studio: `Studio.Marketing()`.** Drawn from a product's photo, name and price in three looks and six sizes, with suggested words, prompts to copy into another AI, upload of a finished design, and a notice when the price has changed since the last download. See `DOCUMENTATION.md`, section 26.
 - `filament.CreateLink(panel, slug, fill)` links to a create form with fields filled in. A `/create` link now opens the form in the Flutter admin; it used to open the list.
 - **Limit each user's screens: `Panel.ScreenAccess(fn)`.** For every resource and page the app answers whether the signed-in user doesn't see it, only sees it, or uses it in full. Read-only screens keep viewing and exports; adding, changing, deleting and every action are left out and refused, also for rows of a relation and for AI apps. It only takes away: a screen's own checks still apply. `Panel.AccessTo(ctx, slug)` tells widgets and pages the level. `TableAction.ReadOnly()` and `BulkActionDef.ReadOnly()` mark actions that change nothing, such as a PDF.
