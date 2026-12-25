@@ -336,6 +336,9 @@ class FakePanel {
   /// Row meta merged into the list's row_meta by record id.
   Map<String, Map<String, dynamic>> extraRowMeta = {};
 
+  /// The page the panel opens on (schema `start_page`), '' for none.
+  String startPage = '';
+
   /// Pages the server lists in `client_pages`.
   List<String> clientPages = const [];
 
@@ -1154,6 +1157,7 @@ class FakePanel {
         'topbar_meter': topbarMeter,
         'saved_views': savedViews,
         'background_jobs': backgroundJobs,
+        if (startPage != '') 'start_page': startPage,
         'client_pages': [
           for (final id in clientPages) {'id': id, 'label': id}
         ],

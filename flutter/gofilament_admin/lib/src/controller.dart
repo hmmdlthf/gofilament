@@ -223,6 +223,17 @@ class AdminController extends ChangeNotifier {
         listed.any((p) => p is Map && p['id'] == page.id);
   }
 
+  /// The page the panel opens on instead of a dashboard (schema
+  /// `start_page`, `Panel.StartPage` in Go), when the user may open it. A
+  /// full-screen page can't be one: it opens over the shell.
+  AdminPage? get startPage {
+    final id = schema['start_page'];
+    for (final p in pages) {
+      if (p.id == id && !p.fullscreen && canOpenPage(p)) return p;
+    }
+    return null;
+  }
+
   /// Where the panel serves the help chat (schema `support.chat_url`),
   /// resolved against the server; null when the panel has none.
   Uri? get helpChatUrl => _supportUrl('chat_url');

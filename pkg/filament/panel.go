@@ -84,6 +84,7 @@ type Panel struct {
 	robots                          string
 	boostOff                        bool
 	homeURL                         string
+	startPage                       string
 	colors                          map[string]colors.Palette
 	fontFamily                      string
 	fontURL                         string
@@ -569,6 +570,21 @@ func (p *Panel) HomeURL(url string) *Panel {
 // GetHomeURL returns the configured home URL.
 func (p *Panel) GetHomeURL() string {
 	return p.homeURL
+}
+
+// StartPage makes the Flutter admin open on the FlutterPage with this id
+// instead of a dashboard, which the panel then doesn't show: for a panel
+// that is mostly one screen, such as a driver's jobs. Users who may not open
+// the page get the dashboard. The page must not be Fullscreen. The web panel
+// ignores it.
+func (p *Panel) StartPage(id string) *Panel {
+	p.startPage = id
+	return p
+}
+
+// GetStartPage returns the id set by StartPage.
+func (p *Panel) GetStartPage() string {
+	return p.startPage
 }
 
 // DarkMode toggles dark mode availability.
