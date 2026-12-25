@@ -111,7 +111,9 @@ func TestPanelThemesScreens(t *testing.T) {
 		Themes:    th,
 		Account:   func(ctx *filament.Context) string { return ctx.Header("X-Account") },
 		CanManage: func(*filament.Context) bool { return manage },
-		Brand:     func(*filament.Context) paneltheme.Brief { return paneltheme.Brief{Business: "Acme", Primary: "#0F766E"} },
+		Brand: func(*filament.Context) paneltheme.Brief {
+			return paneltheme.Brief{Business: "Acme", Primary: "#0F766E"}
+		},
 		Write: func(_ *filament.Context, account string, b paneltheme.Brief) (paneltheme.Idea, error) {
 			if b.Wishes == "" {
 				return paneltheme.Idea{}, paneltheme.ErrNoBrief
