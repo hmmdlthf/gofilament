@@ -6,6 +6,8 @@ import 'api.dart';
 import 'components.dart';
 import 'account.dart';
 import 'controller.dart';
+import 'download_stub.dart' if (dart.library.js_interop) 'download_web.dart'
+    as platform;
 import 'delegation.dart';
 import 'help/guide_bridge.dart';
 import 'help/help_chat.dart';
@@ -85,7 +87,12 @@ class _GoFilamentAdminState extends State<GoFilamentAdmin>
     AppLoading.hold();
     _admin.addListener(_endLoading);
     _admin.start();
-    _admin.updates.start();
+    _admin.updates
+      // a till opened over the shell is not in the address: the new version
+      // opens where the user was
+      ..beforeReload = (() => platform
+          .replaceUrl('#${_admin.withoutPanelPath(_guideNavigator.path)}'))
+      ..start();
   }
 
   /// Takes the page's loading screen away once the first real screen (the
