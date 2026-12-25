@@ -60,6 +60,7 @@
 23. [Panel themes (`pkg/panelthemes`)](#23-panel-themes-pkgpanelthemes)
 24. [Website visitors (`pkg/visitors`)](#24-website-visitors-pkgvisitors)
 25. [Wallets and payment accounts](#25-wallets-and-payment-accounts)
+26. [Brand studio (`pkg/brandstudio`)](#26-brand-studio-pkgbrandstudio)
 
 ---
 
@@ -2489,6 +2490,8 @@ Each field shows **Overridden** (with the inherited value and **Reset to default
 
 Who may use it: `TenantSettingsConfig.CanManage`, else the `tenant-settings.manage` permission when the panel has `Roles`, else every user of the panel. The page needs a tenant the panel resolved and checked (403 without one). With `TenantPathScoping` it is also served at `<panel>/<tenant>/tenant-settings`, and a path tenant the user may not use is refused.
 
+Settings that another screen changes can be left out with `TenantSettingsConfig.Hide` (their keys). They can still be changed by key.
+
 **SuperAdmin features** are never listed. Every endpoint checks the keys it is asked to change before writing anything, and answers 403 for a `SuperAdmin` feature (404 for an unknown key), so hiding the field is not the only protection.
 
 ### JSON API
@@ -2919,6 +2922,42 @@ panel.BrandUsing(func(ctx *filament.Context) *filament.Brand {
 
 To colour a panel without the screens, set the `Brand` fields yourself or use `Brand.WithTheme`. A resource whose changes alter the panel's look or menu can call `RefreshesPanel()`, and the Flutter admin loads both again after each change.
 
+## 24. Print studio (`pkg/printstudio`)
+
+One screen where customers choose what their receipts, invoices, labels and other prints show: what is on them, where, in which order and words, how big, with their own text, lines and QR codes, and see it at once. The documents are golaravel's `pkg/printdesign`; the app says what can be on each, draws it, and keeps the designs.
+
+```go
+panel.Page(printstudio.New(printstudio.Config{
+    ID: "print-studio", Label: "Print studio", Icon: "heroicon-printer", Group: "Settings",
+    Intro: "Choose what your prints show.",
+    Documents: []printstudio.Document{{
+        Document: receiptDocument, // a printdesign.Document: areas, fields, options, presets
+        Views:    []printdesign.Choice{{Value: "80", Label: "80 mm"}, {Value: "58", Label: "58 mm"}},
+        Preview: func(ctx *filament.Context, d printdesign.Design, view string) (printstudio.Preview, error) {
+            return printstudio.Preview{HTML: drawSample(ctx, d, view), Width: 302}, nil
+        },
+        Start: designFromOldSettings, // for accounts that saved none; nil: the document's Standard
+    }},
+    Store:   designs,         // Design, Save, Forget
+    Details: businessDetails, // optional card: registered name, tax number…
+    CanSave: isOwner,
+}))
+```
+
+```dart
+AdminPage(
+  id: 'print-studio',
+  label: 'Print studio',
+  serverControlled: true,
+  builder: (_, admin) => PrintStudioPage(admin: admin, id: 'print-studio'),
+)
+```
+
+- **Nothing changes until someone saves.** An account without a design prints the standard one, or what `Start` makes of its older settings.
+- **Designs from the client are checked** against the document (`Document.Check`): unknown parts, places and options, and parts that must stay, are refused.
+- **Previews** are drawn by the app with the same code as the real print, and shown in a sandboxed frame. `Width` is the paper's width in CSS pixels; the frame scales it to fit. Escape the design's texts as you would any user's.
+- The API is `<panel>/api/print-studio/<id>`: `GET` the state, `POST documents/<key>/preview`, `PUT` and `DELETE documents/<key>`, `PUT details`.
+
 ## Summary Checklist for AI Agents & Developers
 
 When using this documentation to build applications with GoFilament:
@@ -2982,3 +3021,33 @@ Owners see what is on hold, what can be sent and what is on its way; they add ba
 **`pkg/merchants`**: each customer gets a gateway account of their own. They fill in an application (`payment-account`); staff open the account at the payment company and enter its keys (`payment-applications`), which go straight onto the customer's own gateway. Identity and bank numbers are encrypted and masked; "Show the full numbers" reveals them to staff and calls `OnReveal`. A payment company with an API for this plugs in as a `merchants.Provider` in golaravel, and the staff step falls away.
 
 Both have slugs as constants (`wallets.OwnerSlugs()`, `merchants.SlugAccount`) for a `NavigationLayout`. `payments.Fields` and `payments.FieldValues` turn a gateway's `[]payment.Field` into form fields and back, for screens of your own.
+
+---
+
+## 26. Brand studio (`pkg/brandstudio`)
+
+Customers make what they put their name on: seals and stamps, business cards, letterheads, envelopes and email signatures. golaravel's `pkg/brandkit` draws them.
+
+```go
+store, err := brandstudio.NewSQLStore(db, database.Postgres) // tables brand_designs and brand_design_events
+if err := store.Migrate(ctx); err != nil { ... }             // or create them in your own migrations
+
+studio, err := brandstudio.New(brandstudio.Config{
+    Store:        store,
+    Account:      func(ctx *filament.Context) string { return ctx.Tenant() },
+    Business:     businessOf,   // name, registered name and number, contact, logo, colour of an account
+    SaveBusiness: saveBusiness, // what is typed on the Business details screen; nil: no such screen
+    Seals:        brandstudio.Access{CanView: isOwner, CanManage: isOwner},
+    Key:          []byte(secret), FilesURL: "/brand-files",
+})
+panel.Resources(studio.Seals(), studio.Papers(), studio.Details()) // slugs seals, business-papers, business-details
+mux.Handle("GET /brand-files", studio)
+```
+
+- **Only trusted people should see seals.** Whoever sees one can download it. `Seals` has its own `Access` for that.
+- **Download opens a page** with the files that fit the design, each with what it is for. The link is signed, works for an hour (`LinkTTL`) and needs no sign-in, so treat it like the file itself.
+- **History.** Creating, changing, deleting and downloading are recorded with who did it, and shown on the design's page. A file that can't be recorded isn't sent.
+- **Designs follow the business details.** What a form leaves empty comes from `Business` when the design is drawn, so a new phone number reaches every card.
+- **A company seal needs a registration number.** Someone without a registered company makes a business stamp.
+- `Business` is also asked for downloads, with the account from the signed link and no signed-in user.
+- **AI connector.** Mark the papers with `.MCP(...)` and `MCPHidden(brandstudio.HiddenFields...)`. Think twice before doing that for seals.

@@ -47,6 +47,7 @@ export 'src/infolist_entries.dart' show infolistEntry, infolistGrid;
 export 'src/login.dart';
 export 'src/notifications.dart';
 export 'src/offline_banner.dart' show OfflineBanner;
+export 'src/print_studio_page.dart';
 export 'src/printing/link.dart';
 export 'src/printing/printers_page.dart' show PrintersPage, traySpoolDownload;
 export 'src/printing/printing.dart';

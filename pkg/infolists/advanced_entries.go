@@ -65,6 +65,7 @@ func (e *IconEntryDef) Render(record any) string {
 type ImageEntryDef struct {
 	BaseEntry
 	circular bool
+	large    bool
 	size     string
 }
 
@@ -77,6 +78,12 @@ func ImageEntry(name string) *ImageEntryDef {
 
 func (e *ImageEntryDef) Circular(circ ...bool) *ImageEntryDef {
 	e.circular = len(circ) == 0 || circ[0]
+	return e
+}
+
+// Large shows the whole picture across the card instead of a small square.
+func (e *ImageEntryDef) Large(large ...bool) *ImageEntryDef {
+	e.large = len(large) == 0 || large[0]
 	return e
 }
 
@@ -100,13 +107,17 @@ func (e *ImageEntryDef) Render(record any) string {
 		radius = "9999px"
 	}
 
+	size := fmt.Sprintf("width: %s; height: %s; object-fit: cover;", e.size, e.size)
+	if e.large {
+		size = "max-width: 100%; max-height: 24rem;"
+	}
 	return fmt.Sprintf(`
 <div style="margin-bottom: 1rem;">
   <div style="font-size: 0.75rem; font-weight: 600; color: var(--gf-muted);">%s</div>
   <div style="margin-top: 0.25rem;">
-    <img src="%s" alt="image" style="width: %s; height: %s; border-radius: %s; object-fit: cover;" />
+    <img src="%s" alt="image" style="%s border-radius: %s;" />
   </div>
-</div>`, html.EscapeString(e.FormatLabel()), html.EscapeString(url), e.size, e.size, radius)
+</div>`, html.EscapeString(e.FormatLabel()), html.EscapeString(url), size, radius)
 }
 
 // ----------------------------------------------------
