@@ -3030,3 +3030,24 @@ mux.Handle("GET /brand-files", studio)
 - **A company seal needs a registration number.** Someone without a registered company makes a business stamp.
 - `Business` is also asked for downloads, with the account from the signed link and no signed-in user.
 - **AI connector.** Mark the papers with `.MCP(...)` and `MCPHidden(brandstudio.HiddenFields...)`. Think twice before doing that for seals.
+
+---
+
+## 27. API keys (`pkg/apikeys`)
+
+The screen where an account makes and deletes the keys of an API it bought. golaravel's `pkg/apikeys` keeps and checks the keys; see its `docs/api-keys.md`.
+
+```go
+res, err := screen.Screen(screen.Config{
+    Keys:      keys, // golaravel apikeys.Keys
+    Account:   func(ctx *filament.Context) string { return ctx.Tenant() },
+    CanManage: func(ctx *filament.Context) bool { return isOwner(ctx) },
+    GuideURL:  "/developers",                                        // "How to use the API" above the list
+    Address:   func(ctx *filament.Context) string { return "https://" + ctx.Request.Host + "/api/v1" },
+})
+panel.Resource(res)
+```
+
+- The screen hides itself while the account's plan has no API (`Keys.Enabled`).
+- A new key is on its own page for ten minutes, only for the user who made it. It is kept in memory until then, never in the database: after a restart, or on another server, the user makes a new one.
+- A key can read data without a sign-in, so let only owners manage them. The screen has no tools for AI apps.
