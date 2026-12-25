@@ -159,7 +159,7 @@ func (s *Screens) withdraw(label string, may func(*filament.Context) bool) *tabl
 func (s *Screens) bankDetails() *tables.TableAction[*WalletRow] {
 	const prefix = "to__"
 	w := s.cfg.Wallets
-	return tables.Action[*WalletRow]("bank_details").Label("Bank details").Icon("heroicon-building-library").
+	return tables.Action[*WalletRow]("bank_details").Label("Change bank details").Icon("heroicon-building-library").
 		Authorize(func(ctx context.Context, _ *WalletRow) bool {
 			if !allow(s.edits)(ctx) {
 				return false
@@ -247,8 +247,8 @@ var kindLabels = map[string]string{wallet.KindSale: "Sale", wallet.KindRefund: "
 var kindColors = map[string]string{wallet.KindSale: "success", wallet.KindRefund: "danger", wallet.KindPayout: "primary",
 	wallet.KindPayoutBack: "warning", wallet.KindAdjustment: "gray"}
 
-func movementRow(m wallet.Movement, mode payment.Mode) *MovementRow {
-	r := &MovementRow{ID: string(mode) + "~" + m.ID, Date: m.At.Local().Format("2006-01-02 15:04"), Kind: m.Kind, What: m.Description,
+func (s *Screens) movementRow(m wallet.Movement, mode payment.Mode) *MovementRow {
+	r := &MovementRow{ID: string(mode) + "~" + m.ID, Date: m.At.In(s.cfg.Location).Format("2006-01-02 15:04"), Kind: m.Kind, What: m.Description,
 		Reference: m.Reference, Amount: money(m.Amount, m.Currency), Mode: string(mode), By: m.By, m: m}
 	if m.Fee != 0 {
 		r.Fee = money(m.Fee, m.Currency)
@@ -286,7 +286,7 @@ func (s *Screens) list(ctx context.Context, owner, mode string, n, perPage int) 
 	}
 	rows := make([]*MovementRow, len(list))
 	for i, x := range list {
-		rows[i] = movementRow(x, m)
+		rows[i] = s.movementRow(x, m)
 	}
 	return rows, total, nil
 }
@@ -335,7 +335,7 @@ func (s *Screens) movements() *filament.BaseResource[*MovementRow] {
 		if err != nil {
 			return nil, err
 		}
-		return movementRow(*m, payment.Mode(mode)), nil
+		return s.movementRow(*m, payment.Mode(mode)), nil
 	})
 	return res
 }
@@ -377,8 +377,8 @@ type PayoutRow struct {
 	Mode      string `json:"mode"`
 }
 
-func payoutRow(p *payment.Payout) *PayoutRow {
-	r := &PayoutRow{ID: p.ID, Date: p.CreatedAt.Local().Format(day), Amount: money(p.Amount, p.Currency), Status: statusLabel(p),
+func (s *Screens) payoutRow(p *payment.Payout) *PayoutRow {
+	r := &PayoutRow{ID: p.ID, Date: p.CreatedAt.In(s.cfg.Location).Format(day), Amount: money(p.Amount, p.Currency), Status: statusLabel(p),
 		Reference: p.GatewayRef, Note: p.FailureReason, By: p.ApprovedBy, Mode: string(p.Mode)}
 	if p.ApprovedBy == "schedule" {
 		r.By = "Schedule"
@@ -411,7 +411,7 @@ func (s *Screens) payouts() *filament.BaseResource[*PayoutRow] {
 		}
 		rows := make([]*PayoutRow, len(list))
 		for i, p := range list {
-			rows[i] = payoutRow(p)
+			rows[i] = s.payoutRow(p)
 		}
 		return page(rows, n, perPage), len(rows), nil
 	})

@@ -408,7 +408,7 @@ func (s *Screens) rules() *filament.BaseResource[*RulesRow] {
 		}
 		if a := x.LiveApproval; a != nil {
 			r.approved, r.Real = true, "Allowed"
-			r.RealNote = a.Note + " (" + a.By + ", " + a.At.Local().Format(day) + ")"
+			r.RealNote = a.Note + " (" + a.By + ", " + a.At.In(s.cfg.Location).Format(day) + ")"
 		}
 		return r, nil
 	}

@@ -15,6 +15,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/hmmdlthf/golaravel/pkg/payment"
 	core "github.com/hmmdlthf/golaravel/pkg/payment/merchants"
@@ -49,6 +50,8 @@ type Config struct {
 	OnReveal func(ctx *filament.Context, a *core.Application)
 	// UserName is written on what a user does (nil: their email or id).
 	UserName func(ctx *filament.Context) string
+	// Location is the time zone dates are shown in (nil: the server's).
+	Location *time.Location
 	// Group is the navigation group ("Payments" when empty).
 	Group string
 }
@@ -60,6 +63,9 @@ type Screens struct{ cfg Config }
 func New(cfg Config) (*Screens, error) {
 	if cfg.Merchants == nil {
 		return nil, errors.New("merchants: Merchants is required")
+	}
+	if cfg.Location == nil {
+		cfg.Location = time.Local
 	}
 	if cfg.Group == "" {
 		cfg.Group = "Payments"
@@ -147,7 +153,7 @@ func (r *Row) MarshalJSON() ([]byte, error) {
 
 func (s *Screens) row(a *core.Application, names, labels map[string]string) *Row {
 	r := &Row{ID: a.ID, Tenant: payment.Pick(names[a.TenantID], a.TenantID), Driver: a.Driver, DriverName: a.Driver, Status: string(a.Status),
-		Message: a.Message, Ref: a.ProviderRef, Date: a.CreatedAt.Local().Format("2 Jan 2006"), Business: a.Details["business_name"],
+		Message: a.Message, Ref: a.ProviderRef, Date: a.CreatedAt.In(s.cfg.Location).Format("2 Jan 2006"), Business: a.Details["business_name"],
 		app: a, fields: a.Details}
 	if d, ok := s.cfg.Merchants.Payments().Registry().Driver(a.Driver); ok {
 		r.DriverName = d.Label
@@ -155,7 +161,7 @@ func (s *Screens) row(a *core.Application, names, labels map[string]string) *Row
 	r.Answers = s.answers(a)
 	var steps []string
 	for _, e := range a.History {
-		line := e.At.Local().Format("2 Jan 2006 15:04") + "  " + labels[string(e.Status)]
+		line := e.At.In(s.cfg.Location).Format("2 Jan 2006 15:04") + "  " + labels[string(e.Status)]
 		if e.Message != "" {
 			line += ": " + e.Message
 		}

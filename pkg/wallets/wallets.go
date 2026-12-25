@@ -56,6 +56,8 @@ type Config struct {
 	Currency string
 	// UserName is written on what a user does (nil: their email or id).
 	UserName func(ctx *filament.Context) string
+	// Location is the time zone dates are shown in (nil: the server's).
+	Location *time.Location
 	// Group is the navigation group ("Payments" when empty).
 	Group string
 	// ShowOwner says whether an owner sees the wallet screens at all, e.g.
@@ -70,6 +72,9 @@ type Screens struct{ cfg Config }
 func New(cfg Config) (*Screens, error) {
 	if cfg.Wallets == nil {
 		return nil, errors.New("wallets: Wallets is required")
+	}
+	if cfg.Location == nil {
+		cfg.Location = time.Local
 	}
 	if cfg.Group == "" {
 		cfg.Group = "Payments"
@@ -249,7 +254,7 @@ var modeColors = map[string]string{"live": "success", "test": "warning"}
 var modeLabels = map[string]string{"live": "Real money", "test": "Test"}
 
 func modeColumn[T any]() tables.ColumnRenderer[T] {
-	return tables.BadgeColumn[T]("mode").Label("Kind").Colors(modeColors).Labels(modeLabels)
+	return tables.BadgeColumn[T]("mode").Label("Money").Colors(modeColors).Labels(modeLabels)
 }
 
 func col[T any](name, label string, v func(T) string) *tables.TextColumnDef[T] {
