@@ -1334,6 +1334,7 @@ class FakePanel {
                     'custom': true,
                     'has_form': true
                   },
+                  {'name': 'help', 'label': 'Help', 'url': '/help'},
                 ],
               ],
             },

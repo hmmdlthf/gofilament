@@ -186,7 +186,7 @@ func Screen(cfg Config) (*filament.BaseResource[*Row], error) {
 		).Actions(tables.ViewAction[*Row](), tables.DeleteAction[*Row]())
 		if cfg.GuideURL != "" {
 			t.HeaderActions(tables.Action[*Row]("guide").Label("How to use the API").Icon("book-open").
-				URL(func(*Row) string { return cfg.GuideURL }))
+				LinkTo(cfg.GuideURL))
 		}
 		return t
 	})

@@ -22,6 +22,7 @@ type TableAction[T any] struct {
 	visibleFunc          func(record T) bool
 	visibleCtxFunc       func(ctx context.Context, record T) bool
 	urlFunc              func(record T) string
+	href                 string // a header action that opens a page (LinkTo)
 	handler              func(record T) error
 
 	runner         ActionHandler[T]
@@ -123,6 +124,14 @@ func ForceDeleteAction[T any]() *TableAction[T] {
 		modalHeading:         "Permanently Delete Record",
 		modalDescription:     "Are you sure you want to permanently delete this record? This action CANNOT be undone.",
 	}
+}
+
+// LinkTo makes a header action open url in a new tab, such as a page of help.
+// It is for HeaderActions: an action of a row or of ticked rows uses URL,
+// which knows the record.
+func (a *TableAction[T]) LinkTo(url string) *TableAction[T] {
+	a.href = url
+	return a
 }
 
 func (a *TableAction[T]) GetName() string {

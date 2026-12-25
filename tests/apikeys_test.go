@@ -61,6 +61,9 @@ func TestAPIKeysScreen(t *testing.T) {
 		return rec.Code, out, rec.Body.String()
 	}
 	const path = "/admin/api/resources/api-keys"
+	if _, _, raw := send("GET", "/admin/api/schema", "shop", "ann", nil); !strings.Contains(raw, `"url":"https://example.com/developers"`) {
+		t.Fatalf("no button to the guide: %s", raw)
+	}
 	form := map[string]any{"name": "Website", "scopes": []string{"products:read"}, "ends": "90"}
 
 	code, _, raw := send("POST", path, "shop", "ann", form)

@@ -534,7 +534,8 @@ class _ResourceListPageState extends State<ResourceListPage> {
   }
 
   /// The list's own header actions (Table.HeaderActions with Handle), e.g.
-  /// "Generate all barcodes": run on the list, not on a row.
+  /// "Generate all barcodes": run on the list, not on a row. Or a page they
+  /// open (TableAction.LinkTo).
   List<Map<String, dynamic>> get _headerActions {
     final table = _meta['table'];
     final list = table is Map ? table['header_actions'] : null;
@@ -542,13 +543,23 @@ class _ResourceListPageState extends State<ResourceListPage> {
         ? list
             .whereType<Map>()
             .map((a) => Map<String, dynamic>.from(a))
-            .where((a) => a['custom'] == true && a['link'] != true)
+            .where((a) =>
+                (a['custom'] == true && a['link'] != true) ||
+                '${a['url'] ?? ''}' != '')
             .toList()
         : const [];
   }
 
   Future<void> _runHeaderAction(Map<String, dynamic> action) async {
     final name = '${action['name']}';
+    final url = '${action['url'] ?? ''}';
+    if (url != '') {
+      if (!await openLink(url)) {
+        await Clipboard.setData(ClipboardData(text: url));
+        _toast(tr('Link copied'));
+      }
+      return;
+    }
     if (action['has_form'] == true) {
       final done = await showResourceForm(
         context,

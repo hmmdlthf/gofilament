@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **A screen for API keys: `pkg/apikeys`.** Customers who bought your API make and delete their keys (golaravel's `pkg/apikeys`), choose what each may do and when it ends. Whoever makes a key can read it for ten minutes. See `DOCUMENTATION.md`.
+- **Buttons above a list that open a page: `Action(…).LinkTo(url)`** in `HeaderActions`, in the HTML and Flutter admin.
 - `CheckboxList(…).Required()` can be followed by the list's own methods.
 - **Themes for the panel itself: `pkg/panelthemes`.** Two screens let customers choose how their admin looks: ten ready-made themes, themes of their own, or one an AI writes from a few words. An account can also choose the look of the accounts below it (a distributor for its resellers, a reseller for its customers). Colours are moved just far enough to stay readable. The same screens are tools for an AI connector. See `DOCUMENTATION.md`.
 - **`Brand` can colour more of the panel:** `NeutralColor`, the side menu (`SidebarColor`, `SidebarTextColor`), the top bar (`TopbarColor`, `TopbarTextColor`), the side menu in dark mode, and `FontFiles` to load a font from files. `Brand.WithTheme(theme)` puts a golaravel `paneltheme.Theme` on a brand. Both the web panel and the Flutter admin draw them.

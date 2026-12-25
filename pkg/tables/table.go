@@ -886,7 +886,11 @@ func (t *Table[T]) Render(basePath string) string {
 		case ha.icon != "" && icons.Has(ha.icon):
 			icon = icons.SVG(ha.icon)
 		}
-		sb.WriteString(fmt.Sprintf(`<a href="%s" class="btn %s"%s>%s%s</a>`, html.EscapeString(href), btnClass, t.headerGuideAttr(ha), icon, html.EscapeString(ha.label)))
+		target := ""
+		if ha.href != "" {
+			href, target = ha.href, ` target="_blank" rel="noopener"`
+		}
+		sb.WriteString(fmt.Sprintf(`<a href="%s" class="btn %s"%s%s>%s%s</a>`, html.EscapeString(href), btnClass, target, t.headerGuideAttr(ha), icon, html.EscapeString(ha.label)))
 	}
 	sb.WriteString(createHTML)
 	sb.WriteString(`</div></form>`)

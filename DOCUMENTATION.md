@@ -1219,6 +1219,7 @@ table.HeaderActions(
   - the resource meta lists only the actions the user may run.
 - **Web:** the button opens a confirmation or form page at `/admin/{slug}/actions/{name}`. Running it is a POST that is CSRF-protected.
 - **Flutter:** the buttons appear in the list toolbar, or its ⋮ menu on narrow screens. Each one confirms or asks for its form, runs, then reloads the list.
+- **Links:** `tables.Action[*Product]("help").Label("Help").LinkTo("/help")` opens a page in a new tab instead of running something.
 
 ### Streaming CSV Data Export & Import
 
