@@ -50,8 +50,8 @@ func TestBrandStudioMarketing(t *testing.T) {
 				}
 				return brandkit.Item{Name: "Clay pot", Price: price, Photo: photo.Bytes(), Link: "https://clay.example/pot"}, nil
 			},
-			Search: func(_ context.Context, _, q string, _ int) []forms.Option {
-				return []forms.Option{{Value: "1", Label: "Clay pot " + q}}
+			Search: func(_ context.Context, account, q string, _ int) []forms.Option {
+				return []forms.Option{{Value: "1", Label: "Clay pot " + q + " of " + account}}
 			},
 			Label: func(_ context.Context, _, id string) string { return "Pot " + id },
 			Suggest: func(_ *filament.Context, account string, ask brandstudio.Suggestion) (describe.Advert, error) {
@@ -133,6 +133,10 @@ func TestBrandStudioMarketing(t *testing.T) {
 	form := ok("GET", "/form?"+link.RawQuery, nil)
 	if raw, _ := json.Marshal([]any{form["state"], form["option_labels"]}); string(raw) != `[{"item":"1","size":"story"},{"item":"Pot 1"}]` {
 		t.Errorf("prefilled %s", raw)
+	}
+
+	if raw, _ := json.Marshal(ok("GET", "/form/options?field=item&q=bl", nil)); !strings.Contains(string(raw), `"Clay pot bl of clay"`) {
+		t.Errorf("the search doesn't know the account: %s", raw)
 	}
 
 	// a design needs a product with a picture

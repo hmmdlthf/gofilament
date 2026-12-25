@@ -434,6 +434,7 @@ func aiFieldOptions(ctx *Context, comps []forms.Component, hidden []string, pref
 	if !ok {
 		return mcp.Error(fmt.Sprintf("%q is not a field with choices", field))
 	}
+	withSelf(ctx)
 	return mcp.JSON(map[string]any{"field": field, "options": aiOptions(sel.SearchOptions(ctx.GoContext(), q, aiOptionLimit))})
 }
 

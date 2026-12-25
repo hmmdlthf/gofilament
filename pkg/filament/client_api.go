@@ -623,6 +623,7 @@ func (p *Panel) registerClientRoutes(r *router.Router) {
 			if limit <= 0 || limit > 100 {
 				limit = 25
 			}
+			withSelf(ctx) // so filament.FromContext works in SearchUsing
 			opts := sel.SearchOptions(ctx.GoContext(), c.Query("q"), limit)
 			if opts == nil {
 				opts = []forms.Option{}
@@ -845,6 +846,7 @@ func (p *Panel) registerRelationClientRoutes(r *router.Router, res ResourceInter
 			if limit <= 0 || limit > 100 {
 				limit = 25
 			}
+			withSelf(ctx) // so filament.FromContext works in SearchUsing
 			opts := sel.SearchOptions(ctx.GoContext(), c.Query("q"), limit)
 			if opts == nil {
 				opts = []forms.Option{}
