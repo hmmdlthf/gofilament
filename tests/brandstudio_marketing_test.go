@@ -139,6 +139,15 @@ func TestBrandStudioMarketing(t *testing.T) {
 		t.Errorf("the search doesn't know the account: %s", raw)
 	}
 
+	// the cards show the picture, the name, the kind and the notice
+	schema := httptest.NewRecorder()
+	app.ServeHTTP(schema, httptest.NewRequest("GET", "/admin/api/schema", nil))
+	for _, col := range []string{"preview", "title", "kind_label", "notice"} {
+		if !strings.Contains(schema.Body.String(), `{"name":"`+col+`","label":`) {
+			t.Errorf("the cards have no %s: %.300s", col, schema.Body)
+		}
+	}
+
 	// a design needs a product with a picture
 	for field, body := range map[string]map[string]any{
 		"item": {}, "picture": {"item": "2"}, "upload": {"item": "1", "made": "upload"}, "headline": {"item": "1", "headline": "🎂"},

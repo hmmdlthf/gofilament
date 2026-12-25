@@ -201,15 +201,15 @@ func resource[T any](s *Studio, c screen[T]) *filament.BaseResource[T] {
 
 	download := tables.Action[T]("download").Label("Download").Icon("arrow-down-tray").Color("primary").URL(c.link)
 	res.Table(func(t *tables.Table[T]) *tables.Table[T] {
-		t = t.Columns(
+		cols := []tables.ColumnRenderer[T]{
 			tables.ImageColumn[T]("preview").Label("Preview"),
 			tables.TextColumn[T]("title").Label("Name").Weight("bold").Searchable().Value(func(r T) any { return c.title(r) }),
 			tables.TextColumn[T]("kind_label").Label("Kind").Value(func(r T) any { return c.kind(r) }),
-		)
-		if c.notice != nil {
-			t = t.Columns(tables.TextColumn[T]("notice").Label("Notice").Weight("bold").Value(func(r T) any { return c.notice(r) }))
 		}
-		return t.Actions(download)
+		if c.notice != nil {
+			cols = append(cols, tables.TextColumn[T]("notice").Label("Notice").Weight("bold").Value(func(r T) any { return c.notice(r) }))
+		}
+		return t.Columns(cols...).Actions(download)
 	})
 	res.Infolist(func(il *infolists.Infolist) *infolists.Infolist {
 		entries := []infolists.Entry{infolists.ImageEntry("preview").Large(), infolists.TextEntry("kind_label").Label("Kind")}
