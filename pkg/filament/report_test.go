@@ -77,7 +77,7 @@ func TestReportPage(t *testing.T) {
 	body := reportGet(t, app, "/admin/reports/who-owes?period=2026-11&search=stu&filter_status=active&perPage=10")
 	for _, want := range []string{
 		"Everyone with a balance.", `id="above"`, "Student 01 &lt;b&gt;", `data-href="/admin/students/1"`, "1,830,000",
-		`data-fold-cards="6"`, `class="gf-num"`, "1–10 of 60", "data-adv-fields", "gf-sort-menu", "gf-per-page",
+		`data-fold-cards="6"`, `class="gf-num"`, "1–10 of 60", `data-colf="status"`, `data-colf="owes"`, "gf-sort-menu", "gf-per-page",
 		`<input type="hidden" name="period" value="2026-11" />`, `<input type="hidden" name="perPage" value="10" />`,
 	} {
 		if !strings.Contains(body, want) {
@@ -109,8 +109,8 @@ func TestReportPage(t *testing.T) {
 			t.Error("a column that can't be sorted has a sort link")
 		}
 	}
-	if sorts != 2 { // heading and phone menu
-		t.Errorf("%d sort links for the name, want 2", sorts)
+	if sorts != 4 { // heading, phone menu, and both ways in the heading's window
+		t.Errorf("%d sort links for the name, want 4", sorts)
 	}
 }
 
