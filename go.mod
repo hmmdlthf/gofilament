@@ -6,7 +6,7 @@ require (
 	entgo.io/ent v0.14.3
 	github.com/a-h/templ v0.3.1100
 	github.com/goccy/go-json v0.12.0
-	github.com/hmmdlthf/golaravel v1.45.1-0.20261225203136-9b7832923797
+	github.com/hmmdlthf/golaravel v1.45.1-0.20261225204011-03e2cde1ef6a
 	github.com/mattn/go-sqlite3 v1.14.52
 )
 
@@ -19,6 +19,7 @@ require (
 	github.com/ebitengine/purego v0.10.1 // indirect
 	github.com/gen2brain/webp v0.6.4 // indirect
 	github.com/go-openapi/inflect v0.19.0 // indirect
+	github.com/go-text/typesetting v0.3.5 // indirect
 	github.com/google/go-cmp v0.7.0 // indirect
 	github.com/google/uuid v1.3.0 // indirect
 	github.com/gorilla/websocket v1.5.3 // indirect

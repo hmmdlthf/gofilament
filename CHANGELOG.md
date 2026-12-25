@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Brand studio: `pkg/brandstudio`.** Customers make their company, business, secretary and director seals, address and Paid stamps, business cards, letterheads, envelopes and email signatures. They fill in a form, see the result and download files for a stamp maker, a print shop or Word. Every download is in the design's history. Drawn by golaravel's `pkg/brandkit`. See `DOCUMENTATION.md`.
+- `infolists.ImageEntry(…).Large()` shows the whole picture across the card, on the web and in the Flutter admin.
 - **A print studio: `pkg/printstudio`.** Customers choose what their receipts, invoices and labels show, where, in which words and sizes, add their own text and QR codes, and see the result beside it. It edits golaravel's new `pkg/printdesign` designs; the app draws them and keeps them. `PrintStudioPage` is its screen in the Flutter admin. See `DOCUMENTATION.md`.
 - `TenantSettingsConfig.Hide` leaves settings out of the tenant settings page because another screen changes them.
 - **The Flutter admin as a desktop app: `flutter/gofilament_desktop`.** `GoFilamentDesktop(name:, panelPath:, pages:)` asks for the panel's address once, opens links in the browser and prints receipts and labels by itself, without TraySpool installed. `linkBase` completes links and pictures a panel sends as paths, outside a browser. See `DOCUMENTATION.md`.

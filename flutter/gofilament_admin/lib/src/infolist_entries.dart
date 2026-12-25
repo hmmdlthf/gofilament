@@ -148,13 +148,14 @@ Widget _image(BuildContext context, Map<String, dynamic> entry) {
   if (url.isEmpty) return const Text('—');
   final scheme = Theme.of(context).colorScheme;
   final circular = entry['circular'] == true;
+  final large = entry['large'] == true;
   final picture = SizedBox(
     key: Key('entry-${entry['name']}-image'),
-    width: 96,
-    height: 96,
+    width: large ? double.infinity : 96,
+    height: large ? 360 : 96,
     child: Image(
         image: imageFrom(url),
-        fit: BoxFit.cover,
+        fit: large ? BoxFit.contain : BoxFit.cover,
         errorBuilder: (_, __, ___) => ColoredBox(
             color: scheme.surfaceContainerHighest,
             child: Icon(Icons.image_not_supported_outlined,
