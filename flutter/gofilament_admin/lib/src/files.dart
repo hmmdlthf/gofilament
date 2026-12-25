@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 
+import 'cells.dart' show imageFrom;
 import 'api.dart';
 import 'format.dart';
 import 'i18n.dart';
@@ -478,7 +479,7 @@ class _FileFieldEditorState extends State<FileFieldEditor> {
     }
     final link = full ? (e.url ?? e.thumb) : (e.thumb ?? e.url);
     if (link != null) {
-      return Image.network(link, fit: fit, errorBuilder: broken);
+      return Image(image: imageFrom(link), fit: fit, errorBuilder: broken);
     }
     return null;
   }

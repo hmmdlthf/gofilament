@@ -1886,7 +1886,26 @@ AdminPage(id: 'printers', label: 'Printers', builder: (_, admin) => const Printe
 ```
 
 `PrintRoll` builds a receipt in the app, with the same layout as `printing.Roll`, for what has to print without a server.
-A desktop app that carries TraySpool's core calls `Printing.instance.useBuiltIn(open)` before `runApp`.
+
+### The Flutter admin as a desktop app
+
+`flutter/gofilament_desktop` runs the same pages as an app for Windows. It asks for the panel's address once, opens links in the browser, and prints receipts and labels by itself: nobody installs TraySpool or allows a site.
+
+```dart
+import 'package:gofilament_desktop/gofilament_desktop.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(GoFilamentDesktop(
+    name: 'My Shop',
+    panelPath: '/app',
+    hint: 'myshop.example.com',
+    pages: appPages, // the same list the browser's main.dart uses
+  ));
+}
+```
+
+Build it with `flutter build windows -t lib/main_desktop.dart`, with `trayspool_core.dll` next to the `.exe` (from TraySpool: `go build -buildmode=c-shared -o trayspool_core.dll ./cmd/trayspool-core`). What the app cannot print itself opens in the browser with its print dialog. Links and pictures the panel sends as paths work through `linkBase`. An app with its own start-up can call `Printing.instance.useBuiltIn(open)` instead.
 
 ### Help chat and walkthroughs in the Flutter admin
 
