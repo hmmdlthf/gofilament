@@ -58,6 +58,7 @@
 21. [AI credits and the top bar's meter (`pkg/aicredits`, `Panel.TopbarMeter`)](#21-ai-credits-and-the-top-bars-meter-pkgaicredits-paneltopbarmeter)
 22. [Accounting (`pkg/accounting`)](#22-accounting-pkgaccounting)
 23. [Panel themes (`pkg/panelthemes`)](#23-panel-themes-pkgpanelthemes)
+24. [Brand studio (`pkg/brandstudio`)](#24-brand-studio-pkgbrandstudio)
 
 ---
 
@@ -2837,6 +2838,34 @@ panel.BrandUsing(func(ctx *filament.Context) *filament.Brand {
 - A theme in use can't be deleted. An account keeps up to 30 of its own.
 
 To colour a panel without the screens, set the `Brand` fields yourself or use `Brand.WithTheme`. A resource whose changes alter the panel's look or menu can call `RefreshesPanel()`, and the Flutter admin loads both again after each change.
+
+## 24. Brand studio (`pkg/brandstudio`)
+
+Customers make what they put their name on: seals and stamps, business cards, letterheads, envelopes and email signatures. golaravel's `pkg/brandkit` draws them.
+
+```go
+store, err := brandstudio.NewSQLStore(db, database.Postgres) // tables brand_designs and brand_design_events
+if err := store.Migrate(ctx); err != nil { ... }             // or create them in your own migrations
+
+studio, err := brandstudio.New(brandstudio.Config{
+    Store:        store,
+    Account:      func(ctx *filament.Context) string { return ctx.Tenant() },
+    Business:     businessOf,   // name, registered name and number, contact, logo, colour of an account
+    SaveBusiness: saveBusiness, // what is typed on the Business details screen; nil: no such screen
+    Seals:        brandstudio.Access{CanView: isOwner, CanManage: isOwner},
+    Key:          []byte(secret), FilesURL: "/brand-files",
+})
+panel.Resources(studio.Seals(), studio.Papers(), studio.Details()) // slugs seals, business-papers, business-details
+mux.Handle("GET /brand-files", studio)
+```
+
+- **Only trusted people should see seals.** Whoever sees one can download it. `Seals` has its own `Access` for that.
+- **Download opens a page** with the files that fit the design, each with what it is for. The link is signed, works for an hour (`LinkTTL`) and needs no sign-in, so treat it like the file itself.
+- **History.** Creating, changing, deleting and downloading are recorded with who did it, and shown on the design's page. A file that can't be recorded isn't sent.
+- **Designs follow the business details.** What a form leaves empty comes from `Business` when the design is drawn, so a new phone number reaches every card.
+- **A company seal needs a registration number.** Someone without a registered company makes a business stamp.
+- `Business` is also asked for downloads, with the account from the signed link and no signed-in user.
+- **AI connector.** Mark the papers with `.MCP(...)` and `MCPHidden(brandstudio.HiddenFields...)`. Think twice before doing that for seals.
 
 ## Summary Checklist for AI Agents & Developers
 
