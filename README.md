@@ -1280,7 +1280,7 @@ panel.Accounts(filament.Accounts{
   and for the accounts below it. See section 22 of `DOCUMENTATION.md`.
 - **Seals and business papers.** `pkg/brandstudio` adds screens to make seals,
   stamps, business cards, letterheads and email signatures, and to download them
-  for a stamp maker or a print shop. See section 24 of `DOCUMENTATION.md`.
+  for a stamp maker or a print shop. See section 25 of `DOCUMENTATION.md`.
 - `GET /api/boot` lists all of this under `auth.sign_in`, with `layout` and
   `storefront`.
 

@@ -59,9 +59,9 @@
 22. [Accounting (`pkg/accounting`)](#22-accounting-pkgaccounting)
 23. [Panel themes (`pkg/panelthemes`)](#23-panel-themes-pkgpanelthemes)
 <<<<<<< HEAD
-24. [Brand studio (`pkg/brandstudio`)](#24-brand-studio-pkgbrandstudio)
 =======
 24. [Website visitors (`pkg/visitors`)](#24-website-visitors-pkgvisitors)
+25. [Brand studio (`pkg/brandstudio`)](#25-brand-studio-pkgbrandstudio)
 >>>>>>> origin/main
 
 ---
