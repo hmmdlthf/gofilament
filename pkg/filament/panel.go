@@ -147,6 +147,8 @@ type Panel struct {
 	topbarMeter                     func(ctx *Context) (*Meter, error)
 	exportMaxRows                   func(ctx *Context) int
 	canAccess                       func(ctx *Context) bool
+	screenAccess                    func(ctx *Context, slug string) ScreenLevel
+	screensLimited                  bool
 	middlewares                     []gcontext.HandlerFunc
 	supportStaff                    func(ctx *Context) bool
 	corsAllowedOrigins              []string
@@ -1292,6 +1294,7 @@ func (p *Panel) Mount(r *router.Router) {
 
 	// Resources without their own Can* checks use the panel's roles.
 	p.enforceRoles()
+	p.limitScreens()
 
 	// 0. Panel middleware (must precede every route registration below).
 	p.installMiddleware(r)
