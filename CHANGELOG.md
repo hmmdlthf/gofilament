@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Themes for the panel itself: `pkg/panelthemes`.** Two screens let customers choose how their admin looks: ten ready-made themes, themes of their own, or one an AI writes from a few words. An account can also choose the look of the accounts below it (a distributor for its resellers, a reseller for its customers). Colours are moved just far enough to stay readable. The same screens are tools for an AI connector. See `DOCUMENTATION.md`.
+- **`Brand` can colour more of the panel:** `NeutralColor`, the side menu (`SidebarColor`, `SidebarTextColor`), the top bar (`TopbarColor`, `TopbarTextColor`), the side menu in dark mode, and `FontFiles` to load a font from files. `Brand.WithTheme(theme)` puts a golaravel `paneltheme.Theme` on a brand. Both the web panel and the Flutter admin draw them.
+- `Resource.RefreshesPanel()`: after a change on this resource the Flutter admin loads its look and menu again, without a restart.
+- The Flutter admin has a colour picker for `ColorPicker` fields: ready colours, hue, strength and lightness, or a typed code. It was a plain text box.
+- Pictures in the Flutter admin can be `data:` addresses. `colors.NeutralFrom(hex)` makes a set of greys with a tint.
 - **Report pages: `filament.NewReport[T](slug, title)`** (`panel.Page(…)`). A report with a page of its own that works like a resource's list: search, filters with counts, refined search, sorting, grouping, column choice, saved views, page size, a row with the totals of everything that matches, and a download of every matching row in the columns chosen. The app's queries do the work (`Rows`, `Totals`, `FacetCounts`), one page at a time. Its columns are `tables.ReportColumn`. Web panel only. See `DOCUMENTATION.md`.
 - **Web lists have the Flutter admin's tools:** refined search (rules on any `AdvancedSearchable` column, joined by and / or), a page size from `PerPageOptions`, and a sort menu where rows are cards. Search, sorting, filters and paging keep each other.
 - **`Panel.RememberColumns(store)`** keeps the columns each user chooses in web lists on the server, so they are the same on every device and in downloads. Saved views hold their columns too.
@@ -34,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Desk: the developer screen has an **In progress** tab and a **Start** action for GoLaravel's new `in_progress` state.
 
 ### Fixed
+- An empty `ColorPicker` in the web panel is saved empty. It was saved as `#6366f1`.
 - **Presentations: big figures are no longer cut off by their cards.** On a `stats` slide the numbers now shrink to fit, and four or more long ones ("LKR 300,000") use more of a wide screen. With reduced motion switched on, slides no longer shrink further than they need to.
 - Web lists show the page size the table sets (`PerPage`). They always showed 15 rows. `perPage` in the address goes up to 500.
 - Sorting a web list or clearing its search no longer drops its filters, grouping and page size.

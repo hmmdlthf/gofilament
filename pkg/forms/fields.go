@@ -1132,7 +1132,7 @@ func (f *ColorPickerField) ColumnSpan(span int) *ColorPickerField {
 }
 
 func (f *ColorPickerField) Render(ctx context.Context, state map[string]any, errors map[string]string) string {
-	val := "#6366f1"
+	val := ""
 	if v, ok := state[f.name]; ok && v != nil && fmt.Sprintf("%v", v) != "" {
 		val = fmt.Sprintf("%v", v)
 	} else if d := f.resolvedDefault(ctx); d != nil && fmt.Sprintf("%v", d) != "" {
@@ -1144,7 +1144,12 @@ func (f *ColorPickerField) Render(ctx context.Context, state map[string]any, err
 		c := html.EscapeString(p)
 		fmt.Fprintf(&presets, `<button type="button" class="gf-swatch" data-color-preset="%s" style="background-color: %s" title="%s" aria-label="%s"></button>`, c, c, c, c)
 	}
-	c := html.EscapeString(val)
+	// a colour input can't be empty; the text beside it is what is saved, so
+	// a colour nobody chose stays unset
+	c, shown := html.EscapeString(val), html.EscapeString(val)
+	if shown == "" {
+		shown = "#6366f1"
+	}
 	return fmt.Sprintf(`
 <div class="form-group color-picker-wrapper" data-color>
   <label class="form-label" for="%s">%s%s</label>
@@ -1154,7 +1159,7 @@ func (f *ColorPickerField) Render(ctx context.Context, state map[string]any, err
     %s
   </div>
   %s
-</div>`, f.name, html.EscapeString(f.formatLabel()), requiredMark(f.required), f.name, c, f.name, c, presets.String(), helperNote(f.helperText)+errorNote(errors, f.name))
+</div>`, f.name, html.EscapeString(f.formatLabel()), requiredMark(f.required), f.name, shown, f.name, c, presets.String(), helperNote(f.helperText)+errorNote(errors, f.name))
 }
 
 type HiddenField struct {

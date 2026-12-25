@@ -3,6 +3,8 @@ package filament
 import (
 	"strings"
 	"testing"
+
+	"github.com/hmmdlthf/golaravel/pkg/paneltheme"
 )
 
 func TestBrandStyleCSS(t *testing.T) {
@@ -38,5 +40,29 @@ func TestBrandStyleIgnoresBadValues(t *testing.T) {
 	}
 	if got := brandModeScript(Brand{ThemeMode: "dark"}); !strings.Contains(got, "'dark'") {
 		t.Errorf("mode script = %q", got)
+	}
+}
+
+func TestBrandWithTheme(t *testing.T) {
+	preset, _ := paneltheme.Find("ocean")
+	b := Brand{Name: "Acme", LogoURL: "/l.png", PrimaryColor: "#ff0000", HeadingFontURL: "/old.ttf"}.WithTheme(preset.Theme)
+	if b.Name != "Acme" || b.LogoURL != "/l.png" || b.PrimaryColor != preset.Theme.Primary || len(b.FontFiles["Inter"]) != 3 {
+		t.Fatalf("%+v", b)
+	}
+	if same := (Brand{Name: "Acme", PrimaryColor: "#ff0000"}).WithTheme(paneltheme.Theme{}); same.PrimaryColor != "#ff0000" || same.FontFiles != nil {
+		t.Fatalf("an empty theme changed the brand: %+v", same)
+	}
+	css := brandStyleCSS(b)
+	for _, want := range []string{
+		"html:root:not(.dark) .filament-sidebar { --gf-surface: #0B3550; --gf-text: #E6F2F9;",
+		"html:root.dark .filament-sidebar { --gf-surface: #05131E;",
+		"font-family: 'Inter'; src: url('https://fonts.gstatic.com/", "font-weight: 600;",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("missing %q in\n%s", want, css)
+		}
+	}
+	if strings.Contains(css, ".filament-topbar") {
+		t.Error("the theme has no top bar colour")
 	}
 }

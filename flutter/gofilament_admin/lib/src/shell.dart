@@ -496,35 +496,49 @@ class _AdminShellState extends State<AdminShell> {
       );
     }
 
+    final bars = Theme.of(context).extension<AdminBars>();
     return Scaffold(
-      drawer: wide ? null : Drawer(width: 288, child: SafeArea(child: sidebar)),
+      drawer: wide
+          ? null
+          : Drawer(
+              width: 288,
+              backgroundColor: bars?.sidebar?.color,
+              child: AdminBarTheme.sidebar(child: SafeArea(child: sidebar))),
       body: SafeArea(
         child: Row(
           children: [
             if (wide && mode != 'hidden')
-              Container(
-                key: Key('sidebar-$mode'),
-                width: mode == 'icons' ? 72 : 264,
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surface,
-                  border: Border(
-                      right: BorderSide(color: Theme.of(context).dividerColor)),
+              AdminBarTheme.sidebar(
+                child: Builder(
+                  builder: (context) => Container(
+                    key: Key('sidebar-$mode'),
+                    width: mode == 'icons' ? 72 : 264,
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.surface,
+                      border: Border(
+                          right: BorderSide(
+                              color: Theme.of(context).dividerColor)),
+                    ),
+                    child:
+                        mode == 'icons' ? sidebarFor(compact: true) : sidebar,
+                  ),
                 ),
-                child: mode == 'icons' ? sidebarFor(compact: true) : sidebar,
               ),
             Expanded(
               child: Column(children: [
                 DelegationBanner(admin: admin),
                 VerifyEmailBanner(admin: admin),
-                _TopBar(
-                    admin: admin,
-                    title: _title(),
-                    showMenu: !wide,
-                    sidebarMode: mode,
-                    nextSidebarMode: next,
-                    onToggleSidebar:
-                        wide && modes.length > 1 ? _cycleSidebar : null,
-                    onSearch: _searchEnabled ? _openSearch : null),
+                AdminBarTheme.topbar(
+                  child: _TopBar(
+                      admin: admin,
+                      title: _title(),
+                      showMenu: !wide,
+                      sidebarMode: mode,
+                      nextSidebarMode: next,
+                      onToggleSidebar:
+                          wide && modes.length > 1 ? _cycleSidebar : null,
+                      onSearch: _searchEnabled ? _openSearch : null),
+                ),
                 Expanded(child: _body()),
               ]),
             ),

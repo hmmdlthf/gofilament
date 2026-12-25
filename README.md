@@ -1275,6 +1275,9 @@ panel.Accounts(filament.Accounts{
   like a shop: a header with the site's links, search and cart, tabs (bottom
   navigation on phones) and a footer. `StorefrontUsing(func(ctx)
   *filament.StorefrontNav)` supplies the links per request.
+- **Themes customers choose.** `pkg/panelthemes` adds screens to pick a ready-made
+  theme for the admin, change it or have an AI write one, for the account itself
+  and for the accounts below it. See section 22 of `DOCUMENTATION.md`.
 - `GET /api/boot` lists all of this under `auth.sign_in`, with `layout` and
   `storefront`.
 

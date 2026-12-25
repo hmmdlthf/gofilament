@@ -152,7 +152,8 @@ Widget _image(BuildContext context, Map<String, dynamic> entry) {
     key: Key('entry-${entry['name']}-image'),
     width: 96,
     height: 96,
-    child: Image.network(url,
+    child: Image(
+        image: imageFrom(url),
         fit: BoxFit.cover,
         errorBuilder: (_, __, ___) => ColoredBox(
             color: scheme.surfaceContainerHighest,

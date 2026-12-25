@@ -308,6 +308,9 @@ class FakePanel {
   /// policy); empty = password only.
   Map<String, dynamic> signInOptions = {};
 
+  /// Sent as resource_meta.refreshes_panel of the items.
+  bool itemsRefreshPanel = false;
+
   /// Merged into the brand (theme tokens).
   Map<String, dynamic> brandExtra = {};
 
@@ -1266,6 +1269,7 @@ class FakePanel {
           'items': {
             'has_form': true,
             if (editAfterCreate) 'after_create': 'edit',
+            if (itemsRefreshPanel) 'refreshes_panel': true,
             if (afterImport != null) 'after_import': afterImport,
             if (bulkEdit.isNotEmpty) 'bulk_edit': bulkEdit,
             if (board) 'board': {'field': 'status'},

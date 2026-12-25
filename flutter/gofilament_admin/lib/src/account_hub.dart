@@ -12,11 +12,13 @@ import 'settings.dart';
 import 'theme.dart';
 
 /// Opens the account hub: a full page on a phone, a dialog elsewhere.
-Future<void> showAccountHub(BuildContext context, AdminController admin) =>
-    showAdaptivePage<void>(context,
-        maxWidth: 440,
-        maxHeight: 720,
-        builder: (_) => AccountHub(admin: admin));
+Future<void> showAccountHub(BuildContext context, AdminController admin) {
+  final page = AdminBarTheme.pageTheme(context);
+  return showAdaptivePage<void>(context,
+      maxWidth: 440,
+      maxHeight: 720,
+      builder: (_) => Theme(data: page, child: AccountHub(admin: admin)));
+}
 
 /// Opens a page of the account area ([SettingsScreen], [AccountScreen]): a
 /// full page on a phone, a dialog elsewhere.

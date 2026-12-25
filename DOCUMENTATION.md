@@ -56,6 +56,7 @@
 17. [Per-Tenant Features & Settings (`pkg/features`)](#17-per-tenant-features--settings-pkgfeatures)
 20. [Agent desk (`pkg/desk`)](#20-agent-desk-pkgdesk)
 21. [AI credits and the top bar's meter (`pkg/aicredits`, `Panel.TopbarMeter`)](#21-ai-credits-and-the-top-bars-meter-pkgaicredits-paneltopbarmeter)
+22. [Panel themes (`pkg/panelthemes`)](#22-panel-themes-pkgpanelthemes)
 
 ---
 
@@ -2764,6 +2765,47 @@ c.OperatorScreens(platformPanel)
 | Operator | `ai-profit` | The profit percentage and how it is counted |
 
 Customers never get the real cost or the profit. Selling the packs is the app's part; gofilament-saas does it with its invoices.
+
+## 22. Panel themes (`pkg/panelthemes`)
+
+Customers choose how their admin panel looks: a ready-made theme, one of their own, or one an AI writes. A theme (golaravel's `pkg/paneltheme`) is plain data: colours for buttons, page, cards, side menu and top bar, dark mode, font, corners, button shape and spacing.
+
+```go
+store, err := panelthemes.NewSQLStore(db, database.Postgres) // tables panel_themes and panel_theme_choices
+if err := store.Migrate(ctx); err != nil { ... }             // or create them in your own migrations
+themes := panelthemes.New(store)
+
+s, err := panelthemes.NewScreens(panelthemes.Config{
+    Themes:    themes,
+    Account:   func(ctx *filament.Context) string { return ctx.Tenant() },
+    CanManage: isOwner,
+    Write: func(ctx *filament.Context, account string, b paneltheme.Brief) (paneltheme.Idea, error) {
+        return paneltheme.Write(ctx.GoContext(), meteredProvider(account), b) // no AI button when nil
+    },
+    Customers: &panelthemes.Customers{One: "Reseller", Many: "Resellers", List: myResellers, Find: myReseller}, // optional
+    Changed:   dropCachedBrands,
+})
+panel.Resource(s.Themes())         // slug panel-themes
+panel.Resource(s.CustomerThemes()) // slug customer-themes, only with Customers
+
+// the look: the account's own choice, else its reseller's, else the distributor's
+panel.BrandUsing(func(ctx *filament.Context) *filament.Brand {
+    look, err := themes.Resolve(ctx.GoContext(), ctx.Tenant(), resellerOf(ctx), distributorOf(ctx))
+    if err != nil {
+        return nil
+    }
+    b := panelBrand(ctx).WithTheme(look.Theme)
+    return &b
+})
+```
+
+- **Who decides.** An account's own choice comes first. Without one, what the account above chose for this customer counts, then what it chose for all its customers (`panelthemes.Everyone`), then the next account up. Pass an empty account to leave out its own choice, for a plan without own colours.
+- **`Customers.Find` must refuse accounts that are not below the signed-in one.** IDs come from the client.
+- **Readable.** Text and buttons are checked against their background when a theme is saved, and moved just far enough. The result says so.
+- **AI connector.** Mark both with `.MCP(...)`. `ThemeActions` and `CustomerActions` name their actions, and `MCPHidden(panelthemes.HiddenFields...)` leaves out the picture and the built-in AI's box.
+- A theme in use can't be deleted. An account keeps up to 30 of its own.
+
+To colour a panel without the screens, set the `Brand` fields yourself or use `Brand.WithTheme`. A resource whose changes alter the panel's look or menu can call `RefreshesPanel()`, and the Flutter admin loads both again after each change.
 
 ## Summary Checklist for AI Agents & Developers
 

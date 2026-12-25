@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'api.dart';
 import 'export.dart';
 import 'links.dart';
+import 'theme.dart';
 
 /// How often the bell checks for new notifications.
 Duration notificationPollInterval = const Duration(seconds: 60);
@@ -46,9 +47,11 @@ class _NotificationBellState extends State<NotificationBell> {
   }
 
   Future<void> _open() async {
+    final page = AdminBarTheme.pageTheme(context);
     await showDialog<void>(
       context: context,
-      builder: (_) => _NotificationsDialog(api: widget.api),
+      builder: (_) =>
+          Theme(data: page, child: _NotificationsDialog(api: widget.api)),
     );
     _refresh();
   }

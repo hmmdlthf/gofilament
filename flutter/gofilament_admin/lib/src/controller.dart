@@ -70,6 +70,7 @@ class AdminController extends ChangeNotifier {
       this.initialSchema,
       this.components = const AdminComponents()}) {
     api.onUnauthorized = _sessionRejected;
+    api.onWrite = _written;
   }
 
   final AdminApi api;
@@ -171,6 +172,9 @@ class AdminController extends ChangeNotifier {
   Map<String, dynamic> schema = const {};
   AdminPalette palette = const AdminPalette({});
   ThemeMode themeMode = ThemeMode.system;
+
+  /// The user's own choice, for when the panel does not fix the mode.
+  ThemeMode _chosenMode = ThemeMode.system;
 
   /// The user's desktop sidebar choice ('expanded', 'icons' or 'hidden'),
   /// remembered on this device; null until chosen (the panel's default).
@@ -328,8 +332,9 @@ class AdminController extends ChangeNotifier {
         return;
       }
       final saved = await api.readPreference('theme');
-      if (saved == 'dark') themeMode = ThemeMode.dark;
-      if (saved == 'light') themeMode = ThemeMode.light;
+      if (saved == 'dark') _chosenMode = ThemeMode.dark;
+      if (saved == 'light') _chosenMode = ThemeMode.light;
+      themeMode = _chosenMode;
       final savedSidebar = await api.readPreference('sidebar_mode');
       if (sidebarModes.contains(savedSidebar)) sidebarChoice = savedSidebar;
       navOpen = _savedNavOpen(await api.readPreference('nav_open'));
@@ -416,9 +421,12 @@ class AdminController extends ChangeNotifier {
       palette = AdminPalette.fromJson(theme['colors']);
     }
     unawaited(_loadHeadingFont());
-    final forced = brand['theme_mode'];
-    if (forced == 'dark') themeMode = ThemeMode.dark;
-    if (forced == 'light') themeMode = ThemeMode.light;
+    unawaited(_loadFontFiles());
+    themeMode = switch (brand['theme_mode']) {
+      'dark' => ThemeMode.dark,
+      'light' => ThemeMode.light,
+      _ => _chosenMode,
+    };
   }
 
   /// How clients draw the panel: 'admin' (sidebar) or 'storefront' (a
@@ -573,6 +581,40 @@ class AdminController extends ChangeNotifier {
     } catch (_) {}
   }
 
+  /// Loads the brand's font files (`font_files`: family to the files of its
+  /// weights). Until they are here, and when they can't be loaded, text shows
+  /// in the default font.
+  Future<void> _loadFontFiles() async {
+    final all = brand['font_files'];
+    if (all is! Map) return;
+    var loaded = false;
+    for (final e in all.entries) {
+      final family = '${e.key}';
+      final urls = [
+        if (e.value is List)
+          for (final url in e.value as List) '$url'
+      ];
+      if (urls.isEmpty || !_loadedFonts.add('$family|${urls.join('|')}')) {
+        continue;
+      }
+      final files = await Future.wait(
+          [for (final url in urls) api.fetchBytes(url)]);
+      final loader = FontLoader(family);
+      var any = false;
+      for (final bytes in files) {
+        if (bytes == null) continue;
+        any = true;
+        loader.addFont(Future.value(ByteData.sublistView(bytes)));
+      }
+      if (!any) continue;
+      try {
+        await loader.load();
+        loaded = true;
+      } catch (_) {}
+    }
+    if (loaded) notifyListeners();
+  }
+
   /// Signs in. Throws [ApiException] with a message for the login form.
   /// Returns a challenge id when a two-factor code is needed next
   /// ([loginTwoFactor]).
@@ -680,6 +722,24 @@ class AdminController extends ChangeNotifier {
   /// Reloads navigation, permissions and dashboard after something changed.
   Future<void> refresh() => _loadSchema();
 
+  /// After a change to a resource that can change the panel around it
+  /// (Resource.RefreshesPanel), such as its theme.
+  void _written(String slug) {
+    if (resourceMeta(slug)['refreshes_panel'] == true) unawaited(_reload());
+  }
+
+  /// Like [refresh], but keeps the panel as it is when the server can't be
+  /// reached.
+  Future<void> _reload() async {
+    try {
+      final next = await api.schema();
+      if (stage != AdminStage.signedIn) return;
+      schema = next;
+      _applyTheme(schema);
+      notifyListeners();
+    } catch (_) {}
+  }
+
   void _sessionRejected() {
     schema = const {};
     stage = AdminStage.signedOut;
@@ -691,7 +751,7 @@ class AdminController extends ChangeNotifier {
 
   /// Light, dark or the device's setting (remembered on this device).
   void setThemeMode(ThemeMode mode) {
-    themeMode = mode;
+    themeMode = _chosenMode = mode;
     api.writePreference(
         'theme',
         switch (mode) {

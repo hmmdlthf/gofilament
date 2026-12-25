@@ -3,7 +3,9 @@ package filament
 import (
 	"fmt"
 	"html"
+	"maps"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -12,6 +14,9 @@ import (
 // panel applies them too, so one brand looks alike on both.
 
 var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{3,8}$`)
+
+// fontWeights are the weights of Brand.FontFiles, in order.
+var fontWeights = []int{400, 600, 700}
 
 func okColor(v string) bool { return hexColor.MatchString(strings.TrimSpace(v)) }
 
@@ -37,6 +42,15 @@ func brandStyleCSS(b Brand) string {
 		return ""
 	}
 
+	families := slices.Sorted(maps.Keys(b.FontFiles))
+	for _, family := range families {
+		for i, file := range b.FontFiles[family] {
+			if i < len(fontWeights) && file != "" {
+				fmt.Fprintf(&sb, "  @font-face { font-family: '%s'; src: url('%s') format('truetype'); font-weight: %d; font-display: swap; }\n",
+					cssSafe(family), cssSafe(file), fontWeights[i])
+			}
+		}
+	}
 	if b.HeadingFontURL != "" && b.HeadingFont != "" {
 		fmt.Fprintf(&sb, "  @font-face { font-family: '%s'; src: url('%s'); font-display: swap; }\n", cssSafe(b.HeadingFont), cssSafe(b.HeadingFontURL))
 	}
@@ -48,6 +62,23 @@ func brandStyleCSS(b Brand) string {
 	rule("html:root .filament-card, html:root .filament-table-wrapper", color("background-color", b.SurfaceColor))
 	rule("html:root.dark body", color("background-color", b.DarkBackgroundColor), color("color", b.DarkTextColor))
 	rule("html:root.dark .filament-card, html:root.dark .filament-table-wrapper", color("background-color", b.DarkSurfaceColor))
+	// a bar with its own colour gets text, lines and hovers mixed from the
+	// colour of its text, so any pair works
+	bar := func(sel, bg, text string) {
+		if !okColor(bg) || !okColor(text) {
+			return
+		}
+		bg, text = strings.TrimSpace(bg), strings.TrimSpace(text)
+		mix := func(name string, percent int) string {
+			return fmt.Sprintf("%s: color-mix(in srgb, %s %d%%, %s);", name, text, percent, bg)
+		}
+		rule(sel, "--gf-surface: "+bg+";", "--gf-text: "+text+";", "--gf-primary: "+text+";",
+			mix("--gf-muted", 74), mix("--gf-line", 14), mix("--gf-hover", 8), mix("--gf-active", 16),
+			"background-color: "+bg+";", "color: "+text+";")
+	}
+	bar("html:root:not(.dark) .filament-sidebar", b.SidebarColor, b.SidebarTextColor)
+	bar("html:root.dark .filament-sidebar", b.DarkSidebarColor, b.DarkSidebarTextColor)
+	bar("html:root:not(.dark) .filament-topbar", b.TopbarColor, b.TopbarTextColor)
 	if b.Radius != nil && *b.Radius >= 0 && *b.Radius <= 32 {
 		rule("html:root .filament-card, html:root .filament-table-wrapper, html:root .form-control", fmt.Sprintf("border-radius: %dpx;", *b.Radius))
 	}

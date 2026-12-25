@@ -3,12 +3,14 @@ package filament
 import (
 	"context"
 	"html"
+	"maps"
 	"net/http"
 	"strconv"
 
 	json "github.com/goccy/go-json"
 	gcontext "github.com/hmmdlthf/golaravel/pkg/context"
 	"github.com/hmmdlthf/golaravel/pkg/middleware"
+	"github.com/hmmdlthf/golaravel/pkg/paneltheme"
 	"github.com/hmmdlthf/golaravel/pkg/router"
 
 	"github.com/golaravel/gofilament/pkg/colors"
@@ -66,6 +68,61 @@ type Brand struct {
 	ButtonShape string `json:"button_shape,omitempty"`
 	// Density is "comfortable" (default) or "compact".
 	Density string `json:"density,omitempty"`
+
+	// NeutralColor tints the greys: borders, muted text and hovers.
+	NeutralColor string `json:"neutral_color,omitempty"`
+	// SidebarColor / TopbarColor are the side menu's and top bar's own
+	// colours, with their text; empty means the surface. In dark mode the
+	// top bar keeps the surface colour.
+	SidebarColor         string `json:"sidebar_color,omitempty"`
+	SidebarTextColor     string `json:"sidebar_text_color,omitempty"`
+	TopbarColor          string `json:"topbar_color,omitempty"`
+	TopbarTextColor      string `json:"topbar_text_color,omitempty"`
+	DarkSidebarColor     string `json:"dark_sidebar_color,omitempty"`
+	DarkSidebarTextColor string `json:"dark_sidebar_text_color,omitempty"`
+	// FontFiles are TrueType files of font families, regular (400), semibold
+	// (600) and bold (700) in that order, for families the clients don't
+	// have: FontFamily's, HeadingFont's or both.
+	FontFiles map[string][]string `json:"font_files,omitempty"`
+}
+
+// WithTheme returns the brand wearing a theme (golaravel's pkg/paneltheme):
+// what the theme sets replaces the brand's own look, and the name, logos and
+// contact details stay.
+func (b Brand) WithTheme(t paneltheme.Theme) Brand {
+	for _, f := range []struct {
+		to   *string
+		from string
+	}{
+		{&b.PrimaryColor, t.Primary}, {&b.AccentColor, t.Accent}, {&b.NeutralColor, t.Neutral},
+		{&b.BackgroundColor, t.Background}, {&b.SurfaceColor, t.Surface}, {&b.TextColor, t.Text},
+		{&b.SidebarColor, t.Sidebar}, {&b.SidebarTextColor, t.SidebarText},
+		{&b.TopbarColor, t.Topbar}, {&b.TopbarTextColor, t.TopbarText},
+		{&b.DarkBackgroundColor, t.DarkBackground}, {&b.DarkSurfaceColor, t.DarkSurface}, {&b.DarkTextColor, t.DarkText},
+		{&b.DarkSidebarColor, t.DarkSidebar}, {&b.DarkSidebarTextColor, t.DarkSidebarText},
+		{&b.FontFamily, t.Font}, {&b.ButtonShape, t.ButtonShape}, {&b.Density, t.Density}, {&b.ThemeMode, t.Mode},
+	} {
+		if f.from != "" {
+			*f.to = f.from
+		}
+	}
+	if t.Radius != nil {
+		b.Radius = t.Radius
+	}
+	if t.HeadingFont != "" {
+		b.HeadingFont, b.HeadingFontURL = t.HeadingFont, ""
+	}
+	files := maps.Clone(b.FontFiles)
+	for _, name := range []string{t.Font, t.HeadingFont} {
+		if f, ok := paneltheme.FindFont(name); ok {
+			if files == nil {
+				files = map[string][]string{}
+			}
+			files[f.Name] = f.Files
+		}
+	}
+	b.FontFiles = files
+	return b
 }
 
 // BrandResolver returns the brand for a request. Return nil to use the panel's
@@ -144,6 +201,9 @@ func (p *Panel) themeColors(b Brand) map[string]map[string]string {
 	if b.AccentColor != "" {
 		add("accent", colors.FromHex(b.AccentColor))
 	}
+	if b.NeutralColor != "" {
+		add(colors.RoleGray, colors.NeutralFrom(b.NeutralColor))
+	}
 	return out
 }
 
@@ -193,6 +253,9 @@ type ResourceMeta struct {
 	AfterCreate string `json:"after_create,omitempty"`
 	// AfterImport is offered once an import is done (Resource.AfterImport).
 	AfterImport *ImportFollowUp `json:"after_import,omitempty"`
+	// RefreshesPanel makes clients load the panel's schema again after a
+	// change here (Resource.RefreshesPanel).
+	RefreshesPanel bool `json:"refreshes_panel,omitempty"`
 }
 
 // ImportFollowUp is a button in the import's result that opens a page.
@@ -241,6 +304,8 @@ func (r *BaseResource[T]) Meta(ctx *Context) ResourceMeta {
 		BulkEdit:    r.BulkEditFields(),
 		Board:       r.boardMeta(),
 		AfterCreate: r.afterCreate,
+
+		RefreshesPanel: r.refreshesPanel,
 		Abilities: map[string]bool{
 			"create":     r.onCreate != nil && (r.canCreate == nil || r.canCreate(ctx)),
 			"delete_any": r.onDelete != nil && (r.canDeleteAny == nil || r.canDeleteAny(ctx)),

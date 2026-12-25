@@ -50,6 +50,8 @@ const _icons = <String, IconData>{
   'globe': Icons.public,
   'globe-alt': Icons.public,
   'color-swatch': Icons.palette_outlined,
+  'swatch': Icons.palette_outlined,
+  'paint-brush': Icons.brush_outlined,
   'bell': Icons.notifications_none,
   'calendar': Icons.calendar_today_outlined,
   'clock': Icons.schedule,

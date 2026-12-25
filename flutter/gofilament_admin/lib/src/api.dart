@@ -867,15 +867,25 @@ class AdminApi {
   /// Creates a record; returns its id when the server reports it.
   Future<String?> create(String slug, Map<String, dynamic> data) async {
     final out = await _send('POST', '/resources/$slug', data);
+    onWrite?.call(slug);
     final id = out is Map ? out['id'] : null;
     return id == null || '$id'.isEmpty ? null : '$id';
   }
 
-  Future<void> update(String slug, String id, Map<String, dynamic> data) =>
-      _send('PUT', '/resources/$slug/$id', data);
+  Future<void> update(
+      String slug, String id, Map<String, dynamic> data) async {
+    await _send('PUT', '/resources/$slug/$id', data);
+    onWrite?.call(slug);
+  }
 
-  Future<void> delete(String slug, String id) =>
-      _send('DELETE', '/resources/$slug/$id');
+  Future<void> delete(String slug, String id) async {
+    await _send('DELETE', '/resources/$slug/$id');
+    onWrite?.call(slug);
+  }
+
+  /// Called after a record of the resource was created, changed or deleted
+  /// here, or an action ran on it.
+  void Function(String slug)? onWrite;
 
   /// Uploads one file for the file field [field] of a resource form;
   /// returns `{value, url, name}` (value is what the field keeps).
@@ -1237,6 +1247,7 @@ class AdminApi {
   Future<String> runAction(String slug, String id, String action,
       [Map<String, dynamic> data = const {}]) async {
     final out = _map(await _send('POST', _actionPath(slug, id, action), data));
+    onWrite?.call(slug);
     return '${out['message'] ?? 'Done'}';
   }
 
