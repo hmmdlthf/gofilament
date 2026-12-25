@@ -832,9 +832,12 @@ func (r *BaseResource[T]) FiltersFor(ctx *Context) []tables.FilterDTO {
 		return nil
 	}
 	withTrashedFilter(r, tbl)
+	r.resolveFilters(tbl)
 	var dtos []tables.FilterDTO
 	for _, f := range tbl.GetFilters() {
-		dtos = append(dtos, f.ToDTO())
+		dto := f.ToDTO()
+		dto.Derived = tbl.IsDerivedFilter(f.GetName())
+		dtos = append(dtos, dto)
 	}
 	return dtos
 }
@@ -966,7 +969,7 @@ func (r *BaseResource[T]) totals(ctx *Context, search string, filters map[string
 	if r.summariesUsing == nil {
 		return nil
 	}
-	s, err := r.summariesUsing(ctx, search, filters)
+	s, err := r.summariesUsing(ctx, search, r.listFilters(ctx, filters))
 	if err != nil {
 		return nil
 	}
@@ -1579,10 +1582,43 @@ func (r *BaseResource[T]) buildTable(ctx *Context, tbl *tables.Table[T]) *tables
 	if r.tableFor != nil && ctx != nil {
 		tbl = r.tableFor(ctx, tbl)
 	}
+	if ctx != nil && ctx.Panel() != nil && !r.isReport() {
+		tbl.ColumnFiltersByDefault(ctx.Panel().columnFilters)
+	}
 	return tbl
 }
 
+// resolveFilters gives the columns their filters (Table.ColumnFilters). It
+// applies the table's feature gates, so it is not a part of buildTable: some
+// callers have to see what the gates take out.
+func (r *BaseResource[T]) resolveFilters(tbl *tables.Table[T]) *tables.Table[T] {
+	if tbl == nil || !tbl.HasColumnFilters() {
+		return tbl
+	}
+	if len(r.advancedSearchableColumns) > 0 {
+		tbl.AdvancedSearchable(r.advancedSearchableColumns...)
+	}
+	return tbl.ResolveColumnFilters()
+}
+
+// listFilters are the filters as OnList and the counters get them: those that
+// columns got by themselves (Table.ColumnFilters) as advanced search rules.
+// A report's Rows takes them as they are.
+func (r *BaseResource[T]) listFilters(ctx *Context, filters map[string]string) map[string]string {
+	if r.isReport() || len(filters) == 0 {
+		return filters
+	}
+	tbl := r.table(ctx)
+	if tbl == nil || !tbl.HasColumnFilters() {
+		return filters
+	}
+	return r.resolveFilters(tbl).DerivedFiltersAsRules(filters)
+}
+
 func (r *BaseResource[T]) isReport() bool { return r.web != nil }
+
+// embedParam asks a list page for its table alone.
+const embedParam = "_embed"
 
 func (r *BaseResource[T]) handleList(ctx *Context, basePath string) error {
 	if r.canViewAny != nil && !r.canViewAny(ctx) {
@@ -1668,6 +1704,14 @@ func (r *BaseResource[T]) handleList(ctx *Context, basePath string) error {
 	tab := activeTab(tabs, ctx.Query("tab"))
 	applyTabQuery(tab, filters)
 
+	r.resolveFilters(tbl)
+	if r.web == nil && tables.JoinedByOr(filters) {
+		tbl.DropDerivedFilters()
+	}
+	if name := ctx.Query(tables.ValuesParam); name != "" {
+		return r.filterValues(ctx, tbl, name, search, filters)
+	}
+
 	// While grouped, rows are sorted by the group column so a group is
 	// never split across the page.
 	group := tbl.ResolveGroup(ctx.Query("group"))
@@ -1679,7 +1723,8 @@ func (r *BaseResource[T]) handleList(ctx *Context, basePath string) error {
 	total := 0
 	if r.onList != nil {
 		var err error
-		records, total, err = r.onList(ctx, search, sortCol, sortDir, page, perPage, filters)
+		asked := r.listFilters(ctx, filters)
+		records, total, err = r.onList(ctx, search, sortCol, sortDir, page, perPage, asked)
 		if err != nil {
 			return ctx.String(http.StatusInternalServerError, "Failed to load records: %v", err)
 		}
@@ -1715,6 +1760,7 @@ func (r *BaseResource[T]) handleList(ctx *Context, basePath string) error {
 		tbl.HeaderActions(append([]*tables.TableAction[T]{tables.Action[T]("create").Label(fmt.Sprintf("New %s", r.modelName))}, tbl.GetHeaderActions()...)...)
 	}
 
+	embedded := ctx.Query(embedParam) != "" // inside another screen: see reports.LiveList
 	var shown []string
 	if tbl.IsToggleable() {
 		shown = tbl.VisibleColumns()
@@ -1727,9 +1773,15 @@ func (r *BaseResource[T]) handleList(ctx *Context, basePath string) error {
 			}
 			tbl.TotalRow("Total", cells)
 		}
+		if embedded {
+			return ctx.HTML(http.StatusOK, tbl.Render(basePath))
+		}
 		return r.renderReport(ctx, savedViewsMenu(ctx, r, basePath, shown), tbl.GuidePrefix("list."+r.slug).Render(basePath))
 	}
 
+	if embedded {
+		return ctx.HTML(http.StatusOK, tbl.Render(basePath))
+	}
 	content := fmt.Sprintf(`
 <div class="filament-header">
   <div>
@@ -2322,8 +2374,9 @@ func (r *BaseResource[T]) export(ctx *Context, format string, filterIDs []string
 		_, _ = ctx.Response.Write([]byte("[\n"))
 	}
 
+	asked := r.listFilters(ctx, filters)
 	for {
-		records, total, err := r.onList(ctx, search, sortCol, sortDir, page, perPage, filters)
+		records, total, err := r.onList(ctx, search, sortCol, sortDir, page, perPage, asked)
 		if err != nil {
 			return err
 		}
@@ -2562,7 +2615,8 @@ func (r *BaseResource[T]) InvokeList(ctx *Context, search, sortCol, sortDir stri
 	if r.onList == nil {
 		return []T{}, 0, nil
 	}
-	records, total, err := r.onList(ctx, search, sortCol, sortDir, page, perPage, filters)
+	asked := r.listFilters(ctx, filters)
+	records, total, err := r.onList(ctx, search, sortCol, sortDir, page, perPage, asked)
 	return records, total, err
 }
 

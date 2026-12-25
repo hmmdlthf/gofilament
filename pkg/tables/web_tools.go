@@ -188,20 +188,24 @@ func (t *Table[T]) advFields() []advField {
 			continue
 		}
 		f := advField{Name: c.GetName(), Label: c.FormatLabel(), Kind: columnKind(c)}
-		opts := map[string]string{}
-		if o, ok := c.(interface{ GetFilterOptions() map[string]string }); ok {
-			opts = o.GetFilterOptions()
-		}
-		if b, ok := c.(*BadgeColumnDef[T]); ok && len(opts) == 0 {
-			opts = b.labels
-		}
-		for v, l := range opts {
+		for v, l := range columnOptions(c) {
 			f.Options = append(f.Options, FilterOption{Value: v, Label: l})
 		}
 		sort.Slice(f.Options, func(i, j int) bool { return f.Options[i].Label < f.Options[j].Label })
 		out = append(out, f)
 	}
 	return out
+}
+
+// columnOptions are the values a column can hold, with their names.
+func columnOptions[T any](c ColumnRenderer[T]) map[string]string {
+	if o, ok := c.(interface{ GetFilterOptions() map[string]string }); ok && len(o.GetFilterOptions()) > 0 {
+		return o.GetFilterOptions()
+	}
+	if b, ok := c.(*BadgeColumnDef[T]); ok {
+		return b.labels
+	}
+	return nil
 }
 
 func columnKind[T any](c ColumnRenderer[T]) string {
@@ -229,7 +233,7 @@ func (t *Table[T]) refinedSearchHTML() string {
 	adv := t.activeFilters["_advanced_search"]
 	hidden := fmt.Sprintf(`<input type="hidden" name="advanced_search" value="%s"%s />`, html.EscapeString(adv), map[bool]string{true: " disabled"}[adv == ""])
 	fields := t.advFields()
-	if len(fields) == 0 {
+	if len(fields) == 0 || t.columnFilters && !t.refinedPanel {
 		if adv == "" {
 			return ""
 		}

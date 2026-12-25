@@ -11,6 +11,7 @@ import 'api.dart';
 import 'board.dart';
 import 'bulk_edit.dart';
 import 'cells.dart';
+import 'column_filter.dart';
 import 'controller.dart';
 import 'export.dart';
 import 'format.dart';
@@ -463,6 +464,164 @@ class _ResourceListPageState extends State<ResourceListPage> {
         : const [];
   }
 
+  // ---------------------------------------------- filters in the headings
+
+  /// Whether filters are opened from the columns (Table.ColumnFilters).
+  bool get _columnFilters {
+    final t = _meta['table'];
+    return t is Map && t['column_filters'] == true;
+  }
+
+  /// Rules of which one is enough can't be narrowed by a column's own
+  /// filter; the server leaves those out then.
+  bool get _eitherOr => _advanced.conjunction == 'OR' && _advanced.length > 1;
+
+  /// The filters opened from the column [name].
+  List<Map<String, dynamic>> _headingFilters(String name) => !_columnFilters
+      ? const []
+      : [
+          for (final f in _filterDefs)
+            if (filterKey(f) == name && !(f['derived'] == true && _eitherOr)) f,
+        ];
+
+  /// How a filter's value reads: "Colombo, Kandy", "≥ 10".
+  String _filterText(Map<String, dynamic> f, String value) {
+    switch (f['type']) {
+      case 'date_range':
+      case 'number_range':
+        return rangeSummary('', value).replaceFirst(': ', '');
+      case 'text':
+        return tr('contains {text}', {'text': value});
+    }
+    final labels = {
+      for (final o in refinedOptions(f['options']))
+        '${o['value']}': '${o['label'] ?? o['value']}',
+    };
+    return value.split(',').map((v) => labels[v] ?? v).join(', ');
+  }
+
+  Future<void> _openColumnFilter(String name, {BuildContext? anchor}) async {
+    final c = _allColumns.firstWhere((c) => c['name'] == name);
+    final filters = _headingFilters(name);
+    final type = '${c['type']}';
+    final kinds = {for (final f in filters) f['type']};
+    final result = await showColumnFilter(
+      context,
+      anchor: anchor,
+      label: _columnLabel(name),
+      filters: filters,
+      values: _filters,
+      sortable: c['sortable'] == true,
+      sorted: _sort == name ? _descending : null,
+      kind: type == 'money' || kinds.contains('number_range')
+          ? 'number'
+          : type.startsWith('date') || kinds.contains('date_range')
+              ? 'date'
+              : '',
+      load: (f) => api.filterValues(
+        widget.slug,
+        '${f['name']}',
+        search: _search.text.trim(),
+        filters: _requestFilters,
+        advancedSearch: _advanced.encode(),
+      ),
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      result.values?.forEach((k, v) {
+        v.isEmpty ? _filters.remove(k) : _filters[k] = v;
+      });
+      if (result.descending != null) {
+        _sort = name;
+        _descending = result.descending!;
+      }
+      _page = 1;
+    });
+    _load();
+  }
+
+  /// Lists the columns, where there are no headings to open them from.
+  Future<void> _chooseColumnFilter() async {
+    final name = await showFilterColumns(
+      context,
+      columns: [
+        for (final c in _allColumns)
+          if (c['sortable'] == true ||
+              _headingFilters('${c['name']}').isNotEmpty)
+            (
+              name: '${c['name']}',
+              label: _columnLabel('${c['name']}'),
+              now: [
+                for (final f in _headingFilters('${c['name']}'))
+                  if ((_filters[filterKey(f)] ?? '').isNotEmpty)
+                    _filterText(f, _filters[filterKey(f)]!),
+                if (_sort == c['name'])
+                  _descending ? tr('Sorted, descending') : tr('Sorted'),
+              ].join(', '),
+            ),
+      ]
+          .map(
+            (c) =>
+                c.now.isEmpty ? (name: c.name, label: c.label, now: null) : c,
+          )
+          .toList(),
+    );
+    if (name != null && mounted) await _openColumnFilter(name);
+  }
+
+  Widget _headingButton(String name) {
+    final filters = _headingFilters(name);
+    if (filters.isEmpty) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    final on = filters.any((f) => (_filters[filterKey(f)] ?? '').isNotEmpty);
+    return Builder(
+      builder: (anchor) => IconButton(
+        key: Key('column-filter-$name'),
+        tooltip: tr('Filter {name}', {'name': _columnLabel(name)}),
+        isSelected: on,
+        iconSize: 16,
+        padding: EdgeInsets.zero,
+        visualDensity: VisualDensity.compact,
+        constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+        style: on
+            ? IconButton.styleFrom(
+                backgroundColor: theme.colorScheme.primary.withValues(
+                  alpha: 0.12,
+                ),
+              )
+            : null,
+        icon: Icon(
+          on ? Icons.filter_alt : Icons.filter_alt_outlined,
+          color: on
+              ? theme.colorScheme.primary
+              : theme.colorScheme.onSurfaceVariant,
+        ),
+        onPressed: () => _openColumnFilter(name, anchor: anchor),
+      ),
+    );
+  }
+
+  /// A filter that is on, to see and to take off.
+  Widget _activeChip(Map<String, dynamic> f) {
+    final key = filterKey(f);
+    return InputChip(
+      key: Key('active-filter-$key'),
+      visualDensity: VisualDensity.compact,
+      label: Text(
+        '${f['label'] ?? humanize(key)}: ${_filterText(f, _filters[key]!)}',
+      ),
+      onPressed: () => _openColumnFilter(key),
+      onDeleted: () {
+        setState(() {
+          _filters.remove(key);
+          _page = 1;
+        });
+        _load();
+      },
+      deleteButtonTooltipMessage: tr('Clear'),
+    );
+  }
+
   Set<String> get _actions {
     final table = _meta['table'];
     final list = table is Map ? table['actions'] : null;
@@ -690,14 +849,18 @@ class _ResourceListPageState extends State<ResourceListPage> {
     final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         settings: RouteSettings(
-            arguments: AdminRouteLocation('/resources/${widget.slug}/$id')),
+          arguments: AdminRouteLocation('/resources/${widget.slug}/$id'),
+        ),
         builder: (_) => RecordView(
           admin: admin,
           slug: widget.slug,
           id: id,
           onEdit: _hasForm
               ? () => _openForm(
-                  id: id, readOnly: !_actions.contains('edit'), inView: true)
+                    id: id,
+                    readOnly: !_actions.contains('edit'),
+                    inView: true,
+                  )
               : null,
           onOpenUrl: widget.onOpenUrl,
         ),
@@ -843,8 +1006,11 @@ class _ResourceListPageState extends State<ResourceListPage> {
   /// Opens the create form, or record [id]'s form. An edit form shows View
   /// when the record has a view page; [inView] when the form was opened from
   /// that page, so View just goes back to it.
-  Future<void> _openForm(
-      {String? id, bool readOnly = false, bool inView = false}) async {
+  Future<void> _openForm({
+    String? id,
+    bool readOnly = false,
+    bool inView = false,
+  }) async {
     String? created;
     final saved = await showResourceForm(
       context,
@@ -1207,7 +1373,8 @@ class _ResourceListPageState extends State<ResourceListPage> {
           ),
           onPressed: () => _runHeaderAction(a),
         ),
-      if (_advancedEnabled)
+      // the headings have its filters; rules of a saved view stay editable
+      if (_advancedEnabled && (!_columnFilters || !_advanced.isEmpty))
         _ToolAction(
           id: 'advanced-search',
           label: tr('Advanced search'),
@@ -1523,7 +1690,29 @@ class _ResourceListPageState extends State<ResourceListPage> {
       ),
     );
 
-    final filters = [for (final f in _filterDefs) _filterChip(context, f)];
+    // those of a column are opened from it; over the table are the others,
+    // and what is on
+    final ofColumn = {
+      if (_columnFilters)
+        for (final c in _allColumns) '${c['name']}',
+    };
+    final headings = !sizes.isPhone &&
+        !_showBoard &&
+        ((_resource['content_grid'] as num?) ?? 0) <= 0;
+    final filters = [
+      if (_columnFilters && !headings && !_showBoard)
+        OutlinedButton.icon(
+          key: const Key('list-column-filters'),
+          onPressed: _chooseColumnFilter,
+          icon: const Icon(Icons.filter_alt_outlined, size: 18),
+          label: Text(tr('Sort and filter')),
+        ),
+      for (final f in _filterDefs)
+        if (!ofColumn.contains(filterKey(f)))
+          _filterChip(context, f)
+        else if ((_filters[filterKey(f)] ?? '').isNotEmpty)
+          _activeChip(f),
+    ];
     Widget filterRow() => GuideTarget.custom(
           key: 'list.${widget.slug}.filters',
           label: tr('Filters'),
@@ -1813,11 +2002,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
     final ids = await showReorderDialog(
       context,
       rows: [
-        for (final r in _rows)
-          (
-            id: recordId(r),
-            title: _title(r, columns),
-          ),
+        for (final r in _rows) (id: recordId(r), title: _title(r, columns)),
       ],
     );
     if (ids == null) return;
@@ -2059,8 +2244,9 @@ class _ResourceListPageState extends State<ResourceListPage> {
                       child: Padding(
                         padding: const EdgeInsets.only(right: 4, bottom: 2),
                         child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: _rowActions(context, row)),
+                          fit: BoxFit.scaleDown,
+                          child: _rowActions(context, row),
+                        ),
                       ),
                     ),
                   ],
@@ -2208,13 +2394,10 @@ class _ResourceListPageState extends State<ResourceListPage> {
     final sortIndex = columns.indexWhere((c) => c['name'] == _sort);
     // custom actions (e.g. the desk's Take / Hand over / Open) count too:
     // a resource whose only row actions are custom still gets the column
-    final hasRowActions = _actions.intersection({
-          'view',
-          'edit',
-          'delete',
-        }).isNotEmpty ||
-        _customActions.isNotEmpty ||
-        _canView();
+    final hasRowActions =
+        _actions.intersection({'view', 'edit', 'delete'}).isNotEmpty ||
+            _customActions.isNotEmpty ||
+            _canView();
     // Rows are keyed by id; a row whose id is missing or repeats goes
     // unkeyed, since a table with two rows keyed alike fails (a null check
     // in release builds).
@@ -2253,11 +2436,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
                           label: ResizableHeader(
                             name: '${c['name']}',
                             width: _widths['${c['name']}'],
-                            label: Text(
-                              '${c['label'] ?? humanize('${c['name']}')}'
-                                  .toUpperCase(),
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                            label: _headingLabel(c),
                             onResize: (w) =>
                                 setState(() => _widths['${c['name']}'] = w),
                             onResizeEnd: _saveWidths,
@@ -2321,6 +2500,22 @@ class _ResourceListPageState extends State<ResourceListPage> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _headingLabel(Map<String, dynamic> c) {
+    final name = '${c['name']}';
+    final text = Text(
+      '${c['label'] ?? humanize(name)}'.toUpperCase(),
+      overflow: TextOverflow.ellipsis,
+    );
+    if (_headingFilters(name).isEmpty) return text;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _widths[name] != null ? Flexible(child: text) : text,
+        _headingButton(name),
+      ],
     );
   }
 
@@ -2644,8 +2839,9 @@ class _ResourceListPageState extends State<ResourceListPage> {
                   fallback: Icons.play_circle_outline,
                 ),
                 size: 19,
-                color: AdminPalette.of(context)
-                    .color('${a['color'] ?? 'primary'}', 500),
+                color: AdminPalette.of(
+                  context,
+                ).color('${a['color'] ?? 'primary'}', 500),
               ),
               onPressed: onPressed,
             ),
