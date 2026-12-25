@@ -238,6 +238,10 @@ class FakePanel {
 
   Map<String, Object Function(http.Request req)> extraRoutes = {};
 
+  /// Whether the panel can have a seasonal look, and the one it has now.
+  bool hasSeasons = false;
+  Map<String, dynamic>? season;
+
   /// Status codes for extra routes (default 200), keyed like extraRoutes.
   /// Read after the route runs, so a route can set its own status.
   Map<String, int> extraStatus = {};
@@ -1158,6 +1162,7 @@ class FakePanel {
         'workflow_maps': workflowMaps,
         'notifications': notificationsOn,
         'topbar_meter': topbarMeter,
+        if (hasSeasons) 'season': season,
         'saved_views': savedViews,
         'background_jobs': backgroundJobs,
         if (startPage != '') 'start_page': startPage,

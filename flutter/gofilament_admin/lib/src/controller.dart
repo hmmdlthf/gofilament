@@ -12,6 +12,7 @@ import 'help/help_chat.dart';
 import 'i18n.dart';
 import 'components.dart';
 import 'links.dart';
+import 'season.dart';
 import 'theme.dart';
 
 /// Where the app is in its start-up sequence.
@@ -272,6 +273,13 @@ class AdminController extends ChangeNotifier {
         openUrl: (url) => openLink(url),
       );
 
+  /// The decoration the panel wears for some days, such as snow at Christmas
+  /// (schema `season`, `Panel.SeasonalLook` in Go).
+  late final SeasonController season = SeasonController(api);
+
+  /// Whether the panel can have a seasonal look at all.
+  bool get hasSeasons => schema.containsKey('season');
+
   HelpController? _help;
 
   /// The help chat: its window, client and conversation, one per signed-in
@@ -282,6 +290,7 @@ class AdminController extends ChangeNotifier {
   void dispose() {
     _help?.dispose();
     _updates?.dispose();
+    season.dispose();
     _location.dispose();
     super.dispose();
   }
@@ -424,6 +433,7 @@ class AdminController extends ChangeNotifier {
     try {
       schema = await api.schema();
       _applyTheme(schema);
+      season.useSchema(schema['season']);
       stage = AdminStage.signedIn;
       if (verificationPolicy == 'soft') unawaited(_checkEmailVerified());
     } on ApiException catch (e) {
@@ -767,6 +777,7 @@ class AdminController extends ChangeNotifier {
       if (stage != AdminStage.signedIn) return;
       schema = next;
       _applyTheme(schema);
+      season.useSchema(schema['season']);
       notifyListeners();
     } catch (_) {}
   }
