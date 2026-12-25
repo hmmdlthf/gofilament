@@ -212,7 +212,7 @@ func (s *Studio) advertRow(d Design, b brandkit.Business, user string, side int)
 	if d.Advert.Upload != "" {
 		made, kind = madeUploaded, "Your own design"
 	}
-	return &AdvertRow{ID: d.ID, Preview: preview(d, b, side), Title: d.Name, KindLabel: kind, Made: made, Notice: notice(d),
+	return &AdvertRow{ID: d.ID, Preview: s.preview(d, b, side), Title: d.Name, KindLabel: kind, Made: made, Notice: notice(d),
 		UpdatedAt: d.UpdatedAt, Advert: d.Advert, link: s.link(d, user)}
 }
 

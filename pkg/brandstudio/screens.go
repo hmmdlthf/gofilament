@@ -3,6 +3,8 @@ package brandstudio
 import (
 	"cmp"
 	"context"
+	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -72,6 +74,38 @@ func options(list []brandkit.Choice) []forms.Option {
 	return out
 }
 
+// maxPreviews is how many pictures are kept, at about 70 KB each.
+const maxPreviews = 200
+
+// preview is the picture of a design. Lists show a dozen at a time, so the
+// latest are kept, by everything that is drawn.
+func (s *Studio) preview(d Design, b brandkit.Business, side int) string {
+	d.Advert.Shown = "" // isn't drawn
+	key := sha256.New()
+	if err := json.NewEncoder(key).Encode([]any{side, d.Group, d.Seal, d.Paper, d.Advert, b, sha256.Sum256(b.Logo),
+		d.item.Name, d.item.Price, d.item.OldPrice, d.item.Link, sha256.Sum256(d.item.Photo), sha256.Sum256(d.finished)}); err != nil {
+		return preview(d, b, side)
+	}
+	k := [sha256.Size]byte(key.Sum(nil))
+	s.mu.Lock()
+	pic, ok := s.previews[k]
+	s.mu.Unlock()
+	if ok {
+		return pic
+	}
+	pic = preview(d, b, side)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if pic == "" {
+		return ""
+	}
+	if s.previews == nil || len(s.previews) >= maxPreviews {
+		s.previews = map[[sha256.Size]byte]string{}
+	}
+	s.previews[k] = pic
+	return pic
+}
+
 // preview is a picture of the design with room around it. "" when it can't
 // be drawn any more, such as after the business details changed.
 func preview(d Design, b brandkit.Business, side int) string {
@@ -126,12 +160,12 @@ func signaturePreview(p brandkit.Paper, b brandkit.Business, side int) string {
 }
 
 func (s *Studio) sealRow(d Design, b brandkit.Business, user string, side int) *SealRow {
-	return &SealRow{ID: d.ID, Preview: preview(d, b, side), Title: d.Name, KindLabel: label(brandkit.SealKinds, d.Seal.Kind),
+	return &SealRow{ID: d.ID, Preview: s.preview(d, b, side), Title: d.Name, KindLabel: label(brandkit.SealKinds, d.Seal.Kind),
 		UpdatedAt: d.UpdatedAt, Seal: d.Seal, link: s.link(d, user)}
 }
 
 func (s *Studio) paperRow(d Design, b brandkit.Business, user string, side int) *PaperRow {
-	return &PaperRow{ID: d.ID, Preview: preview(d, b, side), Title: d.Name, KindLabel: label(brandkit.PaperKinds, d.Paper.Kind),
+	return &PaperRow{ID: d.ID, Preview: s.preview(d, b, side), Title: d.Name, KindLabel: label(brandkit.PaperKinds, d.Paper.Kind),
 		UpdatedAt: d.UpdatedAt, Paper: d.Paper, link: s.link(d, user)}
 }
 

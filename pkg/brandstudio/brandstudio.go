@@ -18,8 +18,10 @@ package brandstudio
 import (
 	"cmp"
 	"context"
+	"crypto/sha256"
 	"errors"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/hmmdlthf/golaravel/pkg/auth/signed"
@@ -153,6 +155,9 @@ type Config struct {
 type Studio struct {
 	cfg  Config
 	sign *signed.Signer
+
+	mu       sync.Mutex
+	previews map[[sha256.Size]byte]string // the latest pictures, for lists
 }
 
 // New checks the configuration.

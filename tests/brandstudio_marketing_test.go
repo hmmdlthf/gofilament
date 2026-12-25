@@ -198,9 +198,12 @@ func TestBrandStudioMarketing(t *testing.T) {
 	}
 
 	// a new price is noticed on what was downloaded or uploaded
-	before := rows()[id]["updated_at"]
+	before, drawn := rows()[id]["updated_at"], rows()[id]["preview"]
 	price = "Rs. 1,400"
 	all := rows()
+	if all[id]["preview"] == drawn {
+		t.Error("the picture still shows the old price")
+	}
 	if all[id]["notice"] != "Price is now Rs. 1,400. Download it again" || all[mine]["notice"] != "Price is now Rs. 1,400" || all[other]["notice"] != "" {
 		t.Errorf("notices %v, %v, %v", all[id]["notice"], all[mine]["notice"], all[other]["notice"])
 	}
