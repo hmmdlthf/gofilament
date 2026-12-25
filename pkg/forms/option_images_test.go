@@ -2,6 +2,7 @@ package forms
 
 import (
 	"context"
+	"strings"
 	"testing"
 )
 
@@ -21,5 +22,25 @@ func TestOptionImages(t *testing.T) {
 				t.Errorf("%s %s: image %q", nodes[0].Type, o.Value, o.Image)
 			}
 		}
+	}
+}
+
+func TestRadioOptionsUsing(t *testing.T) {
+	ctx := context.Background()
+	field := Radio("look").OptionsUsing(func(context.Context) []Option {
+		return []Option{{Value: "z", Label: "First", Image: "https://shop.test/z.webp"}, {Value: "a", Label: "Second"}}
+	})
+	n := Describe(ctx, []Component{field})[0]
+	if len(n.Options) != 2 || n.Options[0].Value != "z" || n.Options[0].Image == "" || !n.DynamicOptions {
+		t.Fatalf("%+v", n)
+	}
+	if html := field.Render(ctx, map[string]any{"look": "a"}, nil); !strings.Contains(html, "Second") || !strings.Contains(html, `value="a" checked`) {
+		t.Error(html)
+	}
+	if _, err := Validate(ctx, []Component{field}, map[string]any{"look": "z"}, true); err != nil {
+		t.Error(err)
+	}
+	if _, err := Validate(ctx, []Component{field}, map[string]any{"look": "gone"}, true); err == nil {
+		t.Error("a value that is no option passed")
 	}
 }

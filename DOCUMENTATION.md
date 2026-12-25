@@ -774,7 +774,7 @@ forms.Builder("homepage_sections").
 | `forms.Toggle(name)` | `.OnColor("success")`, `.OffColor("gray")`, `.Default(bool)` | Boolean toggle switch |
 | `forms.Checkbox(name)` | `.Label(...)`, `.Default(bool)` | Single checkbox |
 | `forms.CheckboxList(name)` | `.Options(map[string]string)`, `.OptionsUsing(fn)`, `.OptionImages(map[string]string)` | Group of checkboxes. Choices with a picture (`Option.Image`) are cards in the Flutter admin; the same goes for `forms.Radio` |
-| `forms.Radio(name)` | `.Options(map[string]string)` | Radio button group |
+| `forms.Radio(name)` | `.Options(map[string]string)`, `.OptionsUsing(fn)`, `.OptionImages(map[string]string)` | Radio button group |
 | `forms.DatePicker(name)` | `.Format("2006-01-02")`, `.MinDate(...)`, `.MaxDate(...)` | Date selection |
 | `forms.DateTimePicker(name)` | `.Format("2006-01-02 15:04:05")` | Date and time picker |
 | `forms.TimePicker(name)` | `.Format("15:04")` | Time selection |

@@ -22,6 +22,7 @@ type RadioField struct {
 	descriptions map[string]string
 	images       map[string]string
 	order        []string
+	optionsFunc  OptionsFunc
 }
 
 func Radio(name string) *RadioField {
@@ -39,6 +40,21 @@ func (f *RadioField) Options(opts map[string]string) *RadioField {
 		f.order = append(f.order, k)
 	}
 	return f
+}
+
+// OptionsUsing loads the options on every request, in the order fn returns
+// them, with their own descriptions and pictures.
+func (f *RadioField) OptionsUsing(fn OptionsFunc) *RadioField {
+	f.optionsFunc = fn
+	return f
+}
+
+// ResolveOptions returns the options for this request.
+func (f *RadioField) ResolveOptions(ctx context.Context) []Option {
+	if f.optionsFunc != nil {
+		return f.optionsFunc(ctx)
+	}
+	return withImages(sortedOptions(f.options, f.order, f.descriptions), f.images)
 }
 
 func (f *RadioField) Descriptions(descs map[string]string) *RadioField {
@@ -73,9 +89,8 @@ func (f *RadioField) Render(ctx context.Context, state map[string]any, errors ma
 	var sb strings.Builder
 	sb.WriteString(fmt.Sprintf(`<div class="form-group"><label class="form-label">%s</label><div style="display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.375rem;">`, html.EscapeString(f.formatLabel())))
 
-	for _, k := range f.order {
-		label := f.options[k]
-		desc := f.descriptions[k]
+	for _, o := range f.ResolveOptions(ctx) {
+		k, label, desc := o.Value, o.Label, o.Description
 		checked := ""
 		if k == currentVal {
 			checked = "checked"

@@ -269,7 +269,8 @@ func describe(ctx context.Context, c Component) (Node, bool) {
 		return baseNode(&f.BaseField, "hidden"), true
 	case *RadioField:
 		n := baseNode(&f.BaseField, "radio")
-		n.Options = withImages(sortedOptions(f.options, f.order, f.descriptions), f.images)
+		n.Options = f.ResolveOptions(ctx)
+		n.DynamicOptions = f.optionsFunc != nil
 		return n, true
 	case *CheckboxListField:
 		n := baseNode(&f.BaseField, "checkbox_list")
