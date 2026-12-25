@@ -1,6 +1,7 @@
 package tables
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"github.com/golaravel/gofilament/pkg/icons"
@@ -69,6 +70,18 @@ type Table[T any] struct {
 	poll                      string
 	currentURL                string
 	embed                     *embedding
+	keep                      neturl.Values
+	rowURL                    func(record T) string
+	rowClass                  func(record T) string
+	searchHint                string
+	totalLabel                string
+	totalRow                  map[string]string
+	foldCards                 int
+	columnsURL                string
+	columnsToken              string
+	chosenColumns             []string
+	shownCols                 map[string]bool
+	perPageSet                bool
 }
 
 // New creates an empty Table instance.
@@ -749,9 +762,10 @@ func (t *Table[T]) Render(basePath string) string {
 	if t.toggleable {
 		var colPairs []string
 		defSet := make(map[string]bool)
-		for _, d := range t.GetDefaultColumns() {
+		for _, d := range t.VisibleColumns() {
 			defSet[d] = true
 		}
+		t.shownCols = defSet
 		for _, col := range t.columns {
 			visible := defSet[col.GetName()]
 			colPairs = append(colPairs, fmt.Sprintf(`"%s": %t`, col.GetName(), visible))
@@ -770,6 +784,12 @@ func (t *Table[T]) Render(basePath string) string {
     } catch(e){}
   }
 }" data-cols="%s" data-cols-key="%s"`, initialJSON, storageKey, storageKey, html.EscapeString(initialJSON), html.EscapeString(storageKey))
+		if t.columnsURL != "" {
+			alpineData += fmt.Sprintf(` data-cols-url="%s" data-cols-token="%s"`, html.EscapeString(t.columnsURL), html.EscapeString(t.columnsToken))
+		}
+	}
+	if t.foldCards > 0 {
+		alpineData += fmt.Sprintf(` data-fold-cards="%d"`, t.foldCards)
 	}
 
 	sb.WriteString(fmt.Sprintf(`<div class="filament-table-root" %s%s>`, alpineData, t.embedAttr()))
@@ -777,14 +797,11 @@ func (t *Table[T]) Render(basePath string) string {
 	// Top controls in one row: search, filters, columns, header actions
 	sb.WriteString(fmt.Sprintf(`<form method="GET" action="%s" class="filament-toolbar">`, html.EscapeString(t.listURL(basePath))))
 	sb.WriteString(t.embedInputs())
-	if adv := t.activeFilters["_advanced_search"]; adv != "" {
-		// the filter controls submit this form: keep the advanced search through it
-		sb.WriteString(fmt.Sprintf(`<input type="hidden" name="advanced_search" value="%s" />`, html.EscapeString(adv)))
-	}
+	sb.WriteString(t.stateInputs())
 
 	// Search bar
 	sb.WriteString(`<div class="filament-search">` + icons.SVG("search"))
-	sb.WriteString(fmt.Sprintf(`<input type="text" name="%s" value="%s" placeholder="Search records..." aria-label="Search records" class="form-control"%s />`, html.EscapeString(t.param("search")), html.EscapeString(t.searchQuery), t.guideAttr("search")))
+	sb.WriteString(fmt.Sprintf(`<input type="text" name="%s" value="%s" placeholder="%s" aria-label="Search records" class="form-control"%s />`, html.EscapeString(t.param("search")), html.EscapeString(t.searchQuery), html.EscapeString(cmp.Or(t.searchHint, "Search records...")), t.guideAttr("search")))
 	if t.searchQuery != "" {
 		sb.WriteString(fmt.Sprintf(`<a href="%s" class="filament-icon-btn" title="Clear search" aria-label="Clear search">%s</a>`, html.EscapeString(t.clearSearchURL(basePath)), icons.SVG("close")))
 	}
@@ -803,6 +820,8 @@ func (t *Table[T]) Render(basePath string) string {
 
 	// Right toolbar controls: row height, columns and header actions
 	sb.WriteString(`<div class="filament-toolbar-actions">`)
+	sb.WriteString(t.refinedSearchHTML())
+	sb.WriteString(t.sortMenuHTML(basePath))
 	sb.WriteString(`<button type="button" class="filament-icon-btn filament-density-btn" data-density-toggle title="Compact or comfortable rows" aria-label="Compact rows" aria-pressed="false">` + icons.SVG("density_medium") + `</button>`)
 
 	// Column Toggler Popover
@@ -830,6 +849,9 @@ func (t *Table[T]) Render(basePath string) string {
   <span>%s</span>
 </label>`, col.GetName(), col.GetName(), col.GetName(), html.EscapeString(col.FormatLabel())))
 			}
+		}
+		if t.columnsURL != "" {
+			sb.WriteString(`<button type="button" class="gf-cols-reset" data-cols-reset>Back to the usual columns</button>`)
 		}
 		sb.WriteString(`</div></div>`)
 	}
@@ -923,12 +945,16 @@ func (t *Table[T]) Render(basePath string) string {
 				arrow = icons.SVG("arrow_downward", "gf-sort")
 			}
 		}
-		colStyle := ""
-		if t.toggleable {
-			colStyle = fmt.Sprintf(`:style="!visibleCols['%s'] ? 'display: none;' : ''"`, col.GetName())
+		attrs := t.cellAttrs(col)
+		if h, ok := col.(interface{ GetHint() string }); ok && h.GetHint() != "" {
+			attrs += fmt.Sprintf(` title="%s"`, html.EscapeString(h.GetHint()))
 		}
-		sb.WriteString(fmt.Sprintf(`<th data-col="%s" %s><a href="%s" style="color: inherit; text-decoration: none;">%s%s</a></th>`,
-			col.GetName(), colStyle, sortLink, html.EscapeString(col.FormatLabel()), arrow))
+		if !t.IsSortable(col.GetName()) {
+			sb.WriteString(fmt.Sprintf(`<th data-col="%s"%s>%s</th>`, col.GetName(), attrs, html.EscapeString(col.FormatLabel())))
+			continue
+		}
+		sb.WriteString(fmt.Sprintf(`<th data-col="%s"%s><a href="%s" style="color: inherit; text-decoration: none;">%s%s</a></th>`,
+			col.GetName(), attrs, sortLink, html.EscapeString(col.FormatLabel()), arrow))
 	}
 
 	// Actions column header
@@ -973,11 +999,11 @@ func (t *Table[T]) Render(basePath string) string {
 		markedRow := false // walkthrough marks go on the first row's actions only
 		for _, rec := range t.records {
 			if t.activeGroup != "" {
-				if k := groupKey(t.extractFieldValue(rec, t.activeGroup)); !inGroup || k != curGroup {
+				if k := groupKey(t.groupValue(rec)); !inGroup || k != curGroup {
 					closeGroup()
 					n := 0
 					for _, r := range t.records {
-						if groupKey(t.extractFieldValue(r, t.activeGroup)) == k {
+						if groupKey(t.groupValue(r)) == k {
 							n++
 						}
 					}
@@ -1013,6 +1039,23 @@ func (t *Table[T]) Render(basePath string) string {
 			if t.versionFunc != nil {
 				trAttrs += fmt.Sprintf(` data-version="%s"`, html.EscapeString(t.versionFunc(rec)))
 			}
+			href := ""
+			if t.rowURL != nil && !isRecTrashed {
+				href = t.rowURL(rec)
+			}
+			if !t.reorderActive() && !isRecTrashed {
+				class := ""
+				if t.rowClass != nil {
+					class = t.rowClass(rec)
+				}
+				if href != "" {
+					trAttrs += fmt.Sprintf(` data-href="%s"`, html.EscapeString(href))
+					class = strings.TrimSpace(class + " gf-link-row")
+				}
+				if class != "" {
+					trAttrs += fmt.Sprintf(` class="%s"`, html.EscapeString(class))
+				}
+			}
 			sb.WriteString(fmt.Sprintf(`<tr %s>`, trAttrs))
 
 			// Reorder handle cell
@@ -1026,7 +1069,7 @@ func (t *Table[T]) Render(basePath string) string {
 			}
 
 			// Render columns
-			for _, col := range t.columns {
+			for i, col := range t.columns {
 				raw := t.extractFieldValue(rec, col.GetName())
 				if ec, ok := col.(interface {
 					EvalContextValue(ctx context.Context, record T) (any, bool)
@@ -1035,11 +1078,6 @@ func (t *Table[T]) Render(basePath string) string {
 						raw = v
 					}
 				}
-				colStyle := ""
-				if t.toggleable {
-					colStyle = fmt.Sprintf(`:style="!visibleCols['%s'] ? 'display: none;' : ''"`, col.GetName())
-				}
-
 				cellHTML := ""
 				if ccr, ok := col.(CellContextRenderer[T]); ok {
 					cellHTML = ccr.RenderCellWithContext(rec, recID, basePath, raw)
@@ -1047,7 +1085,10 @@ func (t *Table[T]) Render(basePath string) string {
 					cellHTML = col.RenderCell(rec, raw)
 				}
 
-				sb.WriteString(fmt.Sprintf(`<td data-col="%s" data-label="%s" %s><span class="table-cell-value">%s</span></td>`, col.GetName(), html.EscapeString(col.FormatLabel()), colStyle, cellHTML))
+				if i == 0 && href != "" {
+					cellHTML = fmt.Sprintf(`<a href="%s" class="gf-row-link">%s</a>`, html.EscapeString(href), cellHTML)
+				}
+				sb.WriteString(fmt.Sprintf(`<td data-col="%s" data-label="%s"%s><span class="table-cell-value">%s</span></td>`, col.GetName(), html.EscapeString(col.FormatLabel()), t.cellAttrs(col), cellHTML))
 			}
 
 			if len(t.actions) > 0 || isRecTrashed {
@@ -1074,6 +1115,9 @@ func (t *Table[T]) Render(basePath string) string {
 			sb.WriteString(`</tr>`)
 		}
 		closeGroup()
+		if !hasSummaries && t.totalRow != nil {
+			sb.WriteString(`</tbody><tfoot>` + t.totalRowHTML(lead, trail) + `</tfoot><tbody>`)
+		}
 		if hasSummaries {
 			sb.WriteString(`</tbody><tfoot>`)
 			if !t.totalsOnly {
@@ -1082,7 +1126,7 @@ func (t *Table[T]) Render(basePath string) string {
 			if t.totals != nil {
 				sb.WriteString(t.summaryRowHTML("All results", t.totals, lead, trail, "summary-row summary-row-total"))
 			}
-			sb.WriteString(`</tfoot><tbody>`)
+			sb.WriteString(t.totalRowHTML(lead, trail) + `</tfoot><tbody>`)
 		}
 	}
 
@@ -1101,6 +1145,7 @@ func (t *Table[T]) Render(basePath string) string {
 		from, to = 0, 0
 	}
 	sb.WriteString(fmt.Sprintf(`<span title="Showing page %d of %d (%d total records)">%d–%d of %d</span>`, t.page, totalPages, t.totalCount, from, to, t.totalCount))
+	sb.WriteString(t.perPageHTML(basePath))
 
 	if totalPages > 1 {
 		step := func(page int, name, icon string) {

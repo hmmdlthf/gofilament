@@ -158,6 +158,7 @@ type Panel struct {
 	delegation                      *DelegatedAccess
 	jobs                            *jobRunner
 	viewStore                       SavedViewStore
+	columnStore                     ColumnStore
 	canShareViews                   func(ctx *Context) bool
 	canManageViews                  func(ctx *Context) bool
 	verifyOnce                      sync.Once

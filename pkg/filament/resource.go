@@ -2,6 +2,7 @@ package filament
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/csv"
 	"encoding/json"
 	"errors"
@@ -11,8 +12,10 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
+	"path"
 	"reflect"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -111,6 +114,8 @@ type BaseResource[T any] struct {
 	mapTasks                  []*MapTask
 	formBuilder               func(form *forms.Form) *forms.Form
 	tableBuilder              func(table *tables.Table[T]) *tables.Table[T]
+	tableFor                  func(ctx *Context, table *tables.Table[T]) *tables.Table[T]
+	web                       *listHooks
 	defaultColumns            []string
 	selectableColumns         []string
 	advancedSearchableColumns []string
@@ -1241,6 +1246,7 @@ func (r *BaseResource[T]) NavigationItem(ctx *Context) *NavigationItem {
 func (r *BaseResource[T]) RegisterRoutes(p *Panel, router *router.Router) {
 	basePath := fmt.Sprintf("%s/%s", p.GetPath(), r.slug)
 	p.mountSavedViewWeb(router, r, basePath)
+	r.mountColumns(p, router, basePath)
 
 	// 1. List Records
 	listHandler := func(c *gcontext.Context) error {
@@ -1553,6 +1559,20 @@ func (r *BaseResource[T]) RegisterRoutes(p *Panel, router *router.Router) {
 // Route Handlers Implementation
 // ----------------------------------------------------
 
+// maxWebPerPage is the most rows a web list shows at once.
+const maxWebPerPage = 500
+
+// buildTable runs the table builder.
+func (r *BaseResource[T]) buildTable(ctx *Context, tbl *tables.Table[T]) *tables.Table[T] {
+	tbl = r.tableBuilder(tbl)
+	if r.tableFor != nil && ctx != nil {
+		tbl = r.tableFor(ctx, tbl)
+	}
+	return tbl
+}
+
+func (r *BaseResource[T]) isReport() bool { return r.web != nil }
+
 func (r *BaseResource[T]) handleList(ctx *Context, basePath string) error {
 	if r.canViewAny != nil && !r.canViewAny(ctx) {
 		return ctx.String(http.StatusForbidden, "403 Forbidden: Access denied")
@@ -1563,7 +1583,7 @@ func (r *BaseResource[T]) handleList(ctx *Context, basePath string) error {
 
 	tbl := tables.New[T]()
 	if r.tableBuilder != nil {
-		tbl = r.tableBuilder(tbl)
+		tbl = r.buildTable(ctx, tbl)
 	}
 	tbl.WithContext(ctx.GoContext())
 	if r.idExtractor != nil {
@@ -1611,7 +1631,16 @@ func (r *BaseResource[T]) handleList(ctx *Context, basePath string) error {
 	sortCol := ctx.Query("sort")
 	sortDir := ctx.DefaultQuery("direction", "asc")
 	page, _ := strconv.Atoi(ctx.DefaultQuery("page", "1"))
-	perPage, _ := strconv.Atoi(ctx.DefaultQuery("perPage", "15"))
+	page = max(page, 1)
+	perPage, _ := strconv.Atoi(ctx.Query("perPage"))
+	tbl.PerPageSet(perPage > 0)
+	if perPage <= 0 {
+		perPage = tbl.GetPerPage()
+	}
+	perPage = min(perPage, max(maxWebPerPage, tbl.GetPerPage()))
+	if r.web != nil && (sortCol == "" || !tbl.IsSortable(sortCol)) {
+		sortCol, sortDir = r.web.defaultSort, cmp.Or(r.web.defaultDir, "asc")
+	}
 
 	filters := tables.FilterValues(ctx.Request.URL.Query())
 	// A saved view or a shared link can carry an advanced search; honour it
@@ -1622,6 +1651,9 @@ func (r *BaseResource[T]) handleList(ctx *Context, basePath string) error {
 
 	// the active tab's Query reaches OnList as filters, as from the client
 	tabs := resourceTabs(ctx.Panel(), r)
+	if r.web != nil {
+		tabs = nil
+	}
 	tab := activeTab(tabs, ctx.Query("tab"))
 	applyTabQuery(tab, filters)
 
@@ -1644,6 +1676,15 @@ func (r *BaseResource[T]) handleList(ctx *Context, basePath string) error {
 
 	tbl.SetData(records, total, page, perPage, search, sortCol, sortDir, filters)
 	tbl.SetGroup(group)
+	// what the list's links carry besides its own state
+	keep := r.web.keptQuery(ctx.Request.URL.Query())
+	for _, k := range []string{"tab", "columns"} {
+		if v := ctx.Query(k); v != "" {
+			keep.Set(k, v)
+		}
+	}
+	tbl.KeepQuery(keep)
+	r.rememberColumns(ctx, tbl, basePath)
 	if tbl.GetPoll() != "" {
 		// polling fetches the list as it is shown now (tab, search, page...)
 		pollURL := basePath
@@ -1663,6 +1704,21 @@ func (r *BaseResource[T]) handleList(ctx *Context, basePath string) error {
 		tbl.HeaderActions(append([]*tables.TableAction[T]{tables.Action[T]("create").Label(fmt.Sprintf("New %s", r.modelName))}, tbl.GetHeaderActions()...)...)
 	}
 
+	var shown []string
+	if tbl.IsToggleable() {
+		shown = tbl.VisibleColumns()
+	}
+	if r.web != nil {
+		if r.web.totals != nil && total > 0 {
+			cells, err := r.web.totals(ctx, search, filters)
+			if err != nil {
+				return ctx.String(http.StatusInternalServerError, "Failed to load totals: %v", err)
+			}
+			tbl.TotalRow("Total", cells)
+		}
+		return r.renderReport(ctx, savedViewsMenu(ctx, r, basePath, shown), tbl.GuidePrefix("list."+r.slug).Render(basePath))
+	}
+
 	content := fmt.Sprintf(`
 <div class="filament-header">
   <div>
@@ -1671,7 +1727,7 @@ func (r *BaseResource[T]) handleList(ctx *Context, basePath string) error {
 </div>
 %s%s%s`,
 		r.pluralModelName, r.boardLink(basePath),
-		savedViewsMenu(ctx, r, basePath), renderTabBar(basePath, ctx.Request.URL.Query(), tabs, tab, "list."+r.slug), tbl.GuidePrefix("list."+r.slug).Render(basePath),
+		savedViewsMenu(ctx, r, basePath, shown), renderTabBar(basePath, ctx.Request.URL.Query(), tabs, tab, "list."+r.slug), tbl.GuidePrefix("list."+r.slug).Render(basePath),
 	)
 
 	return r.renderPage(ctx, r.pluralModelName, content)
@@ -2124,6 +2180,17 @@ func (r *BaseResource[T]) handleExport(ctx *Context, selectedIDs ...string) erro
 		filters["_advanced_search"] = adv
 	}
 
+	// the columns of the list the user downloads
+	columns := ctx.Panel().chosenColumns(ctx, r.slug)
+	if r.web != nil {
+		if tbl := r.table(ctx); tbl != nil {
+			columns = tbl.RememberColumns("", "", columns).VisibleColumns()
+		}
+		if sortCol == "" {
+			sortCol, sortDir = r.web.defaultSort, cmp.Or(r.web.defaultDir, "asc")
+		}
+	}
+
 	done := func() {}
 	if p := ctx.Panel(); p != nil {
 		d, err := p.startExport(ctx)
@@ -2141,7 +2208,7 @@ func (r *BaseResource[T]) handleExport(ctx *Context, selectedIDs ...string) erro
 		}
 		j, err := p.startJob(ctx, "export", "Export of "+r.pluralModelName, func(jctx *Context) (any, error) {
 			defer done() // a running job counts until it finishes
-			return nil, r.InvokeExport(jctx, format, filterIDs, search, sortCol, sortDir, filters)
+			return nil, r.export(jctx, format, filterIDs, search, sortCol, sortDir, filters, columns)
 		})
 		if err != nil {
 			done()
@@ -2151,13 +2218,29 @@ func (r *BaseResource[T]) handleExport(ctx *Context, selectedIDs ...string) erro
 	}
 
 	defer done()
-	if err := r.InvokeExport(ctx, format, filterIDs, search, sortCol, sortDir, filters); err != nil {
+	if err := r.export(ctx, format, filterIDs, search, sortCol, sortDir, filters, columns); err != nil {
 		return ctx.String(http.StatusInternalServerError, "Export failed: %v", err)
 	}
 	return nil
 }
 
+// exportCell is a cell of a download: the column's plain value when it has
+// one (tables.ReportColumn's Export), else the text it shows.
+func exportCell[T any](col tables.ColumnRenderer[T], rec T, raw any) string {
+	if ec, ok := col.(interface{ ExportCell(T) (string, bool) }); ok {
+		if v, ok := ec.ExportCell(rec); ok {
+			return v
+		}
+	}
+	return stripHTML(col.RenderCell(rec, raw))
+}
+
 func (r *BaseResource[T]) InvokeExport(ctx *Context, format string, filterIDs []string, search, sortCol, sortDir string, filters map[string]string) error {
+	return r.export(ctx, format, filterIDs, search, sortCol, sortDir, filters, splitColumns(ctx.Query("columns")))
+}
+
+// export writes the matching rows in the named columns (none: every column).
+func (r *BaseResource[T]) export(ctx *Context, format string, filterIDs []string, search, sortCol, sortDir string, filters map[string]string, only []string) error {
 	if r.canViewAny != nil && !r.canViewAny(ctx) {
 		return ErrForbidden
 	}
@@ -2184,21 +2267,15 @@ func (r *BaseResource[T]) InvokeExport(ctx *Context, format string, filterIDs []
 	}
 
 	ctx.Response.Header().Set("Content-Type", contentType)
-	ctx.Response.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=\"%s-export.%s\"", r.slug, ext))
+	ctx.Response.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=\"%s-export.%s\"", path.Base(r.slug), ext))
 
 	var tbl *tables.Table[T]
 	var headers []string
 	var columns []tables.ColumnRenderer[T]
 	if r.tableBuilder != nil {
 		tbl = r.table(ctx)
-		only := map[string]bool{}
-		for _, c := range strings.Split(ctx.Query("columns"), ",") {
-			if c = strings.TrimSpace(c); c != "" {
-				only[c] = true
-			}
-		}
 		for _, col := range tbl.GetColumns() {
-			if len(only) > 0 && !only[col.GetName()] {
+			if len(only) > 0 && !slices.Contains(only, col.GetName()) {
 				continue
 			}
 			columns = append(columns, col)
@@ -2217,6 +2294,9 @@ func (r *BaseResource[T]) InvokeExport(ctx *Context, format string, filterIDs []
 
 	page := 1
 	perPage := 500
+	if r.web != nil {
+		perPage = r.web.exportPage
+	}
 	firstRow := true
 	var csvWriter *csv.Writer
 
@@ -2256,7 +2336,7 @@ func (r *BaseResource[T]) InvokeExport(ctx *Context, format string, filterIDs []
 				if tbl != nil && len(columns) > 0 {
 					for _, col := range columns {
 						raw := tbl.ExtractFieldValue(rec, col.GetName())
-						rendered := stripHTML(col.RenderCell(rec, raw))
+						rendered := exportCell(col, rec, raw)
 						if rendered != "" {
 							rowMap[col.GetName()] = rendered
 						} else if raw != nil {
@@ -2284,7 +2364,7 @@ func (r *BaseResource[T]) InvokeExport(ctx *Context, format string, filterIDs []
 				if tbl != nil && len(columns) > 0 {
 					for _, col := range columns {
 						raw := tbl.ExtractFieldValue(rec, col.GetName())
-						cell := stripHTML(col.RenderCell(rec, raw))
+						cell := exportCell(col, rec, raw)
 						if cell == "" && raw != nil {
 							cell = fmt.Sprintf("%v", raw)
 						}
