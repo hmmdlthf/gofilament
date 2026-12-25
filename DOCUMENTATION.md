@@ -56,6 +56,7 @@
 17. [Per-Tenant Features & Settings (`pkg/features`)](#17-per-tenant-features--settings-pkgfeatures)
 20. [Agent desk (`pkg/desk`)](#20-agent-desk-pkgdesk)
 21. [AI credits and the top bar's meter (`pkg/aicredits`, `Panel.TopbarMeter`)](#21-ai-credits-and-the-top-bars-meter-pkgaicredits-paneltopbarmeter)
+22. [Accounting (`pkg/accounting`)](#22-accounting-pkgaccounting)
 
 ---
 
@@ -2784,3 +2785,23 @@ When using this documentation to build applications with GoFilament:
 6. **Audit & Timeline**: Instrument resources with `activitylog.EnableAuditLog(res)` and mount `activitylog.NewActivityResource()`.
 7. **Support Concierge**: Integrate `support.NewSupportResource()` for AI & live customer support.
 8. **Multiplatform**: Add `.Engine(filament.EngineFlutter)` to serve Flutter clients natively and over REST API.
+
+## 22. Accounting (`pkg/accounting`)
+
+`pkg/accounting` is the screens for a set of books kept with golaravel's `pkg/books`: the journal, accounts and what is in them, month by month, profit and loss, balance sheet, trial balance, exchange rates and settings.
+
+```go
+a, err := accounting.New(accounting.Config{
+    Books: b, // *books.Books
+    Scope: func(ctx *filament.Context) (context.Context, bool) { // whose books this user works in
+        return books.ForTenant(ctx.GoContext(), ctx.Tenant()), ctx.Tenant() != ""
+    },
+    CanSee:     ownerOrAccountant, // nobody when nil
+    CanEdit:    owner,             // nobody when nil
+    Currencies: []string{"LKR", "USD"},
+})
+a.Screens(tenantPanel)
+tenantPanel.Widgets(a.StatsWidget(), a.MonthsWidget()) // optional, for a dashboard
+```
+
+Money is recorded from the journal's buttons: money out, money in, a bill to pay later, moving money between accounts, and a journal entry. Entries a person made can be undone, which adds the opposite entry. Entries the app made can't: correct what they came from. `accounting.Slugs()` lists the screens in menu order, for a `NavigationLayout`.

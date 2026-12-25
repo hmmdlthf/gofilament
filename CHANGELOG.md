@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **A panel can open on a page of its own: `Panel.StartPage(id)`.** The Flutter admin shows that `FlutterPage` instead of a dashboard, for a panel that is mostly one screen, such as a delivery driver's jobs.
+- **Accounting screens (`pkg/accounting`)** for golaravel's new `pkg/books`: journal with money in and out, bills, transfers and manual entries, accounts and balances, month by month, profit and loss, balance sheet, trial balance, exchange rates, closing a period, and two dashboard widgets. One set of books per owner. See `DOCUMENTATION.md`.
 - **AI connectors, partners in client workspaces:** `MCPDelegate.AlwaysTools` picks which client tools `Always` offers
   before there is a grant. Someone with several roles in one workspace can now use the tools of all of them; before,
   only the newest role's worked.
