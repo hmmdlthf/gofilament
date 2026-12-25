@@ -349,8 +349,8 @@ func (a *Accounting) StatsWidget() *widgets.StatsOverviewWidget {
 				have += x.Total
 			case x.Code == books.Receivable:
 				owed += x.Total
-			case x.Type == ledger.Liability:
-				owe += x.Total
+			case x.Type == ledger.Liability && x.Total > 0:
+				owe += x.Total // paying one ahead doesn't lower what the others are owed
 			}
 		}
 		color := "success"

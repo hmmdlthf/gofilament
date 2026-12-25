@@ -182,7 +182,7 @@ func TestAccountingForms(t *testing.T) {
 		t.Error("money out offers an account the app fills")
 	}
 	code, out := relDo(t, app, "GET", "/admin/api/widgets", "boss@org1", nil)
-	if s := fmt.Sprint(out); code != 200 || !strings.Contains(s, "Money you have") || !strings.Contains(s, "Income and costs") {
+	if s := fmt.Sprint(out); code != 200 || !strings.Contains(s, "Money you have") || !strings.Contains(s, "You owe") || !strings.Contains(s, "Income and costs") {
 		t.Errorf("dashboard: %d %s", code, s)
 	}
 }
