@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Filters in the column headings, as in a spreadsheet: `Table.ColumnFilters()`, or `Panel.ColumnFilters()` for every list.** A button in each heading opens that column: sort it either way, tick its values with how many records have each, search a long list of values, or give a range or a piece of text. Every `AdvancedSearchable` column gets one without being declared; on a resource their values reach `OnList` as advanced search rules. The web panel and the Flutter admin draw the same, and on a phone one button lists the columns. It takes the place of the row of filters and of the refined search, whose rules in saved views and links keep working. Values are counted when a column is opened. Reports have it without a setting. See `DOCUMENTATION.md`.
+- **Tables of `pkg/reports` sort and filter by column** in the browser, with values and counts, once they have three rows. A total that adds up its column follows the rows shown. `Table.Plain()` turns it off.
+- **`reports.LiveList(url, first)`** puts a resource's or report's list, with all its tools, inside another screen. Any list answers with only its table for `?_embed=1`.
+- `tables.TextFilter(name)`, `RefinedFilterDef.LabelUsing(fn)`, and `Report.HiddenFromNavigation()`. The list API answers `?_filter_values=<filter>` with a filter's values and counts.
 - **Website visitors: `pkg/visitors`** for golaravel's `pkg/visits`: where people stop, where they come from, what they look at, and each visitor's path with the option to delete it. See `DOCUMENTATION.md`.
 - `SelectFilterDef.OptionList(...)` keeps a filter's choices in the order given.
 - **Taking payments for customers, both ways.** `pkg/wallets` is the screens for golaravel's `pkg/wallet`: payments arrive in the platform's gateway account, owners see their balance, bank details, payouts and refunds, and staff see every wallet and set the rules. `pkg/merchants` is the screens for `pkg/payment/merchants`: customers apply for a gateway account of their own, and staff enter its keys once it is open.

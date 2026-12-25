@@ -120,6 +120,14 @@ func (p *Panel) SavedViews(store SavedViewStore) *Panel {
 	return p
 }
 
+// ColumnFilters puts the filters of every resource's list into its column
+// headings, as in a spreadsheet, unless a table says otherwise: see
+// tables.Table.ColumnFilters. Reports have them without it.
+func (p *Panel) ColumnFilters(enabled ...bool) *Panel {
+	p.columnFilters = len(enabled) == 0 || enabled[0]
+	return p
+}
+
 // SavedViewsShareable decides who may share views with everyone (default:
 // any user who can see the resource) and delete other users' shared views
 // (default: nobody but the owner).
