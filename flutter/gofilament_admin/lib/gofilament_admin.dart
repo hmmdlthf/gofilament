@@ -32,6 +32,7 @@ export 'src/icons.dart';
 export 'src/infolist_entries.dart' show infolistEntry, infolistGrid;
 export 'src/login.dart';
 export 'src/notifications.dart';
+export 'src/print_studio_page.dart';
 export 'src/record_view.dart';
 export 'src/relations.dart';
 export 'src/resource_form.dart';
