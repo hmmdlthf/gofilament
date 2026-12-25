@@ -205,3 +205,47 @@ func TestWorkflowMapDeclarationMistakesStopStartUp(t *testing.T) {
 		})
 	}
 }
+
+// A map places screens it doesn't own by slug: resources and pages, also
+// those registered after it. Slugs without a screen are left out.
+func TestWorkflowMapScreensBySlug(t *testing.T) {
+	invoices := mapResource("invoices", "Invoices", "document", true, true)
+	receipts := mapResource("receipts", "Receipts", "cash", true, true)
+	payroll := mapResource("payroll", "Payroll", "users", true, false) // hidden from this user
+	m := filament.NewWorkflowMap("home").Block(filament.MapBlock("work", "Work")).
+		Task(filament.MapScreen("invoices", "work").Label("Create invoices").Opens(filament.MapCreate).LeadsTo("receipts", "gone")).
+		Task(filament.MapScreen("gone", "work").LeadsTo("receipts")).
+		Task(filament.MapScreen("receipts", "work").LeadsTo("pos", "payroll")).
+		Task(filament.MapScreen("payroll", "work")).
+		Task(filament.MapScreen("pos", "work"))
+	app, err := mapPanel(t, func(p *filament.Panel) {
+		p.Resources(invoices).WorkflowMap(m)
+		p.Resources(receipts, payroll)
+		p.Page(filament.FlutterPage("pos", "Till").Icon("cart"))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(m.ScreenSlugs(), " "); got != "invoices gone receipts payroll pos" {
+		t.Errorf("slugs: %s", got)
+	}
+	code, body := clientGet(t, app, "example.com", "/admin/api/maps/home", "good")
+	if code != 200 {
+		t.Fatalf("map: %d %v", code, body)
+	}
+	var tasks, links []string
+	for _, x := range body["tasks"].([]any) {
+		task := x.(map[string]any)
+		tasks = append(tasks, fmt.Sprintf("%v=%v %v", task["label"], task["icon"], task["open"].(map[string]any)["url"]))
+	}
+	for _, x := range body["links"].([]any) {
+		l := x.(map[string]any)
+		links = append(links, fmt.Sprintf("%v>%v", l["from"], l["to"]))
+	}
+	if got, want := strings.Join(tasks, ", "), "Create invoices=document /admin/invoices/new, Receipts=cash /admin/receipts, Till=cart /admin/pos"; got != want {
+		t.Errorf("tasks: %s\n want: %s", got, want)
+	}
+	if got, want := strings.Join(links, ", "), "invoices>receipts, receipts>pos"; got != want {
+		t.Errorf("arrows: %s, want %s", got, want)
+	}
+}
