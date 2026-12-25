@@ -39,18 +39,25 @@ class Device {
 void main() {
   late FakePanel panel;
   late Device device;
+  AdminController? running;
 
   setUp(() {
     panel = FakePanel()..offline = true;
     device = Device(panel);
+  });
+  tearDown(() {
+    running?.dispose();
+    running = null;
   });
 
   Future<AdminController> open(WidgetTester tester) async {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final admin = device.start();
-    addTearDown(admin.dispose);
+    // the app that was open is closed
+    await tester.pumpWidget(const SizedBox());
+    running?.dispose();
+    final admin = running = device.start();
     await tester.pumpWidget(GoFilamentAdmin(key: UniqueKey(), controller: admin));
     await tester.pumpAndSettle();
     return admin;
