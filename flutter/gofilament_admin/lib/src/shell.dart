@@ -244,9 +244,9 @@ class _AdminShellState extends State<AdminShell> {
       return () {
         setState(() {
           _current = 'resource:${parts[0]}';
-          _pendingRecord = parts.length >= 2 && parts[1] != 'create'
-              ? (parts[1] == 'new' ? 'new' : parts[1])
-              : null;
+          _pendingRecord = parts.length < 2
+              ? null
+              : (parts[1] == 'create' ? 'new' : parts[1]);
           _pendingEdit = parts.length >= 3 && parts[2] == 'edit';
           _pendingQuery = query;
           _listGeneration++;
@@ -442,6 +442,7 @@ class _AdminShellState extends State<AdminShell> {
             openRecordEdit: edit,
             initialFilters: linkFilters(query),
             initialSearch: query['search'] ?? '',
+            fill: createFill(query),
             onBadge: (badge) => _setBadge(slug, badge),
             onOpenUrl: openUrl);
       }
@@ -1088,3 +1089,11 @@ Map<String, String> linkFilters(Map<String, String> query) {
   }
   return out;
 }
+
+/// The values for a new record that a create link carries:
+/// `fill[<name>]=value`.
+Map<String, String> createFill(Map<String, String> query) => {
+      for (final e in query.entries)
+        if (e.key.startsWith('fill[') && e.key.endsWith(']'))
+          e.key.substring(5, e.key.length - 1): e.value,
+    };

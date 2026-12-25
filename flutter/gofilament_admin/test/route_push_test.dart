@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gofilament_admin/gofilament_admin.dart';
@@ -54,6 +54,23 @@ void main() {
       await _push(tester, '/resources/tickets/1');
       expect(tester.takeException(), isNull);
       expect(find.byType(RecordView, skipOffstage: false), findsOneWidget);
+    });
+
+    testWidgets('opens the create form with values filled in', (tester) async {
+      await pumpApp(tester, FakePanel());
+      await signIn(tester);
+
+      await _push(tester,
+          '/resources/items/create?fill%5Bname%5D=Vase&fill%5Bcode%5D=V1&search=x');
+      expect(tester.takeException(), isNull);
+      String value(String field) => tester
+          .widget<TextField>(find.descendant(
+              of: find.byKey(Key('field-$field')),
+              matching: find.byType(TextField)))
+          .controller!
+          .text;
+      expect(value('name'), 'Vase');
+      expect(value('code'), 'V1');
     });
 
     testWidgets('an unknown path does not throw and stays put', (tester) async {

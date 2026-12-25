@@ -1,7 +1,8 @@
 // Package brandstudio lets the accounts of an app make what they put their
-// name on: seals and stamps, business cards, letterheads, envelopes and
-// email signatures. They fill in a form, see the result, and download files
-// for a stamp maker or a print shop.
+// name on: seals and stamps, business cards, letterheads, envelopes, email
+// signatures, and leaflets, posters and online posts for what they sell.
+// They fill in a form, see the result, and download files for a stamp maker
+// or a print shop.
 //
 //	store, _ := brandstudio.NewSQLStore(db, database.Postgres, "app_")
 //	studio, _ := brandstudio.New(brandstudio.Config{
@@ -29,11 +30,12 @@ import (
 
 // The groups of designs.
 const (
-	GroupSeal  = "seal"
-	GroupPaper = "paper"
+	GroupSeal      = "seal"
+	GroupPaper     = "paper"
+	GroupMarketing = "marketing"
 )
 
-// MaxDesigns is how many designs of a group an account can keep.
+// MaxDesigns is how many seals, and how many papers, an account can keep.
 const MaxDesigns = 100
 
 type problem struct {
@@ -50,17 +52,23 @@ var (
 	ErrTooMany  error = &problem{http.StatusConflict, "You have reached the most designs you can keep. Delete one first"}
 )
 
-// Design is a saved seal or paper.
+// Design is a saved seal, paper or advert.
 type Design struct {
 	ID    string
 	Owner string
 	Group string
 	Name  string
-	// Seal or Paper is set, by Group.
+	// Seal, Paper or Advert is set, by Group.
 	Seal      brandkit.Seal
 	Paper     brandkit.Paper
+	Advert    Advert
 	CreatedAt time.Time
 	UpdatedAt time.Time
+
+	// what an advert shows besides its own words, read by load
+	item     brandkit.Item
+	gone     bool // the item no longer exists
+	finished []byte
 }
 
 // What an Event says happened.
@@ -91,7 +99,8 @@ type Store interface {
 	List(ctx context.Context, owner, group string) ([]Design, error)
 	Find(ctx context.Context, owner, group, id string) (Design, error)
 	// Save adds a design without an ID (ErrTooMany from limit on) and
-	// changes one with an ID.
+	// changes one with an ID, which was last changed at UpdatedAt (now
+	// when it is zero).
 	Save(ctx context.Context, d Design, limit int) (Design, error)
 	Delete(ctx context.Context, owner, group, id string) error
 	Record(ctx context.Context, e Event) error
@@ -121,7 +130,11 @@ type Config struct {
 	SaveBusiness func(ctx *filament.Context, account string, b brandkit.Business) error
 
 	// Seals should be only for people the owner trusts.
-	Seals, Papers, BusinessDetails Access
+	Seals, Papers, Marketing, BusinessDetails Access
+
+	// Items are what leaflets, posters and online posts are about. Needed
+	// for the Marketing screen.
+	Items Items
 
 	// UserName names the signed-in user in the history. Optional.
 	UserName func(ctx *filament.Context) string
@@ -188,6 +201,12 @@ func check(d *Design, b brandkit.Business) error {
 	if d.Group == GroupSeal {
 		if d.Seal, err = d.Seal.Clean(b); err == nil {
 			_, err = d.Seal.Draw(b)
+		}
+		return err
+	}
+	if d.Group == GroupMarketing {
+		if d.Advert.Ad, err = d.Advert.Clean(b); err == nil {
+			_, err = pages(*d, b)
 		}
 		return err
 	}

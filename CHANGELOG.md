@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Leaflets, posters and online posts in the brand studio: `Studio.Marketing()`.** Drawn from a product's photo, name and price in three looks and six sizes, with suggested words, prompts to copy into another AI, upload of a finished design, and a notice when the price has changed since the last download. See `DOCUMENTATION.md`, section 26.
+- `filament.CreateLink(panel, slug, fill)` links to a create form with fields filled in. A `/create` link now opens the form in the Flutter admin; it used to open the list.
 - **Brand studio: `pkg/brandstudio`.** Customers make their company, business, secretary and director seals, address and Paid stamps, business cards, letterheads, envelopes and email signatures. They fill in a form, see the result and download files for a stamp maker, a print shop or Word. Every download is in the design's history. Drawn by golaravel's `pkg/brandkit`. See `DOCUMENTATION.md`.
 - `infolists.ImageEntry(…).Large()` shows the whole picture across the card, on the web and in the Flutter admin.
 - **A print studio: `pkg/printstudio`.** Customers choose what their receipts, invoices and labels show, where, in which words and sizes, add their own text and QR codes, and see the result beside it. It edits golaravel's new `pkg/printdesign` designs; the app draws them and keeps them. `PrintStudioPage` is its screen in the Flutter admin. See `DOCUMENTATION.md`.

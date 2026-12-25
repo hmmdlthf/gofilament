@@ -1806,6 +1806,9 @@ func (r *BaseResource[T]) handleCreateView(ctx *Context, basePath string) error 
 		form = r.formBuilder(form)
 	}
 	form.Action(basePath + "/create").Method("POST").LiveUpdates()
+	if fill := linkFill(ctx, r.DescribeForm(ctx)); len(fill) > 0 {
+		form.Fill(fill)
+	}
 
 	content := fmt.Sprintf(`
 <div class="filament-header">

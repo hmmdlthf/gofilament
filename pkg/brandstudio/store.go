@@ -64,6 +64,9 @@ func (d *Design) content() any {
 	if d.Group == GroupSeal {
 		return &d.Seal
 	}
+	if d.Group == GroupMarketing {
+		return &d.Advert
+	}
 	return &d.Paper
 }
 
@@ -126,10 +129,12 @@ func (s *SQLStore) Save(ctx context.Context, d Design, limit int) (Design, error
 		return d, err
 	}
 	now := time.Now()
-	d.UpdatedAt = now
+	if d.ID == "" || d.UpdatedAt.IsZero() {
+		d.UpdatedAt = now
+	}
 	if d.ID != "" {
 		return d, affected(s.db.ExecContext(ctx, s.q(`UPDATE %s SET name = ?, design = ?, updated_at = ? WHERE owner = ? AND kind = ? AND id = ?`, s.designs),
-			d.Name, string(raw), now.UnixMicro(), d.Owner, d.Group, d.ID))
+			d.Name, string(raw), d.UpdatedAt.UnixMicro(), d.Owner, d.Group, d.ID))
 	}
 	var n int
 	if err := s.db.QueryRowContext(ctx, s.q(`SELECT COUNT(*) FROM %s WHERE owner = ? AND kind = ?`, s.designs), d.Owner, d.Group).Scan(&n); err != nil {
