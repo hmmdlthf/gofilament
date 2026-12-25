@@ -13,6 +13,7 @@ import 'delegation.dart';
 import 'icons.dart';
 import 'login.dart';
 import 'notifications.dart';
+import 'offline_banner.dart';
 import 'responsive.dart';
 import 'sign_in_options.dart';
 import 'storefront_layout.dart';
@@ -536,6 +537,7 @@ class _AdminShellState extends State<AdminShell> {
               ),
             Expanded(
               child: Column(children: [
+                OfflineBanner(admin: admin),
                 DelegationBanner(admin: admin),
                 VerifyEmailBanner(admin: admin),
                 AdminBarTheme.topbar(

@@ -383,6 +383,29 @@ adminPanel.FlutterLoading(func(cfg *flutter.LoadingConfig) {
 })
 ```
 
+### Opening Without the Server
+
+```go
+adminPanel.Offline()
+```
+
+After the first visit the browser keeps the app, and the app keeps the panel's description for the signed-in user, their
+workspace and language. When the server can't be reached the panel opens with these, shows a banner, and goes on by
+itself once the server answers (it asks every 15 seconds, and when the connection is back). Online, everything comes from
+the server as before. A user who signed out, or whom the server refused, has to sign in online.
+
+The panel's own lists and forms still need the server. This is for app pages that hold their own data, such as a till:
+
+```dart
+controller.userStore;    // copies of what this user may see: emptied when they sign out
+controller.offlineStore; // work the server has not got yet: stays on the device after a sign-out
+controller.isOffline;    // a listenable controller: rebuild on change
+controller.reconnect();  // ask now
+```
+
+Both are an `OfflineStore` of golaravel, for its `Mirror` and `Outbox`: see golaravel's `docs/offline-apps.md`. What is
+kept on the device is not encrypted.
+
 ### Global Search Configuration
 
 Global search queries across all resources via `GET /admin/global-search?q=query`:
