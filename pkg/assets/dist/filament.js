@@ -989,7 +989,7 @@
     var box = e.target.closest && e.target.closest('[data-refined-search]');
     if (!box) return;
     var q = box.value.trim().toLowerCase();
-    box.closest('.refined-pop').querySelectorAll('.refined-option').forEach(function(o) {
+    box.closest('.refined-pop, .gf-colf-pop').querySelectorAll('.refined-option').forEach(function(o) {
       o.style.display = !q || (o.getAttribute('data-label') || '').indexOf(q) >= 0 ? '' : 'none';
     });
   });
@@ -1001,6 +1001,451 @@
       return;
     }
     document.querySelectorAll('.refined-details[open]').forEach(function(d) { if (!d.contains(e.target)) d.removeAttribute('open'); });
+  });
+
+  // Filters in the column headings (Table.ColumnFilters): a heading's button
+  // opens its window under it; from the list of columns, which cards have in
+  // place of headings, the window opens at the bottom of the screen.
+  var colf = null; // { pop, btn, sheet }
+  function placeColumnFilter() {
+    if (!colf || colf.sheet) return;
+    var b = colf.btn.getBoundingClientRect(), pop = colf.pop, w = pop.offsetWidth, h = pop.offsetHeight, gap = 8;
+    var wrap = colf.btn.closest('.filament-table-wrapper, .rp-table-wrap'), box = wrap && wrap.getBoundingClientRect();
+    if (!colf.btn.isConnected || box && (b.right < box.left || b.left > box.right)) { closeColumnFilter(); return; } // scrolled away
+    var left = document.documentElement.dir === 'rtl' ? b.right - w : b.left;
+    pop.style.left = Math.max(gap, Math.min(left, document.documentElement.clientWidth - w - gap)) + 'px';
+    pop.style.top = Math.max(gap, Math.min(b.bottom + 6, window.innerHeight - h - gap)) + 'px';
+  }
+  function closeColumnFilter(refocus) {
+    if (!colf) return;
+    var was = colf;
+    colf = null;
+    if (was.made) was.pop.remove(); else was.pop.hidden = true;
+    was.pop.classList.remove('gf-sheet');
+    was.btn.setAttribute('aria-expanded', 'false');
+    if (refocus) (was.sheet && !was.made ? was.btn.closest('details').querySelector('summary') : was.btn).focus();
+  }
+  function openColumnFilter(btn) {
+    var root = btn.closest('.filament-table-root'), pop = null;
+    root.querySelectorAll('[data-colf-pop]').forEach(function(p) { if (p.getAttribute('data-colf-pop') === btn.getAttribute('data-colf')) pop = p; });
+    if (!pop) return;
+    var menu = btn.closest('details');
+    if (menu) menu.removeAttribute('open');
+    colf = { pop: pop, btn: btn, sheet: !!menu };
+    pop.hidden = false;
+    pop.classList.toggle('gf-sheet', colf.sheet);
+    if (colf.sheet) pop.style.left = pop.style.top = '';
+    btn.setAttribute('aria-expanded', 'true');
+    placeColumnFilter();
+    pop.querySelectorAll('[data-colf-values]').forEach(loadValues);
+    // on a touch screen the keyboard would cover the values
+    var first = pop.querySelector('.refined-search, input:not([type=hidden]):not([type=radio])');
+    if (first && !colf.sheet) first.focus({ preventScroll: true }); else pop.querySelector('[data-colf-close]').focus({ preventScroll: true });
+  }
+  // The values of a column and how many rows have each, given the search and
+  // the other columns' filters.
+  function loadValues(list) {
+    if (list.__loaded) return;
+    list.__loaded = true;
+    var note = document.createElement('div');
+    note.className = 'gf-colf-note';
+    note.setAttribute('role', 'status');
+    note.textContent = 'Loading\u2026';
+    list.appendChild(note);
+    fetch(list.getAttribute('data-colf-values'), { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } }).then(function(res) {
+      if (!res.ok || res.redirected) throw new Error('HTTP ' + res.status);
+      return res.text();
+    }).then(function(text) {
+      list.innerHTML = text;
+      if (!list.children.length) { note.textContent = 'No values'; list.appendChild(note); }
+      var box = list.parentNode.querySelector('.refined-search');
+      if (box) box.hidden = list.children.length <= 8;
+      if ((!box || box.hidden) && document.activeElement === document.body) { var c = list.querySelector('input'); if (c) c.focus({ preventScroll: true }); }
+      placeColumnFilter();
+    }).catch(function() {
+      list.__loaded = false; // opening it again tries again
+      note.textContent = 'The values could not be loaded. Close this and try again.';
+    });
+  }
+  document.addEventListener('click', function(e) {
+    var on = e.target.closest ? e.target : null;
+    if (!on) return;
+    var btn = on.closest('[data-colf], [data-tf], [data-tf-menu]');
+    if (btn) {
+      var same = colf && colf.btn === btn;
+      closeColumnFilter();
+      if (!same) (btn.hasAttribute('data-tf') ? openTableFilter : btn.hasAttribute('data-tf-menu') ? openTableMenu : openColumnFilter)(btn);
+      return;
+    }
+    if (!colf) return;
+    if (on.closest('[data-colf-close]')) { closeColumnFilter(true); return; }
+    if (on.closest('[data-colf-clear]')) {
+      colf.pop.querySelectorAll('input').forEach(function(i) {
+        if (i.type === 'checkbox') i.checked = false;
+        else if (i.type === 'radio') i.checked = i.value === '';
+        else i.value = '';
+      });
+      colf.pop.closest('form').submit();
+      return;
+    }
+    if (!colf.pop.contains(on)) closeColumnFilter();
+  });
+  document.addEventListener('keydown', function(e) {
+    if (!colf) return;
+    if (e.key === 'Escape') { closeColumnFilter(true); return; }
+    // Enter in the box over the values takes the ones it found
+    if (e.key === 'Enter' && e.target.matches && e.target.matches('.gf-colf-pop .refined-search') && e.target.value.trim()) {
+      var found = Array.prototype.filter.call(colf.pop.querySelectorAll('.refined-option'), function(o) { return o.style.display !== 'none'; });
+      if (!found.length) { e.preventDefault(); return; }
+      if (!found.some(function(o) { return o.querySelector('input').checked; })) found.forEach(function(o) { o.querySelector('input').checked = true; });
+      if (colf.made) { e.preventDefault(); found[0].querySelector('input').dispatchEvent(new Event('change', { bubbles: true })); closeColumnFilter(true); }
+    }
+  });
+  // The same on a table that holds its whole list (reports.Table): it is
+  // sorted and filtered here, on its rows, and what is chosen shows at once.
+  function tfTable(btn) {
+    var bar = btn.closest('.rp-tf-bar');
+    return (bar ? bar.nextElementSibling : btn.closest('.rp-table-wrap')).querySelector('table');
+  }
+  function tfState(table) {
+    if (!table.__tf) table.__tf = { on: {}, sort: null, rows: Array.prototype.slice.call(table.tBodies[0].rows), foot: table.tFoot && table.tFoot.innerHTML };
+    return table.__tf;
+  }
+  function tfHeads(table) {
+    return Array.prototype.map.call(table.querySelectorAll('thead [data-tf]'), function(b) {
+      var th = b.closest('th');
+      return { i: th.cellIndex, title: b.getAttribute('data-tf'), num: th.classList.contains('rp-num'), th: th, btn: b };
+    });
+  }
+  function cellText(cell) {
+    if (!cell) return '';
+    if (cell.__text === undefined) {
+      var walk = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT), out = [];
+      while (walk.nextNode()) { if (!walk.currentNode.parentNode.closest('.rp-pop, .sr-only')) out.push(walk.currentNode.nodeValue.trim()); }
+      cell.__text = out.filter(Boolean).join(' ').replace(/\s+/g, ' ');
+    }
+    return cell.__text;
+  }
+  // A figure as the pages write it: 1,234.50, −5, (5), 12%, LKR 1.2M.
+  function cellNumber(text) {
+    var m = /^\(?[^\d+\-\u2212\u2013(]*([+\-\u2212]?)\s*[^\d+\-\u2212(]*(\d[\d,]*(?:\.\d+)?|\.\d+)\s*([KMB]n?)?\b/i.exec(text);
+    if (!m) return null;
+    var n = parseFloat(m[2].replace(/,/g, '')) * ({ k: 1e3, m: 1e6, b: 1e9 }[(m[3] || '').charAt(0).toLowerCase()] || 1);
+    return /[\-\u2212]/.test(m[1]) || /^\(.*\)$/.test(text) ? -n : n;
+  }
+  function cellDate(text) {
+    var m = /^(?:[A-Z][a-z]{2,8},? )?(\d{1,2} )?([A-Z][a-z]{2,8}) (\d{4})(?: (\d{1,2}:\d\d))?$/.exec(text), d;
+    if (m) d = Date.parse((m[1] || '1 ') + m[2] + ' ' + m[3] + (m[4] ? ' ' + m[4] : ''));
+    else if (/^\d{4}-\d\d(-\d\d)?/.test(text)) d = Date.parse(text);
+    return d === undefined || isNaN(d) ? null : d;
+  }
+  // How a column is ordered: by figure or date where every cell has one.
+  function tfKind(table, h) {
+    var some = false, date = true;
+    tfState(table).rows.forEach(function(tr) {
+      var t = cellText(tr.cells[h.i]);
+      if (!t || t === '\u2013' || t === '-') return;
+      some = true;
+      if (date && cellDate(t) === null) date = false;
+    });
+    return some && date ? 'date' : h.num ? 'num' : 'text';
+  }
+  function tfCompare(kind) {
+    var read = kind === 'num' ? cellNumber : kind === 'date' ? cellDate : null;
+    return function(a, b) {
+      if (!read) return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+      var x = read(a), y = read(b);
+      return x === null || y === null ? (x === null) - (y === null) : x - y;
+    };
+  }
+  function tfActive(on) { return !!on && (on.values.length > 0 || on.from !== '' || on.to !== ''); }
+  function tfMatches(table, tr, but) {
+    var st = tfState(table);
+    return Object.keys(st.on).every(function(i) {
+      var on = st.on[i];
+      if (+i === but || !tfActive(on)) return true;
+      var text = cellText(tr.cells[i]);
+      if (on.values.length && on.values.indexOf(text) < 0) return false;
+      if (on.from === '' && on.to === '') return true;
+      var n = cellNumber(text);
+      return n !== null && (on.from === '' || n >= +on.from) && (on.to === '' || n <= +on.to);
+    });
+  }
+  // The totals under figures that are the sum of their column become the sum
+  // of the rows shown; the others, such as a percentage, are left empty.
+  function tfTotals(table, any) {
+    var st = tfState(table);
+    if (!table.tFoot) return;
+    if (st.footNow !== '') { table.tFoot.innerHTML = st.foot; st.footNow = ''; }
+    if (!any) return;
+    st.footNow = '1';
+    var heads = table.tHead.rows[0].cells;
+    Array.prototype.forEach.call(table.tFoot.rows, function(foot) {
+      Array.prototype.forEach.call(foot.cells, function(cell, i) {
+        var was = cell.textContent.trim();
+        if (!heads[i] || !heads[i].classList.contains('rp-num') || !was) return;
+        var all = 0, shown = 0, dec = 0, pct = true, step = 1;
+        st.rows.forEach(function(tr) {
+          var t = cellText(tr.cells[i]), n = cellNumber(t);
+          if (n === null) return;
+          all += n;
+          if (!tr.hidden) shown += n;
+          pct = pct && /%$/.test(t);
+          if (/\d\s*[KMB]n?$/i.test(t)) step = 0;
+          dec = Math.max(dec, ((/\.(\d+)/.exec(t) || [])[1] || '').length);
+        });
+        // each row and the total are rounded by themselves
+        var slack = (st.rows.length + 1) * 0.5 * Math.pow(10, -dec) + 1e-6, total = cellNumber(was);
+        var sums = step && total !== null && Math.abs(all - total) <= slack && Math.abs(all) > slack;
+        cell.textContent = !sums ? '' : (shown < 0 ? '\u2212' : '') + Math.abs(shown).toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec }) + (pct ? '%' : '');
+      });
+      var first = foot.cells[0];
+      if (first && /^total/i.test(first.textContent.trim())) first.textContent = 'Total shown';
+    });
+  }
+  function tfApply(table) {
+    var st = tfState(table), heads = tfHeads(table), body = table.tBodies[0], n = 0;
+    var by = heads.filter(function(h) { return tfActive(st.on[h.i]); });
+    var rows = st.rows.slice();
+    if (st.sort) {
+      var h = heads.filter(function(x) { return x.i === st.sort.i; })[0], cmp = tfCompare(tfKind(table, h));
+      var keyed = rows.map(function(tr, at) { return { tr: tr, at: at, t: cellText(tr.cells[h.i]) }; });
+      var blank = function(t) { return !t || t === '\u2013' || t === '-'; };
+      keyed.sort(function(a, b) { // rows with nothing go last either way
+        if (blank(a.t) || blank(b.t)) return blank(a.t) - blank(b.t) || a.at - b.at;
+        return cmp(a.t, b.t) * (st.sort.desc ? -1 : 1) || a.at - b.at;
+      });
+      rows = keyed.map(function(k) { return k.tr; });
+    }
+    rows.forEach(function(tr) {
+      tr.hidden = !tfMatches(table, tr);
+      if (!tr.hidden) n++;
+      body.appendChild(tr);
+    });
+    tfTotals(table, by.length > 0);
+    heads.forEach(function(h) {
+      var sorted = st.sort && st.sort.i === h.i;
+      h.btn.classList.toggle('gf-on', tfActive(st.on[h.i]));
+      if (sorted) h.th.setAttribute('aria-sort', st.sort.desc ? 'descending' : 'ascending'); else h.th.removeAttribute('aria-sort');
+    });
+    var wrap = table.closest('.rp-table-wrap'), note = wrap.nextElementSibling, bar = wrap.previousElementSibling;
+    if (!note || !note.classList.contains('rp-tf-note')) {
+      note = document.createElement('p');
+      note.className = 'rp-note rp-tf-note';
+      note.setAttribute('role', 'status');
+      wrap.after(note);
+    }
+    note.hidden = !by.length;
+    note.textContent = by.length ? n + ' of ' + st.rows.length + ' rows, by ' + by.map(function(h) { return h.title; }).join(', ') + '. ' : '';
+    if (by.length) {
+      var all = document.createElement('button');
+      all.type = 'button';
+      all.className = 'rp-tf-all';
+      all.textContent = 'Show all';
+      all.addEventListener('click', function() { st.on = {}; tfApply(table); });
+      note.appendChild(all);
+    }
+    if (bar && bar.classList.contains('rp-tf-bar')) bar.firstElementChild.classList.toggle('gf-on', by.length > 0);
+  }
+  var TF_SORT = { num: ['Smallest first', 'Largest first'], date: ['Oldest first', 'Newest first'], text: ['A to Z', 'Z to A'] };
+  function tfPop(btn, title, sheet) {
+    var pop = document.createElement('div');
+    pop.className = 'gf-colf-pop' + (sheet ? ' gf-sheet' : '');
+    pop.setAttribute('role', 'dialog');
+    pop.setAttribute('aria-label', title);
+    pop.innerHTML = '<div class="gf-colf-head"><b></b><button type="button" class="filament-icon-btn" data-colf-close aria-label="Close">\u00d7</button></div>';
+    pop.querySelector('b').textContent = title;
+    document.body.appendChild(pop);
+    colf = { pop: pop, btn: btn, sheet: sheet, made: true };
+    btn.setAttribute('aria-expanded', 'true');
+    return pop;
+  }
+  // On cards one button lists the columns, and each opens its window.
+  function openTableMenu(btn) {
+    var table = tfTable(btn), st = tfState(table), pop = tfPop(btn, 'Sort and filter', true), list = document.createElement('div');
+    list.className = 'gf-colf-cols';
+    tfHeads(table).forEach(function(h) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = h.title;
+      if (tfActive(st.on[h.i]) || st.sort && st.sort.i === h.i) {
+        var dot = document.createElement('i');
+        dot.className = 'gf-colf-dot';
+        b.appendChild(dot);
+      }
+      b.addEventListener('click', function(e) {
+        e.stopPropagation();
+        closeColumnFilter();
+        openTableFilter(btn, h);
+      });
+      list.appendChild(b);
+    });
+    pop.appendChild(list);
+    pop.querySelector('[data-colf-close]').focus({ preventScroll: true });
+  }
+  function openTableFilter(btn, head) {
+    var table = tfTable(btn), st = tfState(table), sheet = !!head;
+    var h = head || tfHeads(table).filter(function(x) { return x.btn === btn; })[0];
+    if (!h) return;
+    var kind = tfKind(table, h), on = st.on[h.i] = st.on[h.i] || { values: [], from: '', to: '' };
+    var pop = tfPop(btn, h.title, sheet);
+    function add(cls, parent, tag) { var el = document.createElement(tag || 'div'); el.className = cls; (parent || pop).appendChild(el); return el; }
+    var sorts = add('gf-colf-sort');
+    TF_SORT[kind].forEach(function(words, desc) {
+      var b = add('', sorts, 'button');
+      b.type = 'button';
+      b.textContent = (desc ? '\u2193 ' : '\u2191 ') + words;
+      if (st.sort && st.sort.i === h.i && +st.sort.desc === desc) b.setAttribute('aria-current', 'true');
+      b.addEventListener('click', function() {
+        var same = b.hasAttribute('aria-current'); // again: back to the order it came in
+        st.sort = same ? null : { i: h.i, desc: !!desc };
+        tfApply(table);
+        closeColumnFilter(true);
+      });
+    });
+    var list = null;
+    if (kind === 'num') {
+      var range = add('gf-colf-range');
+      [['from', 'From'], ['to', 'To']].forEach(function(f) {
+        var label = add('', range, 'label');
+        add('', label, 'span').textContent = f[1];
+        var input = add('form-control', label, 'input');
+        input.type = 'number'; input.step = 'any'; input.inputMode = 'decimal';
+        input.value = on[f[0]];
+        input.setAttribute('aria-label', h.title + ': ' + f[1].toLowerCase());
+        input.addEventListener('input', function() { on[f[0]] = input.value; tfApply(table); placeColumnFilter(); });
+      });
+    } else {
+      var counts = {}, names = [];
+      st.rows.forEach(function(tr) {
+        var v = cellText(tr.cells[h.i]);
+        if (!Object.prototype.hasOwnProperty.call(counts, v)) { counts[v] = 0; names.push(v); }
+        if (tfMatches(table, tr, h.i)) counts[v]++;
+      });
+      names = names.filter(function(v) { return counts[v] || on.values.indexOf(v) >= 0; }).sort(tfCompare(kind));
+      if (names.length > 8) {
+        var find = add('form-control refined-search', null, 'input');
+        find.type = 'search'; find.placeholder = 'Search these'; find.autocomplete = 'off';
+        find.setAttribute('aria-label', 'Search the values of ' + h.title);
+        find.setAttribute('data-refined-search', '');
+      }
+      list = add('refined-options-list');
+      names.forEach(function(v) {
+        var label = add('refined-option', list, 'label'), text = add('', label, 'span'), box = add('', text, 'input');
+        label.setAttribute('data-label', v.toLowerCase());
+        box.type = 'checkbox'; box.value = v; box.checked = on.values.indexOf(v) >= 0;
+        text.appendChild(document.createTextNode(' ' + (v || '(Empty)')));
+        add('badge refined-count', label, 'span').textContent = counts[v].toLocaleString('en-US');
+      });
+      list.addEventListener('change', function() {
+        on.values = Array.prototype.filter.call(list.querySelectorAll('input'), function(x) { return x.checked; }).map(function(x) { return x.value; });
+        tfApply(table);
+        placeColumnFilter();
+      });
+    }
+    var foot = add('refined-actions'), done = add('btn btn-primary btn-sm', foot, 'button'), clear = add('btn btn-secondary btn-sm', foot, 'button');
+    done.type = clear.type = 'button';
+    done.textContent = 'Done'; clear.textContent = 'Show all';
+    done.addEventListener('click', function() { closeColumnFilter(true); });
+    clear.addEventListener('click', function() { delete st.on[h.i]; tfApply(table); closeColumnFilter(true); });
+    placeColumnFilter();
+    var first = pop.querySelector('.refined-search, .gf-colf-range input, .refined-option input');
+    (sheet || !first ? pop.querySelector('[data-colf-close]') : first).focus({ preventScroll: true });
+  }
+
+  // A list page inside another screen (reports.LiveList): fetched when it
+  // comes near the window, and its links and form answered in place. What was
+  // chosen is kept with the page in the browser's history, for coming back.
+  function loadLiveList(box, url, focus) {
+    var asked = new URL(url.href), my = box.__seq = (box.__seq || 0) + 1, first = !box.__live;
+    url.searchParams.delete('_embed');
+    asked.searchParams.set('_embed', '1');
+    box.setAttribute('aria-busy', 'true');
+    return fetch(asked.href, { headers: { 'Accept': 'text/html' }, credentials: 'same-origin' }).then(function(res) {
+      if (!res.ok || res.redirected) throw new Error('HTTP ' + res.status);
+      return res.text();
+    }).then(function(text) {
+      if (my !== box.__seq || !box.isConnected) return;
+      if (text.indexOf('filament-table-root') < 0) throw new Error('no table');
+      if (colf && box.contains(colf.btn)) closeColumnFilter();
+      var wrap = box.querySelector('.filament-table-wrapper'), left = wrap ? wrap.scrollLeft : 0;
+      box.innerHTML = text;
+      box.__live = true;
+      box.__at = url.href;
+      box.removeAttribute('aria-busy');
+      wrap = box.querySelector('.filament-table-wrapper');
+      if (wrap) wrap.scrollLeft = left;
+      var card = box.closest('.rp-card'), all = card && card.querySelector('a[data-list-all]');
+      if (all) all.href = url.pathname + url.search;
+      if (!first) {
+        var kept = Object.assign({}, (history.state || {}).gfLists);
+        kept[box.getAttribute('data-live-list')] = url.pathname + url.search;
+        try { history.replaceState(Object.assign({}, history.state, { gfLists: kept }), ''); } catch (e) {}
+      }
+      initTables();
+      if (Filament.conditions) Filament.conditions.apply();
+      var at = null;
+      (focus || []).forEach(function(sel) { at = at || box.querySelector(sel); });
+      if (at) {
+        at.focus({ preventScroll: true });
+        if (at.tagName === 'INPUT' && at.type !== 'number') at.setSelectionRange(at.value.length, at.value.length);
+      }
+    }).catch(function() {
+      if (my !== box.__seq || !box.isConnected) return;
+      box.removeAttribute('aria-busy');
+      if (!first) location.assign(url.href); // else the first rows stay
+    });
+  }
+  function liveURL(box, href) { // the list's own address, not a row's or a download's
+    var url = new URL(href, location.href), own = new URL(box.getAttribute('data-live-list'), location.href);
+    return url.origin === own.origin && url.pathname === own.pathname ? url : null;
+  }
+  function wireLiveLists() {
+    document.querySelectorAll('[data-live-list]').forEach(function(box) {
+      if (box.__wired) return;
+      box.__wired = true;
+      var kept = ((history.state || {}).gfLists || {})[box.getAttribute('data-live-list')];
+      function load() { loadLiveList(box, kept && liveURL(box, kept) || new URL(box.getAttribute('data-live-list'), location.href)); }
+      if (!window.IntersectionObserver) { load(); return; }
+      var near = new IntersectionObserver(function(seen) {
+        if (!seen.some(function(x) { return x.isIntersecting; })) return;
+        near.disconnect();
+        load();
+      }, { rootMargin: '600px 0px' });
+      near.observe(box);
+    });
+  }
+  document.addEventListener('DOMContentLoaded', wireLiveLists);
+  document.addEventListener('filament:navigate', wireLiveLists);
+  document.addEventListener('click', function(e) {
+    if (!e.target.closest || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var link = e.target.closest('a[href]'), box = link && link.closest('[data-live-list]'), url = box && box.__live && liveURL(box, link.href);
+    if (!url) return;
+    e.preventDefault();
+    var th = link.closest('th[data-col]');
+    loadLiveList(box, url, th ? ['th[data-col="' + th.getAttribute('data-col') + '"] a'] : link.closest('.filament-search') ? ['.filament-search input'] :
+      link.closest('.filament-pagination') ? ['.filament-pagination a[title="' + link.title + '"]', '.filament-pagination a'] : []);
+  });
+  document.addEventListener('submit', function(e) {
+    var form = e.target, box = form.matches && form.matches('.filament-toolbar') && form.closest('[data-live-list]');
+    if (!box || !box.__live || e.defaultPrevented) return;
+    e.preventDefault();
+    var url = new URL(form.getAttribute('action'), location.href), q = new URLSearchParams();
+    new FormData(form).forEach(function(v, k) { if (typeof v === 'string' && v !== '') q.append(k, v); });
+    url.search = q.toString();
+    var by = colf && form.contains(colf.pop) && colf.btn.closest('th') ? 'th[data-col="' + colf.btn.getAttribute('data-colf') + '"] .gf-colf-btn' : '.filament-search input';
+    loadLiveList(box, url, [by]);
+  });
+
+  window.addEventListener('scroll', placeColumnFilter, true);
+  window.addEventListener('resize', placeColumnFilter);
+  document.addEventListener('filament:navigate', function() { colf = null; });
+  // Filters left empty stay out of the address.
+  document.addEventListener('formdata', function(e) {
+    if (!e.target.matches || !e.target.matches('.filament-toolbar')) return;
+    var empty = [];
+    e.formData.forEach(function(v, k) { if (v === '' && k.indexOf('filter_') === 0) empty.push(k); });
+    empty.forEach(function(k) { if (e.formData.getAll(k).every(function(v) { return v === ''; })) e.formData.delete(k); });
   });
 
   // Menus built on <details> close on a click outside, on Escape and once an
@@ -1351,7 +1796,8 @@
       var url = new URL(location.href);
       if (!csv || url.searchParams.has('columns')) {
         url.searchParams.delete('columns');
-        location.replace(url.toString());
+        var box = root.closest('[data-live-list]');
+        if (box) loadLiveList(box, new URL(box.__at || box.getAttribute('data-live-list'), location.href)); else location.replace(url.toString());
       }
     }).catch(function(err) { console.error('Filament: the columns were not saved', err); });
   }
@@ -1393,7 +1839,9 @@
     if (reset) saveColumns(reset.closest('[data-cols]'), []);
   });
   document.addEventListener('change', function(e) {
-    if (e.target.matches && e.target.matches('select[data-go]')) location.href = e.target.value;
+    if (!e.target.matches || !e.target.matches('select[data-go]')) return;
+    var box = e.target.closest('[data-live-list]'), url = box && box.__live && liveURL(box, e.target.value);
+    if (url) loadLiveList(box, url, ['select[data-go]']); else location.href = e.target.value;
   });
 
   // Refined search: rules on any column. The panel is built from the columns

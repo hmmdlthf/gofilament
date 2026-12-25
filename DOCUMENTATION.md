@@ -58,6 +58,8 @@
 21. [AI credits and the top bar's meter (`pkg/aicredits`, `Panel.TopbarMeter`)](#21-ai-credits-and-the-top-bars-meter-pkgaicredits-paneltopbarmeter)
 22. [Accounting (`pkg/accounting`)](#22-accounting-pkgaccounting)
 23. [Panel themes (`pkg/panelthemes`)](#23-panel-themes-pkgpanelthemes)
+24. [Website visitors (`pkg/visitors`)](#24-website-visitors-pkgvisitors)
+25. [Wallets and payment accounts](#25-wallets-and-payment-accounts)
 
 ---
 
@@ -1058,6 +1060,23 @@ res.FacetCounts(func(ctx *filament.Context, column, search string, filters map[s
     return db.CountBy(column, search, filters) // e.g. SELECT column, COUNT(*) ... GROUP BY column
 })
 ```
+
+#### Filters in the Column Headings
+```go
+panel.ColumnFilters()                 // every resource's list
+table.ColumnFilters()                 // one table; ColumnFilters(false) opts it out
+```
+
+A button in each heading opens the column, as in a spreadsheet: sorting, and the column's filter. On a phone, where rows are cards, one button lists the columns. The web panel and the Flutter admin work the same way.
+
+- A declared filter moves to the heading of its `Column`. Filters of no shown column stay over the table.
+- An `AdvancedSearchable` column without a filter gets one named after it: its options (a badge column's `Labels`) to tick, a range for `Money` and `DateTime`, and a piece of text for the rest. Its value reaches `OnList` as rules of `tables.GetAdvancedSearch(filters)`, so a list that answers the advanced search needs no change. A declared filter still arrives as `filters[name]`.
+- Values and counts are read when a column is opened, with `FacetCounts` or else by reading up to `MaxFacetScan` records. The API gives them as `GET …/resources/{slug}?_filter_values={filter}`: `{"values": [{"value", "label", "count"}]}`.
+- The refined search is not shown with it. Rules in a saved view or a link still apply; if they are joined by *or*, the list shows the refined search and only its declared filters.
+
+Reports (`NewReport`) always have it, and get every column's value in `ReportQuery.Filters`; `tables.TextFilter` and range filters turn theirs into rules with `Rules(value)`.
+
+Tables made with `reports.NewTable` do this in the browser on the rows they hold; `Plain()` turns it off. For a longer list inside a screen, `reports.LiveList(url, first)` loads a resource's or report's own list there.
 
 #### Refined search on the web
 Columns marked `AdvancedSearchable()` can be used in the list's refined search: rules such as *Price between 100 and 200*, joined by and / or. The Flutter admin and the web panel send the same thing, so `OnList` reads it with `tables.GetAdvancedSearch(filters)` in both. The rules a column offers follow its type: text, number (`Money`) or date (`DateTime`); a badge column's labels are offered as a list.
@@ -2927,3 +2946,54 @@ When using this documentation to build applications with GoFilament:
 6. **Audit & Timeline**: Instrument resources with `activitylog.EnableAuditLog(res)` and mount `activitylog.NewActivityResource()`.
 7. **Support Concierge**: Integrate `support.NewSupportResource()` for AI & live customer support.
 8. **Multiplatform**: Add `.Engine(filament.EngineFlutter)` to serve Flutter clients natively and over REST API.
+
+---
+
+## 24. Website visitors (`pkg/visitors`)
+
+The screens of golaravel's `pkg/visits`, which records who opens an app's public pages.
+
+```go
+s, err := visitors.New(visitors.Config{
+	Recorder: rec,                 // needs at least one funnel
+	CanSee:   isStaff,             // who sees them, and may delete a visitor
+	Name:     func(kind, name string) string { return names[name] }, // "" shows the recorded name
+	Location: colombo,             // time zone of the days and times
+})
+s.Screens(platformPanel)           // before Register
+```
+
+| Slug | Screen |
+|---|---|
+| `visit-steps` | Where people stop: how many reached each step, and how many went no further. A tab per funnel. |
+| `visit-sources` | Where people come from: source and campaign, and how many reached the goal. |
+| `visit-pages` | Pages people open: how many people, for how long, and for how many it was the last page. |
+| `visit-visitors` | Each visitor with the step they stopped at, and their path. Deleting one deletes all of it. |
+
+Everything is about people who first came in the chosen period.
+
+---
+
+## 25. Wallets and payment accounts
+
+Two ways for a platform to take payments for its customers (shops, sellers), on golaravel's `pkg/wallet` and `pkg/payment/merchants`. An app can use either or both.
+
+**`pkg/wallets`**: payments arrive in the platform's own gateway account, and each owner's share waits in a wallet until it is sent on.
+
+```go
+s, err := wallets.New(wallets.Config{
+	Wallets: w, Currency: "LKR",
+	Owner:      currentShop,                       // whose wallet the user sees
+	CanSee:     isShopStaff, CanEdit: isShopOwner, // payouts, refunds, bank details
+	CanManage:  isPlatformStaff,
+	OwnerNames: shopNames,
+})
+s.OwnerScreens(shopPanel)         // wallet, wallet-movements, wallet-payouts
+s.OperatorScreens(platformPanel)  // wallets, wallet-rules
+```
+
+Owners see what is on hold, what can be sent and what is on its way; they add bank details, choose when to be paid and ask for a payout in between. Staff see every wallet, make exceptions for one owner, correct a balance, and set the rules: gateways, schedule, days on hold, fee. Bank transfers made by hand are marked paid on the Payouts screen of `pkg/payments`. Wallets take test money until someone presses "Allow real money" and writes what allows it: holding others' money is regulated in most countries.
+
+**`pkg/merchants`**: each customer gets a gateway account of their own. They fill in an application (`payment-account`); staff open the account at the payment company and enter its keys (`payment-applications`), which go straight onto the customer's own gateway. Identity and bank numbers are encrypted and masked; "Show the full numbers" reveals them to staff and calls `OnReveal`. A payment company with an API for this plugs in as a `merchants.Provider` in golaravel, and the staff step falls away.
+
+Both have slugs as constants (`wallets.OwnerSlugs()`, `merchants.SlugAccount`) for a `NavigationLayout`. `payments.Fields` and `payments.FieldValues` turn a gateway's `[]payment.Field` into form fields and back, for screens of your own.
