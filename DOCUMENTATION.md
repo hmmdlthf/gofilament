@@ -58,6 +58,7 @@
 21. [AI credits and the top bar's meter (`pkg/aicredits`, `Panel.TopbarMeter`)](#21-ai-credits-and-the-top-bars-meter-pkgaicredits-paneltopbarmeter)
 22. [Accounting (`pkg/accounting`)](#22-accounting-pkgaccounting)
 23. [Panel themes (`pkg/panelthemes`)](#23-panel-themes-pkgpanelthemes)
+24. [Website visitors (`pkg/visitors`)](#24-website-visitors-pkgvisitors)
 
 ---
 
@@ -379,7 +380,8 @@ shows "Update to continue" and nothing else:
 adminPanel.AppUpdate(appupdate.New().LoadEnv("APP_UPDATE_")) // or SetMobile("android", appupdate.AppRule{…})
 ```
 
-Build them with `--dart-define=APP_VERSION=1.4.0` so they know which version they are, and set `openLink` so that the
+Build them with `--dart-define=APP_VERSION=1.4.0`, or pass `AdminController(appVersion: ...)`, so they know which version
+they are (`0.0.0` is a build without a version, which is never told to update), and set `openLink` so that the
 Update button can open the store or download page. See GoLaravel's `docs/app-updates.md`.
 
 ### Customizable Pre-Flutter Loading Screen
@@ -2868,3 +2870,28 @@ When using this documentation to build applications with GoFilament:
 6. **Audit & Timeline**: Instrument resources with `activitylog.EnableAuditLog(res)` and mount `activitylog.NewActivityResource()`.
 7. **Support Concierge**: Integrate `support.NewSupportResource()` for AI & live customer support.
 8. **Multiplatform**: Add `.Engine(filament.EngineFlutter)` to serve Flutter clients natively and over REST API.
+
+---
+
+## 24. Website visitors (`pkg/visitors`)
+
+The screens of golaravel's `pkg/visits`, which records who opens an app's public pages.
+
+```go
+s, err := visitors.New(visitors.Config{
+	Recorder: rec,                 // needs at least one funnel
+	CanSee:   isStaff,             // who sees them, and may delete a visitor
+	Name:     func(kind, name string) string { return names[name] }, // "" shows the recorded name
+	Location: colombo,             // time zone of the days and times
+})
+s.Screens(platformPanel)           // before Register
+```
+
+| Slug | Screen |
+|---|---|
+| `visit-steps` | Where people stop: how many reached each step, and how many went no further. A tab per funnel. |
+| `visit-sources` | Where people come from: source and campaign, and how many reached the goal. |
+| `visit-pages` | Pages people open: how many people, for how long, and for how many it was the last page. |
+| `visit-visitors` | Each visitor with the step they stopped at, and their path. Deleting one deletes all of it. |
+
+Everything is about people who first came in the chosen period.

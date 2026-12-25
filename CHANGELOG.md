@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **The Flutter admin tells people when a new version is out.** The panel could already answer `api/version`, but no client asked. Now a bar with **Reload** and **Later** appears when a release goes live while the admin is open, and installed apps offer or require their update by the rules of `Panel.AppUpdate`. It waits for open dialogs, and for pages that call `admin.updates.hold()`. See `DOCUMENTATION.md`. The web (HTML) panel doesn't show it.
+- **Website visitors: `pkg/visitors`** for golaravel's `pkg/visits`: where people stop, where they come from, what they look at, and each visitor's path with the option to delete it. See `DOCUMENTATION.md`.
+- `SelectFilterDef.OptionList(...)` keeps a filter's choices in the order given.
 - **Themes for the panel itself: `pkg/panelthemes`.** Two screens let customers choose how their admin looks: ten ready-made themes, themes of their own, or one an AI writes from a few words. An account can also choose the look of the accounts below it (a distributor for its resellers, a reseller for its customers). Colours are moved just far enough to stay readable. The same screens are tools for an AI connector. See `DOCUMENTATION.md`.
 - **`Brand` can colour more of the panel:** `NeutralColor`, the side menu (`SidebarColor`, `SidebarTextColor`), the top bar (`TopbarColor`, `TopbarTextColor`), the side menu in dark mode, and `FontFiles` to load a font from files. `Brand.WithTheme(theme)` puts a golaravel `paneltheme.Theme` on a brand. Both the web panel and the Flutter admin draw them.
 - `Resource.RefreshesPanel()`: after a change on this resource the Flutter admin loads its look and menu again, without a restart.
