@@ -900,7 +900,12 @@ class _PrintStudioPageState extends State<PrintStudioPage> {
                       (_state?['max_caption'] as num?)?.toInt() ?? 80,
                       (v) => b.caption = v == caption ? null : v,
                     ),
-                  if (styled) _style(b, _map(f['style'])),
+                  if (styled)
+                    _style(
+                      b,
+                      _map(f['style']),
+                      rows: area['rows'] == true && !own,
+                    ),
                 ],
               ),
             ),
@@ -934,7 +939,7 @@ class _PrintStudioPageState extends State<PrintStudioPage> {
     ),
   );
 
-  Widget _style(_Block b, Map<String, dynamic> std) {
+  Widget _style(_Block b, Map<String, dynamic> std, {bool rows = false}) {
     final align = b.align.isNotEmpty ? b.align : '${std['align'] ?? 'left'}';
     final size = b.size > 0 ? b.size : (std['size'] as num?)?.toInt() ?? 0;
     final bold = b.bold ?? std['bold'] == true;
@@ -944,20 +949,25 @@ class _PrintStudioPageState extends State<PrintStudioPage> {
       runSpacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        SegmentedButton<String>(
-          key: Key('studio-align-${b.id}'),
-          showSelectedIcon: false,
-          segments: [
-            for (final (v, icon, tip) in [
-              ('left', Icons.format_align_left, tr('Left')),
-              ('center', Icons.format_align_center, tr('Centre')),
-              ('right', Icons.format_align_right, tr('Right')),
-            ])
-              ButtonSegment(value: v, icon: Icon(icon, size: 18), tooltip: tip),
-          ],
-          selected: {align},
-          onSelectionChanged: (v) => _change(() => b.align = v.first),
-        ),
+        if (!rows)
+          SegmentedButton<String>(
+            key: Key('studio-align-${b.id}'),
+            showSelectedIcon: false,
+            segments: [
+              for (final (v, icon, tip) in [
+                ('left', Icons.format_align_left, tr('Left')),
+                ('center', Icons.format_align_center, tr('Centre')),
+                ('right', Icons.format_align_right, tr('Right')),
+              ])
+                ButtonSegment(
+                  value: v,
+                  icon: Icon(icon, size: 18),
+                  tooltip: tip,
+                ),
+            ],
+            selected: {align},
+            onSelectionChanged: (v) => _change(() => b.align = v.first),
+          ),
         FilterChip(
           key: Key('studio-bold-${b.id}'),
           label: Text(tr('Bold')),
