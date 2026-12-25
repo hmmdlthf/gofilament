@@ -241,6 +241,9 @@ func resource[T any](s *Studio, c screen[T]) *filament.BaseResource[T] {
 		}
 		if d.Name == "" {
 			d.Name = label(brandkit.SealKinds, d.Seal.Kind)
+			if d.Seal.Kind == brandkit.WordStamp && d.Seal.Middle != "" {
+				d.Name = d.Seal.Middle
+			}
 			if d.Group == GroupPaper {
 				d.Name = strings.Trim(label(brandkit.PaperKinds, d.Paper.Kind)+" "+d.Paper.Person, " ")
 			}

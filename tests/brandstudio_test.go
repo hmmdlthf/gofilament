@@ -105,6 +105,12 @@ func TestBrandStudio(t *testing.T) {
 		t.Fatalf("preview %.40q", p)
 	}
 
+	// a word stamp is called by its word
+	word := ok("GET", "/seals/"+ok("POST", "/seals", map[string]any{"kind": "word", "middle": "PAID"})["id"].(string), nil)
+	if raw, _ := json.Marshal(word); !strings.Contains(string(raw), `"title":"PAID"`) {
+		t.Errorf("the word stamp: %.300s", raw)
+	}
+
 	// problems are shown at their field
 	for field, body := range map[string]map[string]any{
 		"number": {"number": ""}, "size": {"size": "500"}, "color": {"color": "blue"}, "shape": {"kind": "address"},
