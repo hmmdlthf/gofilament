@@ -1079,6 +1079,23 @@ res.FacetCounts(func(ctx *filament.Context, column, search string, filters map[s
 })
 ```
 
+#### Filters in the Column Headings
+```go
+panel.ColumnFilters()                 // every resource's list
+table.ColumnFilters()                 // one table; ColumnFilters(false) opts it out
+```
+
+A button in each heading opens the column, as in a spreadsheet: sorting, and the column's filter. On a phone, where rows are cards, one button lists the columns. The web panel and the Flutter admin work the same way.
+
+- A declared filter moves to the heading of its `Column`. Filters of no shown column stay over the table.
+- An `AdvancedSearchable` column without a filter gets one named after it: its options (a badge column's `Labels`) to tick, a range for `Money` and `DateTime`, and a piece of text for the rest. Its value reaches `OnList` as rules of `tables.GetAdvancedSearch(filters)`, so a list that answers the advanced search needs no change. A declared filter still arrives as `filters[name]`.
+- Values and counts are read when a column is opened, with `FacetCounts` or else by reading up to `MaxFacetScan` records. The API gives them as `GET …/resources/{slug}?_filter_values={filter}`: `{"values": [{"value", "label", "count"}]}`.
+- The refined search is not shown with it. Rules in a saved view or a link still apply; if they are joined by *or*, the list shows the refined search and only its declared filters.
+
+Reports (`NewReport`) always have it, and get every column's value in `ReportQuery.Filters`; `tables.TextFilter` and range filters turn theirs into rules with `Rules(value)`.
+
+Tables made with `reports.NewTable` do this in the browser on the rows they hold; `Plain()` turns it off. For a longer list inside a screen, `reports.LiveList(url, first)` loads a resource's or report's own list there.
+
 #### Refined search on the web
 Columns marked `AdvancedSearchable()` can be used in the list's refined search: rules such as *Price between 100 and 200*, joined by and / or. The Flutter admin and the web panel send the same thing, so `OnList` reads it with `tables.GetAdvancedSearch(filters)` in both. The rules a column offers follow its type: text, number (`Money`) or date (`DateTime`); a badge column's labels are offered as a list.
 

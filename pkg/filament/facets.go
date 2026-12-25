@@ -2,6 +2,7 @@ package filament
 
 import (
 	"fmt"
+	"net/http"
 
 	"github.com/golaravel/gofilament/pkg/tables"
 )
@@ -37,20 +38,15 @@ func (r *BaseResource[T]) ListFacets(ctx *Context, search string, filters map[st
 	if r.tableBuilder == nil {
 		return nil
 	}
-	tbl := r.table(ctx)
+	tbl := r.resolveFilters(r.table(ctx))
 	var out map[string]map[string]int
 	for _, f := range tbl.GetFilters() {
-		if f.GetType() != tables.FilterTypeRefined {
+		// what a column got by itself is counted when it is opened
+		if f.GetType() != tables.FilterTypeRefined || tbl.IsDerivedFilter(f.GetName()) {
 			continue
 		}
 		col := f.GetColumn()
-		others := make(map[string]string, len(filters))
-		for k, v := range filters {
-			if k != col {
-				others[k] = v
-			}
-		}
-		counts, ok := r.countFacet(ctx, tbl, col, search, others)
+		counts, ok := r.countFilter(ctx, tbl, f, search, filters)
 		if !ok {
 			continue
 		}
@@ -62,7 +58,19 @@ func (r *BaseResource[T]) ListFacets(ctx *Context, search string, filters map[st
 	return out
 }
 
+// countFilter counts the values of a filter's column without the filter.
+func (r *BaseResource[T]) countFilter(ctx *Context, tbl *tables.Table[T], f tables.FilterInterface, search string, filters map[string]string) (map[string]int, bool) {
+	others := make(map[string]string, len(filters))
+	for k, v := range filters {
+		if k != f.GetColumn() && k != f.GetName() {
+			others[k] = v
+		}
+	}
+	return r.countFacet(ctx, tbl, f.GetColumn(), search, others)
+}
+
 func (r *BaseResource[T]) countFacet(ctx *Context, tbl *tables.Table[T], col, search string, filters map[string]string) (map[string]int, bool) {
+	filters = r.listFilters(ctx, filters)
 	if r.facetCounts != nil {
 		counts, err := r.facetCounts(ctx, col, search, filters)
 		return counts, err == nil
@@ -104,21 +112,54 @@ func addFacetValue(counts map[string]int, v any) {
 // counts (the same ones the API sends as "facets"). A filter whose column
 // could not be counted keeps the counts it was built with.
 func (r *BaseResource[T]) applyWebFacets(ctx *Context, tbl *tables.Table[T], search string, filters map[string]string) {
-	hasRefined := false
 	for _, f := range tbl.GetFilters() {
-		hasRefined = hasRefined || f.GetType() == tables.FilterTypeRefined
-	}
-	if !hasRefined {
-		return
-	}
-	facets := r.ListFacets(ctx, search, filters)
-	for _, f := range tbl.GetFilters() {
+		// those in the headings are counted when one is opened
 		rf, ok := f.(*tables.RefinedFilterDef)
-		if !ok {
+		if !ok || tbl.InHeading(f) {
 			continue
 		}
-		if counts, ok := facets[rf.GetColumn()]; ok {
+		if counts, ok := r.countFilter(ctx, tbl, f, search, filters); ok {
 			rf.ApplyFacets(counts, filters[rf.GetName()])
 		}
 	}
+}
+
+// filterValues answers the values of one filter as the window of its column
+// shows them.
+func (r *BaseResource[T]) filterValues(ctx *Context, tbl *tables.Table[T], name, search string, filters map[string]string) error {
+	f, counts := r.countNamed(ctx, tbl, name, search, filters)
+	if f == nil {
+		return ctx.String(http.StatusNotFound, "Not found")
+	}
+	return ctx.HTML(http.StatusOK, tables.FilterValuesHTML(f, filters[name], counts))
+}
+
+// FilterValues is filterValues for the API: nil for a filter that has no
+// values to choose from.
+func (r *BaseResource[T]) FilterValues(ctx *Context, name, search string, filters map[string]string) ([]tables.ValueCount, error) {
+	if !r.CanViewAnyRecords(ctx) {
+		return nil, ErrForbidden
+	}
+	if r.tableBuilder == nil {
+		return nil, nil
+	}
+	f, counts := r.countNamed(ctx, r.resolveFilters(r.table(ctx)), name, search, filters)
+	if f == nil {
+		return nil, nil
+	}
+	return tables.FilterValueCounts(f, filters[name], counts), nil
+}
+
+func (r *BaseResource[T]) countNamed(ctx *Context, tbl *tables.Table[T], name, search string, filters map[string]string) (tables.FilterInterface, map[string]int) {
+	for _, f := range tbl.GetFilters() {
+		if f.GetName() != name {
+			continue
+		}
+		switch f.(type) {
+		case *tables.RefinedFilterDef, *tables.SelectFilterDef, *tables.TernaryFilterDef:
+			counts, _ := r.countFilter(ctx, tbl, f, search, filters)
+			return f, counts
+		}
+	}
+	return nil, nil
 }

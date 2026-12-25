@@ -105,10 +105,11 @@ func (rp *Report[T]) Permission(perm string) *Report[T] { rp.page.permission = p
 func (rp *Report[T]) RequiresFeature(c Condition) *Report[T] { rp.page.feature = c; return rp }
 
 // Table declares the columns, filters and grouping. Every column that isn't
-// Fixed can be shown or hidden.
+// Fixed can be shown or hidden, and is filtered from its heading: see
+// tables.Table.ColumnFilters for the filters that columns get by themselves.
 func (rp *Report[T]) Table(fn func(ctx *Context, t *tables.Table[T]) *tables.Table[T]) *Report[T] {
 	rp.res.tableFor = func(ctx *Context, t *tables.Table[T]) *tables.Table[T] {
-		return fn(ctx, t.Toggleable().FoldCards(6))
+		return fn(ctx, t.Toggleable().FoldCards(6).ColumnFilters())
 	}
 	return rp
 }

@@ -85,6 +85,10 @@ See the main README, "Typed Dart from the panel".
 - Refined filters (`tables.RefinedFilter` or a column's `RefinedFilter()`) open
   a checkbox list with the server's counts and send the values comma-separated
   (`filter_<column>=a,b`).
+- Filters in the column headings (`Panel.ColumnFilters` or
+  `Table.ColumnFilters`): each heading opens its sorting and its values with
+  counts, a range, or a text search. Phones list the columns behind one
+  button. The advanced search is then shown only while it has rules.
 - Advanced search, when the resource sets `AdvancedSearch(cols...)`: a rule
   builder (field, operator, value; match all or any) sent as the
   `advanced_search` JSON that `tables.GetAdvancedSearch` reads.
