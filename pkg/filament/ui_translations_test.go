@@ -46,6 +46,8 @@ func TestUITranslationsMerge(t *testing.T) {
 // new words cannot ship English-only by accident.
 func TestUITranslationsCoverTheFlutterApp(t *testing.T) {
 	files, _ := filepath.Glob("../../flutter/gofilament_admin/lib/src/*.dart")
+	more, _ := filepath.Glob("../../flutter/gofilament_admin/lib/src/printing/*.dart")
+	files = append(files, more...)
 	if len(files) == 0 {
 		t.Skip("Flutter sources not found")
 	}
