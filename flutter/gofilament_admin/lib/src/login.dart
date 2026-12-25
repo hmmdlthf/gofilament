@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'i18n.dart';
 
 import 'api.dart';
+import 'cells.dart' show imageFrom;
 import 'controller.dart';
 import 'sign_in_options.dart';
 import 'theme.dart';
@@ -25,7 +26,8 @@ class BrandMark extends StatelessWidget {
     if (logo.isNotEmpty) {
       return ClipRRect(
         borderRadius: BorderRadius.circular(size * 0.25),
-        child: Image.network(logo,
+        child: Image(
+            image: imageFrom(logo),
             width: size,
             height: size,
             fit: BoxFit.contain,

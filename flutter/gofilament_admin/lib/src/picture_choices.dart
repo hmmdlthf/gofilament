@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'cells.dart' show imageFrom;
+
+
 /// One choice of [PictureChoices].
 class PictureChoice {
   const PictureChoice({
@@ -96,8 +99,8 @@ class PictureChoices extends StatelessWidget {
                     if (choice.image.isEmpty)
                       placeholder
                     else
-                      Image.network(
-                        choice.image,
+                      Image(
+                        image: imageFrom(choice.image),
                         fit: BoxFit.cover,
                         excludeFromSemantics: true,
                         errorBuilder: (_, __, ___) => placeholder,
