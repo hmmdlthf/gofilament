@@ -175,7 +175,7 @@ func TestBrandStudioMarketing(t *testing.T) {
 	id := ok("POST", "", map[string]any{"item": "1", "size": "a5", "headline": "Handmade"})["id"].(string)
 	post := ok("POST", "", map[string]any{"item": "1", "size": "square", "title": "For Facebook"})["id"].(string)
 	row := rows()[id]
-	if row["title"] != "Clay pot, Leaflet, A5" || row["kind_label"] != "Leaflet, A5" || row["notice"] != "" || !strings.HasPrefix(row["preview"].(string), "data:image/png") {
+	if row["title"] != "Clay pot, Leaflet, A5" || row["kind_label"] != "Leaflet, A5" || row["notice"] != "" || !strings.HasPrefix(row["preview"].(string), "data:image/jpeg") {
 		t.Errorf("%.400v", row)
 	}
 	// another picture in place of the product's

@@ -1,12 +1,15 @@
 package brandstudio
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image/jpeg"
 	"log/slog"
 	"strconv"
 	"strings"
@@ -74,7 +77,7 @@ func options(list []brandkit.Choice) []forms.Option {
 	return out
 }
 
-// maxPreviews is how many pictures are kept, at about 70 KB each.
+// maxPreviews is how many pictures are kept, at 15 to 70 KB each.
 const maxPreviews = 200
 
 // preview is the picture of a design. Lists show a dozen at a time, so the
@@ -116,11 +119,12 @@ func preview(d Design, b brandkit.Business, side int) string {
 	if err != nil {
 		return ""
 	}
-	return framed(drawn[0], side)
+	return framed(drawn[0], side, d.Group == GroupMarketing)
 }
 
 // framed puts a page in the middle of a 4:3 picture, as the cards show it.
-func framed(p *artwork.Page, side int) string {
+// With a photo it is a JPEG, a fifth of the size.
+func framed(p *artwork.Page, side int, photo bool) string {
 	const pad = 1.12
 	w := max(p.W, p.H*4/3) * pad
 	h := w * 3 / 4
@@ -128,6 +132,14 @@ func framed(p *artwork.Page, side int) string {
 	out.Fill(artwork.Rect(0, 0, w, h), "#F1F5F9")
 	out.Fill(artwork.Rect((w-p.W)/2, (h-p.H)/2, p.W, p.H), "#FFFFFF")
 	out.PlaceCut(p, (w-p.W)/2, (h-p.H)/2)
+	if photo {
+		var b bytes.Buffer
+		img, err := out.Raster(float64(side) * 25.4 / w)
+		if err != nil || jpeg.Encode(&b, img, &jpeg.Options{Quality: 85}) != nil {
+			return ""
+		}
+		return "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(b.Bytes())
+	}
 	png, err := out.PreviewPNG(side)
 	if err != nil {
 		return ""
@@ -156,7 +168,7 @@ func signaturePreview(p brandkit.Paper, b brandkit.Business, side int) string {
 	if page.Err() != nil {
 		return ""
 	}
-	return framed(page, side)
+	return framed(page, side, false)
 }
 
 func (s *Studio) sealRow(d Design, b brandkit.Business, user string, side int) *SealRow {
