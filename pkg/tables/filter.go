@@ -299,6 +299,18 @@ func (f *RefinedFilterDef) Options(opts map[string]string) *RefinedFilterDef {
 	return f
 }
 
+// OptionList lists the choices in the order given, such as ages from newest
+// to oldest.
+func (f *RefinedFilterDef) OptionList(opts ...FilterOption) *RefinedFilterDef {
+	f.options = make(map[string]string, len(opts))
+	f.order = f.order[:0]
+	for _, o := range opts {
+		f.options[o.Value] = o.Label
+		f.order = append(f.order, o.Value)
+	}
+	return f
+}
+
 func (f *RefinedFilterDef) Counts(counts map[string]int) *RefinedFilterDef {
 	f.counts = counts
 	return f

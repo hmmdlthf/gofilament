@@ -150,3 +150,22 @@ func TestTableWrapColumn(t *testing.T) {
 		t.Fatalf("wrap column not marked: %s", out)
 	}
 }
+
+func TestTableBecomesCards(t *testing.T) {
+	table := func(n int) string {
+		cols, cells := make([]Col, n), make([]any, n)
+		for i := range cols {
+			cols[i], cells[i] = Col{Title: "Col <" + string(rune('A'+i))}, "x"
+		}
+		return NewTable(cols...).Add(Row{Cells: cells}).Render()
+	}
+	if s := table(3); strings.Contains(s, "rp-cards") {
+		t.Error("three columns fit on a phone")
+	}
+	if s := table(4); !strings.Contains(s, "rp-cards") || strings.Contains(s, "rp-cards-wide") || !strings.Contains(s, `data-label="Col &lt;B"`) {
+		t.Errorf("four columns: %s", s)
+	}
+	if s := table(5); !strings.Contains(s, "rp-cards-wide") {
+		t.Error("five columns don't fit beside the menu on a tablet")
+	}
+}

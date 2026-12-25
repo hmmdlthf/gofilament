@@ -1056,6 +1056,50 @@ res.FacetCounts(func(ctx *filament.Context, column, search string, filters map[s
 })
 ```
 
+#### Refined search on the web
+Columns marked `AdvancedSearchable()` can be used in the list's refined search: rules such as *Price between 100 and 200*, joined by and / or. The Flutter admin and the web panel send the same thing, so `OnList` reads it with `tables.GetAdvancedSearch(filters)` in both. The rules a column offers follow its type: text, number (`Money`) or date (`DateTime`); a badge column's labels are offered as a list.
+
+### Lists on phones
+Up to 1,024 px wide, each row of a web list is a card, and a Sort button takes the place of the headings. `FoldCards(n)` shows the first `n` filled columns on a card and the rest behind **More**. `reports.Table`, the small table of dashboards and summary pages, does the same from four columns on a phone and five on a tablet.
+
+### Remembering each user's columns
+By default the web list keeps a user's columns in the browser. `Panel.RememberColumns(store)` keeps them on the server instead, and downloads then hold the columns the user sees:
+
+```go
+panel.RememberColumns(store) // a filament.ColumnStore; nil keeps them in memory
+```
+
+### Report pages (`filament.NewReport`)
+A report on a page of its own, with everything a resource's list has and nothing to create or edit. The app answers three questions, usually from the same query:
+
+```go
+panel.Page(filament.NewReport[Debtor]("reports/who-owes", "Who owes").
+    Description("Everyone with money outstanding.").
+    Icon("request_quote").Group("Reports").
+    Keep("period", "campus").          // the page's own parameters, carried by every link
+    DefaultSort("owes", "desc").
+    RecordID(func(d Debtor) string { return d.ID }).
+    Table(func(ctx *filament.Context, t *tables.Table[Debtor]) *tables.Table[Debtor] {
+        return t.Columns(
+            tables.ReportColumn("name", "Student", func(d Debtor) string { return html.EscapeString(d.Name) }).Fixed(),
+            tables.ReportColumn("owes", "Owes", func(d Debtor) string { return money(d.Owes) }).Number().
+                Export(func(d Debtor) string { return fmt.Sprint(d.Owes) }),
+            tables.ReportColumn("campus", "Campus", func(d Debtor) string { return html.EscapeString(d.Campus) }).Optional(),
+        ).Filters(tables.RefinedFilter("late").Label("How late").Options(bands)).
+            RowURL(func(d Debtor) string { return "/admin/students/" + d.ID }).
+            FoldCards(6)
+    }).
+    Rows(func(ctx *filament.Context, q filament.ReportQuery) ([]Debtor, int, error) { … }).   // one page and the count
+    Totals(func(ctx *filament.Context, q filament.ReportQuery) (map[string]string, error) { … }). // over every matching row
+    FacetCounts(func(ctx *filament.Context, column string, q filament.ReportQuery) (map[string]int, error) { … }))
+```
+
+- `ReportQuery` holds the search, the filters, the sort and the page; `q.Refined()` is the refined search.
+- A cell function returns HTML, so escape what comes from data. `Export` gives a download the plain value.
+- Every column can be hidden but a `Fixed()` one; `Optional()` ones start hidden. Columns sort and take part in the refined search unless they say `Sortable(false)` or `AdvancedSearchable(false)`.
+- `Above` and `Below` put the app's own HTML, such as a month picker, around the list.
+- Web panel only: the Flutter admin does not show these pages.
+
 ### Polling
 
 `Poll` refreshes a list on an interval, like widgets' `PollingInterval`, so a queue stays current without reloading:

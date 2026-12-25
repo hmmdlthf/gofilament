@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Report pages: `filament.NewReport[T](slug, title)`** (`panel.Page(…)`). A report with a page of its own that works like a resource's list: search, filters with counts, refined search, sorting, grouping, column choice, saved views, page size, a row with the totals of everything that matches, and a download of every matching row in the columns chosen. The app's queries do the work (`Rows`, `Totals`, `FacetCounts`), one page at a time. Its columns are `tables.ReportColumn`. Web panel only. See `DOCUMENTATION.md`.
+- **Web lists have the Flutter admin's tools:** refined search (rules on any `AdvancedSearchable` column, joined by and / or), a page size from `PerPageOptions`, and a sort menu where rows are cards. Search, sorting, filters and paging keep each other.
+- **`Panel.RememberColumns(store)`** keeps the columns each user chooses in web lists on the server, so they are the same on every device and in downloads. Saved views hold their columns too.
+- Web tables: `RowURL`, `RowClass`, `TotalRow`, `SearchPlaceholder`, and `FoldCards(n)`, which puts the rest of a card behind More. `RefinedFilterDef.OptionList` keeps its options in the order given.
+- **`reports.Table` rows become cards** on a phone (from four columns) and a tablet (from five) instead of scrolling sideways.
 - **Buttons under form fields: `forms.FieldAction`** (`forms.Textarea("description").Actions(…)`). `Run` gets what the user has typed so far and answers with values to fill in (the user can undo, and still has to save), a dialog of texts to choose from and copy, or a message. It needs the right to create or edit the record. Drawn by the Flutter admin; the web panel leaves the buttons out.
 - `CheckboxList(…).OptionsUsing(fn)` loads its choices per request, in order, and has `HelperText`.
 - **A screen that sorts a long list: `pkg/sorter`.** `panel.Page(sorter.New(sorter.Config{…}))` in Go and `SorterPage` in the Flutter app put GoLaravel's `pkg/sorting` in front of the user: an AI writes the rules or the user does, the screen shows every group and label they would make, the user unticks what's wrong, runs it and can undo the run. The app gives it a `Store` (its list, how to run, how to undo), who may use it, an optional notice for accounts that don't have it, and the AI. A run is refused when the list changed since the preview. A proposal runs in the server's memory: a restart ends it, and with several servers its user must stay on one.
@@ -30,6 +35,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - **Presentations: big figures are no longer cut off by their cards.** On a `stats` slide the numbers now shrink to fit, and four or more long ones ("LKR 300,000") use more of a wide screen. With reduced motion switched on, slides no longer shrink further than they need to.
+- Web lists show the page size the table sets (`PerPage`). They always showed 15 rows. `perPage` in the address goes up to 500.
+- Sorting a web list or clearing its search no longer drops its filters, grouping and page size.
 - **Flutter admin: pickers in the rows of a repeater.** A select searched on the server (`SearchUsing`) showed the record's ID in a text box; it is now the same picker as elsewhere, and saved values show their name. The edit form's `option_labels` carry them as `<field>:<value>`. Update the Go module and the Flutter package together.
 - **No white page and no second loader while the Flutter admin starts.** The loading screen (`Panel.FlutterLoading…`) stays until the admin, the sign-in or an error is on screen. Update the Go module and the Flutter package together to get it.
 - **Help chat, from GoLaravel:** "A person from the support team will answer here." keeps its place in the conversation, so the person's reply comes below it. It used to stay under every later message.

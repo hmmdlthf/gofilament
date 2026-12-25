@@ -394,6 +394,15 @@ func (t *Table) Render() string {
 	if t.compact {
 		cls += " rp-table-compact"
 	}
+	// rows become cards where the columns wouldn't fit side by side: on a
+	// phone from four columns, on a tablet (beside the menu) from five
+	cards := t.visibleCount() >= 4
+	if cards {
+		cls += " rp-cards"
+	}
+	if t.visibleCount() >= 5 {
+		cls += " rp-cards-wide"
+	}
 	b.WriteString(t.pickerHTML())
 	fmt.Fprintf(&b, `<div class="rp-table-wrap"><table class="%s"><thead><tr>`, cls)
 	for i, c := range t.cols {
@@ -446,6 +455,9 @@ func (t *Table) Render() string {
 				content = fmt.Sprintf(`<a href="%s">%s</a>`, esc(r.Href), content)
 			}
 			first = false
+			if cards && i < len(t.cols) && content != "" {
+				num += fmt.Sprintf(` data-label="%s"`, esc(t.cols[i].Title))
+			}
 			fmt.Fprintf(&b, `<%s%s>%s</%s>`, tag, num, content, tag)
 		}
 		b.WriteString(`</tr>`)
