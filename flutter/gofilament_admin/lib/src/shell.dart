@@ -82,6 +82,13 @@ class _AdminShellState extends State<AdminShell> {
   static const _dashboard = 'dashboard';
   String _current = _dashboard;
 
+  /// What the panel opens on: its start page when it has one the user may
+  /// open, else the dashboard.
+  String get _home {
+    final page = admin.startPage;
+    return page == null ? _dashboard : 'page:${page.id}';
+  }
+
   /// Record to open once after a deep link such as `#/resources/products/12`
   /// ("new" opens the create form).
   String? _pendingRecord;
@@ -227,7 +234,7 @@ class _AdminShellState extends State<AdminShell> {
         admin.resource('pages') == null) {
       parts.removeAt(0); // `#/pages/<id>`, as the shell publishes it
     }
-    if (parts.isEmpty) return () => _go(_dashboard);
+    if (parts.isEmpty) return () => _go(_home);
     if (parts.length >= 2 &&
         parts[0] == 'maps' &&
         admin.workflowMap(parts[1]) != null) {
@@ -263,7 +270,7 @@ class _AdminShellState extends State<AdminShell> {
 
   /// The shown screen's list-level location: `/`, `/resources/<slug>`,
   /// `/maps/<id>` or `/pages/<id>`.
-  String get _location => _current == _dashboard
+  String get _location => _current == _dashboard || _current == _home
       ? '/'
       : (_current.startsWith('resource:')
           ? '/resources/${_current.substring(9)}'
@@ -468,6 +475,8 @@ class _AdminShellState extends State<AdminShell> {
     final mode = wide ? admin.sidebarMode : 'expanded';
     final modes = admin.sidebarOptions;
     final next = modes[(modes.indexOf(mode) + 1) % modes.length];
+    // a panel with a start page has no dashboard
+    if (_current == _dashboard) _current = _home;
     final groups = _groups();
     _openCurrent(groups);
     _Sidebar sidebarFor({required bool compact}) => _Sidebar(
@@ -485,8 +494,9 @@ class _AdminShellState extends State<AdminShell> {
       return StorefrontLayout(
         admin: admin,
         entries: [
-          NavEntry(
-              _dashboard, tr('Overview'), Icons.space_dashboard_outlined, ''),
+          if (admin.startPage == null)
+            NavEntry(
+                _dashboard, tr('Overview'), Icons.space_dashboard_outlined, ''),
           for (final g in groups) ...g.entries
         ],
         current: _current,
@@ -582,10 +592,11 @@ class _Sidebar extends StatelessWidget {
     final theme = Theme.of(context);
     if (compact) return _rail(context);
     final children = <Widget>[
-      _item(
-          context,
-          NavEntry(
-              'dashboard', 'Dashboard', Icons.space_dashboard_outlined, '')),
+      if (admin.startPage == null)
+        _item(
+            context,
+            NavEntry(
+                'dashboard', 'Dashboard', Icons.space_dashboard_outlined, '')),
     ];
     for (final g in groups) {
       final isOpen = !g.collapsible || open.contains(_navKey(g.name));
@@ -653,10 +664,11 @@ class _Sidebar extends StatelessWidget {
 
   Widget _rail(BuildContext context) {
     final children = <Widget>[
-      _railItem(
-          context,
-          NavEntry(
-              'dashboard', 'Dashboard', Icons.space_dashboard_outlined, '')),
+      if (admin.startPage == null)
+        _railItem(
+            context,
+            NavEntry(
+                'dashboard', 'Dashboard', Icons.space_dashboard_outlined, '')),
     ];
     for (final g in groups) {
       if (g.collapsible) {

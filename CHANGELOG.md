@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **A panel can open on a page of its own: `Panel.StartPage(id)`.** The Flutter admin shows that `FlutterPage` instead of a dashboard, for a panel that is mostly one screen, such as a delivery driver's jobs.
 - **AI connectors, partners in client workspaces:** `MCPDelegate.AlwaysTools` picks which client tools `Always` offers
   before there is a grant. Someone with several roles in one workspace can now use the tools of all of them; before,
   only the newest role's worked.
