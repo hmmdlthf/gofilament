@@ -16,6 +16,7 @@ export 'src/audio_player.dart';
 export 'src/delegation.dart' show DelegationBanner;
 export 'src/board.dart';
 export 'src/cells.dart';
+export 'src/color_input.dart';
 export 'src/components.dart';
 export 'src/app.dart';
 export 'src/controller.dart';

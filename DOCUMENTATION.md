@@ -57,6 +57,7 @@
 20. [Agent desk (`pkg/desk`)](#20-agent-desk-pkgdesk)
 21. [AI credits and the top bar's meter (`pkg/aicredits`, `Panel.TopbarMeter`)](#21-ai-credits-and-the-top-bars-meter-pkgaicredits-paneltopbarmeter)
 22. [Accounting (`pkg/accounting`)](#22-accounting-pkgaccounting)
+23. [Panel themes (`pkg/panelthemes`)](#23-panel-themes-pkgpanelthemes)
 
 ---
 
@@ -2773,19 +2774,6 @@ c.OperatorScreens(platformPanel)
 
 Customers never get the real cost or the profit. Selling the packs is the app's part; gofilament-saas does it with its invoices.
 
-## Summary Checklist for AI Agents & Developers
-
-When using this documentation to build applications with GoFilament:
-
-1. **Panel**: Define panels with `filament.NewPanel("admin")` and register to `app` with `adminPanel.Register(app)`.
-2. **Resources**: Define domain resources with `filament.NewResource[*T]("slug")`, implementing `OnList`, `OnFind`, `OnCreate`, `OnUpdate`, `OnDelete`.
-3. **Forms**: Use `res.Form()` with layout containers (`Section`, `Grid`, `Wizard`, `Repeater`) and typed fields (`TextInput`, `Select`, `Toggle`, `ImageUpload`).
-4. **Tables**: Use `res.Table()` with columns (`TextColumn`, `BadgeColumn`, `ToggleColumn`), filters (`SelectFilter`, `TrashedFilter`), and actions (`EditAction`, `DeleteAction`).
-5. **Reactivity**: Add `.Live()` and `.OnCellUpdate()` for zero-reload table edits and form micro-swaps.
-6. **Audit & Timeline**: Instrument resources with `activitylog.EnableAuditLog(res)` and mount `activitylog.NewActivityResource()`.
-7. **Support Concierge**: Integrate `support.NewSupportResource()` for AI & live customer support.
-8. **Multiplatform**: Add `.Engine(filament.EngineFlutter)` to serve Flutter clients natively and over REST API.
-
 ## 22. Accounting (`pkg/accounting`)
 
 `pkg/accounting` is the screens for a set of books kept with golaravel's `pkg/books`: the journal, accounts and what is in them, month by month, profit and loss, balance sheet, trial balance, exchange rates and settings.
@@ -2805,3 +2793,59 @@ tenantPanel.Widgets(a.StatsWidget(), a.MonthsWidget()) // optional, for a dashbo
 ```
 
 Money is recorded from the journal's buttons: money out, money in, a bill to pay later, moving money between accounts, and a journal entry. Entries a person made can be undone, which adds the opposite entry. Entries the app made can't: correct what they came from. `accounting.Slugs()` lists the screens in menu order, for a `NavigationLayout`.
+
+---
+
+## 23. Panel themes (`pkg/panelthemes`)
+
+Customers choose how their admin panel looks: a ready-made theme, one of their own, or one an AI writes. A theme (golaravel's `pkg/paneltheme`) is plain data: colours for buttons, page, cards, side menu and top bar, dark mode, font, corners, button shape and spacing.
+
+```go
+store, err := panelthemes.NewSQLStore(db, database.Postgres) // tables panel_themes and panel_theme_choices
+if err := store.Migrate(ctx); err != nil { ... }             // or create them in your own migrations
+themes := panelthemes.New(store)
+
+s, err := panelthemes.NewScreens(panelthemes.Config{
+    Themes:    themes,
+    Account:   func(ctx *filament.Context) string { return ctx.Tenant() },
+    CanManage: isOwner,
+    Write: func(ctx *filament.Context, account string, b paneltheme.Brief) (paneltheme.Idea, error) {
+        return paneltheme.Write(ctx.GoContext(), meteredProvider(account), b) // no AI button when nil
+    },
+    Customers: &panelthemes.Customers{One: "Reseller", Many: "Resellers", List: myResellers, Find: myReseller}, // optional
+    Changed:   dropCachedBrands,
+})
+panel.Resource(s.Themes())         // slug panel-themes
+panel.Resource(s.CustomerThemes()) // slug customer-themes, only with Customers
+
+// the look: the account's own choice, else its reseller's, else the distributor's
+panel.BrandUsing(func(ctx *filament.Context) *filament.Brand {
+    look, err := themes.Resolve(ctx.GoContext(), ctx.Tenant(), resellerOf(ctx), distributorOf(ctx))
+    if err != nil {
+        return nil
+    }
+    b := panelBrand(ctx).WithTheme(look.Theme)
+    return &b
+})
+```
+
+- **Who decides.** An account's own choice comes first. Without one, what the account above chose for this customer counts, then what it chose for all its customers (`panelthemes.Everyone`), then the next account up. `ResolveAbove` leaves out the account's own choice, for a plan without own colours.
+- **`Customers.Find` must refuse accounts that are not below the signed-in one.** IDs come from the client.
+- **Readable.** Text and buttons are checked against their background when a theme is saved, and moved just far enough. The result says so.
+- **AI connector.** Mark both with `.MCP(...)`. `ThemeActions` and `CustomerActions` name their actions, and `MCPHidden(panelthemes.HiddenFields...)` leaves out the picture and the built-in AI's box.
+- A theme in use can't be deleted. An account keeps up to 30 of its own.
+
+To colour a panel without the screens, set the `Brand` fields yourself or use `Brand.WithTheme`. A resource whose changes alter the panel's look or menu can call `RefreshesPanel()`, and the Flutter admin loads both again after each change.
+
+## Summary Checklist for AI Agents & Developers
+
+When using this documentation to build applications with GoFilament:
+
+1. **Panel**: Define panels with `filament.NewPanel("admin")` and register to `app` with `adminPanel.Register(app)`.
+2. **Resources**: Define domain resources with `filament.NewResource[*T]("slug")`, implementing `OnList`, `OnFind`, `OnCreate`, `OnUpdate`, `OnDelete`.
+3. **Forms**: Use `res.Form()` with layout containers (`Section`, `Grid`, `Wizard`, `Repeater`) and typed fields (`TextInput`, `Select`, `Toggle`, `ImageUpload`).
+4. **Tables**: Use `res.Table()` with columns (`TextColumn`, `BadgeColumn`, `ToggleColumn`), filters (`SelectFilter`, `TrashedFilter`), and actions (`EditAction`, `DeleteAction`).
+5. **Reactivity**: Add `.Live()` and `.OnCellUpdate()` for zero-reload table edits and form micro-swaps.
+6. **Audit & Timeline**: Instrument resources with `activitylog.EnableAuditLog(res)` and mount `activitylog.NewActivityResource()`.
+7. **Support Concierge**: Integrate `support.NewSupportResource()` for AI & live customer support.
+8. **Multiplatform**: Add `.Engine(filament.EngineFlutter)` to serve Flutter clients natively and over REST API.

@@ -8,6 +8,7 @@ import 'package:golaravel/golaravel.dart';
 
 import 'api.dart';
 import 'history.dart';
+import 'color_input.dart';
 import 'components.dart';
 import 'controller.dart';
 import 'files.dart';
@@ -1382,6 +1383,17 @@ class _ResourceFormState extends State<ResourceForm> {
             },
           ),
         ),
+      );
+    }
+
+    if (type == 'color') {
+      return ColorInput(
+        key: Key('field-$name'),
+        controller: _text[name]!,
+        enabled: enabled,
+        decoration: decoration(),
+        onChanged: () => _clearError(name),
+        validator: requiredCheck,
       );
     }
 

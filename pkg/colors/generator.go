@@ -181,3 +181,24 @@ func colorCalc(p, q, t float64) uint8 {
 	}
 	return uint8(math.Round(math.Max(0.0, math.Min(1.0, res)) * 255.0))
 }
+
+// NeutralFrom generates a grey Palette with the hue of a hex colour, for borders,
+// muted text and hovers. Unlike FromHex its lightness never depends on the
+// colour, so every neutral reads the same: 500 is muted text on white, 200 a
+// border. An invalid colour gives Slate.
+func NeutralFrom(hexStr string) Palette {
+	r, g, b, err := parseHex(hexStr)
+	if err != nil {
+		return Slate.Clone()
+	}
+	h, s, _ := rgbToHSL(r, g, b)
+	s = math.Min(s, 0.2)
+	lightness := map[int]float64{50: .98, 100: .96, 200: .914, 300: .84, 400: .65, 500: .45,
+		600: .345, 700: .27, 800: .175, 900: .112, 950: .05}
+	palette := make(Palette, len(Shades))
+	for _, shade := range Shades {
+		r, g, b := hslToRGB(h, s, lightness[shade])
+		palette[shade] = fmt.Sprintf("#%02x%02x%02x", r, g, b)
+	}
+	return palette
+}

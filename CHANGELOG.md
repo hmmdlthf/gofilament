@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Themes for the panel itself: `pkg/panelthemes`.** Two screens let customers choose how their admin looks: ten ready-made themes, themes of their own, or one an AI writes from a few words. An account can also choose the look of the accounts below it (a distributor for its resellers, a reseller for its customers). Colours are moved just far enough to stay readable. The same screens are tools for an AI connector. See `DOCUMENTATION.md`.
+- **`Brand` can colour more of the panel:** `NeutralColor`, the side menu (`SidebarColor`, `SidebarTextColor`), the top bar (`TopbarColor`, `TopbarTextColor`), the side menu in dark mode, and `FontFiles` to load a font from files. `Brand.WithTheme(theme)` puts a golaravel `paneltheme.Theme` on a brand. Both the web panel and the Flutter admin draw them.
+- `Resource.RefreshesPanel()`: after a change on this resource the Flutter admin loads its look and menu again, without a restart.
+- The Flutter admin has a colour picker for `ColorPicker` fields: ready colours, hue, strength and lightness, or a typed code. It was a plain text box.
+- Pictures in the Flutter admin can be `data:` addresses. `colors.NeutralFrom(hex)` makes a set of greys with a tint.
 - **A panel can open on a page of its own: `Panel.StartPage(id)`.** The Flutter admin shows that `FlutterPage` instead of a dashboard, for a panel that is mostly one screen, such as a delivery driver's jobs.
 - **Choices with pictures:** `forms.Option.Image`, or `OptionImages(…)` for fixed options, makes `Radio` and `CheckboxList` show their choices as cards with a picture, name and description. `Radio(…).OptionsUsing(fn)` loads its choices per request, as on `CheckboxList`. `forms.CopyText.Image` does the same for the texts of a `FieldAction`. Drawn by the Flutter admin; the web panel keeps the plain list.
 - **Accounting screens (`pkg/accounting`)** for golaravel's new `pkg/books`: journal with money in and out, bills, transfers and manual entries, accounts and balances, month by month, profit and loss, balance sheet, trial balance, exchange rates, closing a period, and two dashboard widgets. One set of books per owner. See `DOCUMENTATION.md`.
@@ -43,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Desk: the developer screen has an **In progress** tab and a **Start** action for GoLaravel's new `in_progress` state.
 
 ### Fixed
+- An empty `ColorPicker` in the web panel is saved empty. It was saved as `#6366f1`.
 - **Presentations: big figures are no longer cut off by their cards.** On a `stats` slide the numbers now shrink to fit, and four or more long ones ("LKR 300,000") use more of a wide screen. With reduced motion switched on, slides no longer shrink further than they need to.
 - Web lists show the page size the table sets (`PerPage`). They always showed 15 rows. `perPage` in the address goes up to 500.
 - Sorting a web list or clearing its search no longer drops its filters, grouping and page size.

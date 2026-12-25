@@ -146,8 +146,8 @@ Widget adminCell(
         borderRadius: BorderRadius.circular(
           column['circular'] == true ? 999 : 6,
         ),
-        child: Image.network(
-          url,
+        child: Image(
+          image: imageFrom(url),
           width: 34,
           height: 34,
           fit: BoxFit.cover,
@@ -207,6 +207,19 @@ Widget adminCell(
   );
 }
 
+/// The picture at [url]: an address, or the picture itself as a `data:` URI,
+/// which not every platform can load as an address.
+ImageProvider imageFrom(String url) {
+  if (url.startsWith('data:')) {
+    try {
+      return MemoryImage(UriData.parse(url).contentAsBytes());
+    } on FormatException {
+      return MemoryImage(Uint8List(0));
+    }
+  }
+  return NetworkImage(url);
+}
+
 /// The picture of a list card on narrow screens: the row's image from an
 /// image column (the link the server sent), or a placeholder so cards
 /// line up. Circular columns draw a round picture.
@@ -227,7 +240,9 @@ Widget cardPicture(
     final v = valueAt(row, name);
     final first = v is List ? (v.isEmpty ? null : v.first) : v;
     final s = first == null ? '' : '$first';
-    if (s.startsWith('http') || s.startsWith('/')) url = s;
+    if (s.startsWith('http') || s.startsWith('/') || s.startsWith('data:')) {
+      url = s;
+    }
   }
   final circular = column['circular'] == true;
   final placeholder = Icon(
@@ -242,8 +257,8 @@ Widget cardPicture(
       color: scheme.surfaceContainerHighest,
       child: url.isEmpty
           ? placeholder
-          : Image.network(
-              url,
+          : Image(
+              image: imageFrom(url),
               fit: BoxFit.cover,
               errorBuilder: (_, __, ___) => placeholder,
             ),

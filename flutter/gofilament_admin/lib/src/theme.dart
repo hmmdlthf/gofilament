@@ -128,6 +128,12 @@ class AdminBrandStyle {
       this.darkBackground,
       this.darkSurface,
       this.darkText,
+      this.sidebar,
+      this.sidebarText,
+      this.topbar,
+      this.topbarText,
+      this.darkSidebar,
+      this.darkSidebarText,
       this.compact = false});
 
   /// Reads brand['radius'], ['button_shape'], ['background_color'],
@@ -145,6 +151,12 @@ class AdminBrandStyle {
       darkBackground: _hex(brand['dark_background_color']),
       darkSurface: _hex(brand['dark_surface_color']),
       darkText: _hex(brand['dark_text_color']),
+      sidebar: _hex(brand['sidebar_color']),
+      sidebarText: _hex(brand['sidebar_text_color']),
+      topbar: _hex(brand['topbar_color']),
+      topbarText: _hex(brand['topbar_text_color']),
+      darkSidebar: _hex(brand['dark_sidebar_color']),
+      darkSidebarText: _hex(brand['dark_sidebar_text_color']),
       compact: brand['density'] == 'compact',
     );
   }
@@ -162,7 +174,26 @@ class AdminBrandStyle {
   final Color? darkBackground;
   final Color? darkSurface;
   final Color? darkText;
+
+  /// The side menu's and top bar's own colours; null means the surface. In
+  /// dark mode the top bar keeps the surface colour.
+  final Color? sidebar;
+  final Color? sidebarText;
+  final Color? topbar;
+  final Color? topbarText;
+  final Color? darkSidebar;
+  final Color? darkSidebarText;
   final bool compact;
+
+  /// Whether the brand sets colours of its own beyond the palettes.
+  bool get _coloured =>
+      background != null ||
+      surface != null ||
+      sidebar != null ||
+      topbar != null ||
+      darkBackground != null ||
+      darkSurface != null ||
+      darkSidebar != null;
 
   static String? _str(Object? v) => v is String && v.isNotEmpty ? v : null;
 
@@ -187,11 +218,148 @@ class AdminBrandStyle {
       other.darkBackground == darkBackground &&
       other.darkSurface == darkSurface &&
       other.darkText == darkText &&
+      other.sidebar == sidebar &&
+      other.sidebarText == sidebarText &&
+      other.topbar == topbar &&
+      other.topbarText == topbarText &&
+      other.darkSidebar == darkSidebar &&
+      other.darkSidebarText == darkSidebarText &&
       other.compact == compact;
 
   @override
-  int get hashCode => Object.hash(radius, buttonShape, background, surface,
-      text, headingFont, darkBackground, darkSurface, darkText, compact);
+  int get hashCode => Object.hash(
+      radius,
+      buttonShape,
+      background,
+      surface,
+      text,
+      headingFont,
+      darkBackground,
+      darkSurface,
+      darkText,
+      sidebar,
+      sidebarText,
+      topbar,
+      topbarText,
+      darkSidebar,
+      darkSidebarText,
+      compact);
+}
+
+/// The WCAG contrast of two colours, from 1 (the same) to 21.
+double colorContrast(Color a, Color b) {
+  final x = a.computeLuminance(), y = b.computeLuminance();
+  return (x > y ? x + 0.05 : y + 0.05) / (x > y ? y + 0.05 : x + 0.05);
+}
+
+/// White, or near-black where white is hard to read on [background].
+Color inkOn(Color background) =>
+    colorContrast(background, Colors.white) >= 3
+        ? Colors.white
+        : const Color(0xFF111827);
+
+/// The colours of the side menu and the top bar, when the brand gives them
+/// their own ([AdminBrandStyle.sidebar], [AdminBrandStyle.topbar]). The
+/// theme below such a bar has the bar as its surface.
+@immutable
+class AdminBars extends ThemeExtension<AdminBars> {
+  const AdminBars({this.sidebar, this.topbar});
+
+  final ({Color color, Color text})? sidebar;
+  final ({Color color, Color text})? topbar;
+
+  @override
+  AdminBars copyWith() => this;
+
+  @override
+  AdminBars lerp(ThemeExtension<AdminBars>? other, double t) =>
+      t < 0.5 ? this : (other as AdminBars? ?? this);
+}
+
+/// Draws the side menu or the top bar ([bar]) in its own colours. Dialogs
+/// opened from inside use [pageTheme] to look like the page.
+class AdminBarTheme extends StatelessWidget {
+  const AdminBarTheme.sidebar({super.key, required this.child})
+      : _sidebar = true;
+  const AdminBarTheme.topbar({super.key, required this.child})
+      : _sidebar = false;
+
+  final Widget child;
+  final bool _sidebar;
+
+  /// The theme of the page around the bar [context] is in.
+  static ThemeData pageTheme(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<_PageTheme>()?.data ??
+      Theme.of(context);
+
+  @override
+  Widget build(BuildContext context) {
+    final page = Theme.of(context);
+    final bars = page.extension<AdminBars>();
+    final bar = _sidebar ? bars?.sidebar : bars?.topbar;
+    return _PageTheme(
+      data: page,
+      child: bar == null
+          ? child
+          : Theme(
+              data: _barTheme(page, bar.color, bar.text),
+              // for text without a colour of its own
+              child: DefaultTextStyle.merge(
+                  style: TextStyle(color: bar.text), child: child),
+            ),
+    );
+  }
+}
+
+class _PageTheme extends InheritedWidget {
+  const _PageTheme({required this.data, required super.child});
+
+  final ThemeData data;
+
+  @override
+  bool updateShouldNotify(_PageTheme old) => old.data != data;
+}
+
+/// [page] with everything drawn in [text] on [color]: any readable pair
+/// works, whatever the primary colour.
+ThemeData _barTheme(ThemeData page, Color color, Color text) {
+  Color mix(double amount) =>
+      Color.alphaBlend(text.withValues(alpha: amount), color);
+  final line = mix(0.14);
+  final palette = page.extension<AdminPalette>() ?? const AdminPalette({});
+  return page.copyWith(
+    colorScheme: page.colorScheme.copyWith(
+      primary: text,
+      onPrimary: color,
+      surface: color,
+      onSurface: text,
+      onSurfaceVariant: mix(0.74),
+      outline: line,
+      outlineVariant: line,
+      surfaceContainerLowest: color,
+      surfaceContainerLow: mix(0.04),
+      surfaceContainer: mix(0.06),
+      surfaceContainerHigh: mix(0.08),
+      surfaceContainerHighest: mix(0.12),
+    ),
+    textTheme: page.textTheme.apply(bodyColor: text, displayColor: text),
+    iconTheme: page.iconTheme.copyWith(color: text),
+    dividerColor: line,
+    dividerTheme: page.dividerTheme.copyWith(color: line),
+    hoverColor: text.withValues(alpha: 0.08),
+    focusColor: text.withValues(alpha: 0.12),
+    highlightColor: text.withValues(alpha: 0.08),
+    splashColor: text.withValues(alpha: 0.1),
+    extensions: [
+      ...page.extensions.values.where((e) => e is! AdminPalette),
+      // the selected entry is a wash of primary 500; the other shades stay,
+      // for the brand mark
+      palette.copyWith(roles: {
+        ...palette.roles,
+        'primary': {...?palette.roles['primary'], 500: text},
+      }),
+    ],
+  );
 }
 
 /// Builds the Material theme from the panel palettes, sized for
@@ -226,7 +394,6 @@ ThemeData buildAdminTheme(AdminPalette palette, Brightness brightness,
       .clamp(6.0, 14.0)
       .toDouble();
   final dark = brightness == Brightness.dark;
-  final primary = palette.color('primary', dark ? 500 : 600);
   final accent = palette.color('accent', dark ? 500 : 600);
 
   final background = dark
@@ -235,6 +402,14 @@ ThemeData buildAdminTheme(AdminPalette palette, Brightness brightness,
   final surface = dark
       ? (style.darkSurface ?? palette.color('gray', 900))
       : (style.surface ?? Colors.white);
+  // a brand's primary may be too dark for its dark cards: use the first
+  // shade that shows
+  final primary = dark && style._coloured
+      ? [500, 400, 300].map((s) => palette.color('primary', s)).firstWhere(
+          (c) => colorContrast(c, surface) >= 4,
+          orElse: () => palette.color('primary', 200))
+      : palette.color('primary', dark ? 500 : 600);
+  final onPrimary = style._coloured ? inkOn(primary) : Colors.white;
   final outline =
       dark ? palette.color('gray', 700) : palette.color('gray', 200);
   final text = dark
@@ -242,11 +417,25 @@ ThemeData buildAdminTheme(AdminPalette palette, Brightness brightness,
       : (style.text ?? palette.color('gray', 900));
   final muted = dark ? palette.color('gray', 400) : palette.color('gray', 500);
 
+  final ownText = dark ? style.darkText : style.text;
+  if (ownText != null) {
+    baseText = baseText.apply(bodyColor: ownText, displayColor: ownText);
+  }
+
+  ({Color color, Color text})? bar(Color? color, Color? ink) =>
+      color == null ? null : (color: color, text: ink ?? inkOn(color));
+  final bars = AdminBars(
+    sidebar: dark
+        ? bar(style.darkSidebar, style.darkSidebarText)
+        : bar(style.sidebar, style.sidebarText),
+    topbar: dark ? null : bar(style.topbar, style.topbarText),
+  );
+
   final scheme = ColorScheme.fromSeed(
           seedColor: palette.color('primary', 600), brightness: brightness)
       .copyWith(
     primary: primary,
-    onPrimary: Colors.white,
+    onPrimary: onPrimary,
     secondary: accent,
     onSecondary: Colors.white,
     error: palette.color('danger', dark ? 400 : 600),
@@ -286,7 +475,7 @@ ThemeData buildAdminTheme(AdminPalette palette, Brightness brightness,
     scaffoldBackgroundColor: background,
     dividerColor: outline,
     dividerTheme: DividerThemeData(color: outline, thickness: 1, space: 1),
-    extensions: [palette, sizes],
+    extensions: [palette, sizes, bars],
     appBarTheme: AppBarTheme(
       backgroundColor: surface,
       foregroundColor: text,
@@ -312,7 +501,7 @@ ThemeData buildAdminTheme(AdminPalette palette, Brightness brightness,
     ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
       backgroundColor: primary,
-      foregroundColor: Colors.white,
+      foregroundColor: onPrimary,
       elevation: 2,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
     ),

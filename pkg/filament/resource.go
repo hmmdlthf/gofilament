@@ -100,6 +100,7 @@ type CellUpdateHandlerFunc func(ctx *Context, id, column string, value any) erro
 // BaseResource implements ResourceInterface with generic Ent/model type T.
 type BaseResource[T any] struct {
 	afterCreate               string
+	refreshesPanel            bool
 	afterImport               *ImportFollowUp
 	summariesUsing            func(ctx *Context, search string, filters map[string]string) (tables.Summaries, error)
 	facetCounts               FacetCountsFunc
@@ -367,6 +368,14 @@ func (r *BaseResource[T]) AfterImport(label, page string) *BaseResource[T] {
 // entdriver.Bind does).
 func (r *BaseResource[T]) ViewAfterCreate() *BaseResource[T] {
 	r.afterCreate = "view"
+	return r
+}
+
+// RefreshesPanel says that a change to these records can change the panel
+// around them: its look, menu or permissions. The Flutter admin loads the
+// panel again after each one, so the user sees it at once.
+func (r *BaseResource[T]) RefreshesPanel() *BaseResource[T] {
+	r.refreshesPanel = true
 	return r
 }
 

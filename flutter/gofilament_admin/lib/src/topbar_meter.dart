@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'api.dart';
 import 'i18n.dart';
 import 'icons.dart';
+import 'theme.dart';
 
 /// How often the top bar's meter is read again.
 Duration meterPollInterval = const Duration(seconds: 60);
@@ -54,21 +55,28 @@ class _TopbarMeterState extends State<TopbarMeter> {
     } catch (_) {}
   }
 
-  Color? _color(ThemeData theme) => switch (_meter['color']) {
-    'danger' => theme.colorScheme.error,
-    'warning' =>
-      theme.brightness == Brightness.dark
-          ? const Color(0xFFFBBF24)
-          : const Color(0xFFB45309),
-    _ => null,
-  };
+  Color? _color(ThemeData theme) {
+    final color = switch (_meter['color']) {
+      'danger' => theme.colorScheme.error,
+      'warning' =>
+        theme.brightness == Brightness.dark
+            ? const Color(0xFFFBBF24)
+            : const Color(0xFFB45309),
+      _ => null,
+    };
+    // on a coloured top bar the warning may not show; its text still does
+    return color != null && colorContrast(color, theme.colorScheme.surface) < 3
+        ? null
+        : color;
+  }
 
   Future<void> _open() async {
     await _refresh();
     if (!mounted || _meter.isEmpty) return;
+    final page = AdminBarTheme.pageTheme(context);
     final url = await showDialog<String>(
       context: context,
-      builder: (_) => _MeterDialog(meter: _meter),
+      builder: (_) => Theme(data: page, child: _MeterDialog(meter: _meter)),
     );
     if (url != null) widget.onOpen(url);
   }
