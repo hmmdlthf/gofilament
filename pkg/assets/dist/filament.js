@@ -1970,6 +1970,7 @@
     Filament.wireForms();
     var compact = false;
     try { compact = localStorage.getItem('filament_density') === 'compact'; } catch (e) {}
+    document.querySelectorAll('.filament-table-wrapper').forEach(wireScroll);
     document.querySelectorAll('.filament-table-root').forEach(function(root) {
       root.classList.toggle('filament-compact', compact);
       var btn = root.querySelector('[data-density-toggle]');
@@ -2014,6 +2015,41 @@
     try { localStorage.setItem('filament_density', next ? 'compact' : 'comfortable'); } catch (err) {}
     initTables();
   });
+  // A wide list scrolls sideways. Its scrollbar would be below the last row,
+  // out of sight, so one that moves with it sticks to the bottom of the window.
+  function wireScroll(box) {
+    if (box.__hscroll || !box.closest('.filament-table-root') || !window.ResizeObserver) return;
+    var table = box.querySelector('table.filament-table');
+    if (!table) return;
+    box.__hscroll = true;
+    var old = box.nextElementSibling;
+    if (old && old.classList.contains('gf-hscroll')) old.remove(); // of a list replaced by polling
+    var bar = document.createElement('div'), inner = document.createElement('div');
+    bar.className = 'gf-hscroll';
+    bar.setAttribute('aria-hidden', 'true');
+    bar.tabIndex = -1;
+    bar.hidden = true;
+    bar.appendChild(inner);
+    box.after(bar);
+    function size() {
+      var wide = box.scrollWidth > box.clientWidth + 1;
+      bar.hidden = !wide;
+      box.classList.toggle('gf-has-hscroll', wide);
+      inner.style.width = box.scrollWidth + bar.clientWidth - box.clientWidth + 'px';
+      bar.scrollLeft = box.scrollLeft;
+    }
+    box.addEventListener('scroll', function() {
+      box.classList.toggle('gf-scrolled', Math.abs(box.scrollLeft) > 1);
+      if (Math.abs(bar.scrollLeft - box.scrollLeft) > 1) bar.scrollLeft = box.scrollLeft;
+    }, { passive: true });
+    bar.addEventListener('scroll', function() {
+      if (Math.abs(bar.scrollLeft - box.scrollLeft) > 1) box.scrollLeft = bar.scrollLeft;
+    }, { passive: true });
+    var seen = new ResizeObserver(size);
+    seen.observe(box);
+    seen.observe(table);
+  }
+
   document.addEventListener('DOMContentLoaded', initTables);
   document.addEventListener('filament:navigate', initTables);
 
