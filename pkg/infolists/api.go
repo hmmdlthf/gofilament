@@ -128,6 +128,9 @@ func (e *ImageEntryDef) APIData(_ APIContext, record any) (map[string]any, bool)
 	m := e.base("image")
 	m["url"] = e.url(record)
 	m["circular"] = e.circular
+	if e.large {
+		m["large"] = true
+	}
 	return m, true
 }
 

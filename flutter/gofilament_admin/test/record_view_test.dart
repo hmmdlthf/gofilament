@@ -173,6 +173,13 @@ void main() {
           'circular': true
         },
         {
+          'name': 'design',
+          'type': 'image',
+          'label': 'Design',
+          'url': 'https://example.test/d.png',
+          'large': true
+        },
+        {
           'name': 'caller',
           'type': 'section',
           'label': '',
@@ -251,6 +258,8 @@ void main() {
     expect(find.text('Open'), findsOneWidget);
     expect(find.byIcon(Icons.check_circle), findsOneWidget);
     expect(find.byKey(const Key('entry-avatar-image')), findsOneWidget);
+    expect(tester.getSize(find.byKey(const Key('entry-design-image'))).width,
+        greaterThan(200));
     expect(find.text('Caller'), findsOneWidget);
     expect(find.text('+254 700 000'), findsOneWidget);
     expect(find.text('A-1'), findsOneWidget);
