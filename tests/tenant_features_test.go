@@ -985,3 +985,26 @@ func TestTenantSettingsShowPlanValues(t *testing.T) {
 		t.Errorf("api: %s", rec.Body.String())
 	}
 }
+
+// Hidden settings are left out of the lists, and still change by key.
+func TestTenantSettingsHide(t *testing.T) {
+	f := newAppFeatures(t, nil)
+	app := golaravel.New()
+	p := filament.NewPanel("admin").Path("/admin").
+		Tenancy(&filament.TenantConfig{CanAccessTenant: func(*filament.Context, string) bool { return true }}).
+		Features(f.mgr).
+		TenantSettings(filament.TenantSettingsConfig{Hide: []string{"tax.mode"}})
+	if err := p.Register(app); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/admin/tenant-settings", "/admin/api/tenant-settings"} {
+		body := tenantClient(t, app, "acme").do("GET", path, nil).Body.String()
+		if strings.Contains(body, "tax.mode") || !strings.Contains(body, "invoice.footer") {
+			t.Fatalf("%s: %s", path, body)
+		}
+	}
+	apiCall(t, app, "PUT", "/admin/api/tenant-settings", "acme", map[string]any{"values": map[string]any{"tax.mode": "none"}})
+	if got := mustValue(t, f.mgr, "acme", "tax.mode"); got != "none" {
+		t.Fatalf("saved %v", got)
+	}
+}

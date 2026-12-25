@@ -915,7 +915,7 @@ func (r *BaseResource[T]) mcpRelatedTools(p *Panel, name, single, group string) 
 func (p *Panel) mcpSettingsTools() []mcp.Tool {
 	perm := p.mcp.o.SettingsPermission
 	group := orDefault(p.tenantSettings.Group, "Settings")
-	scope := func() featureScope { return featureScope{mgr: p.featureMgr} }
+	scope := func() featureScope { return featureScope{mgr: p.featureMgr, hide: p.tenantSettings.Hide} }
 	allow := func(_ context.Context, c *mcp.Caller) bool {
 		ctx := callerCtx(c)
 		return ctx != nil && ctx.Tenant() != "" && p.canManageTenantSettings(ctx)
