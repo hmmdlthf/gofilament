@@ -53,6 +53,11 @@ func (f *RangeFilterDef) ToDTO() FilterDTO {
 	return FilterDTO{Name: f.name, Label: f.GetLabel(), Type: f.kind, Column: f.column}
 }
 
+const rangePresets = `<select class="form-control range-presets" data-range-preset aria-label="Quick range"><option value="">Quick range</option>` +
+	`<option value="today">Today</option><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option>` +
+	`<option value="month">This month</option><option value="lastmonth">Last month</option>` +
+	`<option value="quarter">This quarter</option><option value="year">This year</option><option value="clear">Clear</option></select>`
+
 // Render draws two inputs, filter_<name>_from and filter_<name>_to; the
 // panel joins them into the "from,to" value.
 func (f *RangeFilterDef) Render(currentValue string) string {
@@ -67,10 +72,7 @@ func (f *RangeFilterDef) Render(currentValue string) string {
 	}
 	presets := ""
 	if f.kind == FilterTypeDateRange {
-		presets = `<select class="form-control range-presets" data-range-preset aria-label="Quick range"><option value="">Quick range</option>` +
-			`<option value="today">Today</option><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option>` +
-			`<option value="month">This month</option><option value="lastmonth">Last month</option>` +
-			`<option value="quarter">This quarter</option><option value="year">This year</option><option value="clear">Clear</option></select>`
+		presets = rangePresets
 	}
 	return fmt.Sprintf(`<div class="range-filter %s"><span class="form-label">%s</span>%s<span>–</span>%s%s</div>`,
 		filterClass(from+to), html.EscapeString(f.GetLabel()), input("from", from, "from"), input("to", to, "to"), presets)

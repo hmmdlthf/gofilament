@@ -745,6 +745,29 @@ class AdminApi {
           col, _map(v).map((k, n) => MapEntry(k, (n is num) ? n.toInt() : 0))));
   }
 
+  /// The values of one filter ([name]) with how many records have each,
+  /// given the search and the other filters: `{value, label, count}`. Null
+  /// when the server doesn't list them.
+  Future<List<Map<String, dynamic>>?> filterValues(
+    String slug,
+    String name, {
+    String search = '',
+    Map<String, String> filters = const {},
+    String advancedSearch = '',
+  }) async {
+    final data = _map(
+      await _get('/resources/$slug', {
+        '_filter_values': name,
+        if (advancedSearch.isNotEmpty) 'advanced_search': advancedSearch,
+        if (search.isNotEmpty) 'search': search,
+        for (final e in filters.entries)
+          if (e.value.isNotEmpty) 'filter_${e.key}': e.value,
+      }),
+    );
+    final values = data['values'];
+    return values is List ? values.map(_map).toList() : null;
+  }
+
   /// Image columns hold storage paths; the server sends their links in
   /// row_meta, which rows carry under [imageLinksKey].
   static void _attachImageLinks(
