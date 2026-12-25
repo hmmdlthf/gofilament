@@ -5,13 +5,16 @@ import (
 	"html"
 	"maps"
 	"net/http"
+	"regexp"
 	"strconv"
 
 	json "github.com/goccy/go-json"
 	gcontext "github.com/hmmdlthf/golaravel/pkg/context"
+	"github.com/hmmdlthf/golaravel/pkg/flutter"
 	"github.com/hmmdlthf/golaravel/pkg/middleware"
 	"github.com/hmmdlthf/golaravel/pkg/paneltheme"
 	"github.com/hmmdlthf/golaravel/pkg/router"
+	"github.com/hmmdlthf/golaravel/pkg/seo"
 
 	"github.com/golaravel/gofilament/pkg/colors"
 	"github.com/golaravel/gofilament/pkg/forms"
@@ -39,6 +42,9 @@ type Brand struct {
 	SupportEmail  string `json:"support_email,omitempty"`
 	SupportPhone  string `json:"support_phone,omitempty"`
 	HidePoweredBy bool   `json:"hide_powered_by,omitempty"`
+	// ShareImageURL is the picture messaging apps show with a link to the
+	// panel: an absolute URL of a JPEG or PNG, best 1200 × 630.
+	ShareImageURL string `json:"-"`
 
 	// Theme tokens, so a panel can look like the site it belongs to (a
 	// customer panel next to a storefront). Empty means the client default.
@@ -178,6 +184,49 @@ func (p *Panel) BrandFor(ctx *Context) Brand {
 
 // brandHTML is the request's brand name, escaped for HTML.
 func (p *Panel) brandHTML(ctx *Context) string { return html.EscapeString(p.BrandFor(ctx).Name) }
+
+// headPage is what the panel's page says about itself in the request's brand
+// (golaravel pkg/seo). Empty fields keep what the page has.
+func (p *Panel) headPage(b Brand) seo.Page {
+	desc := b.Tagline
+	if desc == "" {
+		desc = p.metaDescription
+	}
+	icon := b.FaviconURL
+	if icon == "" {
+		icon = b.IconURL
+	}
+	return seo.Page{
+		Title: b.Name, SiteName: b.Name, Description: desc,
+		Icon: icon, TouchIcon: b.IconURL, Image: b.ShareImageURL,
+	}
+}
+
+var hexBrandColor = regexp.MustCompile(`^#[0-9A-Fa-f]{6}`)
+
+// brandedFlutterPage gives the Flutter admin's page and its loading screen
+// the name, icon and colour of the request's brand (BrandUsing), before the
+// app starts and for messaging apps, which never start it.
+func (p *Panel) brandedFlutterPage(o *flutter.Options) {
+	if p.brandResolver == nil {
+		return // one brand: what the build and FlutterLoading say
+	}
+	o.PageUsing = func(c *gcontext.Context) seo.Page {
+		return p.headPage(p.BrandFor(NewContext(c, p)))
+	}
+	o.LoadingUsing = func(c *gcontext.Context, cfg *flutter.LoadingConfig) {
+		b := p.BrandFor(NewContext(c, p))
+		if b.Name != "" {
+			cfg.BrandName = b.Name
+		}
+		if b.IconURL != "" { // logos may be drawn for a light page
+			cfg.LogoURL = b.IconURL
+		}
+		if hex := hexBrandColor.FindString(b.PrimaryColor); hex != "" {
+			cfg.PrimaryColor = hex
+		}
+	}
+}
 
 // themeColors returns the panel palettes with the brand's colours applied.
 func (p *Panel) themeColors(b Brand) map[string]map[string]string {

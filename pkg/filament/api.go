@@ -2186,7 +2186,7 @@ func (p *Panel) registerResourceAPI(res ResourceInterface, apiPrefix string, r *
 					return err
 				}
 				parentID := c.Param("id")
-				if err := p.authorizeRelationTab(ctx, res, relManager, parentID, true); err != nil {
+				if err := p.authorizeRelationTab(ctx, res, relManager, parentID, rowActionsNeedEdit(relManager)); err != nil {
 					return p.apiErrorStatus(c, err, http.StatusNotFound)
 				}
 				payload, err := ra.DescribeRowActionForm(ctx, parentID, c.Param("child_id"), c.Param("action"))
@@ -2202,7 +2202,7 @@ func (p *Panel) registerResourceAPI(res ResourceInterface, apiPrefix string, r *
 					return err
 				}
 				parentID := c.Param("id")
-				if err := p.authorizeRelationTab(ctx, res, relManager, parentID, true); err != nil {
+				if err := p.authorizeRelationTab(ctx, res, relManager, parentID, rowActionsNeedEdit(relManager)); err != nil {
 					return p.apiErrorStatus(c, err, http.StatusNotFound)
 				}
 				message, err := ra.InvokeRowAction(ctx, parentID, c.Param("child_id"), c.Param("action"), parseRequestData(c))

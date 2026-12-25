@@ -1498,7 +1498,9 @@ func (r *BaseResource[T]) RegisterRoutes(p *Panel, router *router.Router) {
 				if err != nil {
 					return err
 				}
-				if err := allowed(ctx, c.Param("id")); err != nil {
+				// a row's own action may not need the parent to be editable
+				write := c.Param("child_id") == "" || c.Param("action") == "" || rowActionsNeedEdit(relManager)
+				if err := p.authorizeRelationTab(ctx, r, relManager, c.Param("id"), write); err != nil {
 					return relationRefused(ctx, err)
 				}
 				return run(ctx, basePath, c.Param("id"), c.Param("child_id"))

@@ -20,6 +20,9 @@ import (
 //	invoices.OnMap("home", "customers").Label("Create invoices").Opens(filament.MapCreate).
 //	    LeadsTo("receipts", "statements")
 //
+// A map can also place screens it does not own, by slug, with MapScreen. A
+// slug the panel has no screen for is left out.
+//
 // Each user sees only the tasks whose screens they may open (the resource's
 // or page's navigation item, feature gate and, for MapCreate, create
 // permission); arrows to hidden tasks and empty blocks are left out.
@@ -113,6 +116,18 @@ func (m *WorkflowMap) Feed(from, to string) *WorkflowMap {
 	return m
 }
 
+// ScreenSlugs returns the slugs of the map's MapScreen tasks, for a test that
+// checks them against the panel's resources and pages.
+func (m *WorkflowMap) ScreenSlugs() []string {
+	var out []string
+	for _, t := range m.tasks {
+		if t.screen != "" {
+			out = append(out, t.screen)
+		}
+	}
+	return out
+}
+
 // WorkflowMapBlock is an area of a map with a title, placed on the map's
 // grid.
 type WorkflowMapBlock struct {
@@ -153,6 +168,7 @@ type MapTask struct {
 	col, row                      int // -1: placed automatically
 	open                          MapOpen
 	page, url                     string
+	screen                        string // slug, for MapScreen
 	leads, feeds                  []string
 	badge                         func(ctx *Context) string
 	visible                       func(ctx *Context) bool
@@ -163,6 +179,15 @@ type MapTask struct {
 // add it with WorkflowMap.Task.
 func NewMapTask(id, block, label string) *MapTask {
 	return &MapTask{id: id, block: block, label: label, col: -1, row: -1, open: MapList}
+}
+
+// MapScreen declares a task that opens the panel's resource or page with this
+// slug, such as one from another package. Add it with WorkflowMap.Task; the
+// screen may be registered later. When the panel has no such screen, the task
+// and its arrows are left out: use WorkflowMap.ScreenSlugs in a test to catch
+// a misspelt slug. Label and Icon default to the screen's own.
+func MapScreen(slug, block string) *MapTask {
+	return &MapTask{id: slug, block: block, col: -1, row: -1, open: MapList, screen: slug}
 }
 
 // ID renames the task (resource tasks default to the resource's slug).
@@ -247,7 +272,10 @@ func (p *Panel) workflowMap(id string) *WorkflowMap {
 
 // tasksOf lists every task of a map: its own and those resources declared.
 func (p *Panel) tasksOf(m *WorkflowMap) []*MapTask {
-	out := append([]*MapTask{}, m.tasks...)
+	out := make([]*MapTask, 0, len(m.tasks))
+	for _, t := range m.tasks {
+		out = append(out, p.findScreen(t))
+	}
 	for _, res := range p.resources {
 		if tr, ok := res.(interface{ WorkflowTasks() []*MapTask }); ok {
 			for _, t := range tr.WorkflowTasks() {
@@ -258,6 +286,29 @@ func (p *Panel) tasksOf(m *WorkflowMap) []*MapTask {
 		}
 	}
 	return out
+}
+
+// findScreen gives a MapScreen task the resource or page it opens. The task
+// itself is not changed, as a map may be shared and its screens registered
+// later.
+func (p *Panel) findScreen(t *MapTask) *MapTask {
+	if t.screen == "" {
+		return t
+	}
+	found := *t
+	for _, res := range p.resources {
+		if owner, ok := res.(mapResource); ok && owner.Slug() == t.screen {
+			found.owner = owner
+			return &found
+		}
+	}
+	for _, pg := range p.pages {
+		if pg.Slug() == t.screen {
+			found.page = pg.ID()
+			return &found
+		}
+	}
+	return &found
 }
 
 // ValidateWorkflowMaps reports declaration mistakes: unknown maps or
@@ -291,7 +342,7 @@ func (p *Panel) ValidateWorkflowMaps() error {
 			if !blocks[t.block] {
 				errs = append(errs, fmt.Sprintf("map %q: task %q is in unknown block %q", m.id, t.id, t.block))
 			}
-			if t.owner == nil && t.page == "" && t.url == "" {
+			if t.owner == nil && t.page == "" && t.url == "" && t.screen == "" {
 				errs = append(errs, fmt.Sprintf("map %q: task %q opens nothing (give it a Page or a URL)", m.id, t.id))
 			}
 			if t.page != "" && p.page(t.page) == nil {
@@ -483,6 +534,9 @@ func (p *Panel) BuildWorkflowMap(ctx *Context, id string) (*WorkflowMapDTO, bool
 func (p *Panel) taskFor(ctx *Context, t *MapTask) (WorkflowTaskDTO, bool) {
 	if t.visible != nil && !t.visible(ctx) {
 		return WorkflowTaskDTO{}, false
+	}
+	if t.screen != "" && t.owner == nil && t.page == "" {
+		return WorkflowTaskDTO{}, false // this panel has no such screen
 	}
 	dto := WorkflowTaskDTO{ID: t.id, Block: t.block, Label: t.label, Icon: t.icon, Sort: t.sort}
 	if t.col >= 0 && t.row >= 0 {

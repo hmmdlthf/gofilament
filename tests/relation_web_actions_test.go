@@ -23,7 +23,9 @@ type relActApp struct {
 	ran     []string
 	rows    []string
 	mayEdit bool
-	cookies map[string]*http.Cookie
+	// openActions lets the row actions run on parents nobody may edit
+	openActions func()
+	cookies     map[string]*http.Cookie
 }
 
 func newRelActApp(t *testing.T) *relActApp {
@@ -76,6 +78,7 @@ func newRelActApp(t *testing.T) *relActApp {
 			a.ran = append(a.ran, "delete "+parent+"/"+child)
 			return nil
 		})
+	a.openActions = func() { rel.ActionsOnReadOnlyParents() }
 	res := filament.NewResource[row]("items").RecordID(id).
 		OnFind(func(*filament.Context, string) (row, error) { return row{ID: "1"}, nil }).
 		CanEdit(func(*filament.Context, row) bool { return a.mayEdit })
@@ -196,6 +199,45 @@ func TestRelationRowAndHeaderActionsRunOnTheWeb(t *testing.T) {
 				t.Errorf("%s %s without the right to edit: %d", m, u, rec.Code)
 			}
 		}
+	}
+}
+
+func TestRelationRowActionsOnReadOnlyParents(t *testing.T) {
+	a := newRelActApp(t)
+	a.mayEdit = false
+	const web, api = "/admin/items/1/relations/parts", "/admin/api/resources/items/1/relations/parts"
+	if rec := a.do("POST", api+"/1/actions/price", url.Values{"net": {"5"}}, false); rec.Code != 403 {
+		t.Fatalf("without the option: %d", rec.Code)
+	}
+	a.openActions()
+	body := a.do("GET", "/admin/items/1", nil, false).Body.String()
+	if !strings.Contains(body, web+"/1/actions/price") {
+		t.Error("the row action is not shown")
+	}
+	for _, not := range []string{web + "/actions/count_all", web + "/1/edit", web + "/1/delete", web + "/create", `value="delete_bulk"`} {
+		if strings.Contains(body, not) {
+			t.Errorf("the page has %s", not)
+		}
+	}
+	page := a.do("GET", web+"/1/actions/price", nil, false)
+	tok := a.token(t, page.Body.String())
+	if rec := a.do("POST", web+"/1/actions/price", url.Values{"_token": {tok}, "net": {"5"}}, false); rec.Code != 303 {
+		t.Errorf("the action on the web: %d", rec.Code)
+	}
+	if rec := a.do("GET", api+"/1/actions/price/form", nil, false); rec.Code != 200 {
+		t.Errorf("the action's form over the API: %d", rec.Code)
+	}
+	if rec := a.do("POST", api+"/2/actions/price", url.Values{"net": {"6"}}, false); rec.Code != 200 {
+		t.Errorf("the action over the API: %d %s", rec.Code, rec.Body)
+	}
+	// everything else still needs the right to edit the parent
+	for _, u := range []string{web + "/actions/count_all", web + "/1/edit", web + "/1/delete", api + "/actions/count_all", api + "/1/delete"} {
+		if rec := a.do("POST", u, url.Values{"_token": {tok}, "name": {"x"}}, false); rec.Code != 403 {
+			t.Errorf("POST %s: %d", u, rec.Code)
+		}
+	}
+	if got := strings.Join(a.ran, ","); got != "price 1 5,price 2 6" {
+		t.Errorf("ran %s", got)
 	}
 }
 
