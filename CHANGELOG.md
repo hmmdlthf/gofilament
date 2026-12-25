@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Resource.RefreshesPanel()`: after a change on this resource the Flutter admin loads its look and menu again, without a restart.
 - The Flutter admin has a colour picker for `ColorPicker` fields: ready colours, hue, strength and lightness, or a typed code. It was a plain text box.
 - Pictures in the Flutter admin can be `data:` addresses. `colors.NeutralFrom(hex)` makes a set of greys with a tint.
+- **A panel can open on a page of its own: `Panel.StartPage(id)`.** The Flutter admin shows that `FlutterPage` instead of a dashboard, for a panel that is mostly one screen, such as a delivery driver's jobs.
 - **Choices with pictures:** `forms.Option.Image`, or `OptionImages(…)` for fixed options, makes `Radio` and `CheckboxList` show their choices as cards with a picture, name and description. `Radio(…).OptionsUsing(fn)` loads its choices per request, as on `CheckboxList`. `forms.CopyText.Image` does the same for the texts of a `FieldAction`. Drawn by the Flutter admin; the web panel keeps the plain list.
 - **Accounting screens (`pkg/accounting`)** for golaravel's new `pkg/books`: journal with money in and out, bills, transfers and manual entries, accounts and balances, month by month, profit and loss, balance sheet, trial balance, exchange rates, closing a period, and two dashboard widgets. One set of books per owner. See `DOCUMENTATION.md`.
 - **AI connectors, partners in client workspaces:** `MCPDelegate.AlwaysTools` picks which client tools `Always` offers

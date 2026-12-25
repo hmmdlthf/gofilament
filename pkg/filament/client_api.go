@@ -433,6 +433,9 @@ func (p *Panel) decorateSchema(ctx *Context, schema map[string]any) {
 		schema["layout"] = layout
 	}
 	schema["client_pages"] = p.clientPages(ctx)
+	if p.startPage != "" {
+		schema["start_page"] = p.startPage
+	}
 	if p.currencyResolver != nil {
 		schema["currency"] = p.currencyResolver(ctx)
 	}
