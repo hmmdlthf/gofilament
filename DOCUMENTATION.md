@@ -58,6 +58,8 @@
 21. [AI credits and the top bar's meter (`pkg/aicredits`, `Panel.TopbarMeter`)](#21-ai-credits-and-the-top-bars-meter-pkgaicredits-paneltopbarmeter)
 22. [Accounting (`pkg/accounting`)](#22-accounting-pkgaccounting)
 23. [Panel themes (`pkg/panelthemes`)](#23-panel-themes-pkgpanelthemes)
+24. [Website visitors (`pkg/visitors`)](#24-website-visitors-pkgvisitors)
+25. [Wallets and payment accounts](#25-wallets-and-payment-accounts)
 
 ---
 
@@ -2850,3 +2852,54 @@ When using this documentation to build applications with GoFilament:
 6. **Audit & Timeline**: Instrument resources with `activitylog.EnableAuditLog(res)` and mount `activitylog.NewActivityResource()`.
 7. **Support Concierge**: Integrate `support.NewSupportResource()` for AI & live customer support.
 8. **Multiplatform**: Add `.Engine(filament.EngineFlutter)` to serve Flutter clients natively and over REST API.
+
+---
+
+## 24. Website visitors (`pkg/visitors`)
+
+The screens of golaravel's `pkg/visits`, which records who opens an app's public pages.
+
+```go
+s, err := visitors.New(visitors.Config{
+	Recorder: rec,                 // needs at least one funnel
+	CanSee:   isStaff,             // who sees them, and may delete a visitor
+	Name:     func(kind, name string) string { return names[name] }, // "" shows the recorded name
+	Location: colombo,             // time zone of the days and times
+})
+s.Screens(platformPanel)           // before Register
+```
+
+| Slug | Screen |
+|---|---|
+| `visit-steps` | Where people stop: how many reached each step, and how many went no further. A tab per funnel. |
+| `visit-sources` | Where people come from: source and campaign, and how many reached the goal. |
+| `visit-pages` | Pages people open: how many people, for how long, and for how many it was the last page. |
+| `visit-visitors` | Each visitor with the step they stopped at, and their path. Deleting one deletes all of it. |
+
+Everything is about people who first came in the chosen period.
+
+---
+
+## 25. Wallets and payment accounts
+
+Two ways for a platform to take payments for its customers (shops, sellers), on golaravel's `pkg/wallet` and `pkg/payment/merchants`. An app can use either or both.
+
+**`pkg/wallets`**: payments arrive in the platform's own gateway account, and each owner's share waits in a wallet until it is sent on.
+
+```go
+s, err := wallets.New(wallets.Config{
+	Wallets: w, Currency: "LKR",
+	Owner:      currentShop,                       // whose wallet the user sees
+	CanSee:     isShopStaff, CanEdit: isShopOwner, // payouts, refunds, bank details
+	CanManage:  isPlatformStaff,
+	OwnerNames: shopNames,
+})
+s.OwnerScreens(shopPanel)         // wallet, wallet-movements, wallet-payouts
+s.OperatorScreens(platformPanel)  // wallets, wallet-rules
+```
+
+Owners see what is on hold, what can be sent and what is on its way; they add bank details, choose when to be paid and ask for a payout in between. Staff see every wallet, make exceptions for one owner, correct a balance, and set the rules: gateways, schedule, days on hold, fee. Bank transfers made by hand are marked paid on the Payouts screen of `pkg/payments`. Wallets take test money until someone presses "Allow real money" and writes what allows it: holding others' money is regulated in most countries.
+
+**`pkg/merchants`**: each customer gets a gateway account of their own. They fill in an application (`payment-account`); staff open the account at the payment company and enter its keys (`payment-applications`), which go straight onto the customer's own gateway. Identity and bank numbers are encrypted and masked; "Show the full numbers" reveals them to staff and calls `OnReveal`. A payment company with an API for this plugs in as a `merchants.Provider` in golaravel, and the staff step falls away.
+
+Both have slugs as constants (`wallets.OwnerSlugs()`, `merchants.SlugAccount`) for a `NavigationLayout`. `payments.Fields` and `payments.FieldValues` turn a gateway's `[]payment.Field` into form fields and back, for screens of your own.
