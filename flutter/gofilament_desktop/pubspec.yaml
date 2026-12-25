@@ -1,0 +1,27 @@
+name: gofilament_desktop
+description: Runs the GoFilament Flutter admin as a desktop app. It asks for the panel's address once, opens links in the browser and prints receipts and labels by itself.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: '>=3.10.0 <4.0.0'
+  flutter: '>=3.38.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  gofilament_admin:
+    path: ../gofilament_admin
+  http: ^1.2.0
+  shared_preferences: ^2.3.0
+  trayspool_core:
+    git:
+      url: https://github.com/hmmdlthf/trayspool.git
+      ref: d3525c631487d35964d1b45f8dbc9ea733310475
+      path: dart/trayspool_core
+  url_launcher: ^6.3.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0

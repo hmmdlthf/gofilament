@@ -3,6 +3,14 @@ import 'package:flutter/widgets.dart';
 import 'download_stub.dart' if (dart.library.js_interop) 'download_web.dart'
     as platform;
 
+/// The panel's address, for apps outside a browser. A panel may answer with
+/// links and pictures of its own host as paths (`/files/logo.png`); a browser
+/// completes them with the page's address, and other apps with this one.
+Uri? linkBase;
+
+/// [url] with [linkBase] when it is only a path.
+String absoluteLink(String url) => linkBase?.resolve(url).toString() ?? url;
+
 /// Opens a URL from a link action. Returns false when the platform cannot
 /// open it (the list then copies the link instead).
 typedef LinkOpener = Future<bool> Function(String url);
