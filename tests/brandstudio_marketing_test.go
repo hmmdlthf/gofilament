@@ -140,12 +140,28 @@ func TestBrandStudioMarketing(t *testing.T) {
 	}
 
 	// the cards show the picture, the name, the kind and the notice
-	schema := httptest.NewRecorder()
-	app.ServeHTTP(schema, httptest.NewRequest("GET", "/admin/api/schema", nil))
-	for _, col := range []string{"preview", "title", "kind_label", "notice"} {
-		if !strings.Contains(schema.Body.String(), `{"name":"`+col+`","label":`) {
-			t.Errorf("the cards have no %s: %.300s", col, schema.Body)
+	rec, req := httptest.NewRecorder(), httptest.NewRequest("GET", "/admin/api/schema", nil)
+	req.Header.Set("X-Account", "clay")
+	app.ServeHTTP(rec, req)
+	var schema struct {
+		Resources []struct {
+			Slug    string
+			Columns []struct{ Name string }
 		}
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &schema); err != nil {
+		t.Fatal(err)
+	}
+	cols := ""
+	for _, r := range schema.Resources {
+		for _, c := range r.Columns {
+			if r.Slug == brandstudio.SlugMarketing {
+				cols += c.Name + " "
+			}
+		}
+	}
+	if cols != "preview title kind_label notice " {
+		t.Errorf("the cards show %q", cols)
 	}
 
 	// a design needs a product with a picture
