@@ -345,7 +345,7 @@ func (s *Studio) advertForm(f *forms.Form) *forms.Form {
 		}
 		headline.Actions(forms.FieldAction{Name: "suggest", Label: "Suggest words", Icon: "sparkles", Feature: may, Run: s.suggest})
 		if len(items.Languages) > 1 {
-			lang := forms.Select("language").Label("Suggest in").OptionList(items.Languages...).Default(items.Languages[0].Value)
+			lang := forms.Select("language").Label("Suggest in").OptionList(items.Languages...).Default(items.Languages[0].Value).RequiresFeature(may)
 			first = append(first, lang)
 		}
 	}
