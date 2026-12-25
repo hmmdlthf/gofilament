@@ -32,6 +32,8 @@ type FilterDTO struct {
 	Column   string         `json:"column"`
 	Multiple bool           `json:"multiple"`
 	Options  []FilterOption `json:"options"`
+	// Derived: made for a column without a filter (Table.ColumnFilters).
+	Derived bool `json:"derived,omitempty"`
 }
 
 // FilterInterface defines the table filter contract.
@@ -180,6 +182,18 @@ func (f *SelectFilterDef) Options(opts map[string]string) *SelectFilterDef {
 	return f
 }
 
+// OptionList sets the options in the order given; Options has no order.
+func (f *SelectFilterDef) OptionList(opts ...FilterOption) *SelectFilterDef {
+	f.options, f.order = make(map[string]string, len(opts)), nil
+	for _, o := range opts {
+		if _, twice := f.options[o.Value]; !twice {
+			f.order = append(f.order, o.Value)
+		}
+		f.options[o.Value] = o.Label
+	}
+	return f
+}
+
 func (f *SelectFilterDef) GetOptions() []FilterOption {
 	var list []FilterOption
 	for _, k := range f.order {
@@ -248,6 +262,8 @@ type RefinedFilterDef struct {
 	options  map[string]string
 	order    []string
 	counts   map[string]int
+	// labelUsing names values that options doesn't list
+	labelUsing func(value string) string
 }
 
 // RefinedFilter creates an advanced faceted checkbox filter with live counts.
@@ -330,14 +346,14 @@ func (f *RefinedFilterDef) ApplyFacets(counts map[string]int, chosen string) {
 	var extra []string
 	for v := range counts {
 		if _, ok := opts[v]; !ok {
-			opts[v] = v
+			opts[v] = f.labelOf(v)
 			extra = append(extra, v)
 		}
 	}
 	for _, v := range strings.Split(chosen, ",") {
 		if v = strings.TrimSpace(v); v != "" {
 			if _, ok := opts[v]; !ok {
-				opts[v] = v
+				opts[v] = f.labelOf(v)
 				extra = append(extra, v)
 			}
 		}
@@ -417,16 +433,7 @@ func (f *RefinedFilterDef) Render(currentValue string) string {
 	}
 	sb.WriteString(`<div class="refined-options-list">`)
 	for _, k := range f.order {
-		checked := ""
-		if selected[k] {
-			checked = " checked"
-		}
-		count := ""
-		if c, ok := f.counts[k]; ok {
-			count = fmt.Sprintf(`<span class="badge refined-count">%d</span>`, c)
-		}
-		fmt.Fprintf(&sb, `<label class="refined-option" data-label="%s"><span><input type="checkbox" name="filter_%s" value="%s"%s> %s</span>%s</label>`,
-			esc(strings.ToLower(f.options[k])), esc(f.name), esc(k), checked, esc(f.options[k]), count)
+		sb.WriteString(f.optionHTML(k, selected[k]))
 	}
 	sb.WriteString(`</div><div class="refined-actions"><button type="submit" class="btn btn-primary btn-sm">Apply</button>`)
 	if len(selected) > 0 {
