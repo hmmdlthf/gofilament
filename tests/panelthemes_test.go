@@ -69,6 +69,9 @@ func TestPanelThemesResolve(t *testing.T) {
 	look(panelthemes.Standard, "reseller")
 	must(th.Use(ctx, "shop", "teal"))
 	look("teal", "shop")
+	if l, err := th.ResolveAbove(ctx, "shop", "reseller", "distributor"); err != nil || l.By != "reseller" || l.Key != panelthemes.Standard {
+		t.Fatalf("without its own choice: %+v %v", l, err)
+	}
 	must(th.Use(ctx, "shop", panelthemes.Standard)) // gives up its own
 	look(panelthemes.Standard, "reseller")
 	must(th.UseFor(ctx, "reseller", "shop", ""))

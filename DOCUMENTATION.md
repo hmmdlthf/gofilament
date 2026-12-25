@@ -2799,7 +2799,7 @@ panel.BrandUsing(func(ctx *filament.Context) *filament.Brand {
 })
 ```
 
-- **Who decides.** An account's own choice comes first. Without one, what the account above chose for this customer counts, then what it chose for all its customers (`panelthemes.Everyone`), then the next account up. Pass an empty account to leave out its own choice, for a plan without own colours.
+- **Who decides.** An account's own choice comes first. Without one, what the account above chose for this customer counts, then what it chose for all its customers (`panelthemes.Everyone`), then the next account up. `ResolveAbove` leaves out the account's own choice, for a plan without own colours.
 - **`Customers.Find` must refuse accounts that are not below the signed-in one.** IDs come from the client.
 - **Readable.** Text and buttons are checked against their background when a theme is saved, and moved just far enough. The result says so.
 - **AI connector.** Mark both with `.MCP(...)`. `ThemeActions` and `CustomerActions` name their actions, and `MCPHidden(panelthemes.HiddenFields...)` leaves out the picture and the built-in AI's box.

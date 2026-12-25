@@ -193,34 +193,42 @@ func (l Look) Own(account string) bool { return l.By != "" && l.By == account }
 //	what it uses itself
 //	and the same for the next one above, for the account below it
 //
-// Leave out accounts that may not decide the look of others, and pass an
-// empty account when it may not have a theme of its own.
+// Leave out accounts that may not decide the look of others. For an account
+// that may not have a theme of its own there is ResolveAbove.
 func (t *Themes) Resolve(ctx context.Context, account string, above ...string) (Look, error) {
-	try := func(owner, target string) (Look, bool, error) {
-		if owner == "" || target == "" {
-			return Look{}, false, nil
-		}
-		key, err := t.store.Choice(ctx, owner, target)
-		if err != nil || key == "" {
-			return Look{}, false, err
-		}
-		n, err := t.Find(ctx, owner, key)
-		if errors.Is(err, ErrNotFound) {
-			return Look{}, false, nil // gone: as if never chosen
-		}
-		return Look{n, owner}, err == nil, err
-	}
-	if look, ok, err := try(account, account); ok || err != nil {
+	if look, ok, err := t.chosen(ctx, account, account); ok || err != nil {
 		return look, err
 	}
+	return t.ResolveAbove(ctx, account, above...)
+}
+
+// ResolveAbove is Resolve without the account's own choice, for an account
+// that may not choose for itself, such as one on a plan without it.
+func (t *Themes) ResolveAbove(ctx context.Context, account string, above ...string) (Look, error) {
 	below := account
 	for _, owner := range above {
 		for _, target := range []string{below, Everyone, owner} {
-			if look, ok, err := try(owner, target); ok || err != nil {
+			if look, ok, err := t.chosen(ctx, owner, target); ok || err != nil {
 				return look, err
 			}
 		}
 		below = owner
 	}
 	return Look{}, nil
+}
+
+// chosen is what owner chose for target, if anything.
+func (t *Themes) chosen(ctx context.Context, owner, target string) (Look, bool, error) {
+	if owner == "" || target == "" {
+		return Look{}, false, nil
+	}
+	key, err := t.store.Choice(ctx, owner, target)
+	if err != nil || key == "" {
+		return Look{}, false, err
+	}
+	n, err := t.Find(ctx, owner, key)
+	if errors.Is(err, ErrNotFound) {
+		return Look{}, false, nil // gone: as if never chosen
+	}
+	return Look{n, owner}, err == nil, err
 }
