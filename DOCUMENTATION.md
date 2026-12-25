@@ -58,11 +58,8 @@
 21. [AI credits and the top bar's meter (`pkg/aicredits`, `Panel.TopbarMeter`)](#21-ai-credits-and-the-top-bars-meter-pkgaicredits-paneltopbarmeter)
 22. [Accounting (`pkg/accounting`)](#22-accounting-pkgaccounting)
 23. [Panel themes (`pkg/panelthemes`)](#23-panel-themes-pkgpanelthemes)
-<<<<<<< HEAD
-=======
 24. [Website visitors (`pkg/visitors`)](#24-website-visitors-pkgvisitors)
 25. [Brand studio (`pkg/brandstudio`)](#25-brand-studio-pkgbrandstudio)
->>>>>>> origin/main
 
 ---
 
