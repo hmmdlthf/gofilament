@@ -996,16 +996,31 @@ select.form-control:not([multiple]):not([size]) {
 .filament-table .gf-row-link { color: inherit; text-decoration: none; font-weight: 500; }
 .filament-table .gf-link-row:hover .gf-row-link { color: var(--primary-600); }
 .dark .filament-table .gf-link-row:hover .gf-row-link { color: var(--primary-400); }
-/* A report has many columns: closer cells, and text that wraps before the
-   table has to scroll */
+/* A report has many columns: closer cells, and text on two lines before it
+   gets wide. Columns never get narrower than that: with many of them the
+   table scrolls sideways, and its first column stays in view */
 @media (min-width: 1025px) {
   .gf-report .filament-table th, .gf-report .filament-table td { padding-inline: 10px; }
   .gf-report .filament-table th { white-space: normal; vertical-align: bottom; }
   .gf-report .filament-table td { height: auto; padding-block: 9px; white-space: normal; }
-  .gf-report .filament-table .table-cell-value { width: auto; }
+  .gf-report .filament-table .table-cell-value { max-width: 14rem; }
   .gf-report .filament-table td.gf-num, .gf-report .filament-table td.gf-date { white-space: nowrap; }
-  .gf-report .filament-table td:first-child .table-cell-value { display: inline-block; width: max-content; max-width: 19rem; }
+  .gf-report .filament-table td:first-child .table-cell-value { max-width: 19rem; }
+  .gf-report .filament-table th:first-child, .gf-report .filament-table td:first-child:not([colspan]) { position: sticky; inset-inline-start: 0; z-index: 1; background-color: var(--gf-surface); }
+  .gf-report .filament-table .gf-total-row td:first-child { background-image: linear-gradient(var(--gf-wash), var(--gf-wash)); }
+  .gf-report .filament-table tr:hover td:first-child:not([colspan]) { background-image: linear-gradient(var(--gf-hover), var(--gf-hover)); }
+  .gf-report .gf-scrolled .filament-table :is(th, td):first-child:not([colspan])::after { content: ""; position: absolute; inset-block: 0; inset-inline-end: -8px; width: 8px; background: linear-gradient(to right, color-mix(in srgb, #000000 14%, transparent), transparent); pointer-events: none; }
+  [dir="rtl"] .gf-report .gf-scrolled .filament-table :is(th, td):first-child:not([colspan])::after { transform: scaleX(-1); }
+  /* the scrollbar of a wide list, at the bottom of the window until the end
+     of the list is reached (filament.js) */
+  .filament-table-wrapper.gf-has-hscroll { scrollbar-width: none; }
+  .filament-table-wrapper.gf-has-hscroll::-webkit-scrollbar { display: none; }
+  .gf-hscroll { position: sticky; bottom: 0; z-index: 2; overflow-x: scroll; overflow-y: hidden; background: var(--gf-surface); border-radius: 6px; }
+  .gf-hscroll > div { height: 1px; }
+  .gf-hscroll::-webkit-scrollbar { height: 12px; }
+  .gf-hscroll::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 6px; background: color-mix(in srgb, var(--gray-500) 55%, transparent) content-box; }
 }
+@media (max-width: 1024px) { .gf-hscroll { display: none; } }
 .gf-report .range-filter.filament-filter > input:not([type="date"]) { width: 5.5rem; }
 /* RowClass: a tint for rows that need a look */
 .filament-table .gf-tone-warn td:first-child { box-shadow: inset 3px 0 0 var(--warning-500); }

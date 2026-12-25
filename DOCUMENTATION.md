@@ -1100,6 +1100,7 @@ panel.Page(filament.NewReport[Debtor]("reports/who-owes", "Who owes").
 - `ReportQuery` holds the search, the filters, the sort and the page; `q.Refined()` is the refined search.
 - A cell function returns HTML, so escape what comes from data. `Export` gives a download the plain value.
 - Every column can be hidden but a `Fixed()` one; `Optional()` ones start hidden. Columns sort and take part in the refined search unless they say `Sortable(false)` or `AdvancedSearchable(false)`.
+- On a computer a report with many columns scrolls sideways: columns keep their width and the first one stays in view. The scrollbar sticks to the bottom of the window, as on every web list. On a phone or tablet each row is a card.
 - `Above` and `Below` put the app's own HTML, such as a month picker, around the list.
 - Web panel only: the Flutter admin does not show these pages.
 
