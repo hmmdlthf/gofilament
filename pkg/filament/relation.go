@@ -56,6 +56,8 @@ type BaseRelationManager[T any] struct {
 
 	headerActions []*RelationAction
 
+	readOnlyActions bool
+
 	// uploadScope names the relation form's temporary upload area; the
 	// resource sets it in Relations.
 	uploadScope string
@@ -79,6 +81,26 @@ func (rm *BaseRelationManager[T]) scope() string {
 		return rm.uploadScope
 	}
 	return "relation." + rm.relationship
+}
+
+// ActionsOnReadOnlyParents lets the table's row actions run for users who may
+// see the parent record but not edit it, such as confirming a payment on an
+// invoice nobody can change. Each action's own Authorize and Visible then
+// decide alone, so set Authorize on every action not meant for all of them.
+// Creating, editing, deleting, bulk and header actions still need the right to
+// edit the parent.
+func (rm *BaseRelationManager[T]) ActionsOnReadOnlyParents() *BaseRelationManager[T] {
+	rm.readOnlyActions = true
+	return rm
+}
+
+func (rm *BaseRelationManager[T]) rowActionsNeedEdit() bool { return !rm.readOnlyActions }
+
+// rowActionsNeedEdit reports whether the relation's row actions need the right
+// to edit the parent record.
+func rowActionsNeedEdit(rel RelationManager) bool {
+	r, ok := rel.(interface{ rowActionsNeedEdit() bool })
+	return !ok || r.rowActionsNeedEdit()
 }
 
 // Versioned turns on edit-conflict detection for related records (see

@@ -1262,6 +1262,11 @@ Attach to parent resource:
 orderResource.Relations(NewOrderItemsRelationManager())
 ```
 
+A row's actions need the right to edit the parent record. When the parent can't be edited at all, such as an issued
+invoice whose payments staff confirm, call `rm.ActionsOnReadOnlyParents()`: the row actions then need the right to see
+the parent, and each action's own `Authorize` decides who may run it. Creating, editing, deleting, bulk and header
+actions still need the right to edit the parent.
+
 ---
 
 ## 9. Infolist Engine (`pkg/infolists`)
