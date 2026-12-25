@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Resource.RefreshesPanel()`: after a change on this resource the Flutter admin loads its look and menu again, without a restart.
 - The Flutter admin has a colour picker for `ColorPicker` fields: ready colours, hue, strength and lightness, or a typed code. It was a plain text box.
 - Pictures in the Flutter admin can be `data:` addresses. `colors.NeutralFrom(hex)` makes a set of greys with a tint.
+- **Accounting screens (`pkg/accounting`)** for golaravel's new `pkg/books`: journal with money in and out, bills, transfers and manual entries, accounts and balances, month by month, profit and loss, balance sheet, trial balance, exchange rates, closing a period, and two dashboard widgets. One set of books per owner. See `DOCUMENTATION.md`.
 - **AI connectors, partners in client workspaces:** `MCPDelegate.AlwaysTools` picks which client tools `Always` offers
   before there is a grant. Someone with several roles in one workspace can now use the tools of all of them; before,
   only the newest role's worked.
