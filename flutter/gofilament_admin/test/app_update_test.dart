@@ -63,4 +63,40 @@ void main() {
     await tester.pump();
     expect(reloads, 1);
   });
+
+  testWidgets('an installed app too old for the panel stops there',
+      (tester) async {
+    final asked = <String?>[];
+    Future<void> open(String version) async {
+      final panel = FakePanel()
+        ..extraRoutes['GET /version'] = (r) {
+          asked.add(r.url.queryParameters['version']);
+          return {
+            'update_available': true,
+            'force_update': true,
+            'title': 'Update to continue',
+            'message': 'Install the new one.',
+            'update_url': 'https://acme.test/setup.exe',
+          };
+        };
+      final admin = AdminController(api: panel.api(), appVersion: version);
+      await tester.pumpWidget(GoFilamentAdmin(key: UniqueKey(), controller: admin));
+      await tester.pumpAndSettle();
+      // the fake panel answers nobody before the sign-in
+      await signIn(tester);
+      await tester.pump(const Duration(minutes: 5));
+      await tester.pumpAndSettle();
+    }
+
+    await open('1.0.0');
+    expect(find.text('Update to continue'), findsOneWidget);
+    expect(find.byType(AdminShell).hitTestable(), findsNothing);
+    expect(asked, ['1.0.0']);
+
+    // a build without a version
+    await open('0.0.0');
+    expect(find.text('Update to continue'), findsNothing);
+    expect(asked, ['1.0.0']);
+    await tester.pumpWidget(const SizedBox());
+  });
 }

@@ -5,6 +5,8 @@ import (
 	"math"
 	"net/url"
 	"strings"
+
+	"github.com/golaravel/gofilament/pkg/icons"
 )
 
 // Tile is one headline number.
@@ -347,6 +349,7 @@ type Table struct {
 	foot    *Row
 	empty   string
 	compact bool
+	plain   bool
 	// chosen holds the keys picked with Choose; nil shows the defaults.
 	chosen map[string]bool
 	picker *picker
@@ -371,6 +374,60 @@ func (t *Table) Empty(msg string) *Table { t.empty = msg; return t }
 
 // Compact tightens the rows, for a long table.
 func (t *Table) Compact() *Table { t.compact = true; return t }
+
+// Plain leaves out the sorting and the filters in the headings, for a table
+// that is only the first rows of a list or whose rows add up in order.
+//
+// Otherwise a table of three rows or more has them, as in a spreadsheet: a
+// heading's button sorts the rows, lists the column's values with how many
+// rows have each, and takes a range for figures (Col.Num). It works in the
+// browser, on the rows of the table; a total that is the sum of its column
+// follows. Rows marked Strong make a statement, not a list, and turn it off,
+// as do rows with fields to fill in. For a list too long to send whole, see
+// LiveList.
+func (t *Table) Plain() *Table { t.plain = true; return t }
+
+// tools says which columns can be sorted and filtered, or nil.
+func (t *Table) tools() []bool {
+	if t.plain || len(t.rows) < 3 {
+		return nil
+	}
+	out := make([]bool, len(t.cols))
+	for i, c := range t.cols {
+		out[i] = c.Title != ""
+	}
+	for _, r := range t.rows {
+		if r.Strong {
+			return nil
+		}
+		for i, c := range r.Cells {
+			h, ok := c.(HTML)
+			if !ok {
+				continue
+			}
+			if x := strings.ReplaceAll(string(h), `<input type="hidden"`, ""); strings.Contains(x, "<input") || strings.Contains(x, "<select") || strings.Contains(x, "<textarea") {
+				return nil
+			}
+			if i < len(out) && strings.Contains(string(h), "<form") {
+				out[i] = false
+			}
+		}
+	}
+	return out
+}
+
+// LiveList shows a list page (a filament.Report) inside another screen: its
+// search, the filters in its headings, sorting, columns and pages, each
+// answered without leaving the screen. url is the list's address with the
+// filters and page size to start from. It is fetched once it is near the
+// window; until then, or without scripts, first is shown, which is usually a
+// Plain table of the first rows.
+//
+// A link with the attribute data-list-all in the same card follows the list,
+// so that it opens the whole page as it is narrowed here.
+func LiveList(url string, first string) string {
+	return fmt.Sprintf(`<div class="gf-live-list" data-live-list="%s">%s</div>`, esc(url), first)
+}
 
 // Len reports how many rows the table has.
 func (t *Table) Len() int { return len(t.rows) }
@@ -404,6 +461,11 @@ func (t *Table) Render() string {
 		cls += " rp-cards-wide"
 	}
 	b.WriteString(t.pickerHTML())
+	tools := t.tools()
+	if tools != nil && cards {
+		// cards have no headings: one button over them lists the columns
+		b.WriteString(`<div class="rp-tf-bar"><button type="button" data-tf-menu aria-haspopup="dialog">` + icons.SVG("filter_alt") + `Sort and filter</button></div>`)
+	}
 	fmt.Fprintf(&b, `<div class="rp-table-wrap"><table class="%s"><thead><tr>`, cls)
 	for i, c := range t.cols {
 		if !t.shown(i) {
@@ -416,7 +478,12 @@ func (t *Table) Render() string {
 		if c.Hint != "" {
 			attrs += fmt.Sprintf(` title="%s"`, esc(c.Hint))
 		}
-		fmt.Fprintf(&b, `<th%s>%s</th>`, attrs, esc(c.Title))
+		title := esc(c.Title)
+		if tools != nil && tools[i] {
+			title = fmt.Sprintf(`<span class="gf-colf-th"><span>%s</span><button type="button" class="gf-colf-btn" data-tf="%s" aria-haspopup="dialog" aria-expanded="false" title="Filter %s" aria-label="Filter %s">%s</button></span>`,
+				title, title, title, title, icons.SVG("filter_alt"))
+		}
+		fmt.Fprintf(&b, `<th%s>%s</th>`, attrs, title)
 	}
 	b.WriteString(`</tr></thead><tbody>`)
 	if len(t.rows) == 0 {

@@ -72,6 +72,7 @@ class AdminController extends ChangeNotifier {
       this.pages = const [],
       this.initialSchema,
       this.components = const AdminComponents(),
+      this.appVersion,
       AppUpdateController? updates})
       : _updates = updates {
     api.onUnauthorized = _sessionRejected;
@@ -80,6 +81,11 @@ class AdminController extends ChangeNotifier {
 
   final AdminApi api;
   final List<AdminPage> pages;
+
+  /// The version of an installed app, such as 1.2.0, for [updates]. Left out,
+  /// it is `--dart-define=APP_VERSION`; a browser build knows its own. 0.0.0
+  /// is a build without a version: it is never told to update.
+  final String? appVersion;
 
   /// Custom field, cell and dashboard widget components by name (the
   /// generated `panelComponents`).
@@ -267,6 +273,7 @@ class AdminController extends ChangeNotifier {
   /// `updates.hold()` until it is saved; open dialogs do so by themselves.
   AppUpdateController get updates => _updates ??= AppUpdateController(
         url: Uri.parse('${api.baseUrl}/api/version'),
+        version: appVersion == '0.0.0' ? '' : appVersion,
         client: api.httpClient,
         // the panel's middleware may choose by tenant
         headers: () async => api.authHeaders,

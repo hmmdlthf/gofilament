@@ -216,6 +216,10 @@ class FakePanel {
   /// Live refined-filter counts returned with each list response.
   Map<String, Map<String, int>>? listFacets;
 
+  /// Table.ColumnFilters, and what each filter's values are answered with.
+  bool columnFilters = false;
+  Map<String, List<Map<String, dynamic>>> filterValues = {};
+
   /// The schema's desktop sidebar settings (null: none sent).
   Map<String, dynamic>? sidebar;
 
@@ -601,6 +605,12 @@ class FakePanel {
       });
     }
     if (path == '/resources/items' && req.method == 'GET') {
+      final of = req.url.queryParameters['_filter_values'];
+      if (of != null) {
+        return filterValues[of] == null
+            ? _json({'error': 'No such filter'}, 404)
+            : _json({'values': filterValues[of]});
+      }
       return _json(_list(req.url.queryParameters));
     }
     if (path == '/resources/items/form') {
@@ -1294,6 +1304,7 @@ class FakePanel {
             },
             'table': {
               if (reorderable) 'reorderable': true,
+              if (columnFilters) 'column_filters': true,
               if (totalsOnly) 'totals_only': true,
               'actions': [
                 {'name': 'view'},

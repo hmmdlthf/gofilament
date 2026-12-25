@@ -1338,6 +1338,21 @@ func (p *Panel) registerResourceAPI(res ResourceInterface, apiPrefix string, r *
 			filters["_advanced_search"] = adv
 		}
 
+		if name := ctx.Query(tables.ValuesParam); name != "" {
+			if fv, ok := res.(interface {
+				FilterValues(ctx *Context, name, search string, filters map[string]string) ([]tables.ValueCount, error)
+			}); ok {
+				values, err := fv.FilterValues(ctx, name, search, filters)
+				if err != nil {
+					return p.apiError(c, err)
+				}
+				if values != nil {
+					return c.JSON(http.StatusOK, map[string]any{"values": values})
+				}
+			}
+			return c.JSON(http.StatusNotFound, map[string]string{"error": "No such filter"})
+		}
+
 		// Generic handler invoker
 		if invoker, ok := res.(interface {
 			InvokeList(ctx *Context, search, sortCol, sortDir string, page, perPage int, filters map[string]string) (any, int, error)
