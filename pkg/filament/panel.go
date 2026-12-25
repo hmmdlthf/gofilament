@@ -1946,7 +1946,7 @@ func (p *Panel) mountFlutter(r *router.Router) {
 	}
 	if built {
 		// Serve compiled Flutter Web SPA with customizable pre-loader and version meta
-		flutter.ServeWeb(r, flutter.Options{
+		o := flutter.Options{
 			MountPath:     p.path,
 			DistDir:       distDir,
 			FS:            p.flutterFS,
@@ -1954,7 +1954,9 @@ func (p *Panel) mountFlutter(r *router.Router) {
 			LoadingConfig: p.GetFlutterLoadingConfig(),
 			Version:       p.GetVersion(),
 			BuildID:       p.GetBuildID(),
-		})
+		}
+		p.brandedFlutterPage(&o)
+		flutter.ServeWeb(r, o)
 		return
 	}
 

@@ -41,7 +41,7 @@ func (rm *BaseRelationManager[T]) webActions(ctx *Context, tbl *tables.Table[T],
 	var actions []*tables.TableAction[T]
 	for _, a := range tbl.GetActions() {
 		switch {
-		case a.IsLink() || a.IsRunnable() && !readOnly:
+		case a.IsLink() || a.IsRunnable() && (!readOnly || rm.readOnlyActions):
 			actions = append(actions, a)
 			mayUpdate = mayUpdate && a.GetName() != edit.GetName()
 			mayDelete = mayDelete && a.GetName() != del.GetName()

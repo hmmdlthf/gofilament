@@ -320,6 +320,7 @@ timesheets.OnMap("home", "employees").Feeds("invoices") // dashed arrow: "is use
 | `MapBlock(id, label)` | `At(col, row)` and `Span(cols, rows)` on the map's grid; `Icon`, `Color` (a palette role), `TaskColumns(n)`. Blocks without `At` go one per row under the others |
 | `res.OnMap(map, block)` | returns the task: `ID` (default: the slug), `Label` (default: plural name), `Icon` (default: menu icon), `Sort`, `Cell(col, row)` inside the block, `Opens(MapList \| MapCreate)`, `LeadsTo(ids...)`, `Feeds(ids...)`, `Badge(fn)`, `Visible(fn)` |
 | `NewMapTask(id, block, label)` | the same, opening `Page(id)` or `URL(u)`; add it with `map.Task(...)` |
+| `MapScreen(slug, block)` | the same, opening the panel's resource or page with that slug; add it with `map.Task(...)`. For screens from other packages. A slug the panel has no screen for is left out with its arrows, so one map can serve several panels. `map.ScreenSlugs()` lists them, for a test that catches a misspelt slug |
 | `map.Link(from, to)` / `map.Feed(from, to)` | arrows between tasks no single declaration owns |
 
 **Each user sees only what they may open.** A resource task shows when the resource's navigation
@@ -1261,6 +1262,11 @@ Attach to parent resource:
 ```go
 orderResource.Relations(NewOrderItemsRelationManager())
 ```
+
+A row's actions need the right to edit the parent record. When the parent can't be edited at all, such as an issued
+invoice whose payments staff confirm, call `rm.ActionsOnReadOnlyParents()`: the row actions then need the right to see
+the parent, and each action's own `Authorize` decides who may run it. Creating, editing, deleting, bulk and header
+actions still need the right to edit the parent.
 
 ---
 
