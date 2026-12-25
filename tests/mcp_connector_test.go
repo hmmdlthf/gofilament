@@ -820,6 +820,101 @@ func TestMCPDelegateClientTools(t *testing.T) {
 	}
 }
 
+// Two grants in one workspace: each tool runs with the role that allows it,
+// and AlwaysTools offers only its tools to someone without a grant.
+func TestMCPDelegateSeveralRoles(t *testing.T) {
+	_ = ratelimit.Clear()
+	ctx := context.Background()
+	roles := filament.NewMemoryRoleStore()
+	_ = roles.SaveRole(ctx, filament.RoleDef{Name: "stock", Permissions: []string{"items.viewAny", "items.view"}})
+	_ = roles.SaveRole(ctx, filament.RoleDef{Name: "look", Permissions: []string{"brands.viewAny", "brands.view"}})
+	res := func(slug string) *filament.BaseResource[*mcpItem] {
+		r := filament.NewResource[*mcpItem](slug).RecordID(func(i *mcpItem) string { return i.ID }).MCP()
+		r.Table(func(tb *tables.Table[*mcpItem]) *tables.Table[*mcpItem] {
+			return tb.Columns(tables.TextColumn[*mcpItem]("name"))
+		})
+		r.OnList(func(ctx *filament.Context, _, _, _ string, _, _ int, _ map[string]string) ([]*mcpItem, int, error) {
+			return []*mcpItem{{ID: "1", Name: ctx.Tenant() + " as " + filament.DelegationOf(ctx).Role}}, 1, nil
+		})
+		return r
+	}
+	user := func(_ *filament.Context, id string) (auth.Authenticatable, error) {
+		return &filament.PanelUser{ID: id, Login: id}, nil
+	}
+	workspace := filament.NewPanel("app").Path("/app").Roles(roles).
+		Tenancy(&filament.TenantConfig{CanAccessTenant: func(*filament.Context, string) bool { return false }}).
+		DelegatedAccess(filament.DelegatedAccess{
+			Verify: func(*filament.Context, string) (*filament.Delegation, error) { return nil, errors.New("not used") }})
+	workspace.Resources(res("items"), res("brands"))
+	workspace.MCP(filament.MCPOptions{Store: oauth.NewMemoryStore(), SignInSecret: []byte(strings.Repeat("w", 32)), User: user, Resources: true})
+
+	grant := func(tenant, role string) *filament.Delegation {
+		return &filament.Delegation{ID: tenant + role, UserID: "pat", UserName: "Pat", TenantID: tenant, Role: role, ExpiresAt: time.Now().Add(time.Hour)}
+	}
+	var grants []*filament.Delegation
+	partner := filament.NewPanel("partner").Path("/partner")
+	partner.MCP(filament.MCPOptions{Store: oauth.NewMemoryStore(), SignInSecret: []byte(strings.Repeat("p", 32)), User: user,
+		Delegate: &filament.MCPDelegate{Target: workspace,
+			Grants:      func(*filament.Context) ([]*filament.Delegation, error) { return grants, nil },
+			Always:      func(*filament.Context) bool { return true },
+			AlwaysTools: func(tl *mcp.Tool) bool { return strings.HasPrefix(tl.Name, "brands_") }}})
+	app := golaravel.New()
+	for _, p := range []*filament.Panel{workspace, partner} {
+		if err := p.Register(app); err != nil {
+			t.Fatal(err)
+		}
+	}
+	hs := httptest.NewServer(app)
+	t.Cleanup(hs.Close)
+	secret, _, err := partner.MCPAuth().CreateStaticToken(ctx, oauth.StaticToken{Identity: oauth.Identity{UserID: "pat"}, Audience: hs.URL + "/partner/mcp", Scopes: []string{"read"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rpc := func(method string, params any) mcpOut {
+		body, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": method, "params": params})
+		req, _ := http.NewRequest(http.MethodPost, hs.URL+"/partner/mcp", strings.NewReader(string(body)))
+		req.Header.Set("Authorization", "Bearer "+secret)
+		req.Header.Set("Content-Type", "application/json")
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		var out mcpOut
+		_ = json.NewDecoder(res.Body).Decode(&out)
+		return out
+	}
+	tools := func() string {
+		var names []string
+		for _, tl := range rpc("tools/list", nil).Result.Tools {
+			names = append(names, tl.Name)
+		}
+		return strings.Join(names, ",")
+	}
+	list := func(tool, ws string) mcpOut {
+		return rpc("tools/call", map[string]any{"name": tool, "arguments": map[string]any{"workspace": ws}})
+	}
+	if got := tools(); got != "me,clients_list,client_brands_list,client_brands_get" {
+		t.Fatalf("without a grant: %s", got)
+	}
+	if out := list("client_brands_list", "acme"); !out.Result.IsError || !strings.Contains(out.text(), "no active access") {
+		t.Fatalf("a call without a grant: %s", out.text())
+	}
+	grants = []*filament.Delegation{grant("acme", "stock"), grant("acme", "look"), grant("globex", "stock")}
+	if got := tools(); !strings.Contains(got, "client_items_list") || !strings.Contains(got, "client_brands_list") {
+		t.Fatalf("with both roles: %s", got)
+	}
+	for tool, want := range map[string]string{"client_items_list": "acme as stock", "client_brands_list": "acme as look"} {
+		if out := list(tool, "acme"); out.Result.IsError || !strings.Contains(out.text(), want) {
+			t.Fatalf("%s: %s", tool, out.text())
+		}
+	}
+	// a role in one workspace is worth nothing in another
+	if out := list("client_brands_list", "globex"); !out.Result.IsError || !strings.Contains(out.text(), "doesn't allow") {
+		t.Fatalf("globex: %s", out.text())
+	}
+}
+
 func TestMCPAlias(t *testing.T) {
 	_ = ratelimit.Clear()
 	user := func(_ *filament.Context, id string) (auth.Authenticatable, error) {
