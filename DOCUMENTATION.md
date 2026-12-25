@@ -351,18 +351,36 @@ and each task shows its next steps as **Then** chips. A tap opens the task's `ur
 shell (list, `/new`, page) or `openLink` for external links. Maps marked `OnDashboard` are drawn at
 the top of the dashboard. The map mirrors in RTL and follows the theme.
 
-### App Versioning & Hot Update Detection
-
-Panels support build identification and automatic hot reload prompts:
+### Telling users about new versions
 
 ```go
 adminPanel.
     Version("v1.25.0").
-    BuildID("20261109-prod-sha9a1a").
-    RequireReloadOnUpdate(true)
+    BuildID("20261109-prod-sha9a1a")
 ```
 
-Clients poll `GET /admin/api/version`. If a new `BuildID` or `Version` is published, clients automatically surface a non-intrusive update banner or trigger a smooth reload.
+People who have the Flutter admin open when a release with another `BuildID` goes live see a bar across the top, "A new
+version is ready", with **Reload** and **Later** (it returns after four hours). The app asks `GET /admin/api/version`
+when it opens, every five minutes, and when the user comes back to it. The page never reloads by itself.
+
+The message waits while a dialog is open, so a form is not lost. A page of your own with unsaved work holds it back too:
+
+```dart
+final release = admin.updates.hold(); // when the work starts
+release();                            // when it is saved or given up
+```
+
+`RequireReloadOnUpdate(true)` replaces the bar with a screen that only lets the user reload.
+
+**Installed apps** (Android, iOS, Windows, macOS, Linux) follow the rules you attach. Below the minimum version the app
+shows "Update to continue" and nothing else:
+
+```go
+adminPanel.AppUpdate(appupdate.New().LoadEnv("APP_UPDATE_")) // or SetMobile("android", appupdate.AppRule{…})
+```
+
+Build them with `--dart-define=APP_VERSION=1.4.0` so they know which version they are, and set `openLink` so that the
+Update button can open the store or download page. See GoLaravel's `docs/app-updates.md`.
 
 ### Customizable Pre-Flutter Loading Screen
 

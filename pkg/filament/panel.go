@@ -475,7 +475,10 @@ func (p *Panel) GetBuildID() string {
 	return p.buildID
 }
 
-// RequireReloadOnUpdate specifies whether clients must reload immediately upon update detection.
+// RequireReloadOnUpdate decides how a new version reaches people who have the
+// panel open in a browser: false (the default) offers a Reload button they
+// can put off, true lets them do nothing else until they reload. Either way
+// it waits for open dialogs and unsaved work, and never reloads by itself.
 func (p *Panel) RequireReloadOnUpdate(force bool) *Panel {
 	p.forceReloadOnUpdate = force
 	return p
@@ -486,7 +489,9 @@ func (p *Panel) IsForceReloadOnUpdate() bool {
 	return p.forceReloadOnUpdate
 }
 
-// AppUpdate attaches an appupdate.Manager to the panel.
+// AppUpdate sets the rules for installed apps of this panel (Android, iOS,
+// Windows, macOS, Linux): the newest version, the oldest that may still be
+// used and where to get it. Its web rule gives the words and how often to ask.
 func (p *Panel) AppUpdate(mgr *appupdate.Manager) *Panel {
 	p.appUpdateManager = mgr
 	return p

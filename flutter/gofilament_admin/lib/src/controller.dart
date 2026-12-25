@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:golaravel/golaravel.dart' show AppUpdateController;
 
 import 'api.dart';
 import 'download_stub.dart' if (dart.library.js_interop) 'download_web.dart'
@@ -10,6 +11,7 @@ import 'download_stub.dart' if (dart.library.js_interop) 'download_web.dart'
 import 'help/help_chat.dart';
 import 'i18n.dart';
 import 'components.dart';
+import 'links.dart';
 import 'theme.dart';
 
 /// Where the app is in its start-up sequence.
@@ -68,7 +70,9 @@ class AdminController extends ChangeNotifier {
       {required this.api,
       this.pages = const [],
       this.initialSchema,
-      this.components = const AdminComponents()}) {
+      this.components = const AdminComponents(),
+      AppUpdateController? updates})
+      : _updates = updates {
     api.onUnauthorized = _sessionRejected;
     api.onWrite = _written;
   }
@@ -253,6 +257,21 @@ class AdminController extends ChangeNotifier {
     return url == null ? null : Uri.parse(api.baseUrl).resolveUri(url);
   }
 
+  AppUpdateController? _updates;
+
+  /// Whether a newer version of this app is out. [GoFilamentAdmin] asks the
+  /// panel (`api/version`) and shows the message.
+  ///
+  /// A page with work that a reload would lose keeps the message back with
+  /// `updates.hold()` until it is saved; open dialogs do so by themselves.
+  AppUpdateController get updates => _updates ??= AppUpdateController(
+        url: Uri.parse('${api.baseUrl}/api/version'),
+        client: api.httpClient,
+        // the panel's middleware may choose by tenant
+        headers: () async => api.authHeaders,
+        openUrl: (url) => openLink(url),
+      );
+
   HelpController? _help;
 
   /// The help chat: its window, client and conversation, one per signed-in
@@ -262,6 +281,7 @@ class AdminController extends ChangeNotifier {
   @override
   void dispose() {
     _help?.dispose();
+    _updates?.dispose();
     _location.dispose();
     super.dispose();
   }
