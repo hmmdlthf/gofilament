@@ -48,6 +48,9 @@ class FakePanel {
 
   /// Buttons under the remarks field, and what pressing one answers.
   List<Map<String, dynamic>> remarksActions = [];
+
+  /// Further fields of the items form.
+  List<Map<String, dynamic>> moreFields = [];
   Map<String, dynamic> fieldActionAnswer = {};
   int fieldActionStatus = 200;
 
@@ -1082,6 +1085,7 @@ class FakePanel {
             'label': 'Active',
             'default': true
           },
+          ...moreFields,
         ],
       },
       ...extraFormFields,

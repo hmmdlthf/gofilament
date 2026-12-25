@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Choices with pictures:** `forms.Option.Image`, or `OptionImages(…)` for fixed options, makes `Radio` and `CheckboxList` show their choices as cards with a picture, name and description. `forms.CopyText.Image` does the same for the texts of a `FieldAction`. Drawn by the Flutter admin; the web panel keeps the plain list.
 - **Accounting screens (`pkg/accounting`)** for golaravel's new `pkg/books`: journal with money in and out, bills, transfers and manual entries, accounts and balances, month by month, profit and loss, balance sheet, trial balance, exchange rates, closing a period, and two dashboard widgets. One set of books per owner. See `DOCUMENTATION.md`.
 - **AI connectors, partners in client workspaces:** `MCPDelegate.AlwaysTools` picks which client tools `Always` offers
   before there is a grant. Someone with several roles in one workspace can now use the tools of all of them; before,

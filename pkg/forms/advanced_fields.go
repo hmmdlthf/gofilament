@@ -20,6 +20,7 @@ type RadioField struct {
 	BaseField
 	options      map[string]string
 	descriptions map[string]string
+	images       map[string]string
 	order        []string
 }
 
@@ -42,6 +43,12 @@ func (f *RadioField) Options(opts map[string]string) *RadioField {
 
 func (f *RadioField) Descriptions(descs map[string]string) *RadioField {
 	f.descriptions = descs
+	return f
+}
+
+// OptionImages gives choices a picture: value → URL (Option.Image).
+func (f *RadioField) OptionImages(images map[string]string) *RadioField {
+	f.images = images
 	return f
 }
 
@@ -98,6 +105,7 @@ func (f *RadioField) Render(ctx context.Context, state map[string]any, errors ma
 type CheckboxListField struct {
 	BaseField
 	options     map[string]string
+	images      map[string]string
 	order       []string
 	optionsFunc OptionsFunc
 }
@@ -126,12 +134,19 @@ func (f *CheckboxListField) OptionsUsing(fn OptionsFunc) *CheckboxListField {
 	return f
 }
 
+// OptionImages gives the choices of Options a picture: value → URL
+// (Option.Image). OptionsUsing sets Image itself.
+func (f *CheckboxListField) OptionImages(images map[string]string) *CheckboxListField {
+	f.images = images
+	return f
+}
+
 // ResolveOptions returns the options for this request.
 func (f *CheckboxListField) ResolveOptions(ctx context.Context) []Option {
 	if f.optionsFunc != nil {
 		return f.optionsFunc(ctx)
 	}
-	return sortedOptions(f.options, f.order, nil)
+	return withImages(sortedOptions(f.options, f.order, nil), f.images)
 }
 
 // HelperText explains the field.
