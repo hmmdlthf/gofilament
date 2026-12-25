@@ -180,6 +180,18 @@ func (f *SelectFilterDef) Options(opts map[string]string) *SelectFilterDef {
 	return f
 }
 
+// OptionList sets the options in the order given; Options has no order.
+func (f *SelectFilterDef) OptionList(opts ...FilterOption) *SelectFilterDef {
+	f.options, f.order = make(map[string]string, len(opts)), nil
+	for _, o := range opts {
+		if _, twice := f.options[o.Value]; !twice {
+			f.order = append(f.order, o.Value)
+		}
+		f.options[o.Value] = o.Label
+	}
+	return f
+}
+
 func (f *SelectFilterDef) GetOptions() []FilterOption {
 	var list []FilterOption
 	for _, k := range f.order {
