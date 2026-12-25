@@ -42,6 +42,8 @@ github.com/hmmdlthf/golaravel v1.45.1-0.20261225191312-ae2bad50bac3 h1:lfRs6SEIX
 github.com/hmmdlthf/golaravel v1.45.1-0.20261225191312-ae2bad50bac3/go.mod h1:1K1lkvIJJrCKFslULA8qC1mttd07WYDd/ejHCigBY80=
 github.com/hmmdlthf/golaravel v1.45.1-0.20261225192924-20b9f3ea9a65 h1:MC0tVg2kNNEDYegoT2mEJpLoiVolFMRYarcPDpWWZ4g=
 github.com/hmmdlthf/golaravel v1.45.1-0.20261225192924-20b9f3ea9a65/go.mod h1:1K1lkvIJJrCKFslULA8qC1mttd07WYDd/ejHCigBY80=
+github.com/hmmdlthf/golaravel v1.45.1-0.20261225195352-8da8edf68864 h1:N0ee99p+w/SnnNDrebhFo6aAHxrQsY1Ly/Hp66vwdJA=
+github.com/hmmdlthf/golaravel v1.45.1-0.20261225195352-8da8edf68864/go.mod h1:1K1lkvIJJrCKFslULA8qC1mttd07WYDd/ejHCigBY80=
 github.com/kr/pretty v0.1.0 h1:L/CwN0zerZDmRFUapSPitk6f+Q3+0za1rQkzVuMiMFI=
 github.com/kr/pretty v0.1.0/go.mod h1:dAy3ld7l9f0ibDNOQOHHMYYIIbhfbHSm3C4ZsoJORNo=
 github.com/kr/text v0.2.0 h1:5Nx0Ya0ZqY2ygV366QzturHI13Jq95ApcVaJBhpS+AY=
