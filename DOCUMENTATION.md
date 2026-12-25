@@ -60,7 +60,8 @@
 23. [Panel themes (`pkg/panelthemes`)](#23-panel-themes-pkgpanelthemes)
 24. [Website visitors (`pkg/visitors`)](#24-website-visitors-pkgvisitors)
 25. [Wallets and payment accounts](#25-wallets-and-payment-accounts)
-26. [API keys (`pkg/apikeys`)](#26-api-keys-pkgapikeys)
+26. [Brand studio (`pkg/brandstudio`)](#26-brand-studio-pkgbrandstudio)
+27. [API keys (`pkg/apikeys`)](#27-api-keys-pkgapikeys)
 
 ---
 
@@ -3002,36 +3003,30 @@ Both have slugs as constants (`wallets.OwnerSlugs()`, `merchants.SlugAccount`) f
 
 ---
 
-## 26. API keys (`pkg/apikeys`)
+## 26. Brand studio (`pkg/brandstudio`)
 
-The screen where an account makes and deletes the keys of an API it bought. golaravel's `pkg/apikeys` keeps and checks the keys; see its `docs/api-keys.md`.
+Customers make what they put their name on: seals and stamps, business cards, letterheads, envelopes and email signatures. golaravel's `pkg/brandkit` draws them.
 
 ```go
-res, err := screen.Screen(screen.Config{
-    Keys:      keys, // golaravel apikeys.Keys
-    Account:   func(ctx *filament.Context) string { return ctx.Tenant() },
-    CanManage: func(ctx *filament.Context) bool { return isOwner(ctx) },
-    GuideURL:  "/developers",                                        // "How to use the API" above the list
-    Address:   func(ctx *filament.Context) string { return "https://" + ctx.Request.Host + "/api/v1" },
+store, err := brandstudio.NewSQLStore(db, database.Postgres) // tables brand_designs and brand_design_events
+if err := store.Migrate(ctx); err != nil { ... }             // or create them in your own migrations
+
+studio, err := brandstudio.New(brandstudio.Config{
+    Store:        store,
+    Account:      func(ctx *filament.Context) string { return ctx.Tenant() },
+    Business:     businessOf,   // name, registered name and number, contact, logo, colour of an account
+    SaveBusiness: saveBusiness, // what is typed on the Business details screen; nil: no such screen
+    Seals:        brandstudio.Access{CanView: isOwner, CanManage: isOwner},
+    Key:          []byte(secret), FilesURL: "/brand-files",
 })
-panel.Resource(res)
+panel.Resources(studio.Seals(), studio.Papers(), studio.Details()) // slugs seals, business-papers, business-details
+mux.Handle("GET /brand-files", studio)
 ```
 
-- The screen hides itself while the account's plan has no API (`Keys.Enabled`).
-- A new key is on its own page for ten minutes, only for the user who made it. It is kept in memory until then, never in the database: after a restart, or on another server, the user makes a new one.
-- A key can read data without a sign-in, so let only owners manage them. The screen has no tools for AI apps.
-
----
-
-## Summary Checklist for AI Agents & Developers
-
-When using this documentation to build applications with GoFilament:
-
-1. **Panel**: Define panels with `filament.NewPanel("admin")` and register to `app` with `adminPanel.Register(app)`.
-2. **Resources**: Define domain resources with `filament.NewResource[*T]("slug")`, implementing `OnList`, `OnFind`, `OnCreate`, `OnUpdate`, `OnDelete`.
-3. **Forms**: Use `res.Form()` with layout containers (`Section`, `Grid`, `Wizard`, `Repeater`) and typed fields (`TextInput`, `Select`, `Toggle`, `ImageUpload`).
-4. **Tables**: Use `res.Table()` with columns (`TextColumn`, `BadgeColumn`, `ToggleColumn`), filters (`SelectFilter`, `TrashedFilter`), and actions (`EditAction`, `DeleteAction`).
-5. **Reactivity**: Add `.Live()` and `.OnCellUpdate()` for zero-reload table edits and form micro-swaps.
-6. **Audit & Timeline**: Instrument resources with `activitylog.EnableAuditLog(res)` and mount `activitylog.NewActivityResource()`.
-7. **Support Concierge**: Integrate `support.NewSupportResource()` for AI & live customer support.
-8. **Multiplatform**: Add `.Engine(filament.EngineFlutter)` to serve Flutter clients natively and over REST API.
+- **Only trusted people should see seals.** Whoever sees one can download it. `Seals` has its own `Access` for that.
+- **Download opens a page** with the files that fit the design, each with what it is for. The link is signed, works for an hour (`LinkTTL`) and needs no sign-in, so treat it like the file itself.
+- **History.** Creating, changing, deleting and downloading are recorded with who did it, and shown on the design's page. A file that can't be recorded isn't sent.
+- **Designs follow the business details.** What a form leaves empty comes from `Business` when the design is drawn, so a new phone number reaches every card.
+- **A company seal needs a registration number.** Someone without a registered company makes a business stamp.
+- `Business` is also asked for downloads, with the account from the signed link and no signed-in user.
+- **AI connector.** Mark the papers with `.MCP(...)` and `MCPHidden(brandstudio.HiddenFields...)`. Think twice before doing that for seals.
