@@ -58,7 +58,8 @@
 21. [AI credits and the top bar's meter (`pkg/aicredits`, `Panel.TopbarMeter`)](#21-ai-credits-and-the-top-bars-meter-pkgaicredits-paneltopbarmeter)
 22. [Accounting (`pkg/accounting`)](#22-accounting-pkgaccounting)
 23. [Panel themes (`pkg/panelthemes`)](#23-panel-themes-pkgpanelthemes)
-24. [API keys (`pkg/apikeys`)](#24-api-keys-pkgapikeys)
+24. [Website visitors (`pkg/visitors`)](#24-website-visitors-pkgvisitors)
+25. [API keys (`pkg/apikeys`)](#25-api-keys-pkgapikeys)
 
 ---
 
@@ -2840,7 +2841,32 @@ panel.BrandUsing(func(ctx *filament.Context) *filament.Brand {
 
 To colour a panel without the screens, set the `Brand` fields yourself or use `Brand.WithTheme`. A resource whose changes alter the panel's look or menu can call `RefreshesPanel()`, and the Flutter admin loads both again after each change.
 
-## 24. API keys (`pkg/apikeys`)
+## 24. Website visitors (`pkg/visitors`)
+
+The screens of golaravel's `pkg/visits`, which records who opens an app's public pages.
+
+```go
+s, err := visitors.New(visitors.Config{
+	Recorder: rec,                 // needs at least one funnel
+	CanSee:   isStaff,             // who sees them, and may delete a visitor
+	Name:     func(kind, name string) string { return names[name] }, // "" shows the recorded name
+	Location: colombo,             // time zone of the days and times
+})
+s.Screens(platformPanel)           // before Register
+```
+
+| Slug | Screen |
+|---|---|
+| `visit-steps` | Where people stop: how many reached each step, and how many went no further. A tab per funnel. |
+| `visit-sources` | Where people come from: source and campaign, and how many reached the goal. |
+| `visit-pages` | Pages people open: how many people, for how long, and for how many it was the last page. |
+| `visit-visitors` | Each visitor with the step they stopped at, and their path. Deleting one deletes all of it. |
+
+Everything is about people who first came in the chosen period.
+
+---
+
+## 25. API keys (`pkg/apikeys`)
 
 The screen where an account makes and deletes the keys of an API it bought. golaravel's `pkg/apikeys` keeps and checks the keys; see its `docs/api-keys.md`.
 
