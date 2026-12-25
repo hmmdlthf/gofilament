@@ -302,7 +302,10 @@ func (p *Panel) RenderHeadHTML(ctx *Context) string {
 	if d := p.metaDescription; d != "" {
 		sb.WriteString(fmt.Sprintf("  <meta name=\"description\" content=\"%s\">\n  <meta property=\"og:description\" content=\"%s\">\n", html.EscapeString(d), html.EscapeString(d)))
 	}
-	if name := p.GetBrandName(); name != "" {
+	if img := p.BrandFor(ctx).ShareImageURL; img != "" {
+		sb.WriteString(fmt.Sprintf("  <meta property=\"og:image\" content=\"%s\">\n", html.EscapeString(img)))
+	}
+	if name := p.BrandFor(ctx).Name; name != "" {
 		sb.WriteString(fmt.Sprintf("  <meta property=\"og:site_name\" content=\"%s\">\n", html.EscapeString(name)))
 	}
 	sb.WriteString("  <meta property=\"og:type\" content=\"website\">\n")
