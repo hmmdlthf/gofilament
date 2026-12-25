@@ -55,12 +55,14 @@ type TableMeta struct {
 	TotalsOnly bool `json:"totals_only,omitempty"`
 	// Poll: refresh the list this often (Table.Poll), e.g. "10s".
 	Poll string `json:"poll,omitempty"`
+	// ColumnFilters: filters are opened from the column headings.
+	ColumnFilters bool `json:"column_filters,omitempty"`
 }
 
 // Meta describes the table's actions.
 func (t *Table[T]) Meta() TableMeta {
 	t.applyGates()
-	m := TableMeta{Actions: []ActionDTO{}, BulkActions: []ActionDTO{}, HeaderActions: []ActionDTO{}, Reorderable: t.IsReorderable(), TotalsOnly: t.totalsOnly, Poll: t.poll}
+	m := TableMeta{Actions: []ActionDTO{}, BulkActions: []ActionDTO{}, HeaderActions: []ActionDTO{}, Reorderable: t.IsReorderable(), TotalsOnly: t.totalsOnly, Poll: t.poll, ColumnFilters: t.HasColumnFilters()}
 	for _, a := range t.GetActions() {
 		m.Actions = append(m.Actions, a.ToDTO())
 	}

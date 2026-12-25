@@ -34,6 +34,9 @@ func (t *Table[T]) filterChips(basePath string) []tableChip {
 					return o.Label
 				}
 			}
+			if rf, ok := f.(*RefinedFilterDef); ok {
+				return rf.labelOf(v)
+			}
 			if tf, ok := f.(*TernaryFilterDef); ok {
 				switch v {
 				case "true":
@@ -59,6 +62,8 @@ func (t *Table[T]) filterChips(basePath string) []tableChip {
 				v = "until " + to
 			}
 			chips = append(chips, tableChip{label, v, t.chipHref(basePath, name, nil)})
+		case FilterTypeText:
+			chips = append(chips, tableChip{label, "contains " + cur, t.chipHref(basePath, name, nil)})
 		default:
 			vals := []string{cur}
 			if f.IsMultiple() || f.GetType() == FilterTypeRefined {

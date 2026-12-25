@@ -9,6 +9,7 @@ import (
 	neturl "net/url"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -82,6 +83,10 @@ type Table[T any] struct {
 	chosenColumns             []string
 	shownCols                 map[string]bool
 	perPageSet                bool
+	columnFilters             bool
+	columnFiltersSet          bool
+	derived                   []string // filters of ResolveColumnFilters
+	refinedPanel              bool     // the refined search stays, see DropDerivedFilters
 }
 
 // New creates an empty Table instance.
@@ -808,9 +813,10 @@ func (t *Table[T]) Render(basePath string) string {
 	sb.WriteString(`</div>`)
 
 	// Filters
-	if t.embed == nil && (len(t.filters) > 0 || len(t.groups) > 0) {
+	toolbar := slices.DeleteFunc(slices.Clone(t.filters), t.InHeading)
+	if t.embed == nil && (len(toolbar) > 0 || len(t.groups) > 0) {
 		sb.WriteString(`<div class="filament-filters">`)
-		for _, f := range t.filters {
+		for _, f := range toolbar {
 			currentVal := t.activeFilters[f.GetName()]
 			sb.WriteString(t.markFilter(f.GetName(), f.Render(currentVal)))
 		}
@@ -821,6 +827,7 @@ func (t *Table[T]) Render(basePath string) string {
 	// Right toolbar controls: row height, columns and header actions
 	sb.WriteString(`<div class="filament-toolbar-actions">`)
 	sb.WriteString(t.refinedSearchHTML())
+	sb.WriteString(t.columnFilterMenu())
 	sb.WriteString(t.sortMenuHTML(basePath))
 	sb.WriteString(`<button type="button" class="filament-icon-btn filament-density-btn" data-density-toggle title="Compact or comfortable rows" aria-label="Compact rows" aria-pressed="false">` + icons.SVG("density_medium") + `</button>`)
 
@@ -889,7 +896,7 @@ func (t *Table[T]) Render(basePath string) string {
 		sb.WriteString(fmt.Sprintf(`<a href="%s" class="btn %s"%s>%s%s</a>`, html.EscapeString(href), btnClass, t.headerGuideAttr(ha), icon, html.EscapeString(ha.label)))
 	}
 	sb.WriteString(createHTML)
-	sb.WriteString(`</div></form>`)
+	sb.WriteString(`</div>` + t.columnFilterWindows(basePath) + `</form>`)
 	sb.WriteString(t.filterChipsHTML(basePath))
 
 	// Bulk Action Form Wrapper
@@ -950,11 +957,11 @@ func (t *Table[T]) Render(basePath string) string {
 			attrs += fmt.Sprintf(` title="%s"`, html.EscapeString(h.GetHint()))
 		}
 		if !t.IsSortable(col.GetName()) {
-			sb.WriteString(fmt.Sprintf(`<th data-col="%s"%s>%s</th>`, col.GetName(), attrs, html.EscapeString(col.FormatLabel())))
+			sb.WriteString(fmt.Sprintf(`<th data-col="%s"%s>%s</th>`, col.GetName(), attrs, t.withFilterButton(col, html.EscapeString(col.FormatLabel()))))
 			continue
 		}
-		sb.WriteString(fmt.Sprintf(`<th data-col="%s"%s><a href="%s" style="color: inherit; text-decoration: none;">%s%s</a></th>`,
-			col.GetName(), attrs, sortLink, html.EscapeString(col.FormatLabel()), arrow))
+		sb.WriteString(fmt.Sprintf(`<th data-col="%s"%s>%s</th>`, col.GetName(), attrs,
+			t.withFilterButton(col, fmt.Sprintf(`<a href="%s" style="color: inherit; text-decoration: none;">%s%s</a>`, sortLink, html.EscapeString(col.FormatLabel()), arrow))))
 	}
 
 	// Actions column header

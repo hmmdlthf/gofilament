@@ -44,6 +44,7 @@ func newPanel(id, path string) *filament.Panel {
 		SidebarCollapsibleOnDesktop().
 		SidebarCollapseModes(filament.SidebarIcons, filament.SidebarHidden).
 		GlobalSearch().
+		ColumnFilters(). // filters open from the column headings
 		// The app's own words come in these languages (Settings → Language);
 		// Arabic switches the layout to right-to-left.
 		Locales("en", "ar", "de", "es", "fr").
