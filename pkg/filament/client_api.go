@@ -338,6 +338,7 @@ func (r *BaseResource[T]) FormFieldFor(ctx *Context, name string) forms.Componen
 	if r.formBuilder == nil {
 		return nil
 	}
+	withSelf(ctx) // gates and option searches may ask who is signed in
 	return forms.FindFieldFor(ctx.GoContext(), r.formBuilder(forms.New()).GetSchema(), name)
 }
 
@@ -623,7 +624,6 @@ func (p *Panel) registerClientRoutes(r *router.Router) {
 			if limit <= 0 || limit > 100 {
 				limit = 25
 			}
-			withSelf(ctx) // so filament.FromContext works in SearchUsing
 			opts := sel.SearchOptions(ctx.GoContext(), c.Query("q"), limit)
 			if opts == nil {
 				opts = []forms.Option{}
@@ -846,7 +846,6 @@ func (p *Panel) registerRelationClientRoutes(r *router.Router, res ResourceInter
 			if limit <= 0 || limit > 100 {
 				limit = 25
 			}
-			withSelf(ctx) // so filament.FromContext works in SearchUsing
 			opts := sel.SearchOptions(ctx.GoContext(), c.Query("q"), limit)
 			if opts == nil {
 				opts = []forms.Option{}

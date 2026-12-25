@@ -341,7 +341,8 @@ func (s *Studio) advertForm(f *forms.Form) *forms.Form {
 	first := []forms.Component{headline}
 	if items.Suggest != nil {
 		may := func(ctx context.Context) bool {
-			return items.CanSuggest == nil || items.CanSuggest(filament.FromContext(ctx))
+			fc := filament.FromContext(ctx)
+			return items.CanSuggest == nil || fc != nil && items.CanSuggest(fc)
 		}
 		headline.Actions(forms.FieldAction{Name: "suggest", Label: "Suggest words", Icon: "sparkles", Feature: may, Run: s.suggest})
 		if len(items.Languages) > 1 {

@@ -65,7 +65,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Lists show the picture of an optional field (`*string`); the address was the pointer's, and an empty one showed as a broken picture.
-- `filament.FromContext` works in a select's `SearchUsing` when its options are searched, as it already did for its label.
+- `filament.FromContext` works wherever a form's fields are looked up: in a select's `SearchUsing`, and in `RequiresFeature` for uploads and deletes.
 - An empty `ColorPicker` in the web panel is saved empty. It was saved as `#6366f1`.
 - **Presentations: big figures are no longer cut off by their cards.** On a `stats` slide the numbers now shrink to fit, and four or more long ones ("LKR 300,000") use more of a wide screen. With reduced motion switched on, slides no longer shrink further than they need to.
 - Web lists show the page size the table sets (`PerPage`). They always showed 15 rows. `perPage` in the address goes up to 500.
