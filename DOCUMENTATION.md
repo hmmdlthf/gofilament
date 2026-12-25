@@ -58,6 +58,7 @@
 21. [AI credits and the top bar's meter (`pkg/aicredits`, `Panel.TopbarMeter`)](#21-ai-credits-and-the-top-bars-meter-pkgaicredits-paneltopbarmeter)
 22. [Accounting (`pkg/accounting`)](#22-accounting-pkgaccounting)
 23. [Panel themes (`pkg/panelthemes`)](#23-panel-themes-pkgpanelthemes)
+24. [API keys (`pkg/apikeys`)](#24-api-keys-pkgapikeys)
 
 ---
 
@@ -2837,6 +2838,27 @@ panel.BrandUsing(func(ctx *filament.Context) *filament.Brand {
 - A theme in use can't be deleted. An account keeps up to 30 of its own.
 
 To colour a panel without the screens, set the `Brand` fields yourself or use `Brand.WithTheme`. A resource whose changes alter the panel's look or menu can call `RefreshesPanel()`, and the Flutter admin loads both again after each change.
+
+## 24. API keys (`pkg/apikeys`)
+
+The screen where an account makes and deletes the keys of an API it bought. golaravel's `pkg/apikeys` keeps and checks the keys; see its `docs/api-keys.md`.
+
+```go
+res, err := screen.Screen(screen.Config{
+    Keys:      keys, // golaravel apikeys.Keys
+    Account:   func(ctx *filament.Context) string { return ctx.Tenant() },
+    CanManage: func(ctx *filament.Context) bool { return isOwner(ctx) },
+    GuideURL:  "/developers",                                        // "How to use the API" above the list
+    Address:   func(ctx *filament.Context) string { return "https://" + ctx.Request.Host + "/api/v1" },
+})
+panel.Resource(res)
+```
+
+- The screen hides itself while the account's plan has no API (`Keys.Enabled`).
+- A new key is on its own page for ten minutes, only for the user who made it. It is kept in memory until then, never in the database: after a restart, or on another server, the user makes a new one.
+- A key can read data without a sign-in, so let only owners manage them. The screen has no tools for AI apps.
+
+---
 
 ## Summary Checklist for AI Agents & Developers
 
