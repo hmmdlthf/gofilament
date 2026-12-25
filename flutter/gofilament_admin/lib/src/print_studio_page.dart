@@ -810,7 +810,7 @@ class _PrintStudioPageState extends State<PrintStudioPage> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              color: b.hidden ? scheme.outline : null,
+                              color: b.hidden ? scheme.onSurfaceVariant : null,
                             ),
                           ),
                         ),
@@ -818,7 +818,7 @@ class _PrintStudioPageState extends State<PrintStudioPage> {
                           Icon(
                             open ? Icons.expand_less : Icons.expand_more,
                             size: 18,
-                            color: scheme.outline,
+                            color: scheme.onSurfaceVariant,
                           ),
                       ],
                     ),
