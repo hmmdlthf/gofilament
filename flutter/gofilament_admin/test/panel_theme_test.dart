@@ -128,6 +128,33 @@ void main() {
     );
   });
 
+  testWidgets('a deep brand colour shows on dark dashboard cards', (
+    tester,
+  ) async {
+    final palette = AdminPalette.fromJson({
+      'primary': {'200': '#A7D7B8', '300': '#7FC097', '400': '#2F7D4F'},
+    });
+    late Color shown, light;
+    Widget at(Brightness b, void Function(Color) set) => MaterialApp(
+      key: ValueKey(b),
+      theme: buildAdminTheme(
+        palette,
+        b,
+        style: const AdminBrandStyle(darkSurface: Color(0xFF1B261E)),
+      ),
+      home: Builder(
+        builder: (context) {
+          set(dashboardColor(context, 'primary'));
+          return const SizedBox();
+        },
+      ),
+    );
+    await tester.pumpWidget(at(Brightness.dark, (c) => shown = c));
+    expect(shown, const Color(0xFF7FC097));
+    await tester.pumpWidget(at(Brightness.light, (c) => light = c));
+    expect(light, palette.color('primary', 600));
+  });
+
   test('a theme in dark mode keeps buttons and links readable', () {
     final palette = AdminPalette.fromJson({
       'primary': {

@@ -58,6 +58,7 @@ const _icons = <String, IconData>{
   'star': Icons.star_border,
   'trending-up': Icons.trending_up,
   'trending-down': Icons.trending_down,
+  'check': Icons.check,
   'check-circle': Icons.check_circle_outline,
   'x-circle': Icons.cancel_outlined,
   'exclamation': Icons.warning_amber_outlined,

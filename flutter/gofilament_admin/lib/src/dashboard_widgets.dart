@@ -42,7 +42,14 @@ Color dashboardColor(BuildContext context, String? token, {int shade = 600}) {
     'slate': 'gray',
     'grey': 'gray',
   };
-  return palette.color(aliases[t] ?? (t.isEmpty ? 'primary' : t), s);
+  final role = aliases[t] ?? (t.isEmpty ? 'primary' : t);
+  final color = palette.color(role, s);
+  if (!dark || shade < 500) return color;
+  // a deep brand colour can vanish on a dark card: step up to a lighter shade
+  final card = Theme.of(context).colorScheme.surface;
+  return [color, palette.color(role, 300), palette.color(role, 200)].firstWhere(
+      (c) => colorContrast(c, card) >= 4,
+      orElse: () => palette.color(role, 200));
 }
 
 /// Formats a widget value: "money", "percent", "number" or plain text.
