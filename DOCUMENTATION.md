@@ -61,6 +61,7 @@
 24. [Website visitors (`pkg/visitors`)](#24-website-visitors-pkgvisitors)
 25. [Wallets and payment accounts](#25-wallets-and-payment-accounts)
 26. [Brand studio (`pkg/brandstudio`)](#26-brand-studio-pkgbrandstudio)
+27. [Salaries (`pkg/payroll`)](#27-salaries-pkgpayroll)
 
 ---
 
