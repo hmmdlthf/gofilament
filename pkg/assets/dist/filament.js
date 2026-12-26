@@ -2536,12 +2536,20 @@
     Filament.wireForms();
     var compact = false;
     try { compact = localStorage.getItem('filament_density') === 'compact'; } catch (e) {}
+    var narrow = false;
+    try { narrow = localStorage.getItem('filament_columns') === 'narrow'; } catch (e) {}
     document.querySelectorAll('.filament-table-wrapper').forEach(wireScroll);
     document.querySelectorAll('.filament-table-root').forEach(function(root) {
       root.classList.toggle('filament-compact', compact);
       var btn = root.querySelector('[data-density-toggle]');
       if (btn) {
         btn.setAttribute('aria-pressed', compact ? 'true' : 'false');
+      }
+      root.classList.toggle('filament-narrow', narrow);
+      btn = root.querySelector('[data-width-toggle]');
+      if (btn) {
+        btn.setAttribute('aria-pressed', narrow ? 'true' : 'false');
+        btn.title = narrow ? 'Full-width columns' : 'Narrow columns';
       }
       var table = root.querySelector('table.filament-table');
       if (!table || table.__resizable) return;
@@ -2579,6 +2587,14 @@
     if (!b) return;
     var next = !document.querySelector('.filament-table-root.filament-compact');
     try { localStorage.setItem('filament_density', next ? 'compact' : 'comfortable'); } catch (err) {}
+    initTables();
+  });
+  // Narrow columns take as little room as their longest word; full-width ones
+  // keep their text on a line, and the list scrolls sideways.
+  document.addEventListener('click', function(e) {
+    if (!e.target.closest || !e.target.closest('[data-width-toggle]')) return;
+    var next = !document.querySelector('.filament-table-root.filament-narrow');
+    try { localStorage.setItem('filament_columns', next ? 'narrow' : 'full'); } catch (err) {}
     initTables();
   });
   // A wide list scrolls sideways. Its scrollbar would be below the last row,

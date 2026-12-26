@@ -30,6 +30,10 @@ const Slug = "sales-kit"
 // KindMessage is the kind of items that are a text to send.
 const KindMessage = "Message"
 
+// KindAnswer is the kind of items that answer a question customers ask: Title
+// is the question, Text the answer. They have a tab of their own.
+const KindAnswer = "Answer"
+
 // Item is something ready to sell with.
 type Item struct {
 	// ID stays the same from one day to the next.
@@ -171,11 +175,12 @@ func (s *Screens) resource() *filament.BaseResource[*Row] {
 		CanCreate(s.edits).CanEdit(mine).CanDelete(mine).CanDeleteAny(func(*filament.Context) bool { return false }).
 		Tabs(&filament.ResourceTab{Key: "all", Label: "All"},
 			&filament.ResourceTab{Key: "messages", Label: "Messages", Query: map[string]string{"show": "messages"}},
+			&filament.ResourceTab{Key: "answers", Label: "Answers", Query: map[string]string{"show": "answers"}},
 			&filament.ResourceTab{Key: "material", Label: "To show and hand over", Query: map[string]string{"show": "material"}})
 	res.Table(func(t *tables.Table[*Row]) *tables.Table[*Row] {
 		return t.Columns(
 			tables.TextColumn[*Row]("title").Label("What").Weight("bold").Searchable(),
-			tables.BadgeColumn[*Row]("kind").Label("Kind").Colors(map[string]string{KindMessage: "info", "Presentation": "primary", "Price sheet": "success"}),
+			tables.BadgeColumn[*Row]("kind").Label("Kind").Colors(map[string]string{KindMessage: "info", KindAnswer: "warning", "Presentation": "primary", "Price sheet": "success"}),
 			tables.TextColumn[*Row]("note").Label("When to use it"),
 			tables.TextColumn[*Row]("share").Label("Your message or link").Copyable().Limit(90),
 			tables.TextColumn[*Row]("mine").Label("Written by").Toggleable().ToggledHiddenByDefault(),
@@ -198,7 +203,11 @@ func (s *Screens) resource() *filament.BaseResource[*Row] {
 		list = slices.DeleteFunc(list, func(r *Row) bool {
 			switch filters["show"] {
 			case "messages":
-				if r.Link != "" {
+				if r.Link != "" || r.Kind == KindAnswer {
+					return true
+				}
+			case "answers":
+				if r.Kind != KindAnswer {
 					return true
 				}
 			case "material":

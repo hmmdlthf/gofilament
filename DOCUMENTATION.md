@@ -64,6 +64,7 @@
 27. [Salaries (`pkg/payroll`)](#27-salaries-pkgpayroll)
 28. [API keys (`pkg/apikeys`)](#28-api-keys-pkgapikeys)
 29. [Sales kit (`pkg/saleskit`)](#29-sales-kit-pkgsaleskit)
+30. [Training (`pkg/training`)](#30-training-pkgtraining)
 
 ---
 
@@ -1166,7 +1167,7 @@ panel.Page(filament.NewReport[Debtor]("reports/who-owes", "Who owes").
 - `ReportQuery` holds the search, the filters, the sort and the page; `q.Refined()` is the refined search.
 - A cell function returns HTML, so escape what comes from data. `Export` gives a download the plain value.
 - Every column can be hidden but a `Fixed()` one; `Optional()` ones start hidden. Columns sort and take part in the refined search unless they say `Sortable(false)` or `AdvancedSearchable(false)`.
-- On a computer a report with many columns scrolls sideways: columns keep their width and the first one stays in view. The scrollbar sticks to the bottom of the window, as on every web list. On a phone or tablet each row is a card.
+- On a computer a report with many columns scrolls sideways: columns keep their width and the first one stays in view. The scrollbar sticks to the bottom of the window, as on every web list. A button in the toolbar makes the columns as narrow as they go, to see more of them at once; pressed again it gives them their full width. On a phone or tablet each row is a card.
 - `Above` and `Below` put the app's own HTML, such as a month picker, around the list.
 - Web panel only: the Flutter admin does not show these pages.
 
@@ -2087,6 +2088,34 @@ svc.SetParent(func(ctx context.Context, t *support.Ticket) string {
     return filament.SupportParent(ctx, t)
 })
 ```
+
+**Partners who answer first**
+
+`support.NewInbox` is a small screen for a company that answers its own customers before you do. Give each its own target, tell customers who answers, and put the screen on the partners' panel:
+
+```go
+svc.SetParent(func(ctx context.Context, t *support.Ticket) string {
+    if id := partnerOf(ctx, t.TenantID); id != "" {
+        return "partner:" + id
+    }
+    return filament.SupportParent(ctx, t)
+})
+svc.SetAnswerer(func(ctx context.Context, t *support.Ticket) string { return partnerName(ctx, t.TargetPanel) }) // "" is your team
+
+inbox, err := support.NewInbox(support.InboxConfig{
+    Service:  svc,
+    Target:   func(ctx *filament.Context) string { return "partner:" + ctx.Tenant() },
+    Allow:    func(ctx context.Context, target string, t *support.Ticket) bool { return stillTheirs(ctx, target, t.TenantID) },
+    Customer: customerName,
+    PassTo:   "platform", PassName: "Acme",
+})
+partners.Resource(inbox.Resource)
+partners.Widgets(inbox.Widget()) // who waits, on the dashboard
+```
+
+- They see only conversations handed to them, never one the assistant still has. Every read and action asks `Target` and `Allow` again.
+- **Pass to Acme** moves the conversation with an optional note, which the customer doesn't see. Your support screen shows it under *Why it was handed over*.
+- Your own support screen shows every conversation, theirs too. To take over what waits too long, compare `support.WaitingSince(t)` and call `svc.PassOn`.
 
 **Walkthrough screens**
 
@@ -3272,3 +3301,26 @@ s.Screens(panel)
 - Ready items can't be changed. "Make my own version" copies one to the user's own messages.
 - `CanEdit` says who writes messages; everyone who `CanSee` uses them. `List` and `Save` are for another way in, such as AI tools.
 - For presentations with today's prices of who shares them, see `presentations.Options.Prepare`.
+
+---
+
+## 30. Training (`pkg/training`)
+
+Short lessons about your app: a few minutes of reading, then questions. Someone who answers wrong is told why and tries again. golaravel's `pkg/training` keeps who finished what; see its `docs/training.md`.
+
+```go
+s, err := training.New(training.Config{
+    Training: t, // golaravel training.New(store)
+    Lessons:  lessons,
+    Owner:    tenantOf,
+    Values:   func(*filament.Context) map[string]string { return map[string]string{"app": "Acme"} },
+    OnFinished: func(ctx *filament.Context, owner, learner string) error { return certify(ctx, owner) },
+})
+s.Screens(panel)                            // call before panel.Register
+panel.Widgets(s.Progress("Your training")) // gone once everything is finished
+```
+
+- Every person has progress of their own. `Training.Everyone(ctx, owner)` is what a manager's list needs.
+- Placeholders such as `{app}` work in titles and texts, not in questions.
+- `OnFinished` runs when someone finishes the last lesson that isn't `Optional`.
+- The right answers never reach the browser.

@@ -102,7 +102,7 @@ func (k *Tickets) ListTickets(ctx context.Context, f gsupport.TicketFilter) ([]*
 			return nil, err
 		}
 		var t gsupport.Ticket
-		if json.Unmarshal([]byte(data), &t) == nil {
+		if json.Unmarshal([]byte(data), &t) == nil && (f.TargetPanel == "" || t.TargetPanel == f.TargetPanel || f.IncludeEmptyTarget && t.TargetPanel == "") {
 			out = append(out, &t)
 		}
 	}

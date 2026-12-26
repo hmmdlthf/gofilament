@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **Formulas in reports: `reports.Formula` and `reports.Working`.** A figure in a report table opens how it was worked out when it is clicked, in words and with the amounts, and the cells and tiles it was worked out from take the colours of the formula's terms while it is open. See `DOCUMENTATION.md`, "Report popovers".
+- **An inbox for partners: `support.NewInbox`**, a small screen for someone who answers their customers' help chat before the platform does: the conversations handed to them, a reply, *Solved*, and a button that passes one on with a note. `support.WaitingSince` says since when a customer waits. The full support screen shows why a conversation was handed over, and `sqlstore` now keeps to `TicketFilter.TargetPanel`. See `DOCUMENTATION.md`.
+- **Training: `pkg/training`**, short lessons to read, with questions at the end that are asked until they are answered right, and how far each person is (golaravel's new `pkg/training`). See `DOCUMENTATION.md`.
+- **Answers in the sales kit: `saleskit.KindAnswer`**, what to say when customers ask something, on a tab of their own.
 - **Sales kit: `pkg/saleskit`**, one screen with everything someone needs to sell: messages to copy or send with WhatsApp, presentations and files to open. The app gives the ready ones, users write their own next to them (golaravel's new `pkg/saleskit`), and links and prices are filled in. See `DOCUMENTATION.md`.
 - **Presentations for one viewer: `presentations.Options.Prepare`**, with `Deck.Map` to fill in texts such as names and today's prices, and `Library.UseAssets` for pictures kept elsewhere.
 - **"Make with AI" in the brand studio: `brandstudio.Items.Picture`.** A new picture of the item for a leaflet, poster, post or banner, made from its photo in one of three looks and put into the form like an uploaded one. `PictureNote` says the price first. See `DOCUMENTATION.md`, section 26.
@@ -96,10 +99,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Reloading the Flutter admin no longer downloads the whole app again.** GoLaravel sends it compressed and browsers keep it until it changes.
 
 ### Changed
-- **Report pages scroll sideways on a computer.** Columns no longer squeeze to fit: with many of them the table scrolls and its first column stays in view. The scrollbar of a wide web list sticks to the bottom of the window until the end of the list. Phones and tablets keep their cards.
+- **Narrow or full-width columns: a button in the toolbar of every web list**, beside the row height one. Narrow makes each column as narrow as its longest word; full width, the usual state, keeps headings on one line. The choice is remembered in the browser.
+- **Report pages scroll sideways on a computer.** Columns no longer squeeze to fit, headings included: with many of them the table scrolls and its first column stays in view. The scrollbar of a wide web list sticks to the bottom of the window until the end of the list. Phones and tablets keep their cards.
 - Flutter admin: the fields of a repeater's row sit side by side, as many as `Grid(n)` says and the width allows. They were always one below the other.
 - The Flutter admin's help button sits in the bottom corner on wide screens. Lists leave room for it at the end of their pagination bar.
 - Requires GoLaravel's request steps, `ask_user`, message ticks, `flutter.Options.FS`, `AppLoading`, `pkg/sorting` and `pkg/seo` (newer than v1.45.0), in Go and in the Flutter package.
+- **A radio field shows its label and every choice in full** in the Flutter admin. It was a closed list, which cut a question off on a phone. `select` stays a list.
 
 ### Fixed
 - View pages show the value of nullable fields (`*string`, `*time.Time`) instead of a memory address.

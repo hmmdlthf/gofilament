@@ -154,6 +154,7 @@ const _icons = <String, IconData>{
   'document-arrow-up': Icons.file_upload_outlined,
   'receipt-refund': Icons.assignment_return_outlined,
   'receipt-percent': Icons.percent,
+  'arrow-up-circle': Icons.arrow_circle_up_outlined,
   'arrow-uturn-left': Icons.undo,
   'arrow-uturn-right': Icons.redo,
   'arrow-down-tray': Icons.download_outlined,
