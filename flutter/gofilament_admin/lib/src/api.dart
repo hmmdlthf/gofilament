@@ -1239,6 +1239,16 @@ class AdminApi {
   Future<Map<String, dynamic>> topbarMeter() async =>
       _map(_map(await _get('/meter'))['meter']);
 
+  /// The seasonal look the user's account has now, null for none
+  /// (Panel.SeasonalLook).
+  Future<dynamic> season() async => _map(await _get('/season'))['season'];
+
+  /// Turns a season off for the whole account, or on again. Returns the look
+  /// as [season] does.
+  Future<dynamic> turnOffSeason(String key, bool off) async =>
+      _map(await _send('POST', '/season', {'season': key, 'off': off}))[
+          'season'];
+
   /// Switches tenant (checked by the panel); later requests use it.
   Future<void> switchTenant(String key) async {
     await _send('POST', '/tenants/switch', {'tenant': key});

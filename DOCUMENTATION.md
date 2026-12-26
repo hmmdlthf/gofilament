@@ -2943,6 +2943,39 @@ panel.BrandUsing(func(ctx *filament.Context) *filament.Brand {
 
 To colour a panel without the screens, set the `Brand` fields yourself or use `Brand.WithTheme`. A resource whose changes alter the panel's look or menu can call `RefreshesPanel()`, and the Flutter admin loads both again after each change.
 
+### Seasonal looks
+
+A decoration on top of whatever theme an account has, for some days: snow and a string of lights at Christmas, paper lanterns at Vesak. The accounts above it put it on, and it can say no. The looks are golaravel's `paneltheme.Seasons()`. They change no colour or font of the theme, so everything stays readable.
+
+```go
+seasons, err := panelthemes.NewSeasons(db, database.Postgres) // tables panel_seasons and panel_seasons_off
+if err := seasons.Migrate(ctx); err != nil { ... }            // or create them in your own migrations
+
+// the panels that wear them
+panel.SeasonalLook(seasons.WornBy(panelthemes.Wearer{
+    Account:    func(ctx *filament.Context) string { return ctx.Tenant() },
+    Above:      accountsAbove, // nearest first: reseller, distributor, the operator
+    Now:        timeInTheShop,
+    CanTurnOff: isOwner,
+}))
+
+// the screen to put them on, in the panels of the accounts above
+screen, err := panelthemes.SeasonScreen(panelthemes.SeasonConfig{
+    Seasons: seasons, Above: accountsAbove, Now: timeWhere,
+    Owner:    func(ctx *filament.Context) string { return ctx.Tenant() }, // an operator uses a name of its own
+    Accounts: &panelthemes.Customers{One: "Shop", Many: "Shops", List: myShops, Find: myShop},
+})
+operatorPanel.Resource(screen) // slug seasonal-looks
+```
+
+- **One look at a time.** The nearest account above with a look for today wins. A look holds for the account it was given to, not for the ones below it.
+- **It ends by itself** after its last day, in the account's own time zone. Without days it gets the season's usual ones; Ramadan and Eid, Vesak and Deepavali move every year and need a last day.
+- **Opting out.** `CanTurnOff` users turn a season off for the whole account, also for later years, until they turn it on again. Everybody can hide a look on their own device. Both are in the account menu.
+- **`Accounts.Find` must refuse accounts that are not below the signed-in one**, as for themes.
+- **AI connector.** Mark the screen with `.MCP(...)` and `SeasonActions`.
+
+The Flutter admin draws the look behind the side menu and the page, and a trim below the top bar, so it covers nothing and takes no taps. It moves for 45 seconds after each change of screen (`seasonMotion`) and stands still when the device asks for less motion. It asks `GET <panel>/api/season` every five minutes. When a look arrives while somebody works, a bar offers **Show it**, **Hide for me** and **Turn off for everyone**; the page isn't reloaded. Full-screen pages, the storefront layout and the web (HTML) panel don't draw it.
+
 ## 24. Print studio (`pkg/printstudio`)
 
 One screen where customers choose what their receipts, invoices, labels and other prints show: what is on them, where, in which order and words, how big, with their own text, lines and QR codes, and see it at once. The documents are golaravel's `pkg/printdesign`; the app says what can be on each, draws it, and keeps the designs.

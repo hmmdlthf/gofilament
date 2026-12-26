@@ -146,6 +146,7 @@ type Panel struct {
 	maxPerPage                      int
 	currencyResolver                func(ctx *Context) string
 	topbarMeter                     func(ctx *Context) (*Meter, error)
+	seasonalLook                    *SeasonalLook
 	exportMaxRows                   func(ctx *Context) int
 	canAccess                       func(ctx *Context) bool
 	screenAccess                    func(ctx *Context, slug string) ScreenLevel
