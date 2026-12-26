@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Training: `pkg/training`**, short lessons to read, with questions at the end that are asked until they are answered right, and how far each person is (golaravel's new `pkg/training`). See `DOCUMENTATION.md`.
+- **Answers in the sales kit: `saleskit.KindAnswer`**, what to say when customers ask something, on a tab of their own.
 - **Sales kit: `pkg/saleskit`**, one screen with everything someone needs to sell: messages to copy or send with WhatsApp, presentations and files to open. The app gives the ready ones, users write their own next to them (golaravel's new `pkg/saleskit`), and links and prices are filled in. See `DOCUMENTATION.md`.
 - **Presentations for one viewer: `presentations.Options.Prepare`**, with `Deck.Map` to fill in texts such as names and today's prices, and `Library.UseAssets` for pictures kept elsewhere.
 - **"Make with AI" in the brand studio: `brandstudio.Items.Picture`.** A new picture of the item for a leaflet, poster, post or banner, made from its photo in one of three looks and put into the form like an uploaded one. `PictureNote` says the price first. See `DOCUMENTATION.md`, section 26.
