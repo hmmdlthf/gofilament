@@ -86,6 +86,7 @@ type Table[T any] struct {
 	columnFilters             bool
 	columnFiltersSet          bool
 	derived                   []string // filters of ResolveColumnFilters
+	listed                    []string // see ListValues
 	refinedPanel              bool     // the refined search stays, see DropDerivedFilters
 }
 

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"html"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -44,6 +45,31 @@ func (t *Table[T]) ColumnFiltersByDefault(on bool) *Table[T] {
 	return t
 }
 
+// ListValues has the headings of these text columns list every value with how
+// many rows have it, to tick, in place of a box to type a piece of text in.
+// Think twice before listing a column like a name: each time its filter is
+// opened, every matching record is read and as many values are sent. Give the
+// resource FacetCounts, so that the database counts them, and prefer the text
+// box on large tables: its button takes the text from a cell that is clicked.
+//
+// It needs ColumnFilters and an AdvancedSearchable column without a filter of
+// its own. What is ticked reaches OnList as an "in" rule.
+func (t *Table[T]) ListValues(columns ...string) *Table[T] {
+	t.listed = append(t.listed, columns...)
+	return t
+}
+
+// ListsValues reports whether the column is one of ListValues.
+func (t *Table[T]) ListsValues(column string) bool { return slices.Contains(t.listed, column) }
+
+// The values that are ticked are joined by commas, and a name can hold one.
+const listedComma = "\u201a"
+
+// ListedValue is a value of a ListValues column as its filter keeps it.
+func ListedValue(v string) string { return strings.ReplaceAll(v, ",", listedComma) }
+
+func listedText(v string) string { return strings.ReplaceAll(v, listedComma, ",") }
+
 // HasColumnFilters reports whether the filters are in the headings.
 func (t *Table[T]) HasColumnFilters() bool { return t.columnFilters && t.embed == nil }
 
@@ -69,6 +95,8 @@ func (t *Table[T]) ResolveColumnFilters() *Table[T] {
 			t.filters = append(t.filters, DateRangeFilter(name).Label(c.FormatLabel()))
 		case kind == KindNumber:
 			t.filters = append(t.filters, NumberRangeFilter(name).Label(c.FormatLabel()))
+		case t.ListsValues(name):
+			t.filters = append(t.filters, RefinedFilter(name).Label(c.FormatLabel()).LabelUsing(listedText))
 		default:
 			t.filters = append(t.filters, TextFilter(name).Label(c.FormatLabel()))
 		}
@@ -136,7 +164,7 @@ func (t *Table[T]) DerivedFiltersAsRules(filters map[string]string) map[string]s
 		}
 		switch x := f.(type) {
 		case *RefinedFilterDef:
-			rules = append(rules, AdvancedSearchRule{Field: name, Operator: "in", Values: splitValues(filters[name])})
+			rules = append(rules, AdvancedSearchRule{Field: name, Operator: "in", Values: t.chosenValues(name, filters[name])})
 		case *RangeFilterDef:
 			rules = append(rules, x.Rules(filters[name])...)
 		case *TextFilterDef:
@@ -155,6 +183,16 @@ func (t *Table[T]) DerivedFiltersAsRules(filters map[string]string) map[string]s
 	out["_advanced_search"] = string(b)
 	delete(out, "advanced_search")
 	return out
+}
+
+func (t *Table[T]) chosenValues(column, chosen string) []string {
+	vals := splitValues(chosen)
+	if t.ListsValues(column) {
+		for i, v := range vals {
+			vals[i] = listedText(v)
+		}
+	}
+	return vals
 }
 
 // InHeading reports whether the filter is opened from a column's heading.
@@ -322,7 +360,9 @@ func (t *Table[T]) columnFilterBody(f FilterInterface, basePath string) string {
 		}
 		return out + `</div>`
 	case *TextFilterDef:
-		return fmt.Sprintf(`<input type="search" name="filter_%s" value="%s" class="form-control" placeholder="Contains…" aria-label="%s contains" autocomplete="off">`, esc(name), esc(cur), esc(label))
+		pick := "Click a value of the column to search for it"
+		return fmt.Sprintf(`<label class="gf-colf-in"><input type="search" name="filter_%s" value="%s" class="form-control" placeholder="Contains…" aria-label="%s contains" autocomplete="off"><button type="button" data-colf-pick="search" title="%s" aria-label="%s">%s</button></label>`,
+			esc(name), esc(cur), esc(label), pick, pick, pickIcon)
 	case *SelectFilterDef, *TernaryFilterDef:
 		return fmt.Sprintf(`<div class="refined-options-list" data-colf-values="%s">%s</div>`, esc(t.listURLWith(basePath, ValuesParam, name)), choicesHTML(f, cur, nil))
 	}
@@ -332,12 +372,16 @@ func (t *Table[T]) columnFilterBody(f FilterInterface, basePath string) string {
 // pickIcon is a target: the button that takes a bound from the column's cells.
 const pickIcon = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/></svg>`
 
-// rawAttr is the cell's value as the column's from and to are written, for
-// choosing them by clicking a cell.
+// rawAttr is the cell's value as the column's from and to are written, or the
+// text to search for, for choosing it by clicking a cell.
 func (t *Table[T]) rawAttr(c ColumnRenderer[T], rec T, raw any) string {
 	for _, f := range t.headingFilters(c.GetName()) {
-		rf, ok := f.(*RangeFilterDef)
-		if !ok {
+		write := cellText
+		switch x := f.(type) {
+		case *RangeFilterDef:
+			write = x.raw
+		case *TextFilterDef:
+		default:
 			continue
 		}
 		if ec, ok := c.(interface{ ExportCell(T) (string, bool) }); ok {
@@ -345,11 +389,31 @@ func (t *Table[T]) rawAttr(c ColumnRenderer[T], rec T, raw any) string {
 				raw = v
 			}
 		}
-		if v := rf.raw(raw); v != "" {
-			return ` data-raw="` + v + `"`
+		if v := write(raw); v != "" {
+			return ` data-raw="` + html.EscapeString(v) + `"`
 		}
 	}
 	return ""
+}
+
+// cellText is what to search for to find the value: its text, and of a long
+// one the beginning. Empty for lists and other values that aren't text.
+func cellText(v any) string {
+	rv := reflect.ValueOf(v)
+	for rv.Kind() == reflect.Pointer && !rv.IsNil() {
+		rv = rv.Elem()
+	}
+	switch k := rv.Kind(); {
+	case k == reflect.String, k >= reflect.Int && k <= reflect.Uint64:
+	default:
+		return ""
+	}
+	s := strings.TrimSpace(fmt.Sprint(rv.Interface()))
+	s, _, _ = strings.Cut(s, "\n")
+	if r := []rune(s); len(r) > 100 {
+		s = string(r[:100])
+	}
+	return strings.TrimSpace(s)
 }
 
 // choicesHTML draws a filter of which one choice can be on. The counts are

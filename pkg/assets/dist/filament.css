@@ -1021,7 +1021,7 @@ select.form-control:not([multiple]):not([size]) {
 .gf-colf-range { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 .gf-colf-range > label > span { display: block; margin-bottom: 4px; color: var(--gf-muted); font-size: 0.75rem; }
 .gf-colf-is .refined-option { padding-block: 5px; }
-.gf-colf-range > label > .gf-colf-in { display: flex; position: relative; margin: 0; }
+.gf-colf-range > label > .gf-colf-in, .gf-colf-pop label.gf-colf-in { display: flex; position: relative; margin: 0; }
 .gf-colf-in > .form-control { padding-inline: 8px 30px; appearance: textfield; -moz-appearance: textfield; }
 .gf-colf-in > .form-control::-webkit-inner-spin-button { display: none; }
 .gf-colf-in > button { position: absolute; inset-block: 0; inset-inline-end: 2px; display: inline-flex; align-items: center; justify-content: center; width: 28px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--gf-muted); cursor: pointer; }

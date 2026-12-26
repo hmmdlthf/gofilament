@@ -211,6 +211,38 @@ void main() {
     });
   }
 
+  for (final size in const [Size(1400, 900), Size(390, 844)]) {
+    testWidgets('a name that is picked is searched for, ${size.width} wide',
+        (tester) async {
+      final panel = _panel();
+      await _open(tester, panel, size: size);
+      Future<void> open() async {
+        if (size.width < 600) {
+          await _tap(tester, 'list-column-filters');
+          await _tap(tester, 'filter-column-name');
+        } else {
+          await _tap(tester, 'column-filter-name');
+        }
+      }
+
+      await open();
+      await _tap(tester, 'column-text-name-pick');
+      expect(
+          find.text('Click a value in Name to search for it'), findsOneWidget);
+      await _tap(tester, 'column-pick-cancel');
+      expect(find.byKey(const Key('column-text-name')), findsOneWidget);
+      await _tap(tester, 'column-text-name-pick');
+      await _tap(tester, 'column-pick-2');
+      // at once, with no Apply
+      expect(find.byKey(const Key('column-filter-apply')), findsNothing);
+      expect(find.byKey(const Key('column-pick-bar')), findsNothing);
+      final asked = _listQueries(panel).last['filter_name'];
+      expect(asked, isNotEmpty);
+      expect(find.text('Name: contains $asked'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('phones open the columns from one button', (tester) async {
     final panel = _panel();
     await _open(tester, panel, size: const Size(390, 844));
