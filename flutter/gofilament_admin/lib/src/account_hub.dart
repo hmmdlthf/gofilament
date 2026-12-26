@@ -6,6 +6,7 @@ import 'controller.dart';
 import 'i18n.dart';
 import 'responsive.dart';
 import 'roles_screen.dart';
+import 'season_notice.dart';
 import 'tenant_features_admin_screen.dart';
 import 'tenant_settings_screen.dart';
 import 'settings.dart';
@@ -212,6 +213,7 @@ class _AccountHubState extends State<AccountHub> {
                           path: '${_featuresAdmin!['path']}',
                           title: '${_featuresAdmin!['label'] ?? ''}')))),
             ),
+          if (admin.hasSeasons) SeasonCard(admin: admin),
           if (_tenants.length > 1) ...[
             _Heading(tr('Workspace')),
             Card(

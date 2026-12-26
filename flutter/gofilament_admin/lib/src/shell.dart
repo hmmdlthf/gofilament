@@ -13,7 +13,10 @@ import 'delegation.dart';
 import 'icons.dart';
 import 'login.dart';
 import 'notifications.dart';
+import 'offline_banner.dart';
 import 'responsive.dart';
+import 'season.dart';
+import 'season_notice.dart';
 import 'sign_in_options.dart';
 import 'storefront_layout.dart';
 import 'tenant_switcher.dart';
@@ -508,13 +511,25 @@ class _AdminShellState extends State<AdminShell> {
     }
 
     final bars = Theme.of(context).extension<AdminBars>();
+    // with the seasonal look behind it, on panels that can have one
+    Widget dressed(Widget child, {Color? ground, int seed = 1}) =>
+        admin.hasSeasons
+            ? SeasonBackdrop(
+                season: admin.season,
+                ground: ground,
+                seed: seed,
+                scene: _current,
+                child: child)
+            : child;
     return Scaffold(
       drawer: wide
           ? null
           : Drawer(
               width: 288,
               backgroundColor: bars?.sidebar?.color,
-              child: AdminBarTheme.sidebar(child: SafeArea(child: sidebar))),
+              child: AdminBarTheme.sidebar(
+                  child: dressed(SafeArea(child: sidebar),
+                      ground: bars?.sidebar?.color, seed: 2))),
       body: SafeArea(
         child: Row(
           children: [
@@ -530,15 +545,19 @@ class _AdminShellState extends State<AdminShell> {
                           right: BorderSide(
                               color: Theme.of(context).dividerColor)),
                     ),
-                    child:
+                    child: dressed(
                         mode == 'icons' ? sidebarFor(compact: true) : sidebar,
+                        ground: Theme.of(context).colorScheme.surface,
+                        seed: 2),
                   ),
                 ),
               ),
             Expanded(
               child: Column(children: [
+                OfflineBanner(admin: admin),
                 DelegationBanner(admin: admin),
                 VerifyEmailBanner(admin: admin),
+                if (admin.hasSeasons) SeasonNotice(admin: admin),
                 AdminBarTheme.topbar(
                   child: _TopBar(
                       admin: admin,
@@ -550,7 +569,9 @@ class _AdminShellState extends State<AdminShell> {
                           wide && modes.length > 1 ? _cycleSidebar : null,
                       onSearch: _searchEnabled ? _openSearch : null),
                 ),
-                Expanded(child: _body()),
+                if (admin.hasSeasons)
+                  SeasonTrim(season: admin.season, scene: _current),
+                Expanded(child: dressed(_body())),
               ]),
             ),
           ],

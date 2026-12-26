@@ -280,7 +280,7 @@ func TestBrandStudioMarketing(t *testing.T) {
 
 	// the product is gone
 	price = ""
-	if r := rows()[id]; r["notice"] != "No longer for sale" || r["preview"] != "" {
+	if r := rows()[id]; r["notice"] != "No longer available" || r["preview"] != "" {
 		t.Errorf("%.300v", r)
 	}
 	if rec := get(files(id)); rec.Code != 404 || !strings.Contains(rec.Body.String(), "no longer exists") {

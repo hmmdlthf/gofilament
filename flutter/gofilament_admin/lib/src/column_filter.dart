@@ -16,7 +16,7 @@ typedef FilterValuesLoader = Future<List<Map<String, dynamic>>?> Function(
 
 /// What a column's window was closed with.
 class ColumnFilterResult {
-  ColumnFilterResult({this.values, this.descending});
+  ColumnFilterResult({this.values, this.descending, this.pick});
 
   /// The new value of each filter by [filterKey] ('' for none); null when
   /// the filters stay as they are.
@@ -24,6 +24,31 @@ class ColumnFilterResult {
 
   /// The direction to sort by the column in; null to leave the order alone.
   final bool? descending;
+
+  /// The range to take a bound for from the column's cells, and which one.
+  /// [values] is what the window held, to open it with again.
+  final ({String key, bool to})? pick;
+}
+
+/// A cell's value as a range is written ("1500.5", "2026-01-31"), or null
+/// when it can't be a bound.
+String? rangeBound(dynamic value, {required bool dates}) {
+  final s = '${value ?? ''}'.trim();
+  if (dates) {
+    final day = RegExp(r'^\d{4}-\d\d-\d\d').stringMatch(s);
+    return day == '0001-01-01' ? null : day;
+  }
+  final n = num.tryParse(s);
+  if (n == null || !n.isFinite) return null;
+  return n == n.truncate() && n.abs() < 1e15 ? '${n.truncate()}' : '$n';
+}
+
+/// [value] of a range with one of its bounds changed. Rows without a value
+/// have no bounds, so a bound takes that choice off.
+String withRangeBound(String value, String bound, {required bool to}) {
+  final p = [...value.split(','), '', ''];
+  p[to ? 1 : 0] = bound;
+  return [p[0], p[1], if (p[2] == 'filled') p[2]].join(',');
 }
 
 /// The key a filter's value is kept and sent under.
@@ -40,6 +65,7 @@ Future<ColumnFilterResult?> showColumnFilter(
   bool sortable = false,
   bool? sorted,
   String kind = '',
+  bool canPick = false,
   BuildContext? anchor,
 }) {
   Widget panel(bool sheet) => ColumnFilterPanel(
@@ -50,6 +76,7 @@ Future<ColumnFilterResult?> showColumnFilter(
         sortable: sortable,
         sorted: sorted,
         kind: kind,
+        canPick: canPick,
         sheet: sheet,
       );
   if (anchor == null) {
@@ -176,6 +203,7 @@ class ColumnFilterPanel extends StatefulWidget {
     this.sortable = false,
     this.sorted,
     this.kind = '',
+    this.canPick = false,
     this.sheet = false,
   });
 
@@ -190,6 +218,9 @@ class ColumnFilterPanel extends StatefulWidget {
 
   /// 'number', 'date' or '' for text: how the two orders are named.
   final String kind;
+
+  /// Whether the list shows cells to take from and to from.
+  final bool canPick;
   final bool sheet;
 
   @override
@@ -302,6 +333,16 @@ class _ColumnFilterPanelState extends State<ColumnFilterPanel> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
           child: _RangeFields(
             dates: f['type'] == 'date_range',
+            asksForValue: f['has_value'] == true,
+            onPick: !widget.canPick
+                ? null
+                : (to) => Navigator.pop(
+                      context,
+                      ColumnFilterResult(
+                        values: {..._values},
+                        pick: (key: key, to: to),
+                      ),
+                    ),
             value: _values[key]!,
             onChanged: set,
             onSubmitted: _apply,
@@ -493,11 +534,15 @@ String _thousands(Object n) =>
 class _RangeFields extends StatefulWidget {
   const _RangeFields({
     required this.dates,
+    required this.asksForValue,
+    required this.onPick,
     required this.value,
     required this.onChanged,
     required this.onSubmitted,
   });
   final bool dates;
+  final bool asksForValue;
+  final ValueChanged<bool>? onPick;
   final String value;
   final ValueChanged<String> onChanged;
   final VoidCallback onSubmitted;
@@ -509,10 +554,14 @@ class _RangeFields extends StatefulWidget {
 class _RangeFieldsState extends State<_RangeFields> {
   late final TextEditingController _from, _to;
 
+  /// '' for all, 'filled' for rows with a value, 'empty' for those without.
+  late String _is;
+
   @override
   void initState() {
     super.initState();
     final p = widget.value.split(',');
+    _is = p.length > 2 ? p[2] : '';
     _from = TextEditingController(text: p.first)..addListener(_changed);
     _to = TextEditingController(text: p.length > 1 ? p[1] : '')
       ..addListener(_changed);
@@ -527,7 +576,46 @@ class _RangeFieldsState extends State<_RangeFields> {
 
   void _changed() {
     final a = _from.text.trim(), b = _to.text.trim();
-    widget.onChanged(a.isEmpty && b.isEmpty ? '' : '$a,$b');
+    if (_is == 'empty' && (a.isNotEmpty || b.isNotEmpty)) {
+      setState(() => _is = '');
+    }
+    widget.onChanged(
+      a.isEmpty && b.isEmpty && _is.isEmpty
+          ? ''
+          : [a, b, if (_is.isNotEmpty) _is].join(','),
+    );
+  }
+
+  void _ask(String state) {
+    if (state == 'empty') {
+      _from.clear();
+      _to.clear();
+    }
+    setState(() => _is = state);
+    _changed();
+  }
+
+  Widget _choice(String state, String label) {
+    final on = _is == state;
+    final scheme = Theme.of(context).colorScheme;
+    return ListTile(
+      key: Key('column-is-${state.isEmpty ? 'all' : state}'),
+      dense: true,
+      visualDensity: VisualDensity.compact,
+      contentPadding: EdgeInsets.zero,
+      minLeadingWidth: 20,
+      leading: Semantics(
+        checked: on,
+        inMutuallyExclusiveGroup: true,
+        child: Icon(
+          on ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+          size: 20,
+          color: on ? scheme.primary : scheme.onSurfaceVariant,
+        ),
+      ),
+      title: Text(label),
+      onTap: () => _ask(state),
+    );
   }
 
   static String _day(DateTime d) =>
@@ -544,9 +632,22 @@ class _RangeFieldsState extends State<_RangeFields> {
         decoration: InputDecoration(
           isDense: true,
           labelText: label,
-          suffixIcon: widget.dates
-              ? const Icon(Icons.calendar_today_outlined, size: 18)
-              : null,
+          suffixIconConstraints:
+              const BoxConstraints(minWidth: 32, minHeight: 32),
+          suffixIcon: widget.onPick != null
+              ? IconButton(
+                  key: Key('$key-pick'),
+                  tooltip: tr('Click a value of the column'),
+                  visualDensity: VisualDensity.compact,
+                  constraints:
+                      const BoxConstraints.tightFor(width: 32, height: 32),
+                  padding: EdgeInsets.zero,
+                  icon: const Icon(Icons.my_location, size: 18),
+                  onPressed: () => widget.onPick!(c == _to),
+                )
+              : widget.dates
+                  ? const Icon(Icons.calendar_today_outlined, size: 18)
+                  : null,
         ),
         onSubmitted: (_) => widget.onSubmitted(),
         onTap: !widget.dates
@@ -589,6 +690,12 @@ class _RangeFieldsState extends State<_RangeFields> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (widget.asksForValue) ...[
+          _choice('', tr('All')),
+          _choice('filled', tr('Has a value')),
+          _choice('empty', widget.dates ? tr('Empty') : tr('Empty or 0')),
+          const SizedBox(height: 8),
+        ],
         Row(
           children: [
             Expanded(child: _field('column-from', tr('From'), _from)),

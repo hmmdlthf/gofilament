@@ -49,17 +49,22 @@ func (t *Table[T]) filterChips(basePath string) []tableChip {
 		}
 		switch f.GetType() {
 		case FilterTypeDateRange, FilterTypeNumberRange:
-			from, to, _ := strings.Cut(cur, ",")
-			from, to = strings.TrimSpace(from), strings.TrimSpace(to)
-			if from == "" && to == "" {
-				continue
-			}
+			from, to, state := splitRange(cur)
 			v := from + " – " + to
 			switch {
+			case state == RangeEmpty:
+				v = strings.ToLower(emptyLabel(f.GetType()))
+			case from == "" && to == "" && state == RangeFilled:
+				v = "has a value"
+			case from == "" && to == "":
+				continue
 			case to == "":
 				v = "from " + from
 			case from == "":
 				v = "until " + to
+			}
+			if state == RangeFilled && from+to != "" {
+				v += ", has a value"
 			}
 			chips = append(chips, tableChip{label, v, t.chipHref(basePath, name, nil)})
 		case FilterTypeText:
@@ -125,11 +130,14 @@ func (t *Table[T]) chipHrefAdv(basePath, drop string, keep []string, adv string)
 		}
 		switch f.GetType() {
 		case FilterTypeDateRange, FilterTypeNumberRange:
-			from, to, _ := strings.Cut(cur, ",")
-			if from = strings.TrimSpace(from); from != "" {
+			from, to, state := splitRange(cur)
+			if state != "" {
+				q.Set("filter_"+name+"_is", state)
+			}
+			if from != "" {
 				q.Set("filter_"+name+"_from", from)
 			}
-			if to = strings.TrimSpace(to); to != "" {
+			if to != "" {
 				q.Set("filter_"+name+"_to", to)
 			}
 		default:
@@ -184,7 +192,7 @@ var ruleOperators = map[string]string{
 	"contains": "contains", "not_contains": "doesn't contain", "equals": "=", "not_equals": "≠",
 	"starts_with": "starts with", "ends_with": "ends with", "greater_than": ">", "greater_or_equal": "≥",
 	"less_than": "<", "less_or_equal": "≤", "between": "between", "is_empty": "is empty",
-	"is_not_empty": "is not empty", "in": "in", "not_in": "not in",
+	"is_not_empty": "is not empty", "has_value": "has a value", "no_value": "is empty or 0", "in": "in", "not_in": "not in",
 }
 
 // ruleLabels is the rule with its values as a reader knows them: an

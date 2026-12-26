@@ -1007,8 +1007,76 @@
   // opens its window under it; from the list of columns, which cards have in
   // place of headings, the window opens at the bottom of the screen.
   var colf = null; // { pop, btn, sheet }
+  // From or To being taken from the table: the window steps aside until a
+  // cell of the column is clicked.
+  var picking = null; // { input, cells, bar, end }
+  var PICK_ICON = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/></svg>';
+  function pickCells(btn) { // [{ el, value }], those on the screen
+    var out = [];
+    if (colf.cells) out = colf.cells();
+    else colf.btn.closest('.filament-table-root').querySelectorAll('td[data-raw]').forEach(function(td) {
+      if (td.getAttribute('data-col') === colf.pop.getAttribute('data-colf-pop')) out.push({ el: td, value: td.getAttribute('data-raw') });
+    });
+    return out.filter(function(c) { return c.el.getClientRects().length > 0; });
+  }
+  function startPick(btn) {
+    var label = btn.closest('label'), was = colf;
+    if (was.before) was.before();
+    var cells = pickCells(), bar = document.createElement('div'), words = document.createElement('span'), stop = document.createElement('button');
+    bar.className = 'gf-pick-bar';
+    words.setAttribute('role', 'status');
+    words.textContent = cells.length ? 'Click a value in ' + colf.pop.querySelector('.gf-colf-head b').textContent + ' for ' + label.firstElementChild.textContent : 'No values here to choose from';
+    stop.type = 'button';
+    stop.className = 'btn btn-secondary btn-sm';
+    stop.textContent = 'Cancel';
+    bar.appendChild(words);
+    bar.appendChild(stop);
+    document.body.appendChild(bar);
+    colf.pop.classList.add('gf-colf-away');
+    cells.forEach(function(c) { c.el.classList.add('gf-pick'); c.el.tabIndex = 0; });
+    picking = { input: label.querySelector('input'), cells: cells, bar: bar };
+    (cells.length ? cells[0].el : stop).focus({ preventScroll: true });
+  }
+  function endPick(cell) {
+    var was = picking;
+    if (!was) return;
+    picking = null;
+    was.bar.remove();
+    was.cells.forEach(function(c) { c.el.classList.remove('gf-pick'); c.el.removeAttribute('tabindex'); });
+    if (!colf) return;
+    colf.pop.classList.remove('gf-colf-away');
+    if (cell) was.input.value = cell.value;
+    if (colf.after) colf.after();
+    if (cell) was.input.dispatchEvent(new Event('input', { bubbles: true }));
+    placeColumnFilter();
+    was.input.focus({ preventScroll: true });
+  }
+  // Before anything else hears it: a row's link must not open meanwhile.
+  function pickHears(e) {
+    if (!picking) return;
+    var key = e.type === 'keydown', cell = null;
+    if (key && e.key !== 'Escape' && e.key !== 'Enter' && e.key !== ' ') return;
+    if (key && e.key !== 'Escape' && picking.bar.contains(e.target)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (e.type === 'click' || key && e.key !== 'Escape') cell = picking.cells.filter(function(c) { return c.el.contains(e.target); })[0];
+    if (e.type === 'click' || cell || e.key === 'Escape') {
+      if (e.type === 'click' && !cell && e.target.closest && e.target.closest('table')) return; // beside the column: try again
+      endPick(cell);
+    }
+  }
+  window.addEventListener('click', pickHears, true);
+  window.addEventListener('keydown', pickHears, true);
+  // Rows without a value have no from and to: the one undoes the other.
+  document.addEventListener('input', function(e) {
+    var pop = e.target.closest && e.target.closest('.gf-colf-pop'), is = pop && pop.querySelector('.gf-colf-is');
+    if (!is) return;
+    var none = is.querySelector('input[value="empty"]');
+    if (e.target === none) pop.querySelectorAll('.gf-colf-range input').forEach(function(i) { i.value = ''; });
+    else if (e.target.closest('.gf-colf-range') && e.target.value && none.checked) is.querySelector('input[value=""]').checked = true;
+  });
   function placeColumnFilter() {
-    if (!colf || colf.sheet) return;
+    if (!colf || colf.sheet || picking) return;
     var b = colf.btn.getBoundingClientRect(), pop = colf.pop, w = pop.offsetWidth, h = pop.offsetHeight, gap = 8;
     var wrap = colf.btn.closest('.filament-table-wrapper, .rp-table-wrap'), box = wrap && wrap.getBoundingClientRect();
     if (!colf.btn.isConnected || box && (b.right < box.left || b.left > box.right)) { closeColumnFilter(); return; } // scrolled away
@@ -1078,6 +1146,7 @@
       return;
     }
     if (!colf) return;
+    if (on.closest('[data-colf-pick]')) { startPick(on.closest('[data-colf-pick]')); return; }
     if (on.closest('[data-colf-close]')) { closeColumnFilter(true); return; }
     if (on.closest('[data-colf-clear]')) {
       colf.pop.querySelectorAll('input').forEach(function(i) {
@@ -1158,7 +1227,7 @@
       return x === null || y === null ? (x === null) - (y === null) : x - y;
     };
   }
-  function tfActive(on) { return !!on && (on.values.length > 0 || on.from !== '' || on.to !== ''); }
+  function tfActive(on) { return !!on && (on.values.length > 0 || on.from !== '' || on.to !== '' || !!on.is); }
   function tfMatches(table, tr, but) {
     var st = tfState(table);
     return Object.keys(st.on).every(function(i) {
@@ -1166,8 +1235,9 @@
       if (+i === but || !tfActive(on)) return true;
       var text = cellText(tr.cells[i]);
       if (on.values.length && on.values.indexOf(text) < 0) return false;
-      if (on.from === '' && on.to === '') return true;
       var n = cellNumber(text);
+      if (on.is && (on.is === 'filled') !== !!n) return false;
+      if (on.from === '' && on.to === '') return true;
       return n !== null && (on.from === '' || n >= +on.from) && (on.to === '' || n <= +on.to);
     });
   }
@@ -1305,15 +1375,44 @@
     });
     var list = null;
     if (kind === 'num') {
+      var is = add('gf-colf-is');
+      is.setAttribute('role', 'radiogroup');
+      is.setAttribute('aria-label', h.title);
+      [['', 'All'], ['filled', 'Has a value'], ['empty', 'Empty or 0']].forEach(function(o) {
+        var text = add('', add('refined-option', is, 'label'), 'span'), dot = add('', text, 'input');
+        dot.type = 'radio'; dot.name = 'gf-colf-is'; dot.value = o[0]; dot.checked = (on.is || '') === o[0];
+        text.appendChild(document.createTextNode(' ' + o[1]));
+      });
       var range = add('gf-colf-range');
+      // heard last, once the one has undone the other
+      pop.addEventListener('input', function() {
+        setTimeout(function() {
+          var at = range.querySelectorAll('input');
+          on.from = at[0].value; on.to = at[1].value;
+          on.is = is.querySelector('input:checked').value;
+          tfApply(table);
+          placeColumnFilter();
+        });
+      });
+      colf.cells = function() {
+        return st.rows.filter(function(tr) { return !tr.hidden && tr.cells[h.i]; }).map(function(tr) {
+          return { el: tr.cells[h.i], value: cellNumber(cellText(tr.cells[h.i])) };
+        }).filter(function(c) { return c.value !== null; });
+      };
+      // the rows this column's own filter hides can be chosen from too
+      colf.before = function() { st.rows.forEach(function(tr) { tr.hidden = !tfMatches(table, tr, h.i); }); };
+      colf.after = function() { tfApply(table); };
       [['from', 'From'], ['to', 'To']].forEach(function(f) {
         var label = add('', range, 'label');
         add('', label, 'span').textContent = f[1];
-        var input = add('form-control', label, 'input');
+        var box = add('gf-colf-in', label, 'span'), input = add('form-control', box, 'input'), pick = add('', box, 'button');
+        pick.type = 'button'; pick.innerHTML = PICK_ICON;
+        pick.title = 'Click a value of the column for ' + f[1];
+        pick.setAttribute('aria-label', pick.title);
+        pick.setAttribute('data-colf-pick', '');
         input.type = 'number'; input.step = 'any'; input.inputMode = 'decimal';
         input.value = on[f[0]];
         input.setAttribute('aria-label', h.title + ': ' + f[1].toLowerCase());
-        input.addEventListener('input', function() { on[f[0]] = input.value; tfApply(table); placeColumnFilter(); });
       });
     } else {
       var counts = {}, names = [];
@@ -1349,7 +1448,7 @@
     done.addEventListener('click', function() { closeColumnFilter(true); });
     clear.addEventListener('click', function() { delete st.on[h.i]; tfApply(table); closeColumnFilter(true); });
     placeColumnFilter();
-    var first = pop.querySelector('.refined-search, .gf-colf-range input, .refined-option input');
+    var first = pop.querySelector('.refined-search, .gf-colf-range input') || pop.querySelector('.refined-option input');
     (sheet || !first ? pop.querySelector('[data-colf-close]') : first).focus({ preventScroll: true });
   }
 
@@ -1439,7 +1538,7 @@
 
   window.addEventListener('scroll', placeColumnFilter, true);
   window.addEventListener('resize', placeColumnFilter);
-  document.addEventListener('filament:navigate', function() { colf = null; });
+  document.addEventListener('filament:navigate', function() { if (picking) { picking.bar.remove(); picking = null; } colf = null; });
   // Filters left empty stay out of the address.
   document.addEventListener('formdata', function(e) {
     if (!e.target.matches || !e.target.matches('.filament-toolbar')) return;
@@ -2406,6 +2505,8 @@
       case 'year': from = y + '-01-01'; to = y + '-12-31'; break;
     }
     ins[0].value = from; ins[1].value = to;
+    var none = box.parentNode.querySelector('.gf-colf-is input[value="empty"]');
+    if (none && none.checked) none.checked = false;
     sel.value = '';
     sel.form.submit();
   });

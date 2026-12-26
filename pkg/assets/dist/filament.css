@@ -1011,6 +1011,16 @@ select.form-control:not([multiple]):not([size]) {
 .gf-colf-pop .refined-option > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .gf-colf-range { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 .gf-colf-range > label > span { display: block; margin-bottom: 4px; color: var(--gf-muted); font-size: 0.75rem; }
+.gf-colf-is .refined-option { padding-block: 5px; }
+.gf-colf-range > label > .gf-colf-in { display: flex; position: relative; margin: 0; }
+.gf-colf-in > .form-control { padding-inline: 8px 30px; appearance: textfield; -moz-appearance: textfield; }
+.gf-colf-in > .form-control::-webkit-inner-spin-button { display: none; }
+.gf-colf-in > button { position: absolute; inset-block: 0; inset-inline-end: 2px; display: inline-flex; align-items: center; justify-content: center; width: 28px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--gf-muted); cursor: pointer; }
+.gf-colf-in > button:hover, .gf-colf-in > button:focus-visible { color: var(--primary-600); }
+.gf-colf-pop.gf-colf-away { display: none; }
+td.gf-pick { cursor: crosshair; background: color-mix(in srgb, var(--primary-600) 10%, var(--gf-surface)) !important; }
+td.gf-pick:hover, td.gf-pick:focus-visible { outline: 2px solid var(--primary-600); outline-offset: -2px; background: color-mix(in srgb, var(--primary-600) 22%, var(--gf-surface)) !important; }
+.gf-pick-bar { position: fixed; z-index: 70; inset-block-end: 20px; inset-inline: 12px; width: fit-content; max-width: calc(100vw - 24px); margin-inline: auto; display: flex; align-items: center; gap: 14px; padding: 8px 8px 8px 16px; border: 1px solid var(--gf-line); border-radius: 12px; background: var(--gf-surface); color: var(--gf-text); box-shadow: var(--gf-pop-shadow); font-size: 0.875rem; }
 .gf-colf-range > select { grid-column: 1 / -1; }
 .gf-colf-note { padding: 8px; color: var(--gf-muted); }
 .gf-colf-pop > .refined-actions { position: sticky; bottom: -10px; margin-bottom: -10px; padding-block: 2px 10px; background: var(--gf-surface); }
