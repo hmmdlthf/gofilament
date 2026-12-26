@@ -60,6 +60,7 @@
 23. [Panel themes (`pkg/panelthemes`)](#23-panel-themes-pkgpanelthemes)
 24. [Website visitors (`pkg/visitors`)](#24-website-visitors-pkgvisitors)
 25. [Wallets and payment accounts](#25-wallets-and-payment-accounts)
+26. [Brand studio (`pkg/brandstudio`)](#26-brand-studio-pkgbrandstudio)
 
 ---
 
@@ -3049,3 +3050,33 @@ Owners see what is on hold, what can be sent and what is on its way; they add ba
 **`pkg/merchants`**: each customer gets a gateway account of their own. They fill in an application (`payment-account`); staff open the account at the payment company and enter its keys (`payment-applications`), which go straight onto the customer's own gateway. Identity and bank numbers are encrypted and masked; "Show the full numbers" reveals them to staff and calls `OnReveal`. A payment company with an API for this plugs in as a `merchants.Provider` in golaravel, and the staff step falls away.
 
 Both have slugs as constants (`wallets.OwnerSlugs()`, `merchants.SlugAccount`) for a `NavigationLayout`. `payments.Fields` and `payments.FieldValues` turn a gateway's `[]payment.Field` into form fields and back, for screens of your own.
+
+---
+
+## 26. Brand studio (`pkg/brandstudio`)
+
+Customers make what they put their name on: seals and stamps, business cards, letterheads, envelopes and email signatures. golaravel's `pkg/brandkit` draws them.
+
+```go
+store, err := brandstudio.NewSQLStore(db, database.Postgres) // tables brand_designs and brand_design_events
+if err := store.Migrate(ctx); err != nil { ... }             // or create them in your own migrations
+
+studio, err := brandstudio.New(brandstudio.Config{
+    Store:        store,
+    Account:      func(ctx *filament.Context) string { return ctx.Tenant() },
+    Business:     businessOf,   // name, registered name and number, contact, logo, colour of an account
+    SaveBusiness: saveBusiness, // what is typed on the Business details screen; nil: no such screen
+    Seals:        brandstudio.Access{CanView: isOwner, CanManage: isOwner},
+    Key:          []byte(secret), FilesURL: "/brand-files",
+})
+panel.Resources(studio.Seals(), studio.Papers(), studio.Details()) // slugs seals, business-papers, business-details
+mux.Handle("GET /brand-files", studio)
+```
+
+- **Only trusted people should see seals.** Whoever sees one can download it. `Seals` has its own `Access` for that.
+- **Download opens a page** with the files that fit the design, each with what it is for. The link is signed, works for an hour (`LinkTTL`) and needs no sign-in, so treat it like the file itself.
+- **History.** Creating, changing, deleting and downloading are recorded with who did it, and shown on the design's page. A file that can't be recorded isn't sent.
+- **Designs follow the business details.** What a form leaves empty comes from `Business` when the design is drawn, so a new phone number reaches every card.
+- **A company seal needs a registration number.** Someone without a registered company makes a business stamp.
+- `Business` is also asked for downloads, with the account from the signed link and no signed-in user.
+- **AI connector.** Mark the papers with `.MCP(...)` and `MCPHidden(brandstudio.HiddenFields...)`. Think twice before doing that for seals.
