@@ -157,6 +157,23 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('primary header actions are buttons with words', (tester) async {
+    final panel = _deskPanel()
+      ..ticketHeaderActions = [
+        {'name': 'a', 'label': 'Make', 'color': 'primary', 'custom': true},
+        {'name': 'b', 'label': 'Pay all', 'color': 'primary', 'custom': true},
+        {'name': 'c', 'label': 'Other', 'custom': true},
+      ];
+    for (final size in const [Size(1400, 900), Size(400, 900)]) {
+      await _openList(tester, panel, size);
+      expect(tester.takeException(), isNull);
+      expect(find.widgetWithText(FilledButton, 'Make'), findsOneWidget);
+      expect(find.widgetWithText(OutlinedButton, 'Pay all'), findsOneWidget);
+      expect(find.text('Other'), findsNothing); // an icon, or under the menu
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets('desk-shaped list survives polls and tabs', (tester) async {
     final panel = _deskPanel()
       ..ticketsTabs = [

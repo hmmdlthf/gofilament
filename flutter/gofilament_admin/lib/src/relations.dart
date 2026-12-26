@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import 'i18n.dart';
 
 import 'api.dart';
@@ -312,6 +313,7 @@ class _RelationTableState extends State<_RelationTable> {
     final childId = recordId(row);
     final name = '${action['name']}';
     if (action['has_form'] == true) {
+      String? message;
       final done = await showResourceForm(
         context,
         admin: widget.admin,
@@ -320,9 +322,10 @@ class _RelationTableState extends State<_RelationTable> {
         relation: _name,
         id: childId,
         action: action,
+        onActionDone: (m) => message = m,
       );
       if (done == true) {
-        _notice('${action['label'] ?? tr('Done')}');
+        _notice(message ?? '${action['label'] ?? tr('Done')}');
         _load();
       }
       return;
