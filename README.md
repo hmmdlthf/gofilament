@@ -1278,6 +1278,9 @@ panel.Accounts(filament.Accounts{
 - **Themes customers choose.** `pkg/panelthemes` adds screens to pick a ready-made
   theme for the admin, change it or have an AI write one, for the account itself
   and for the accounts below it. See section 22 of `DOCUMENTATION.md`.
+- **Seals and business papers.** `pkg/brandstudio` adds screens to make seals,
+  stamps, business cards, letterheads and email signatures, and to download them
+  for a stamp maker or a print shop. See section 25 of `DOCUMENTATION.md`.
 - `GET /api/boot` lists all of this under `auth.sign_in`, with `layout` and
   `storefront`.
 

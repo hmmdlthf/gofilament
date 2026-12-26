@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -53,6 +54,10 @@ type TenantSettingsConfig struct {
 	// users with PermManageTenantSettings when the panel has Roles, and to
 	// every user who may use the panel otherwise.
 	CanManage func(ctx *Context) bool
+	// Hide lists the keys of features to leave out of the page, its API's
+	// list and the AI connector's settings, because another screen of the
+	// panel changes them. They can still be changed by key.
+	Hide []string
 }
 
 // TenantSettings configures the tenant settings page (see
@@ -205,6 +210,7 @@ func (p *Panel) featurePermissions(out map[string]string) {
 type featureScope struct {
 	mgr        *features.Manager
 	superAdmin bool
+	hide       []string // keys another screen changes
 }
 
 // editable reports whether the scope may change the feature.
@@ -220,7 +226,7 @@ func (s featureScope) list(fctx contextLike) ([]features.Resolved, error) {
 	}
 	out := all[:0:0]
 	for _, r := range all {
-		if s.editable(r.Meta) {
+		if s.editable(r.Meta) && !slices.Contains(s.hide, r.Key) {
 			out = append(out, r)
 		}
 	}
@@ -568,7 +574,7 @@ func (p *Panel) tenantScope(c *gcontext.Context) (*Context, contextLike, feature
 	if !api && c.Request.Method == http.MethodPost && !p.formGuard(c) {
 		return ctx, nil, featureScope{}, denied(c.String(http.StatusForbidden, "403 Forbidden: your session expired"))
 	}
-	return ctx, features.ForTenant(ctx.GoContext(), tenant), featureScope{mgr: p.featureMgr}, nil
+	return ctx, features.ForTenant(ctx.GoContext(), tenant), featureScope{mgr: p.featureMgr, hide: p.tenantSettings.Hide}, nil
 }
 
 func (p *Panel) featureDenied(c *gcontext.Context, api bool, status int, msg string) error {
