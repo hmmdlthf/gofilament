@@ -510,6 +510,7 @@ func (p *Panel) registerClientRoutes(r *router.Router) {
 			"ui_translations":   p.GetUITranslations(ctx.Locale()),
 			"version":           p.GetVersion(),
 			"build_id":          p.GetBuildID(),
+			"offline":           p.offline,
 		})
 	})
 

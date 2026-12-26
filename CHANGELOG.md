@@ -64,6 +64,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`Infolist.Poll("5s")`** refreshes an open view page, in the web panel and the Flutter admin. Support tickets use it, so a customer's next message appears without reopening the page; the ticket list refreshes every 10 seconds.
 - `TimelineItem.State` draws the ticks on any timeline.
 - Desk: the developer screen has an **In progress** tab and a **Start** action for GoLaravel's new `in_progress` state.
+- **The Flutter admin opens without the server: `Panel.Offline()`.** The browser keeps the app, and the app keeps the panel's description for the signed-in user, so pages that hold their own data on the device go on working, such as a till. A banner says so until the server answers again. App pages get `AdminController.offlineStore` (outlives a sign-out: unsent work), `userStore` (emptied at sign-out: copies of what the user may see), `isOffline` and `reconnect()`. See `DOCUMENTATION.md`.
 
 ### Fixed
 - Lists show the picture of an optional field (`*string`); the address was the pointer's, and an empty one showed as a broken picture.
