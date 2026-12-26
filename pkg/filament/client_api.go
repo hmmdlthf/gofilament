@@ -455,6 +455,10 @@ func (p *Panel) decorateSchema(ctx *Context, schema map[string]any) {
 	}
 	schema["notifications"] = p.hasNotifications
 	schema["topbar_meter"] = p.topbarMeter != nil
+	if p.seasonalLook != nil {
+		// present, also as null, when the panel can have one
+		schema["season"] = p.season(ctx)
+	}
 	schema["background_jobs"] = p.jobs != nil
 	schema["export"] = map[string]any{
 		"enabled":      maxRows > 0,
@@ -510,6 +514,7 @@ func (p *Panel) registerClientRoutes(r *router.Router) {
 			"ui_translations":   p.GetUITranslations(ctx.Locale()),
 			"version":           p.GetVersion(),
 			"build_id":          p.GetBuildID(),
+			"offline":           p.offline,
 		})
 	})
 

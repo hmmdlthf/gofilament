@@ -133,6 +133,7 @@ type Panel struct {
 	mobileBottomNavShowLabels       *bool
 	mobileBottomNavItems            []string
 	flutterLoadingConfig            flutter.LoadingConfig
+	offline                         bool
 	version                         string
 	buildID                         string
 	forceReloadOnUpdate             bool
@@ -145,6 +146,7 @@ type Panel struct {
 	maxPerPage                      int
 	currencyResolver                func(ctx *Context) string
 	topbarMeter                     func(ctx *Context) (*Meter, error)
+	seasonalLook                    *SeasonalLook
 	exportMaxRows                   func(ctx *Context) int
 	canAccess                       func(ctx *Context) bool
 	screenAccess                    func(ctx *Context, slug string) ScreenLevel
@@ -409,6 +411,23 @@ func (p *Panel) GetFlutterDistDir() string {
 	}
 	return p.flutterDistDir
 }
+
+// Offline lets the Flutter admin open when the server can't be reached: the
+// browser keeps the app, and the app keeps the panel's description for the
+// user who is signed in. Pages of the app that keep their own data on the
+// device (AdminController.offlineStore) then go on working; the panel's own
+// lists and forms need the server. What was kept is removed at sign-out.
+//
+// Someone whose session ran out while the server was away can still open the
+// panel on that device until it is back. Leave it off for panels where that
+// matters more than working on.
+func (p *Panel) Offline(on ...bool) *Panel {
+	p.offline = len(on) == 0 || on[0]
+	return p
+}
+
+// IsOffline reports whether the Flutter admin opens without the server.
+func (p *Panel) IsOffline() bool { return p.offline }
 
 // FlutterLoading configures the visual pre-Flutter HTML/CSS loading screen.
 func (p *Panel) FlutterLoading(fn func(cfg *flutter.LoadingConfig)) *Panel {
@@ -1979,6 +1998,7 @@ func (p *Panel) mountFlutter(r *router.Router) {
 			LoadingConfig: p.GetFlutterLoadingConfig(),
 			Version:       p.GetVersion(),
 			BuildID:       p.GetBuildID(),
+			Offline:       p.offline,
 		}
 		p.brandedFlutterPage(&o)
 		flutter.ServeWeb(r, o)

@@ -405,6 +405,29 @@ adminPanel.FlutterLoading(func(cfg *flutter.LoadingConfig) {
 })
 ```
 
+### Opening Without the Server
+
+```go
+adminPanel.Offline()
+```
+
+After the first visit the browser keeps the app, and the app keeps the panel's description for the signed-in user, their
+workspace and language. When the server can't be reached the panel opens with these, shows a banner, and goes on by
+itself once the server answers (it asks every 15 seconds, and when the connection is back). Online, everything comes from
+the server as before. A user who signed out, or whom the server refused, has to sign in online.
+
+The panel's own lists and forms still need the server. This is for app pages that hold their own data, such as a till:
+
+```dart
+controller.userStore;    // copies of what this user may see: emptied when they sign out
+controller.offlineStore; // work the server has not got yet: stays on the device after a sign-out
+controller.isOffline;    // a listenable controller: rebuild on change
+controller.reconnect();  // ask now
+```
+
+Both are an `OfflineStore` of golaravel, for its `Mirror` and `Outbox`: see golaravel's `docs/offline-apps.md`. What is
+kept on the device is not encrypted.
+
 ### Global Search Configuration
 
 Global search queries across all resources via `GET /admin/global-search?q=query`:
@@ -1091,6 +1114,7 @@ A button in each heading opens the column, as in a spreadsheet: sorting, and the
 
 - A declared filter moves to the heading of its `Column`. Filters of no shown column stay over the table.
 - An `AdvancedSearchable` column without a filter gets one named after it: its options (a badge column's `Labels`) to tick, a range for `Money` and `DateTime`, and a piece of text for the rest. Its value reaches `OnList` as rules of `tables.GetAdvancedSearch(filters)`, so a list that answers the advanced search needs no change. A declared filter still arrives as `filters[name]`.
+- A range also asks for the rows that have a value or have none (*Has a value*, *Empty*). For figures zero is none, so a discount of 0 is left out of *Has a value*. They arrive as the rules `has_value` and `no_value`, or `is_not_empty` and `is_empty` for dates; `BuildAdvancedSearchSQL` knows them. The button in From and in To takes the value from a cell of the column that is clicked.
 - Values and counts are read when a column is opened, with `FacetCounts` or else by reading up to `MaxFacetScan` records. The API gives them as `GET …/resources/{slug}?_filter_values={filter}`: `{"values": [{"value", "label", "count"}]}`.
 - The refined search is not shown with it. Rules in a saved view or a link still apply; if they are joined by *or*, the list shows the refined search and only its declared filters.
 
@@ -2919,6 +2943,39 @@ panel.BrandUsing(func(ctx *filament.Context) *filament.Brand {
 - A theme in use can't be deleted. An account keeps up to 30 of its own.
 
 To colour a panel without the screens, set the `Brand` fields yourself or use `Brand.WithTheme`. A resource whose changes alter the panel's look or menu can call `RefreshesPanel()`, and the Flutter admin loads both again after each change.
+
+### Seasonal looks
+
+A decoration on top of whatever theme an account has, for some days: snow and a string of lights at Christmas, paper lanterns at Vesak. The accounts above it put it on, and it can say no. The looks are golaravel's `paneltheme.Seasons()`. They change no colour or font of the theme, so everything stays readable.
+
+```go
+seasons, err := panelthemes.NewSeasons(db, database.Postgres) // tables panel_seasons and panel_seasons_off
+if err := seasons.Migrate(ctx); err != nil { ... }            // or create them in your own migrations
+
+// the panels that wear them
+panel.SeasonalLook(seasons.WornBy(panelthemes.Wearer{
+    Account:    func(ctx *filament.Context) string { return ctx.Tenant() },
+    Above:      accountsAbove, // nearest first: reseller, distributor, the operator
+    Now:        timeInTheShop,
+    CanTurnOff: isOwner,
+}))
+
+// the screen to put them on, in the panels of the accounts above
+screen, err := panelthemes.SeasonScreen(panelthemes.SeasonConfig{
+    Seasons: seasons, Above: accountsAbove, Now: timeWhere,
+    Owner:    func(ctx *filament.Context) string { return ctx.Tenant() }, // an operator uses a name of its own
+    Accounts: &panelthemes.Customers{One: "Shop", Many: "Shops", List: myShops, Find: myShop},
+})
+operatorPanel.Resource(screen) // slug seasonal-looks
+```
+
+- **One look at a time.** The nearest account above with a look for today wins. A look holds for the account it was given to, not for the ones below it.
+- **It ends by itself** after its last day, in the account's own time zone. Without days it gets the season's usual ones; Ramadan and Eid, Vesak and Deepavali move every year and need a last day.
+- **Opting out.** `CanTurnOff` users turn a season off for the whole account, also for later years, until they turn it on again. Everybody can hide a look on their own device. Both are in the account menu.
+- **`Accounts.Find` must refuse accounts that are not below the signed-in one**, as for themes.
+- **AI connector.** Mark the screen with `.MCP(...)` and `SeasonActions`.
+
+The Flutter admin draws the look behind the side menu and the page, and a trim below the top bar, so it covers nothing and takes no taps. It moves for 45 seconds after each change of screen (`seasonMotion`) and stands still when the device asks for less motion. It asks `GET <panel>/api/season` every five minutes. When a look arrives while somebody works, a bar offers **Show it**, **Hide for me** and **Turn off for everyone**; the page isn't reloaded. Full-screen pages, the storefront layout and the web (HTML) panel don't draw it.
 
 ## 24. Print studio (`pkg/printstudio`)
 

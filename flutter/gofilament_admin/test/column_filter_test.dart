@@ -26,6 +26,7 @@ FakePanel _panel() => FakePanel()
       'name': 'price',
       'label': 'Price',
       'type': 'number_range',
+      'has_value': true,
       'column': 'price',
       'derived': true
     },
@@ -150,6 +151,65 @@ void main() {
     await _tap(tester, 'column-filter-apply');
     expect(_listQueries(panel).last['filter_code'], 'A');
   });
+
+  testWidgets('rows with a value, in one choice', (tester) async {
+    final panel = _panel();
+    await _open(tester, panel);
+    await _tap(tester, 'column-filter-price');
+    await _tap(tester, 'column-is-filled');
+    await _tap(tester, 'column-filter-apply');
+    expect(_listQueries(panel).last['filter_price'], ',,filled');
+    expect(find.text('Price: Has a value'), findsOneWidget);
+
+    // rows without one have no bounds
+    await _tap(tester, 'column-filter-price');
+    await tester.enterText(find.byKey(const Key('column-to')), '9');
+    await _tap(tester, 'column-is-empty');
+    await _tap(tester, 'column-filter-apply');
+    expect(_listQueries(panel).last['filter_price'], ',,empty');
+    expect(find.text('Price: Empty or 0'), findsOneWidget);
+    await _tap(tester, 'column-filter-price');
+    await tester.enterText(find.byKey(const Key('column-to')), '9');
+    await _tap(tester, 'column-filter-apply');
+    expect(_listQueries(panel).last['filter_price'], ',9');
+  });
+
+  for (final size in const [Size(1400, 900), Size(390, 844)]) {
+    testWidgets('from and to are taken from the column, ${size.width} wide',
+        (tester) async {
+      final panel = _panel();
+      await _open(tester, panel, size: size);
+      if (size.width < 600) {
+        await _tap(tester, 'list-column-filters');
+        await _tap(tester, 'filter-column-price');
+      } else {
+        await _tap(tester, 'column-filter-price');
+      }
+      await _tap(tester, 'column-from-pick');
+      expect(find.byKey(const Key('column-filter-apply')), findsNothing);
+      expect(find.text('Click a value in Price (From)'), findsOneWidget);
+      await _tap(tester, 'column-pick-2');
+      expect(find.byKey(const Key('column-pick-bar')), findsNothing);
+      await _tap(tester, 'column-to-pick');
+      await _tap(tester, 'column-pick-1');
+      await _tap(tester, 'column-filter-apply');
+      expect(_listQueries(panel).last['filter_price'], '800,1500.5');
+
+      // giving up leaves the window as it was
+      if (size.width >= 600) {
+        await _tap(tester, 'column-filter-price');
+        await _tap(tester, 'column-from-pick');
+        await _tap(tester, 'column-pick-cancel');
+        expect(
+            tester
+                .widget<TextField>(find.byKey(const Key('column-from')))
+                .controller!
+                .text,
+            '800');
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('phones open the columns from one button', (tester) async {
     final panel = _panel();
