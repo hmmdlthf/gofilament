@@ -25,7 +25,8 @@ class ColumnFilterResult {
   /// The direction to sort by the column in; null to leave the order alone.
   final bool? descending;
 
-  /// The range to take a bound for from the column's cells, and which one.
+  /// The filter to take a value for from the column's cells: a text to search
+  /// for, or a bound of a range, and which one.
   /// [values] is what the window held, to open it with again.
   final ({String key, bool to})? pick;
 }
@@ -41,6 +42,15 @@ String? rangeBound(dynamic value, {required bool dates}) {
   final n = num.tryParse(s);
   if (n == null || !n.isFinite) return null;
   return n == n.truncate() && n.abs() < 1e15 ? '${n.truncate()}' : '$n';
+}
+
+/// What to search a text column for to find a cell's value: its text, and of
+/// a long one the beginning. Null for a value that isn't text.
+String? searchText(dynamic value) {
+  if (value is! String && value is! num) return null;
+  final line = '$value'.trim().split('\n').first;
+  final text = String.fromCharCodes(line.runes.take(100)).trim();
+  return text.isEmpty ? null : text;
 }
 
 /// [value] of a range with one of its bounds changed. Rows without a value
@@ -219,7 +229,7 @@ class ColumnFilterPanel extends StatefulWidget {
   /// 'number', 'date' or '' for text: how the two orders are named.
   final String kind;
 
-  /// Whether the list shows cells to take from and to from.
+  /// Whether the list shows cells to take a value from.
   final bool canPick;
   final bool sheet;
 
@@ -359,6 +369,20 @@ class _ColumnFilterPanelState extends State<ColumnFilterPanel> {
               isDense: true,
               hintText: tr('Contains…'),
               prefixIcon: const Icon(Icons.search, size: 18),
+              suffixIcon: !widget.canPick
+                  ? null
+                  : IconButton(
+                      key: Key('column-text-$key-pick'),
+                      tooltip: tr('Click a value of the column'),
+                      icon: const Icon(Icons.my_location, size: 18),
+                      onPressed: () => Navigator.pop(
+                        context,
+                        ColumnFilterResult(
+                          values: {..._values},
+                          pick: (key: key, to: false),
+                        ),
+                      ),
+                    ),
             ),
             onChanged: (v) => set(v.trim()),
             onFieldSubmitted: (_) => _apply(),

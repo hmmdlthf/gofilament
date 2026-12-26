@@ -1020,12 +1020,12 @@
     return out.filter(function(c) { return c.el.getClientRects().length > 0; });
   }
   function startPick(btn) {
-    var label = btn.closest('label'), was = colf;
+    var label = btn.closest('label'), was = colf, search = btn.getAttribute('data-colf-pick') === 'search';
     if (was.before) was.before();
     var cells = pickCells(), bar = document.createElement('div'), words = document.createElement('span'), stop = document.createElement('button');
     bar.className = 'gf-pick-bar';
     words.setAttribute('role', 'status');
-    words.textContent = cells.length ? 'Click a value in ' + colf.pop.querySelector('.gf-colf-head b').textContent + ' for ' + label.firstElementChild.textContent : 'No values here to choose from';
+    words.textContent = cells.length ? 'Click a value in ' + colf.pop.querySelector('.gf-colf-head b').textContent + (search ? ' to search for it' : ' for ' + label.firstElementChild.textContent) : 'No values here to choose from';
     stop.type = 'button';
     stop.className = 'btn btn-secondary btn-sm';
     stop.textContent = 'Cancel';
@@ -1034,7 +1034,7 @@
     document.body.appendChild(bar);
     colf.pop.classList.add('gf-colf-away');
     cells.forEach(function(c) { c.el.classList.add('gf-pick'); c.el.tabIndex = 0; });
-    picking = { input: label.querySelector('input'), cells: cells, bar: bar };
+    picking = { input: label.querySelector('input'), cells: cells, bar: bar, search: search };
     (cells.length ? cells[0].el : stop).focus({ preventScroll: true });
   }
   function endPick(cell) {
@@ -1046,6 +1046,7 @@
     if (!colf) return;
     colf.pop.classList.remove('gf-colf-away');
     if (cell) was.input.value = cell.value;
+    if (cell && was.search) { was.input.form.requestSubmit(); return; }
     if (colf.after) colf.after();
     if (cell) was.input.dispatchEvent(new Event('input', { bubbles: true }));
     placeColumnFilter();

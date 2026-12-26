@@ -507,13 +507,13 @@ class _ResourceListPageState extends State<ResourceListPage> {
     return value.split(',').map((v) => labels[v] ?? v).join(', ');
   }
 
-  /// The bound being taken from the cells of [name], with what the window
-  /// held when it stepped aside.
+  /// The value being taken from the cells of [name] for a filter of [type],
+  /// with what the window held when it stepped aside.
   ({
     String name,
     String key,
     bool to,
-    bool dates,
+    String type,
     Map<String, String> values,
     BuildContext? anchor,
   })? _pick;
@@ -521,6 +521,15 @@ class _ResourceListPageState extends State<ResourceListPage> {
   void _endPick([String? bound]) {
     final p = _pick;
     if (p == null) return;
+    if (bound != null && p.type == 'text') {
+      setState(() {
+        _pick = null;
+        _filters[p.key] = bound;
+        _page = 1;
+      });
+      _load();
+      return;
+    }
     setState(() => _pick = null);
     final anchor = p.anchor;
     _openColumnFilter(
@@ -534,12 +543,20 @@ class _ResourceListPageState extends State<ResourceListPage> {
     );
   }
 
-  /// What a click on the cell takes while a bound is chosen: null for a cell
+  /// A cell's value as a filter of [type] takes it.
+  static String? _pickable(dynamic value, String? type) => switch (type) {
+        'text' => searchText(value),
+        'number_range' => rangeBound(value, dates: false),
+        'date_range' => rangeBound(value, dates: true),
+        _ => null,
+      };
+
+  /// What a click on the cell takes while a value is chosen: null for a cell
   /// of another column or without a value.
   VoidCallback? _picker(Map<String, dynamic> column, Map<String, dynamic> row) {
     final p = _pick;
     if (p == null || column['name'] != p.name) return null;
-    final bound = rangeBound(row[p.name], dates: p.dates);
+    final bound = _pickable(valueAt(row, p.name), p.type);
     return bound == null ? null : () => _endPick(bound);
   }
 
@@ -557,9 +574,13 @@ class _ResourceListPageState extends State<ResourceListPage> {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              '${tr('Click a value in {name}', {
-                    'name': _columnLabel(p.name)
-                  })} (${p.to ? tr('To') : tr('From')})',
+              p.type == 'text'
+                  ? tr('Click a value in {name} to search for it', {
+                      'name': _columnLabel(p.name),
+                    })
+                  : '${tr('Click a value in {name}', {
+                          'name': _columnLabel(p.name)
+                        })} (${p.to ? tr('To') : tr('From')})',
             ),
           ),
           TextButton(
@@ -591,9 +612,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
           (_resource['content_grid'] as num? ?? 0) <= 0 &&
           _columns.any((c) => c['name'] == name) &&
           _rows.any(
-            (r) =>
-                rangeBound(r[name], dates: kinds.contains('date_range')) !=
-                null,
+            (r) => kinds.any((k) => _pickable(valueAt(r, name), '$k') != null),
           ),
       sortable: c['sortable'] == true,
       sorted: _sort == name ? _descending : null,
@@ -618,7 +637,8 @@ class _ResourceListPageState extends State<ResourceListPage> {
           name: name,
           key: pick.key,
           to: pick.to,
-          dates: kinds.contains('date_range'),
+          type:
+              '${filters.firstWhere((f) => filterKey(f) == pick.key)['type']}',
           values: result.values!,
           anchor: anchor,
         ),
@@ -2825,6 +2845,11 @@ class _ResourceListPageState extends State<ResourceListPage> {
         if (entry.row == null) return _extraCard(context, entry);
         final row = entry.row!;
         final title = _title(row, columns);
+        final titleText = Text(
+          title,
+          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+        );
+        final titlePick = columns.isEmpty ? null : _picker(columns.first, row);
         return InkWell(
           onTap: _rowOpener(row),
           child: Padding(
@@ -2844,13 +2869,9 @@ class _ResourceListPageState extends State<ResourceListPage> {
                       Row(
                         children: [
                           Expanded(
-                            child: Text(
-                              title,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                                fontSize: 15,
-                              ),
-                            ),
+                            child: titlePick == null
+                                ? titleText
+                                : _pickBox(context, row, titlePick, titleText),
                           ),
                           _rowActions(context, row),
                         ],
@@ -3119,7 +3140,16 @@ class _ResourceListPageState extends State<ResourceListPage> {
       admin: admin,
       meta: _rowMeta[recordId(row)],
     );
-    if (pick == null) return cell;
+    return pick == null ? cell : _pickBox(context, row, pick, cell);
+  }
+
+  /// A cell to click while a value is chosen.
+  Widget _pickBox(
+    BuildContext context,
+    Map<String, dynamic> row,
+    VoidCallback pick,
+    Widget cell,
+  ) {
     final color = Theme.of(context).colorScheme.primary;
     return InkWell(
       key: Key('column-pick-${recordId(row)}'),
