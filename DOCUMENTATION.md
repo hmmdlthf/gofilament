@@ -355,18 +355,37 @@ and each task shows its next steps as **Then** chips. A tap opens the task's `ur
 shell (list, `/new`, page) or `openLink` for external links. Maps marked `OnDashboard` are drawn at
 the top of the dashboard. The map mirrors in RTL and follows the theme.
 
-### App Versioning & Hot Update Detection
-
-Panels support build identification and automatic hot reload prompts:
+### Telling users about new versions
 
 ```go
 adminPanel.
     Version("v1.25.0").
-    BuildID("20261109-prod-sha9a1a").
-    RequireReloadOnUpdate(true)
+    BuildID("20261109-prod-sha9a1a")
 ```
 
-Clients poll `GET /admin/api/version`. If a new `BuildID` or `Version` is published, clients automatically surface a non-intrusive update banner or trigger a smooth reload.
+People who have the Flutter admin open when a release with another `BuildID` goes live see a bar across the top, "A new
+version is ready", with **Reload** and **Later** (it returns after four hours). The app asks `GET /admin/api/version`
+when it opens, every five minutes, and when the user comes back to it. The page never reloads by itself.
+
+The message waits while a dialog is open, so a form is not lost. A page of your own with unsaved work holds it back too:
+
+```dart
+final release = admin.updates.hold(); // when the work starts
+release();                            // when it is saved or given up
+```
+
+`RequireReloadOnUpdate(true)` replaces the bar with a screen that only lets the user reload.
+
+**Installed apps** (Android, iOS, Windows, macOS, Linux) follow the rules you attach. Below the minimum version the app
+shows "Update to continue" and nothing else:
+
+```go
+adminPanel.AppUpdate(appupdate.New().LoadEnv("APP_UPDATE_")) // or SetMobile("android", appupdate.AppRule{…})
+```
+
+Build them with `--dart-define=APP_VERSION=1.4.0`, or pass `AdminController(appVersion: ...)`, so they know which version
+they are (`0.0.0` is a build without a version, which is never told to update), and set `openLink` so that the
+Update button can open the store or download page. See GoLaravel's `docs/app-updates.md`.
 
 ### Customizable Pre-Flutter Loading Screen
 
@@ -386,6 +405,29 @@ adminPanel.FlutterLoading(func(cfg *flutter.LoadingConfig) {
     cfg.TextColor = "#F8FAFC"
 })
 ```
+
+### Opening Without the Server
+
+```go
+adminPanel.Offline()
+```
+
+After the first visit the browser keeps the app, and the app keeps the panel's description for the signed-in user, their
+workspace and language. When the server can't be reached the panel opens with these, shows a banner, and goes on by
+itself once the server answers (it asks every 15 seconds, and when the connection is back). Online, everything comes from
+the server as before. A user who signed out, or whom the server refused, has to sign in online.
+
+The panel's own lists and forms still need the server. This is for app pages that hold their own data, such as a till:
+
+```dart
+controller.userStore;    // copies of what this user may see: emptied when they sign out
+controller.offlineStore; // work the server has not got yet: stays on the device after a sign-out
+controller.isOffline;    // a listenable controller: rebuild on change
+controller.reconnect();  // ask now
+```
+
+Both are an `OfflineStore` of golaravel, for its `Mirror` and `Outbox`: see golaravel's `docs/offline-apps.md`. What is
+kept on the device is not encrypted.
 
 ### Global Search Configuration
 
@@ -1073,6 +1115,7 @@ A button in each heading opens the column, as in a spreadsheet: sorting, and the
 
 - A declared filter moves to the heading of its `Column`. Filters of no shown column stay over the table.
 - An `AdvancedSearchable` column without a filter gets one named after it: its options (a badge column's `Labels`) to tick, a range for `Money` and `DateTime`, and a piece of text for the rest. Its value reaches `OnList` as rules of `tables.GetAdvancedSearch(filters)`, so a list that answers the advanced search needs no change. A declared filter still arrives as `filters[name]`.
+- A range also asks for the rows that have a value or have none (*Has a value*, *Empty*). For figures zero is none, so a discount of 0 is left out of *Has a value*. They arrive as the rules `has_value` and `no_value`, or `is_not_empty` and `is_empty` for dates; `BuildAdvancedSearchSQL` knows them. The button in From and in To takes the value from a cell of the column that is clicked.
 - Values and counts are read when a column is opened, with `FacetCounts` or else by reading up to `MaxFacetScan` records. The API gives them as `GET …/resources/{slug}?_filter_values={filter}`: `{"values": [{"value", "label", "count"}]}`.
 - The refined search is not shown with it. Rules in a saved view or a link still apply; if they are joined by *or*, the list shows the refined search and only its declared filters.
 
@@ -1213,6 +1256,8 @@ tables.Action[*Agent]("reassign_all").Label("Reassign all").SuccessMessage("Move
         return nil
     })
 ```
+
+**A link to a create form with fields filled in:** `filament.CreateLink("/admin", "adverts", map[string]string{"product_id": id})`, for an action's `URL` or a button elsewhere. The user sees the form and saves it. Passwords, files, disabled fields and names the form doesn't have are ignored.
 
 It is a success, not an error. The web panel goes back to the list (`303`), or to the record when the action was started from its view page, as after any success and shows the message there once, as an info notice (a polling table's background refresh neither shows nor uses it up). The client API answers `200` with `{"success": true, "message": "..."}`, the message in place of the `SuccessMessage`. It works for row actions, header actions and relation row actions. The type is `*filament.ActionNoticeError`.
 
@@ -2901,6 +2946,39 @@ panel.BrandUsing(func(ctx *filament.Context) *filament.Brand {
 
 To colour a panel without the screens, set the `Brand` fields yourself or use `Brand.WithTheme`. A resource whose changes alter the panel's look or menu can call `RefreshesPanel()`, and the Flutter admin loads both again after each change.
 
+### Seasonal looks
+
+A decoration on top of whatever theme an account has, for some days: snow and a string of lights at Christmas, paper lanterns at Vesak. The accounts above it put it on, and it can say no. The looks are golaravel's `paneltheme.Seasons()`. They change no colour or font of the theme, so everything stays readable.
+
+```go
+seasons, err := panelthemes.NewSeasons(db, database.Postgres) // tables panel_seasons and panel_seasons_off
+if err := seasons.Migrate(ctx); err != nil { ... }            // or create them in your own migrations
+
+// the panels that wear them
+panel.SeasonalLook(seasons.WornBy(panelthemes.Wearer{
+    Account:    func(ctx *filament.Context) string { return ctx.Tenant() },
+    Above:      accountsAbove, // nearest first: reseller, distributor, the operator
+    Now:        timeInTheShop,
+    CanTurnOff: isOwner,
+}))
+
+// the screen to put them on, in the panels of the accounts above
+screen, err := panelthemes.SeasonScreen(panelthemes.SeasonConfig{
+    Seasons: seasons, Above: accountsAbove, Now: timeWhere,
+    Owner:    func(ctx *filament.Context) string { return ctx.Tenant() }, // an operator uses a name of its own
+    Accounts: &panelthemes.Customers{One: "Shop", Many: "Shops", List: myShops, Find: myShop},
+})
+operatorPanel.Resource(screen) // slug seasonal-looks
+```
+
+- **One look at a time.** The nearest account above with a look for today wins. A look holds for the account it was given to, not for the ones below it.
+- **It ends by itself** after its last day, in the account's own time zone. Without days it gets the season's usual ones; Ramadan and Eid, Vesak and Deepavali move every year and need a last day.
+- **Opting out.** `CanTurnOff` users turn a season off for the whole account, also for later years, until they turn it on again. Everybody can hide a look on their own device. Both are in the account menu.
+- **`Accounts.Find` must refuse accounts that are not below the signed-in one**, as for themes.
+- **AI connector.** Mark the screen with `.MCP(...)` and `SeasonActions`.
+
+The Flutter admin draws the look behind the side menu and the page, and a trim below the top bar, so it covers nothing and takes no taps. It moves for 45 seconds after each change of screen (`seasonMotion`) and stands still when the device asks for less motion. It asks `GET <panel>/api/season` every five minutes. When a look arrives while somebody works, a bar offers **Show it**, **Hide for me** and **Turn off for everyone**; the page isn't reloaded. Full-screen pages, the storefront layout and the web (HTML) panel don't draw it.
+
 ## 24. Print studio (`pkg/printstudio`)
 
 One screen where customers choose what their receipts, invoices, labels and other prints show: what is on them, where, in which order and words, how big, with their own text, lines and QR codes, and see it at once. The documents are golaravel's `pkg/printdesign`; the app says what can be on each, draws it, and keeps the designs.
@@ -3005,7 +3083,7 @@ Both have slugs as constants (`wallets.OwnerSlugs()`, `merchants.SlugAccount`) f
 
 ## 26. Brand studio (`pkg/brandstudio`)
 
-Customers make what they put their name on: seals and stamps, business cards, letterheads, envelopes and email signatures. golaravel's `pkg/brandkit` draws them.
+Customers make what they put their name on: seals and stamps, business cards, letterheads, envelopes and email signatures, and leaflets, posters and online posts for what they sell. golaravel's `pkg/brandkit` draws them.
 
 ```go
 store, err := brandstudio.NewSQLStore(db, database.Postgres) // tables brand_designs and brand_design_events
@@ -3030,6 +3108,27 @@ mux.Handle("GET /brand-files", studio)
 - **A company seal needs a registration number.** Someone without a registered company makes a business stamp.
 - `Business` is also asked for downloads, with the account from the signed link and no signed-in user.
 - **AI connector.** Mark the papers with `.MCP(...)` and `MCPHidden(brandstudio.HiddenFields...)`. Think twice before doing that for seals.
+
+**Leaflets, posters and online posts** need to know what the customer sells:
+
+```go
+Marketing: brandstudio.Access{CanManage: mayMarket},
+Items: brandstudio.Items{
+    Find:    itemOf,      // name, price as written, photo, link; brandstudio.ErrNoItem when it is gone
+    Search:  searchItems, // for the picker
+    Label:   itemName,
+    Suggest: suggest,     // optional: headline and text, such as with golaravel's describe.Advertise
+    Languages: []forms.Option{{Value: "English", Label: "English"}, {Value: "Tamil", Label: "தமிழ்"}},
+},
+// panel.Resources(studio.Marketing()) // slug marketing
+```
+
+- Start one from a product with a row action to `filament.CreateLink(panelPath, brandstudio.SlugMarketing, map[string]string{"item": id})`.
+- Someone with their own AI presses "Get a prompt", for a picture or for the whole design, and uploads what the AI made. A finished design is kept as it is: nothing checks the words in it.
+- **Banners, roll-up stands and billboards** are sizes too, with a width and height in centimetres. With a side over 5 metres the print file is drawn at one tenth of the size, and the download page says so. The design's page gives tips, such as fewer words on a billboard or a larger photo.
+- **An offer is an item** whose `Price` is what it takes off ("20% off"), with its `Code` and its conditions in `Terms`. Terms are printed on every design, so write all of them. When any of it changes after a download, the design says so. `Items.Word` names what people choose, such as "Product or offer".
+- The price is read when the design is drawn. When it has changed since the last download or upload, the design says so in the list.
+- Uploads go to a private disk (`Items.Disk`, `local` when empty) under `brand-studio/<account>`, and are deleted with their design.
 
 ---
 

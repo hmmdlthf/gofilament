@@ -123,9 +123,12 @@ const advancedOperators = <String, String>{
   'not_in': 'is not one of',
   'is_empty': 'is empty',
   'is_not_empty': 'is not empty',
+  'has_value': 'has a value',
+  'no_value': 'is empty or 0',
 };
 
-bool _needsValue(String op) => op != 'is_empty' && op != 'is_not_empty';
+bool _needsValue(String op) =>
+    !const {'is_empty', 'is_not_empty', 'has_value', 'no_value'}.contains(op);
 bool _listValue(String op) => op == 'between' || op == 'in' || op == 'not_in';
 
 class AdvancedRule {
@@ -498,7 +501,14 @@ Future<String?> showRangeFilterDialog(
 String rangeSummary(String label, String value) {
   final p = value.split(',');
   final a = p.isNotEmpty ? p[0] : '', b = p.length > 1 ? p[1] : '';
-  if (a.isEmpty && b.isEmpty) return label;
+  final filled = p.length > 2 && p[2] == 'filled';
+  if (p.length > 2 && p[2] == 'empty') return '$label: ${tr('Empty')}';
+  if (a.isEmpty && b.isEmpty) {
+    return filled ? '$label: ${tr('Has a value')}' : label;
+  }
+  if (filled) {
+    return '${rangeSummary(label, '$a,$b')}, ${tr('Has a value')}';
+  }
   if (b.isEmpty) return '$label: ≥ $a';
   if (a.isEmpty) return '$label: ≤ $b';
   return '$label: $a – $b';

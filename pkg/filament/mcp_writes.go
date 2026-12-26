@@ -434,6 +434,7 @@ func aiFieldOptions(ctx *Context, comps []forms.Component, hidden []string, pref
 	if !ok {
 		return mcp.Error(fmt.Sprintf("%q is not a field with choices", field))
 	}
+	withSelf(ctx)
 	return mcp.JSON(map[string]any{"field": field, "options": aiOptions(sel.SearchOptions(ctx.GoContext(), q, aiOptionLimit))})
 }
 
@@ -751,7 +752,7 @@ func (rm *BaseRelationManager[T]) unvalidated() bool { return rm.acceptUnvalidat
 func (rm *BaseRelationManager[T]) mcpRows(ctx *Context, records any, hidden []string) []map[string]any {
 	list, _ := records.([]T)
 	out := make([]map[string]any, 0, len(list))
-	tbl := rm.GetTable()
+	tbl := limitRelationTable(ctx, rm.GetTable())
 	if tbl == nil {
 		return out
 	}

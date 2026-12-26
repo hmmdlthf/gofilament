@@ -82,6 +82,13 @@ func (t *Table[T]) ResolveColumnFilters() *Table[T] {
 // IsDerivedFilter reports whether ResolveColumnFilters made the filter.
 func (t *Table[T]) IsDerivedFilter(name string) bool { return slices.Contains(t.derived, name) }
 
+// AsksForValue reports whether the filter offers "Has a value" and "Empty":
+// a range on an AdvancedSearchable column, which can answer them as a rule.
+func (t *Table[T]) AsksForValue(f FilterInterface) bool {
+	_, ok := f.(*RangeFilterDef)
+	return ok && t.InHeading(f) && !t.refinedPanel && slices.Contains(t.GetAdvancedSearchableColumns(), f.GetColumn())
+}
+
 // DropDerivedFilters takes the filters of ResolveColumnFilters out again and
 // brings the refined search back, for a list whose rules are joined by "or":
 // one more rule can't narrow it.
@@ -99,10 +106,11 @@ func JoinedByOr(filters map[string]string) bool {
 }
 
 // DerivedFiltersAsRules moves the values of the filters that columns got by
-// themselves into the advanced search. Values it can't join to an "or" search
-// are left where they are.
+// themselves into the advanced search, and so whether a declared range asks
+// for a value, whose bounds stay as "from,to". Values it can't join to an "or"
+// search are left where they are.
 func (t *Table[T]) DerivedFiltersAsRules(filters map[string]string) map[string]string {
-	if len(t.derived) == 0 || JoinedByOr(filters) {
+	if JoinedByOr(filters) {
 		return filters
 	}
 	var rules []AdvancedSearchRule
@@ -112,7 +120,18 @@ func (t *Table[T]) DerivedFiltersAsRules(filters map[string]string) map[string]s
 	}
 	for _, f := range t.filters {
 		name := f.GetName()
-		if !t.IsDerivedFilter(name) || strings.Trim(filters[name], ", ") == "" {
+		if strings.Trim(filters[name], ", ") == "" {
+			continue
+		}
+		if !t.IsDerivedFilter(name) {
+			if x, ok := f.(*RangeFilterDef); ok && x.State(filters[name]) != "" && t.AsksForValue(f) {
+				rules = append(rules, x.Rules(",,"+x.State(filters[name]))...)
+				if from, to := x.Bounds(filters[name]); from+to != "" {
+					out[name] = from + "," + to
+				} else {
+					delete(out, name)
+				}
+			}
 			continue
 		}
 		switch x := f.(type) {
@@ -282,10 +301,22 @@ func (t *Table[T]) columnFilterBody(f FilterInterface, basePath string) string {
 			typ, attrs = "number", ` step="any" inputmode="decimal"`
 		}
 		input := func(suffix, words, val string) string {
-			return fmt.Sprintf(`<label><span>%s</span><input type="%s"%s name="filter_%s_%s" value="%s" class="form-control" aria-label="%s: %s"></label>`,
-				words, typ, attrs, esc(name), suffix, esc(val), esc(label), strings.ToLower(words))
+			pick := "Click a value of the column for " + words
+			return fmt.Sprintf(`<label><span>%s</span><span class="gf-colf-in"><input type="%s"%s name="filter_%s_%s" value="%s" class="form-control" aria-label="%s: %s"><button type="button" data-colf-pick title="%s" aria-label="%s">%s</button></span></label>`,
+				words, typ, attrs, esc(name), suffix, esc(val), esc(label), strings.ToLower(words), pick, pick, pickIcon)
 		}
-		out := `<div class="gf-colf-range range-filter">` + input("from", "From", from) + input("to", "To", to)
+		choices := ""
+		if t.AsksForValue(f) {
+			for _, o := range [][2]string{{"", "All"}, {RangeFilled, "Has a value"}, {RangeEmpty, emptyLabel(x.kind)}} {
+				checked := ""
+				if o[0] == x.State(cur) {
+					checked = " checked"
+				}
+				choices += fmt.Sprintf(`<label class="refined-option"><span><input type="radio" name="filter_%s_is" value="%s"%s> %s</span></label>`, esc(name), o[0], checked, o[1])
+			}
+			choices = `<div class="gf-colf-is" role="radiogroup" aria-label="` + esc(label) + `">` + choices + `</div>`
+		}
+		out := choices + `<div class="gf-colf-range range-filter">` + input("from", "From", from) + input("to", "To", to)
 		if x.kind == FilterTypeDateRange {
 			out += rangePresets
 		}
@@ -296,6 +327,29 @@ func (t *Table[T]) columnFilterBody(f FilterInterface, basePath string) string {
 		return fmt.Sprintf(`<div class="refined-options-list" data-colf-values="%s">%s</div>`, esc(t.listURLWith(basePath, ValuesParam, name)), choicesHTML(f, cur, nil))
 	}
 	return f.Render(cur)
+}
+
+// pickIcon is a target: the button that takes a bound from the column's cells.
+const pickIcon = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/></svg>`
+
+// rawAttr is the cell's value as the column's from and to are written, for
+// choosing them by clicking a cell.
+func (t *Table[T]) rawAttr(c ColumnRenderer[T], rec T, raw any) string {
+	for _, f := range t.headingFilters(c.GetName()) {
+		rf, ok := f.(*RangeFilterDef)
+		if !ok {
+			continue
+		}
+		if ec, ok := c.(interface{ ExportCell(T) (string, bool) }); ok {
+			if v, ok := ec.ExportCell(rec); ok {
+				raw = v
+			}
+		}
+		if v := rf.raw(raw); v != "" {
+			return ` data-raw="` + v + `"`
+		}
+	}
+	return ""
 }
 
 // choicesHTML draws a filter of which one choice can be on. The counts are

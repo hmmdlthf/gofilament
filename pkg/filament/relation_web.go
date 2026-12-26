@@ -183,7 +183,7 @@ func (rm *BaseRelationManager[T]) Render(ctx *Context, parentBasePath, parentID 
 
 	tbl := tables.New[T]()
 	if rm.tableBuilder != nil {
-		tbl = rm.tableBuilder(tbl)
+		tbl = limitRelationTable(ctx, rm.tableBuilder(tbl))
 	}
 	tbl.WithContext(ctx.GoContext())
 	if rm.idExtractor != nil {

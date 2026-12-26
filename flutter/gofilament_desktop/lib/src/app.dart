@@ -29,7 +29,7 @@ class GoFilamentDesktop extends StatefulWidget {
     required this.name,
     this.panelPath = '/admin',
     this.hint = 'panel.example.com',
-    this.version = '1.0.0',
+    this.version = '0.0.0',
     this.pages = const [],
     this.components = const AdminComponents(),
     this.linkFor,
@@ -46,6 +46,9 @@ class GoFilamentDesktop extends StatefulWidget {
 
   /// An example address for the first screen.
   final String hint;
+
+  /// The app's version, such as 1.2.0. The panel's update rules
+  /// (`Panel.AppUpdate`) go by it; 0.0.0 is never told to update.
   final String version;
   final List<AdminPage> pages;
   final AdminComponents components;
@@ -97,6 +100,7 @@ class _GoFilamentDesktopState extends State<GoFilamentDesktop> {
           baseUrl: '$panel', store: widget.store, client: widget.client),
       pages: widget.pages,
       components: widget.components,
+      appVersion: widget.version,
     );
   }
 
