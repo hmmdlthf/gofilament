@@ -6,6 +6,8 @@ import 'api.dart';
 import 'components.dart';
 import 'account.dart';
 import 'controller.dart';
+import 'download_stub.dart' if (dart.library.js_interop) 'download_web.dart'
+    as platform;
 import 'delegation.dart';
 import 'help/guide_bridge.dart';
 import 'help/help_chat.dart';
@@ -85,6 +87,12 @@ class _GoFilamentAdminState extends State<GoFilamentAdmin>
     AppLoading.hold();
     _admin.addListener(_endLoading);
     _admin.start();
+    _admin.updates
+      // a till opened over the shell is not in the address: the new version
+      // opens where the user was
+      ..beforeReload = (() => platform
+          .replaceUrl('#${_admin.withoutPanelPath(_guideNavigator.path)}'))
+      ..start();
   }
 
   /// Takes the page's loading screen away once the first real screen (the
@@ -99,6 +107,7 @@ class _GoFilamentAdminState extends State<GoFilamentAdmin>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _admin.updates.stop();
     _admin.removeListener(_endLoading);
     _guideNavigator.dispose();
     _guideClient?.close();
@@ -113,7 +122,10 @@ class _GoFilamentAdminState extends State<GoFilamentAdmin>
   /// all, when that overlay comes or goes.
   final _appKey = GlobalKey();
   late final _guideNavigator = AdminGuideNavigator(admin: _admin);
-  late final _navigatorObservers = <NavigatorObserver>[_guideNavigator];
+  late final _navigatorObservers = <NavigatorObserver>[
+    _guideNavigator,
+    AppUpdateRouteObserver(_admin.updates),
+  ];
   GuideClient? _guideClient;
 
   /// The help button, in an overlay of its own above the navigator (its
@@ -241,7 +253,10 @@ class _GoFilamentAdminState extends State<GoFilamentAdmin>
           child: Directionality(
               textDirection:
                   _admin.isRtl ? TextDirection.rtl : TextDirection.ltr,
-              child: _withHelp(child!)),
+              child: AppUpdateGate(
+                  updates: _admin.updates,
+                  translate: tr,
+                  child: _withHelp(child!))),
         ),
         home: switch (_admin.stage) {
           AdminStage.loading => const _Splash(),

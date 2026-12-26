@@ -69,4 +69,45 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Continue'), findsOneWidget);
   });
+
+  testWidgets('too old for the panel, it shows only the update', (t) async {
+    final client = MockClient((r) async {
+      if (r.url.path != '/app/api/version') {
+        return http.Response(
+            jsonEncode({
+              'brand': {'name': 'Green Basket'}
+            }),
+            200);
+      }
+      final old = r.url.queryParameters['version'] == '1.0.0';
+      return http.Response(
+          jsonEncode({
+            'update_available': old,
+            'force_update': old,
+            'title': 'Update to continue',
+            'update_url': 'https://example.com/setup.exe',
+          }),
+          200);
+    });
+    Future<void> open(String version) async {
+      final store = MemorySessionStore();
+      await store.write('desktop:address', 'https://shop.example.com/app');
+      await t.pumpWidget(GoFilamentDesktop(
+        key: UniqueKey(),
+        name: 'GoPOS',
+        panelPath: '/app',
+        version: version,
+        store: store,
+        client: client,
+        printing: (_) => Printing(dialog: (_) async => true),
+      ));
+      await t.pumpAndSettle();
+    }
+
+    await open('1.0.0');
+    expect(find.text('Update to continue'), findsOneWidget);
+    await open('2.0.0');
+    expect(find.text('Update to continue'), findsNothing);
+    await t.pumpWidget(const SizedBox());
+  });
 }
