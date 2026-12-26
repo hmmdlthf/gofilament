@@ -133,6 +133,7 @@ func resolveFormFiles(ctx *Context, scope string, comps []forms.Component, old, 
 	if ctx.Panel() != nil && ctx.Panel().uploadHandler != nil {
 		return nil, nil
 	}
+	withSelf(ctx) // a field may be gated by who is signed in
 	if !forms.HasFileFields(ctx.GoContext(), comps) {
 		return nil, nil
 	}
@@ -369,6 +370,7 @@ func isURL(v string) bool {
 // oldRecordFor loads the record a write updates as a map, for
 // resolveFiles; nil when the resource has no finder or form file fields.
 func (r *BaseResource[T]) oldRecordFor(ctx *Context, id string) map[string]any {
+	withSelf(ctx) // a field may be gated by who is signed in
 	if r.onFind == nil || !forms.HasFileFields(ctx.GoContext(), r.formComponents()) {
 		return nil
 	}
@@ -419,6 +421,7 @@ func (r *BaseResource[T]) RecordFiles(ctx *Context, record any) map[string][]Fil
 }
 
 func formFiles(ctx *Context, comps []forms.Component, record any) map[string][]FileInfo {
+	withSelf(ctx) // a field may be gated by who is signed in
 	if !forms.HasFileFields(ctx.GoContext(), comps) {
 		return nil
 	}
@@ -483,6 +486,7 @@ func recordFiles(ctx *Context, comps []forms.Component, record any) *fileCommit 
 	if ctx == nil || (ctx.Panel() != nil && ctx.Panel().uploadHandler != nil) {
 		return nil
 	}
+	withSelf(ctx) // a field may be gated by who is signed in
 	if !forms.HasFileFields(ctx.GoContext(), comps) {
 		return nil
 	}
@@ -522,6 +526,7 @@ func recordFiles(ctx *Context, comps []forms.Component, record any) *fileCommit 
 // filesToDelete loads a record about to be deleted for good and returns
 // its file work (nil for a soft delete, which keeps the files).
 func (r *BaseResource[T]) filesToDelete(ctx *Context, id string, soft bool) *fileCommit {
+	withSelf(ctx) // a field may be gated by who is signed in
 	if soft || r.onFind == nil || !forms.HasFileFields(ctx.GoContext(), r.formComponents()) {
 		return nil
 	}

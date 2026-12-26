@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **Seasonal looks: snow at Christmas, lanterns at Vesak and five more, on top of a panel's own theme.** `panelthemes.Seasons` keeps which account gave which look to whom and until when, `panelthemes.SeasonScreen` is the screen to put them on, and `Panel.SeasonalLook` makes a panel wear them. The Flutter admin draws them, tells users when one arrives, and lets them hide it or turn it off for their whole account. See `DOCUMENTATION.md`.
+- **Leaflets, posters and online posts in the brand studio: `Studio.Marketing()`.** Drawn from a product's photo, name and price in three looks and six sizes, with suggested words, prompts to copy into another AI, upload of a finished design, and a notice when the price has changed since the last download. See `DOCUMENTATION.md`, section 26.
+- `filament.CreateLink(panel, slug, fill)` links to a create form with fields filled in. A `/create` link now opens the form in the Flutter admin; it used to open the list.
+- **Limit each user's screens: `Panel.ScreenAccess(fn)`.** For every resource and page the app answers whether the signed-in user doesn't see it, only sees it, or uses it in full. Read-only screens keep viewing and exports; adding, changing, deleting and every action are left out and refused, also for rows of a relation and for AI apps. It only takes away: a screen's own checks still apply. `Panel.AccessTo(ctx, slug)` tells widgets and pages the level. `TableAction.ReadOnly()` and `BulkActionDef.ReadOnly()` mark actions that change nothing, such as a PDF.
 - **The Flutter admin tells people when a new version is out.** The panel could already answer `api/version`, but no client asked. Now a bar with **Reload** and **Later** appears when a release goes live while the admin is open, and installed apps offer or require their update by the rules of `Panel.AppUpdate`. It waits for open dialogs, and for pages that call `admin.updates.hold()`. See `DOCUMENTATION.md`. The web (HTML) panel doesn't show it.
 - **Brand studio: `pkg/brandstudio`.** Customers make their company, business, secretary and director seals, address and Paid stamps, business cards, letterheads, envelopes and email signatures. They fill in a form, see the result and download files for a stamp maker, a print shop or Word. Every download is in the design's history. Drawn by golaravel's `pkg/brandkit`. See `DOCUMENTATION.md`.
 - `infolists.ImageEntry(…).Large()` shows the whole picture across the card, on the web and in the Flutter admin.
@@ -64,6 +67,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Desk: the developer screen has an **In progress** tab and a **Start** action for GoLaravel's new `in_progress` state.
 
 ### Fixed
+- Lists show the picture of an optional field (`*string`); the address was the pointer's, and an empty one showed as a broken picture.
+- `filament.FromContext` works wherever a form's fields are looked up: in a select's `SearchUsing`, and in `RequiresFeature` for uploads and deletes.
 - `api/version` no longer says `force_reload` to a client that already runs the newest build, and answers installed apps by the rules of `Panel.AppUpdate`, which it ignored.
 - An empty `ColorPicker` in the web panel is saved empty. It was saved as `#6366f1`.
 - **Presentations: big figures are no longer cut off by their cards.** On a `stats` slide the numbers now shrink to fit, and four or more long ones ("LKR 300,000") use more of a wide screen. With reduced motion switched on, slides no longer shrink further than they need to.

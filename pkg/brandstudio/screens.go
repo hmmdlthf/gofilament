@@ -1,10 +1,16 @@
 package brandstudio
 
 import (
+	"bytes"
 	"cmp"
 	"context"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"image/jpeg"
+	"log/slog"
 	"strconv"
 	"strings"
 	"time"
@@ -20,9 +26,10 @@ import (
 
 // Slugs of the screens.
 const (
-	SlugSeals   = "seals"
-	SlugPapers  = "business-papers"
-	SlugDetails = "business-details"
+	SlugSeals     = "seals"
+	SlugPapers    = "business-papers"
+	SlugMarketing = "marketing"
+	SlugDetails   = "business-details"
 )
 
 // HiddenFields are fields an AI app has no use for (MCPHidden).
@@ -70,6 +77,38 @@ func options(list []brandkit.Choice) []forms.Option {
 	return out
 }
 
+// maxPreviews is how many pictures are kept, at 15 to 70 KB each.
+const maxPreviews = 200
+
+// preview is the picture of a design. Lists show a dozen at a time, so the
+// latest are kept, by everything that is drawn.
+func (s *Studio) preview(d Design, b brandkit.Business, side int) string {
+	d.Advert.Shown = "" // isn't drawn
+	key := sha256.New()
+	if err := json.NewEncoder(key).Encode([]any{side, d.Group, d.Seal, d.Paper, d.Advert, b, sha256.Sum256(b.Logo),
+		d.item.Name, d.item.Price, d.item.OldPrice, d.item.Link, sha256.Sum256(d.item.Photo), sha256.Sum256(d.finished)}); err != nil {
+		return preview(d, b, side)
+	}
+	k := [sha256.Size]byte(key.Sum(nil))
+	s.mu.Lock()
+	pic, ok := s.previews[k]
+	s.mu.Unlock()
+	if ok {
+		return pic
+	}
+	pic = preview(d, b, side)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if pic == "" {
+		return ""
+	}
+	if s.previews == nil || len(s.previews) >= maxPreviews {
+		s.previews = map[[sha256.Size]byte]string{}
+	}
+	s.previews[k] = pic
+	return pic
+}
+
 // preview is a picture of the design with room around it. "" when it can't
 // be drawn any more, such as after the business details changed.
 func preview(d Design, b brandkit.Business, side int) string {
@@ -80,11 +119,12 @@ func preview(d Design, b brandkit.Business, side int) string {
 	if err != nil {
 		return ""
 	}
-	return framed(drawn[0], side)
+	return framed(drawn[0], side, d.Group == GroupMarketing)
 }
 
 // framed puts a page in the middle of a 4:3 picture, as the cards show it.
-func framed(p *artwork.Page, side int) string {
+// With a photo it is a JPEG, a fifth of the size.
+func framed(p *artwork.Page, side int, photo bool) string {
 	const pad = 1.12
 	w := max(p.W, p.H*4/3) * pad
 	h := w * 3 / 4
@@ -92,6 +132,14 @@ func framed(p *artwork.Page, side int) string {
 	out.Fill(artwork.Rect(0, 0, w, h), "#F1F5F9")
 	out.Fill(artwork.Rect((w-p.W)/2, (h-p.H)/2, p.W, p.H), "#FFFFFF")
 	out.PlaceCut(p, (w-p.W)/2, (h-p.H)/2)
+	if photo {
+		var b bytes.Buffer
+		img, err := out.Raster(float64(side) * 25.4 / w)
+		if err != nil || jpeg.Encode(&b, img, &jpeg.Options{Quality: 85}) != nil {
+			return ""
+		}
+		return "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(b.Bytes())
+	}
 	png, err := out.PreviewPNG(side)
 	if err != nil {
 		return ""
@@ -120,23 +168,23 @@ func signaturePreview(p brandkit.Paper, b brandkit.Business, side int) string {
 	if page.Err() != nil {
 		return ""
 	}
-	return framed(page, side)
+	return framed(page, side, false)
 }
 
 func (s *Studio) sealRow(d Design, b brandkit.Business, user string, side int) *SealRow {
-	return &SealRow{ID: d.ID, Preview: preview(d, b, side), Title: d.Name, KindLabel: label(brandkit.SealKinds, d.Seal.Kind),
+	return &SealRow{ID: d.ID, Preview: s.preview(d, b, side), Title: d.Name, KindLabel: label(brandkit.SealKinds, d.Seal.Kind),
 		UpdatedAt: d.UpdatedAt, Seal: d.Seal, link: s.link(d, user)}
 }
 
 func (s *Studio) paperRow(d Design, b brandkit.Business, user string, side int) *PaperRow {
-	return &PaperRow{ID: d.ID, Preview: preview(d, b, side), Title: d.Name, KindLabel: label(brandkit.PaperKinds, d.Paper.Kind),
+	return &PaperRow{ID: d.ID, Preview: s.preview(d, b, side), Title: d.Name, KindLabel: label(brandkit.PaperKinds, d.Paper.Kind),
 		UpdatedAt: d.UpdatedAt, Paper: d.Paper, link: s.link(d, user)}
 }
 
 // The sides of pictures in pixels: on a card and on the page of a design.
 const cardSide, pageSide = 480, 960
 
-// screen is what the two screens of designs share.
+// screen is what the screens of designs share.
 type screen[T any] struct {
 	slug, group string
 	access      Access
@@ -145,14 +193,18 @@ type screen[T any] struct {
 	title       func(T) string
 	kind        func(T) string
 	row         func(d Design, b brandkit.Business, user string, side int) T
+	notice      func(T) string // optional
 	form        func(f *forms.Form) *forms.Form
 	fill        func(d *Design, b brandkit.Business, data map[string]any) error
+
+	limit   int // most designs (0: MaxDesigns)
+	perPage int // 0: 24
 }
 
 func resource[T any](s *Studio, c screen[T]) *filament.BaseResource[T] {
 	sees, manages := s.sees(c.access), s.manages(c.access)
 	res := filament.NewResource[T](c.slug)
-	res.NavigationGroup(s.cfg.Group).RecordID(c.id).ContentGrid(240).PerPage(24).
+	res.NavigationGroup(s.cfg.Group).RecordID(c.id).ContentGrid(240).PerPage(cmp.Or(c.perPage, 24)).
 		CanViewAny(sees).CanView(func(ctx *filament.Context, _ T) bool { return sees(ctx) }).
 		CanCreate(manages).CanEdit(func(ctx *filament.Context, _ T) bool { return manages(ctx) }).
 		CanDelete(func(ctx *filament.Context, _ T) bool { return manages(ctx) }).
@@ -161,18 +213,23 @@ func resource[T any](s *Studio, c screen[T]) *filament.BaseResource[T] {
 
 	download := tables.Action[T]("download").Label("Download").Icon("arrow-down-tray").Color("primary").URL(c.link)
 	res.Table(func(t *tables.Table[T]) *tables.Table[T] {
-		return t.Columns(
+		cols := []tables.ColumnRenderer[T]{
 			tables.ImageColumn[T]("preview").Label("Preview"),
 			tables.TextColumn[T]("title").Label("Name").Weight("bold").Searchable().Value(func(r T) any { return c.title(r) }),
 			tables.TextColumn[T]("kind_label").Label("Kind").Value(func(r T) any { return c.kind(r) }),
-		).Actions(download)
+		}
+		if c.notice != nil {
+			cols = append(cols, tables.TextColumn[T]("notice").Label("Notice").Weight("bold").Value(func(r T) any { return c.notice(r) }))
+		}
+		return t.Columns(cols...).Actions(download)
 	})
 	res.Infolist(func(il *infolists.Infolist) *infolists.Infolist {
-		return il.Schema(infolists.Section("Design").Columns(1).Schema(
-			infolists.ImageEntry("preview").Large(),
-			infolists.TextEntry("kind_label").Label("Kind"),
-			infolists.TextEntry("updated_at").Label("Last changed").DateTime(),
-		))
+		entries := []infolists.Entry{infolists.ImageEntry("preview").Large(), infolists.TextEntry("kind_label").Label("Kind")}
+		if c.notice != nil {
+			entries = append(entries, infolists.TextEntry("notice").Label("Notice"))
+		}
+		return il.Schema(infolists.Section("Design").Columns(1).Schema(append(entries,
+			infolists.TextEntry("updated_at").Label("Last changed").DateTime())...))
 	})
 	res.OnList(func(ctx *filament.Context, search, _, _ string, page, perPage int, _ map[string]string) ([]T, int, error) {
 		if !sees(ctx) {
@@ -186,7 +243,7 @@ func resource[T any](s *Studio, c screen[T]) *filament.BaseResource[T] {
 		search = strings.ToLower(strings.TrimSpace(search))
 		found := all[:0]
 		for _, d := range all {
-			if strings.Contains(strings.ToLower(d.Name+" "+d.Seal.Middle+" "+d.Paper.Person), search) {
+			if strings.Contains(strings.ToLower(d.Name+" "+d.Seal.Middle+" "+d.Paper.Person+" "+d.Advert.Headline), search) {
 				found = append(found, d)
 			}
 		}
@@ -205,6 +262,9 @@ func resource[T any](s *Studio, c screen[T]) *filament.BaseResource[T] {
 		user := s.userName(ctx)
 		rows := make([]T, len(found))
 		for i, d := range found {
+			if err := s.load(ctx.GoContext(), &d); err != nil && !errors.Is(err, ErrNoItem) {
+				slog.ErrorContext(ctx.GoContext(), "brand studio", "design", d.ID, "error", err) // shown without its picture
+			}
 			rows[i] = c.row(d, b, user, cardSide)
 		}
 		return rows, total, nil
@@ -222,6 +282,9 @@ func resource[T any](s *Studio, c screen[T]) *filament.BaseResource[T] {
 		if err != nil {
 			return none, err
 		}
+		if err := s.load(ctx.GoContext(), &d); err != nil && !errors.Is(err, ErrNoItem) {
+			slog.ErrorContext(ctx.GoContext(), "brand studio", "design", d.ID, "error", err)
+		}
 		return c.row(d, b, s.userName(ctx), pageSide), nil
 	})
 
@@ -230,12 +293,18 @@ func resource[T any](s *Studio, c screen[T]) *filament.BaseResource[T] {
 		if err != nil {
 			return d, err
 		}
+		uploaded := d.Advert.Upload
 		if err := c.fill(&d, b, data); err != nil {
+			return d, err
+		}
+		if err := s.load(ctx.GoContext(), &d); err != nil {
 			return d, err
 		}
 		if err := check(&d, b); err != nil {
 			return d, formError(err)
 		}
+		saved(&d)
+		d.UpdatedAt = time.Time{}
 		if v, ok := data["title"]; ok {
 			d.Name = strings.Join(strings.Fields(text(v)), " ")
 		}
@@ -247,12 +316,18 @@ func resource[T any](s *Studio, c screen[T]) *filament.BaseResource[T] {
 			if d.Group == GroupPaper {
 				d.Name = strings.Trim(label(brandkit.PaperKinds, d.Paper.Kind)+" "+d.Paper.Person, " ")
 			}
+			if d.Group == GroupMarketing {
+				d.Name = strings.Trim(d.item.Name+", "+label(brandkit.AdSizes, d.Advert.Size), " ,")
+			}
 		}
 		if r := []rune(d.Name); len(r) > 100 {
 			d.Name = string(r[:100])
 		}
-		if d, err = s.cfg.Store.Save(ctx.GoContext(), d, MaxDesigns); err != nil {
+		if d, err = s.cfg.Store.Save(ctx.GoContext(), d, cmp.Or(c.limit, MaxDesigns)); err != nil {
 			return d, err
+		}
+		if _, sent := data["upload"]; uploaded != "" && d.Advert.Upload == "" && !sent {
+			s.drop(ctx.GoContext(), Design{Advert: Advert{Upload: uploaded}}) // drawn here from now on
 		}
 		return d, s.record(ctx, d, action)
 	}
@@ -280,6 +355,7 @@ func resource[T any](s *Studio, c screen[T]) *filament.BaseResource[T] {
 		if err := s.cfg.Store.Delete(ctx.GoContext(), d.Owner, c.group, id); err != nil {
 			return err
 		}
+		s.drop(ctx.GoContext(), d)
 		return s.record(ctx, d, Deleted)
 	})
 	return res.History(func(ctx *filament.Context, id string, limit int) ([]filament.HistoryEntry, error) {

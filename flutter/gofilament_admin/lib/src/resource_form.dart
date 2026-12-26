@@ -36,6 +36,7 @@ Future<bool?> showResourceForm(
   Map<String, dynamic>? action,
   VoidCallback? onView,
   ValueChanged<String>? onCreated,
+  Map<String, String> fill = const {},
 }) {
   final wide = AdminFormFactor.of(context) != AdminFormFactor.phone;
   final form = ResourceForm(
@@ -48,7 +49,8 @@ Future<bool?> showResourceForm(
       title: title,
       action: action,
       onView: onView,
-      onCreated: onCreated);
+      onCreated: onCreated,
+      fill: fill);
   // The form's location for walkthroughs; relation and action forms have
   // none (their dialog keeps the page's).
   final String? location = relation != null || action != null
@@ -126,7 +128,8 @@ class ResourceForm extends StatefulWidget {
       this.createOptionField,
       this.prefill,
       this.onView,
-      this.onCreated});
+      this.onCreated,
+      this.fill = const {}});
 
   final AdminController admin;
   final String slug;
@@ -151,6 +154,9 @@ class ResourceForm extends StatefulWidget {
   /// the resource (see [showCreateOptionForm]) and closes with the new
   /// [FieldOption].
   final String? createOptionField;
+
+  /// Values for a new record, by field, such as those of a create link.
+  final Map<String, String> fill;
 
   /// Text for the first text field of a new record (create option).
   final String? prefill;
@@ -267,7 +273,7 @@ class _ResourceFormState extends State<ResourceForm> {
                   ? await api.relationForm(
                       widget.slug, widget.parentId!, widget.relation!,
                       childId: _id)
-                  : await api.form(widget.slug, id: _id);
+                  : await api.form(widget.slug, id: _id, fill: widget.fill);
       _collectFields(payload.schema);
       for (final f in _fields) {
         final name = '${f['name']}';
