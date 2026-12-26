@@ -52,6 +52,9 @@ type Items struct {
 	Label  func(ctx context.Context, account, id string) string
 	// Word is what the account calls an item ("Product" when empty).
 	Word string
+	// Texts says that items bring a text of their own (brandkit.Item.Text),
+	// which the form then calls the usual one.
+	Texts bool
 
 	// Suggest writes a headline and a text, such as with golaravel's
 	// describe.Advertise. Its error is shown to the user. nil: no button.
@@ -388,6 +391,10 @@ func (s *Studio) advertForm(f *forms.Form) *forms.Form {
 	item.HelperText("Its photo and price come from the " + strings.ToLower(word) + ", and stay up to date")
 
 	headline := forms.TextInput("headline").Label("Headline").MaxLength(80).HelperText("Left empty, the name of the " + strings.ToLower(word))
+	textHelp := "A sentence or two"
+	if items.Texts {
+		textHelp += ". Left empty, the usual one of the " + strings.ToLower(word)
+	}
 	first := []forms.Component{headline}
 	if items.Suggest != nil {
 		may := func(ctx context.Context) bool {
@@ -429,7 +436,7 @@ func (s *Studio) advertForm(f *forms.Form) *forms.Form {
 			forms.TextInput("title").Label("Name in your list").MaxLength(100),
 		),
 		forms.Section("Words").Columns(2).Schema(append(first,
-			forms.Textarea("text").Label("Text").Rows(2).HelperText("A sentence or two"),
+			forms.Textarea("text").Label("Text").Rows(2).HelperText(textHelp),
 			forms.TextInput("action").Label("What to do now").MaxLength(40).Placeholder("Order today"),
 			forms.TextInput("price").Label("Price").MaxLength(40).HelperText("Left empty, always the current price"),
 			forms.Toggle("hide_price").Label("Leave the price out"),
