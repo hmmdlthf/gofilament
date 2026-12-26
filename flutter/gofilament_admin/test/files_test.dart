@@ -122,6 +122,65 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('a button makes a file for its field, after asking, with undo',
+      (tester) async {
+    final panel = FakePanel()
+      ..extraFormFields = [
+        {
+          'kind': 'field',
+          'type': 'file',
+          'name': 'picture',
+          'label': 'Picture',
+          'actions': [
+            {'name': 'make', 'label': 'Make with AI', 'confirm': 'Uses 71.'},
+          ],
+        },
+      ]
+      ..fieldActionAnswer = {
+        'set': {'picture': 'tmp:abc/made.pdf'},
+        'files': {
+          'picture': {
+            'value': 'tmp:abc/made.pdf',
+            'name': 'made.pdf',
+            'url': 'https://x.test/made.pdf',
+          },
+        },
+        'message': 'Look at it closely.',
+      };
+    tester.view.physicalSize = const Size(1400, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(GoFilamentAdmin(api: panel.api()));
+    await tester.pumpAndSettle();
+    await signIn(tester);
+    await openItems(tester);
+    await tester.tap(find.byKey(const Key('list-create')));
+    await tester.pumpAndSettle();
+    final button = find.byKey(const Key('field-action-picture-make'));
+    bool asked() => panel.requests
+        .any((r) => r.url.path.endsWith('/form/field-action'));
+
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.text('Uses 71.'), findsOneWidget);
+    await tester.tap(find.text('Cancel').last);
+    await tester.pumpAndSettle();
+    expect(asked(), isFalse);
+
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('field-action-confirm')));
+    await tester.pumpAndSettle();
+    expect(asked(), isTrue);
+    expect(find.text('made.pdf'), findsOneWidget);
+    expect(find.text('Look at it closely.'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('field-undo-picture')));
+    await tester.pumpAndSettle();
+    expect(find.text('made.pdf'), findsNothing);
+  });
+
   testWidgets('stored files show their names and links from the server',
       (tester) async {
     final opened = <String>[];

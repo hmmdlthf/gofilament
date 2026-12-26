@@ -12,13 +12,23 @@ import 'session_store.dart';
 /// An error answered by the panel API. [message] is safe to show to the user.
 /// What a button under a form field (forms.FieldAction) answered.
 class FieldActionResult {
-  const FieldActionResult({this.set = const {}, this.message = '', this.copy});
+  const FieldActionResult({
+    this.set = const {},
+    this.files = const [],
+    this.message = '',
+    this.copy,
+  });
 
   factory FieldActionResult.fromJson(Map<String, dynamic> json) =>
       FieldActionResult(
         set: json['set'] is Map
             ? Map<String, dynamic>.from(json['set'] as Map)
             : const {},
+        files: [
+          if (json['files'] is Map)
+            for (final f in (json['files'] as Map).values.whereType<Map>())
+              StoredFile.fromJson(f),
+        ],
         message: '${json['message'] ?? ''}',
         copy: json['copy'] is Map
             ? CopyTexts.fromJson(Map<String, dynamic>.from(json['copy'] as Map))
@@ -27,6 +37,9 @@ class FieldActionResult {
 
   /// Values to fill into the form, by field name.
   final Map<String, dynamic> set;
+
+  /// Links and names of the files the button made; [set] has their values.
+  final List<StoredFile> files;
   final String message;
   final CopyTexts? copy;
 }

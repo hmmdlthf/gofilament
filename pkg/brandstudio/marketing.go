@@ -1,10 +1,12 @@
 package brandstudio
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"image"
 	"log/slog"
 	"math"
 	"net/http"
@@ -14,6 +16,7 @@ import (
 	"time"
 
 	"github.com/hmmdlthf/golaravel/pkg/ai/describe"
+	"github.com/hmmdlthf/golaravel/pkg/ai/images"
 	"github.com/hmmdlthf/golaravel/pkg/artwork"
 	"github.com/hmmdlthf/golaravel/pkg/brandkit"
 	"github.com/hmmdlthf/golaravel/pkg/imaging"
@@ -34,6 +37,9 @@ type Advert struct {
 	// Upload is a finished design made elsewhere. It is kept as it is, and
 	// the words and the price in it can't be checked.
 	Upload string `json:"upload"`
+	// Scene and Wish say how the AI should make the picture.
+	Scene string `json:"scene"`
+	Wish  string `json:"wish"`
 	// Language is what suggested words are written in.
 	Language string `json:"language"`
 	// Shown is the price on the copies people have, and the code and the
@@ -64,6 +70,17 @@ type Items struct {
 	// Languages are the languages to suggest words in, the first one being
 	// the usual one. Values go to Suggest as they are.
 	Languages []forms.Option
+
+	// Picture makes a picture with AI, such as with golaravel's
+	// pkg/ai/images. It gets the item's photo, when there is one. Its error
+	// is shown to the user. nil: no button; people still get a prompt for
+	// their own AI.
+	Picture func(ctx *filament.Context, account string, r images.Request) ([]byte, error)
+	// CanPicture hides the button from accounts that can't use it. Optional.
+	CanPicture func(ctx *filament.Context) bool
+	// PictureNote is what the user agrees to before a picture is made, such
+	// as its price ("": nobody is asked). Optional.
+	PictureNote func(ctx *filament.Context) string
 
 	// Disk keeps uploaded pictures and designs ("local", which is private,
 	// when empty), in a folder for each account.
@@ -279,7 +296,7 @@ func (s *Studio) fillAdvert(d *Design, _ brandkit.Business, data map[string]any)
 		made = madeUploaded
 	}
 	fill(data, map[string]*string{"item": &a.Item, "size": &a.Size, "style": &a.Style, "color": &a.Color, "headline": &a.Headline, "text": &a.Text,
-		"action": &a.Action, "price": &a.Price, "language": &a.Language, "picture": &a.Picture, "upload": &a.Upload, "made": &made},
+		"action": &a.Action, "price": &a.Price, "language": &a.Language, "scene": &a.Scene, "wish": &a.Wish, "picture": &a.Picture, "upload": &a.Upload, "made": &made},
 		map[string]*bool{"serif": &a.Serif, "hide_price": &a.HidePrice, "hide_logo": &a.HideLogo, "hide_qr": &a.HideQR, "whole_photo": &a.WholePhoto})
 	for name, side := range map[string]*int{"width": &a.Width, "height": &a.Height} {
 		v, ok := data[name]
@@ -361,6 +378,54 @@ func (s *Studio) suggest(ctx context.Context, in forms.FieldActionInput) (forms.
 		Message: "Read the words before you print them. Press again for another idea."}, nil
 }
 
+// makePicture is "Make with AI": a new picture of the item, put into the form
+// as if the user had uploaded it.
+func (s *Studio) makePicture(ctx context.Context, in forms.FieldActionInput) (forms.FieldActionResult, error) {
+	d, b, err := s.fromForm(ctx, in)
+	if err != nil {
+		return forms.FieldActionResult{}, err
+	}
+	p := d.Advert.PicturePrompt(b, d.item, d.Advert.Scene, d.Advert.Wish)
+	ask := images.Request{Prompt: p.Text, Width: p.Width, Height: p.Height}
+	message := "Look at the picture closely before you use it: AI can change small things. Press again for another one."
+	switch photo, err := forAI(d.item.Photo); {
+	case err == nil:
+		ask.Photos = [][]byte{photo}
+	case len(d.item.Photo) > 0:
+		return forms.FieldActionResult{}, &problem{http.StatusUnprocessableEntity, "The photo of this " + strings.ToLower(s.itemWord()) + " can't be read. Upload it again first"}
+	default:
+		message = "It has no photo, so the AI made one up. Use it only if it looks like the real thing."
+	}
+	data, err := s.cfg.Items.Picture(filament.FromContext(ctx), d.Owner, ask)
+	if err != nil {
+		return forms.FieldActionResult{}, err
+	}
+	jpeg, err := asJPEG(data, 0)
+	if err != nil {
+		return forms.FieldActionResult{}, fmt.Errorf("brandstudio: the AI's picture: %w", err)
+	}
+	return forms.FieldActionResult{Files: map[string]forms.ActionFile{"picture": {Name: "ai-picture.jpg", Data: jpeg}}, Message: message}, nil
+}
+
+// forAI is a photo small enough to send.
+func forAI(photo []byte) ([]byte, error) { return asJPEG(photo, 1600) }
+
+// asJPEG is a picture as a JPEG, its longer side at most side pixels (0: as
+// it is).
+func asJPEG(data []byte, side int) ([]byte, error) {
+	img, err := imaging.DecodeBytes(data, imaging.Limits{})
+	if err != nil {
+		return nil, err
+	}
+	var out image.Image = img
+	if side > 0 && max(img.Width(), img.Height()) > side {
+		out = imaging.Resize(img, side, side, imaging.Fit)
+	}
+	var buf bytes.Buffer
+	err = imaging.Encode(&buf, out, imaging.JPEG, 92)
+	return buf.Bytes(), err
+}
+
 func prompts(title, help string, make func(d Design, b brandkit.Business) []brandkit.Prompt, s *Studio) func(context.Context, forms.FieldActionInput) (forms.FieldActionResult, error) {
 	return func(ctx context.Context, in forms.FieldActionInput) (forms.FieldActionResult, error) {
 		d, b, err := s.fromForm(ctx, in)
@@ -414,9 +479,24 @@ func (s *Studio) advertForm(f *forms.Form) *forms.Form {
 	}
 	photo := upload("picture", maxPictureKB).AcceptedFileTypes("image/jpeg", "image/png", "image/webp").ImagePreview().Label("Another picture").
 		HelperText("Used in place of the " + strings.ToLower(word) + "'s photo").
-		Actions(forms.FieldAction{Name: "prompt", Label: "Get a prompt for a new picture", Icon: "clipboard-document",
+		Actions(s.pictureActions(forms.FieldAction{Name: "prompt", Label: "Get a prompt for a new picture", Icon: "clipboard-document",
 			Run: prompts("Make a picture with your own AI", "Copy a prompt into ChatGPT, Gemini or another AI that makes pictures, together with a photo of the real thing. Save the picture and upload it here.",
-				func(d Design, b brandkit.Business) []brandkit.Prompt { return d.Advert.PicturePrompts(b, d.item) }, s)})
+				func(d Design, b brandkit.Business) []brandkit.Prompt { return d.Advert.PicturePrompts(b, d.item) }, s)})...)
+	look := []forms.Component{
+		forms.Select("style").Label("Look").OptionList(options(brandkit.AdStyles)...).Default(brandkit.PhotoAd),
+		forms.ColorPicker("color").Label("Colour").DefaultUsing(func(ctx context.Context) any { return brandkit.NewAd(s.business(ctx)).Color }),
+	}
+	if items.Picture != nil {
+		looks := options(brandkit.PictureLooks())
+		look = append(look,
+			forms.Select("scene").Label("Picture made with AI").OptionList(looks...).Default(looks[0].Value).RequiresFeature(s.mayPicture),
+			forms.TextInput("wish").Label("Anything special in it").MaxLength(300).Placeholder("On a table with tea and flowers").RequiresFeature(s.mayPicture))
+	}
+	look = append(look, photo,
+		forms.Toggle("whole_photo").Label("Show the whole picture").HelperText("Otherwise its edges may be cut to fill the space"),
+		forms.Toggle("serif").Label("Classic letters"),
+		forms.Toggle("hide_logo").Label("Leave the logo out"),
+		forms.Toggle("hide_qr").Label("Leave the QR code out").VisibleWhen("size", brandkit.A5, brandkit.A4, brandkit.A3, brandkit.Banner, brandkit.RollUp))
 	finished := upload("upload", maxUploadKB).AcceptedFileTypes("image/jpeg", "image/png", "image/webp", "application/pdf").Openable().Label("Finished design").
 		HelperText("A picture or PDF. We keep it as it is and can't check the words or the price in it").
 		Actions(forms.FieldAction{Name: "prompt", Label: "Get a prompt for this design", Icon: "clipboard-document",
@@ -447,16 +527,29 @@ func (s *Studio) advertForm(f *forms.Form) *forms.Form {
 				forms.Option{Value: madeUploaded, Label: "I upload a finished design"}).Default(madeHere),
 			forms.Grid(1).VisibleWhen("made", madeUploaded).Schema(finished),
 		),
-		forms.Section("Look").Columns(2).VisibleWhen("made", madeHere).Schema(
-			forms.Select("style").Label("Look").OptionList(options(brandkit.AdStyles)...).Default(brandkit.PhotoAd),
-			forms.ColorPicker("color").Label("Colour").DefaultUsing(func(ctx context.Context) any { return brandkit.NewAd(s.business(ctx)).Color }),
-			photo,
-			forms.Toggle("whole_photo").Label("Show the whole picture").HelperText("Otherwise its edges may be cut to fill the space"),
-			forms.Toggle("serif").Label("Classic letters"),
-			forms.Toggle("hide_logo").Label("Leave the logo out"),
-			forms.Toggle("hide_qr").Label("Leave the QR code out").VisibleWhen("size", brandkit.A5, brandkit.A4, brandkit.A3, brandkit.Banner, brandkit.RollUp),
-		),
+		forms.Section("Look").Columns(2).VisibleWhen("made", madeHere).Schema(look...),
 	)
+}
+
+func (s *Studio) mayPicture(ctx context.Context) bool {
+	fc := filament.FromContext(ctx)
+	return s.cfg.Items.CanPicture == nil || fc != nil && s.cfg.Items.CanPicture(fc)
+}
+
+// pictureActions are the buttons of the picture: "Make with AI", when the app
+// has it, then more.
+func (s *Studio) pictureActions(more ...forms.FieldAction) []forms.FieldAction {
+	if s.cfg.Items.Picture == nil {
+		return more
+	}
+	make := forms.FieldAction{Name: "make", Label: "Make with AI", Icon: "sparkles", Feature: s.mayPicture, Run: s.makePicture,
+		Confirm: func(ctx context.Context) string {
+			if fc := filament.FromContext(ctx); fc != nil && s.cfg.Items.PictureNote != nil {
+				return s.cfg.Items.PictureNote(fc)
+			}
+			return ""
+		}}
+	return append([]forms.FieldAction{make}, more...)
 }
 
 // shown remembers the price on a downloaded advert.

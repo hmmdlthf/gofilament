@@ -26,6 +26,9 @@ type FieldAction struct {
 	// Feature shows the action only for requests where it returns true, as
 	// RequiresFeature does for fields. Optional.
 	Feature func(ctx context.Context) bool
+	// Confirm asks the user first, with the text it returns, such as what the
+	// action costs ("": don't ask). It is read when the form opens. Optional.
+	Confirm func(ctx context.Context) string
 	// Run does the work. ctx carries the panel request
 	// (filament.FromContext). An error's text is shown to the user; give it
 	// a StatusCode() int method to choose the status (400 otherwise).
@@ -61,10 +64,20 @@ func (in FieldActionInput) Text(field string) string {
 type FieldActionResult struct {
 	// Set fills form fields, by name. The user can undo it and must save it.
 	Set map[string]any `json:"set,omitempty"`
+	// Files puts a file into file fields of the form, by name, as if the user
+	// had chosen it: the field's rules apply, and it is kept for good when the
+	// form is saved. A field in a repeater can't have one.
+	Files map[string]ActionFile `json:"-"`
 	// Message is shown briefly.
 	Message string `json:"message,omitempty"`
 	// Copy opens a dialog of texts to copy.
 	Copy *CopyTexts `json:"copy,omitempty"`
+}
+
+// ActionFile is a file made by an action.
+type ActionFile struct {
+	Name string // with its extension
+	Data []byte
 }
 
 // CopyTexts is a dialog with one or more texts to choose from and copy.
@@ -92,6 +105,7 @@ type FieldActionNode struct {
 	Label   string `json:"label"`
 	Icon    string `json:"icon,omitempty"`
 	Tooltip string `json:"tooltip,omitempty"`
+	Confirm string `json:"confirm,omitempty"`
 }
 
 // ErrNoFieldAction is returned for an action that does not exist or that
@@ -142,7 +156,11 @@ func describeActions(ctx context.Context, f *BaseField) []FieldActionNode {
 	var out []FieldActionNode
 	for _, a := range f.actions {
 		if a.allows(ctx) {
-			out = append(out, FieldActionNode{Name: a.Name, Label: a.Label, Icon: a.Icon, Tooltip: a.Tooltip})
+			n := FieldActionNode{Name: a.Name, Label: a.Label, Icon: a.Icon, Tooltip: a.Tooltip}
+			if a.Confirm != nil {
+				n.Confirm = a.Confirm(ctx)
+			}
+			out = append(out, n)
 		}
 	}
 	return out
