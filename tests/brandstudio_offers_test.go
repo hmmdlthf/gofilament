@@ -34,7 +34,7 @@ func TestBrandStudioLargeAndOffers(t *testing.T) {
 		Business: func(context.Context, string) (brandkit.Business, error) {
 			return brandkit.Business{Name: "Clay & Co"}, nil
 		},
-		Items: brandstudio.Items{Disk: "studio-offers",
+		Items: brandstudio.Items{Disk: "studio-offers", Texts: true,
 			Find:   func(context.Context, string, string) (brandkit.Item, error) { return offer, nil },
 			Search: func(context.Context, string, string, int) []forms.Option { return nil }},
 		Key: []byte("secret"), FilesURL: "/brand-files",
@@ -127,5 +127,15 @@ func TestBrandStudioLargeAndOffers(t *testing.T) {
 	offer.Price = "30% off"
 	if n := row(banner)["notice"]; n != "Price is now 30% off. Download it again" {
 		t.Errorf("new discount: %v", n)
+	}
+	before := row(banner)["preview"]
+	offer.Text = "For every room of the house"
+	if row(banner)["preview"] == before {
+		t.Error("the offer's own text isn't in the picture")
+	}
+	rec := httptest.NewRecorder()
+	app.ServeHTTP(rec, httptest.NewRequest("GET", "/admin/api/resources/marketing/form", nil))
+	if !strings.Contains(rec.Body.String(), "Left empty, the usual one of the product") {
+		t.Error("the form doesn't say where an empty text comes from")
 	}
 }

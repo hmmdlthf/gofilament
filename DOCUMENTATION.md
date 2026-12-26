@@ -3125,5 +3125,6 @@ Items: brandstudio.Items{
 - Someone with their own AI presses "Get a prompt", for a picture or for the whole design, and uploads what the AI made. A finished design is kept as it is: nothing checks the words in it.
 - **Banners, roll-up stands and billboards** are sizes too, with a width and height in centimetres. With a side over 5 metres the print file is drawn at one tenth of the size, and the download page says so. The design's page gives tips, such as fewer words on a billboard or a larger photo.
 - **An offer is an item** whose `Price` is what it takes off ("20% off"), with its `Code` and its conditions in `Terms`. Terms are printed on every design, so write all of them. When any of it changes after a download, the design says so. `Items.Word` names what people choose, such as "Product or offer".
+- **Ready-made subjects.** An item can bring its own sentence in `Text`, printed when the design has none (not on billboards). Set `Items.Texts` so that the form says so.
 - The price is read when the design is drawn. When it has changed since the last download or upload, the design says so in the list.
 - Uploads go to a private disk (`Items.Disk`, `local` when empty) under `brand-studio/<account>`, and are deleted with their design.
