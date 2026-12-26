@@ -63,6 +63,7 @@
 26. [Brand studio (`pkg/brandstudio`)](#26-brand-studio-pkgbrandstudio)
 27. [Salaries (`pkg/payroll`)](#27-salaries-pkgpayroll)
 28. [API keys (`pkg/apikeys`)](#28-api-keys-pkgapikeys)
+29. [Sales kit (`pkg/saleskit`)](#29-sales-kit-pkgsaleskit)
 
 ---
 
@@ -3220,3 +3221,32 @@ panel.Resource(res)
 - The screen hides itself while the account's plan has no API (`Keys.Enabled`).
 - A new key is on its own page for ten minutes, only for the user who made it. It is kept in memory until then, never in the database: after a restart, or on another server, the user makes a new one.
 - A key can read data without a sign-in, so let only owners manage them. The screen has no tools for AI apps.
+
+---
+
+## 29. Sales kit (`pkg/saleskit`)
+
+One screen with everything someone needs to sell: messages to send, presentations to show, files to hand over. golaravel's `pkg/saleskit` keeps the messages users write themselves; see its `docs/sales-kit.md`.
+
+```go
+s, err := saleskit.New(saleskit.Config{
+    Owner: tenantOf, Kit: kit, // kit: golaravel saleskit.New(store)
+    Ready: func(ctx *filament.Context) ([]saleskit.Item, error) {
+        return []saleskit.Item{
+            {ID: "hello", Kind: saleskit.KindMessage, Title: "First hello", Text: "Hello! Prices start at {price}.\n{link}"},
+            {ID: "deck", Kind: "Presentation", Title: "For shops", Text: "Have a look:", Link: "https://example.com/p/shops"},
+        }, nil
+    },
+    Values: func(ctx *filament.Context) (map[string]string, error) {
+        return map[string]string{"link": linkOf(ctx), "price": lowestPriceOf(ctx)}, nil
+    },
+    Placeholders: []saleskit.Placeholder{{Name: "link", Means: "your link"}, {Name: "price", Means: "your lowest price"}},
+})
+s.Screens(panel)
+```
+
+- **Every row is ready to use**: copy it, send it with WhatsApp (which asks to whom), or open its link.
+- A line whose placeholder has no value is left out. A placeholder that `Values` doesn't have is refused while writing, with the list of the ones there are.
+- Ready items can't be changed. "Make my own version" copies one to the user's own messages.
+- `CanEdit` says who writes messages; everyone who `CanSee` uses them. `List` and `Save` are for another way in, such as AI tools.
+- For presentations with today's prices of who shares them, see `presentations.Options.Prepare`.

@@ -352,3 +352,41 @@ func TestStatsSayHowWideTheirFiguresAre(t *testing.T) {
 		t.Errorf("a longer figure should be wider: %v, %v", a, b)
 	}
 }
+
+func TestPrepareMakesADeckForOneRequest(t *testing.T) {
+	lib := NewLibrary().UseAssets(fstest.MapFS{"till.jpg": {Data: []byte("jpeg")}})
+	deck := &Deck{Slug: "shops", Title: "{app} for shops", Contact: &Contact{Name: "{app}"},
+		Slides: []Slide{{Type: "title", Title: "{app}", Actions: []Action{{Label: "Start", URL: "/start"}}}, {Type: "stats", Title: "n", Items: []Item{{Title: "{app}", Value: ptr(3)}}}}}
+	if err := lib.Add(deck); err != nil {
+		t.Fatal(err)
+	}
+	h := Handler(lib, "/p", Options{Prepare: func(r *http.Request, d *Deck) *Deck {
+		who := r.URL.Query().Get("who")
+		if who == "" {
+			return nil
+		}
+		d = d.Map(func(s string) string { return strings.ReplaceAll(s, "{app}", who) })
+		d.Slides = append(d.Slides, Slide{Type: "pricing", Title: "Prices", Plans: []Plan{{Name: "Pro", Price: "Rs. 4,900"}}})
+		return d
+	}})
+	get := func(path string) (int, string) {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+		return w.Code, w.Body.String()
+	}
+	for _, who := range []string{"Kandy Tech", "Galle Soft"} {
+		code, body := get("/p/shops?who=" + strings.ReplaceAll(who, " ", "+"))
+		if code != 200 || !strings.Contains(body, who) || !strings.Contains(body, "Rs. 4,900") || strings.Contains(body, "{app}") {
+			t.Errorf("%s: %d", who, code)
+		}
+	}
+	if code, _ := get("/p/shops"); code != 404 {
+		t.Errorf("no deck: %d", code)
+	}
+	if code, body := get("/p/shops/assets/till.jpg"); code != 200 || body != "jpeg" {
+		t.Errorf("picture: %d %q", code, body)
+	}
+	if deck.Title != "{app} for shops" || deck.Contact.Name != "{app}" || len(deck.Slides) != 2 || *deck.Slides[1].Items[0].Value != 3 {
+		t.Errorf("the shared deck changed: %+v", deck)
+	}
+}

@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Sales kit: `pkg/saleskit`**, one screen with everything someone needs to sell: messages to copy or send with WhatsApp, presentations and files to open. The app gives the ready ones, users write their own next to them (golaravel's new `pkg/saleskit`), and links and prices are filled in. See `DOCUMENTATION.md`.
+- **Presentations for one viewer: `presentations.Options.Prepare`**, with `Deck.Map` to fill in texts such as names and today's prices, and `Library.UseAssets` for pictures kept elsewhere.
 - **A screen for API keys: `pkg/apikeys`.** Customers who bought your API make and delete their keys (golaravel's `pkg/apikeys`), choose what each may do and when it ends. Whoever makes a key can read it for ten minutes. See `DOCUMENTATION.md`.
 - **Buttons above a list that open a page: `Action(…).LinkTo(url)`** in `HeaderActions`, in the HTML and Flutter admin.
 - `CheckboxList(…).Required()` can be followed by the list's own methods.

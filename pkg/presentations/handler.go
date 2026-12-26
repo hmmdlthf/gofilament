@@ -31,6 +31,11 @@ type Options struct {
 	// an affiliate's own name, logo, colours and contact), or nil for the
 	// deck's own.
 	Brand func(r *http.Request, d *Deck) *Branding
+	// Prepare, when set, returns the deck to show for one request, such as
+	// one with today's prices of the seller who shares it, or nil for "not
+	// found". It must not change d, which everyone shares: start from
+	// d.Map(nil), a copy.
+	Prepare func(r *http.Request, d *Deck) *Deck
 }
 
 // Handler serves a library under prefix: prefix + "/<slug>" is a deck,
@@ -84,6 +89,12 @@ func Handler(lib *Library, prefix string, o Options) http.Handler {
 			u.Path = strings.TrimRight(u.Path, "/")
 			http.Redirect(w, r, u.String(), http.StatusMovedPermanently)
 			return
+		}
+		if o.Prepare != nil {
+			if d = o.Prepare(r, d); d == nil {
+				http.NotFound(w, r)
+				return
+			}
 		}
 		ro := RenderOptions{RefParam: o.RefParam, AssetBase: slug + "/assets/", URL: pageURL(r), Robots: o.Robots}
 		if ro.Robots == "" && !o.Index {

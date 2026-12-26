@@ -120,6 +120,13 @@ func Load(fsys fs.FS) (*Library, error) {
 	return lib, nil
 }
 
+// UseAssets serves the pictures of the decks from fsys instead of the assets/
+// folder, for pictures an app has somewhere already.
+func (l *Library) UseAssets(fsys fs.FS) *Library {
+	l.assets = fsys
+	return l
+}
+
 // Add validates a deck and adds it; a slug in use is an error.
 func (l *Library) Add(d *Deck) error {
 	if err := d.Validate(); err != nil {
