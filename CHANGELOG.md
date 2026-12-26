@@ -100,6 +100,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Reloading the Flutter admin no longer downloads the whole app again.** GoLaravel sends it compressed and browsers keep it until it changes.
 
 ### Changed
+- **Press and hold a row to keep it marked**, in web lists and in the tables of `pkg/reports`, with a mouse or a finger. The press does not open the record. Holding it again, holding another row or Escape takes the mark off.
 - **Narrow or full-width columns: a button in the toolbar of every web list**, beside the row height one. Narrow makes each column as narrow as its longest word; full width, the usual state, keeps headings on one line. The choice is remembered in the browser.
 - **Report pages scroll sideways on a computer.** Columns no longer squeeze to fit, headings included: with many of them the table scrolls and its first column stays in view. The scrollbar of a wide web list sticks to the bottom of the window until the end of the list. Phones and tablets keep their cards.
 - Flutter admin: the fields of a repeater's row sit side by side, as many as `Grid(n)` says and the width allows. They were always one below the other.

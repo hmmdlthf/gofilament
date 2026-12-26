@@ -2580,6 +2580,54 @@
     try { localStorage.setItem('filament_columns', next ? 'narrow' : 'full'); } catch (err) {}
     initTables();
   });
+  // Pressing and holding a row marks it, to read along it or scroll without
+  // losing it. The click that ends the press does nothing, so the row does not
+  // open. Holding it again, holding another one or Escape takes the mark off.
+  (function() {
+    var timer = 0, x = 0, y = 0, held = false;
+    function rowAt(el) {
+      if (!el.closest || el.closest('input, select, textarea, label, .gf-pick, .drag-handle, .col-resize, .table-cell-actions, .rp-pop, [draggable="true"]')) return null;
+      var row = el.closest('.filament-table tbody tr, .rp-table tbody tr');
+      return row && !row.querySelector(':scope > .filament-group-cell') ? row : null;
+    }
+    function release(root) { root.querySelectorAll('tr.gf-held').forEach(function(r) { r.classList.remove('gf-held'); }); }
+    function stop() { clearTimeout(timer); }
+    document.addEventListener('pointerdown', function(e) {
+      stop();
+      held = false;
+      var row = e.isPrimary && e.button === 0 && rowAt(e.target);
+      if (!row) return;
+      x = e.clientX; y = e.clientY;
+      timer = setTimeout(function() {
+        var was = row.classList.contains('gf-held');
+        held = true;
+        release(document);
+        row.classList.toggle('gf-held', !was);
+      }, 450);
+    }, true);
+    document.addEventListener('pointermove', function(e) {
+      if (Math.abs(e.clientX - x) > 8 || Math.abs(e.clientY - y) > 8) stop();
+    }, { passive: true });
+    document.addEventListener('pointerup', stop, true);
+    document.addEventListener('pointercancel', stop, true);
+    document.addEventListener('dragstart', stop, true);
+    window.addEventListener('click', function(e) {
+      if (!held) return;
+      held = false;
+      if (!e.detail) return; // a key, not the press
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }, true);
+    // the menu a phone opens for a long press on a link
+    document.addEventListener('contextmenu', function(e) {
+      if (held && rowAt(e.target)) e.preventDefault(); else stop();
+    });
+    document.addEventListener('keydown', function(e) {
+      // the first Escape closes an open panel
+      if (e.key === 'Escape' && !document.querySelector('.rp-pop-trigger[aria-expanded="true"], .rp-calc[aria-expanded="true"]')) release(document);
+    }, true);
+  })();
+
   // A wide list scrolls sideways. Its scrollbar would be below the last row,
   // out of sight, so one that moves with it sticks to the bottom of the window.
   function wireScroll(box) {

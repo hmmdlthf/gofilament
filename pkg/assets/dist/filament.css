@@ -1086,6 +1086,16 @@ td.gf-pick:hover, td.gf-pick:focus-visible { outline: 2px solid var(--primary-60
 }
 @media (max-width: 1024px) { .gf-hscroll { display: none; } }
 .gf-report .range-filter.filament-filter > input:not([type="date"]) { width: 5.5rem; }
+/* a row marked by pressing and holding it (filament.js) */
+tr.gf-held > td:not(.rp-lit) { background-color: color-mix(in srgb, var(--primary-500) 18%, var(--gf-surface)) !important; }
+tr.gf-held > td:first-child:not(.rp-lit, .rp-lit-home) { box-shadow: inset 4px 0 0 var(--primary-600); }
+@media (max-width: 1024px) {
+  .filament-table tr.gf-held:has(> td[data-label]) { border-color: var(--primary-600); background: color-mix(in srgb, var(--primary-500) 18%, var(--gf-surface)); }
+  .filament-table tr.gf-held:has(> td[data-label]) > td:not(.rp-lit) { background: none !important; box-shadow: none; }
+}
+@media (pointer: coarse) {
+  :is(.filament-table, .rp-table) tbody tr { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+}
 /* RowClass: a tint for rows that need a look */
 .filament-table .gf-tone-warn td:first-child { box-shadow: inset 3px 0 0 var(--warning-500); }
 .filament-table .gf-tone-bad td:first-child { box-shadow: inset 3px 0 0 var(--danger-500); }
