@@ -34,6 +34,8 @@ type FilterDTO struct {
 	Options  []FilterOption `json:"options"`
 	// Derived: made for a column without a filter (Table.ColumnFilters).
 	Derived bool `json:"derived,omitempty"`
+	// HasValue: the range also takes RangeFilled and RangeEmpty (Table.AsksForValue).
+	HasValue bool `json:"has_value,omitempty"`
 }
 
 // FilterInterface defines the table filter contract.

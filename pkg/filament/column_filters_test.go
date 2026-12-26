@@ -156,3 +156,35 @@ func TestEmbeddedListIsOnlyTheTable(t *testing.T) {
 		t.Errorf("embedded: %.300s", body)
 	}
 }
+
+func TestColumnFilterAsksForAValue(t *testing.T) {
+	app, asked := parcelApp(t, true)
+	body := reportGet(t, app, "/admin/parcels?filter_weight_is=filled&filter_weight_to=9")
+	for _, want := range []string{`name="filter_weight_is" value="filled" checked`, "Empty or 0", "data-colf-pick", `data-raw="5"`, "until 9, has a value"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the list lacks %s", want)
+		}
+	}
+	if r := rulesOf(t, *asked); len(r) != 2 || r[0].Operator != "has_value" || r[0].Field != "weight" || r[1].Operator != "less_or_equal" {
+		t.Errorf("rules %v", r)
+	}
+	if body = reportGet(t, app, "/admin/parcels?filter_weight_is=empty"); !strings.Contains(body, "empty or 0") {
+		t.Error("no chip for the empty ones")
+	}
+	reportGet(t, app, "/admin/api/resources/parcels?filter_weight=,,empty")
+	if r := rulesOf(t, *asked); len(r) != 1 || r[0].Operator != "no_value" {
+		t.Errorf("rules %v", r)
+	}
+	if schema := reportGet(t, app, "/admin/api/schema"); !strings.Contains(schema, `"has_value":true`) {
+		t.Error("the schema doesn't say that the range asks for a value")
+	}
+}
+
+func TestDeclaredRangeKeepsItsBounds(t *testing.T) {
+	tb := tables.New[parcel]().Columns(tables.TextColumn[parcel]("weight").Money("LKR")).AdvancedSearchable("weight").
+		Filters(tables.NumberRangeFilter("heavy").Column("weight")).ColumnFilters().ResolveColumnFilters()
+	got := tb.DerivedFiltersAsRules(map[string]string{"heavy": "3,,filled"})
+	if got["heavy"] != "3," || !strings.Contains(got["_advanced_search"], "has_value") {
+		t.Errorf("%v", got)
+	}
+}

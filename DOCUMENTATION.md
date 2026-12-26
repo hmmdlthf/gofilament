@@ -1114,6 +1114,7 @@ A button in each heading opens the column, as in a spreadsheet: sorting, and the
 
 - A declared filter moves to the heading of its `Column`. Filters of no shown column stay over the table.
 - An `AdvancedSearchable` column without a filter gets one named after it: its options (a badge column's `Labels`) to tick, a range for `Money` and `DateTime`, and a piece of text for the rest. Its value reaches `OnList` as rules of `tables.GetAdvancedSearch(filters)`, so a list that answers the advanced search needs no change. A declared filter still arrives as `filters[name]`.
+- A range also asks for the rows that have a value or have none (*Has a value*, *Empty*). For figures zero is none, so a discount of 0 is left out of *Has a value*. They arrive as the rules `has_value` and `no_value`, or `is_not_empty` and `is_empty` for dates; `BuildAdvancedSearchSQL` knows them. The button in From and in To takes the value from a cell of the column that is clicked.
 - Values and counts are read when a column is opened, with `FacetCounts` or else by reading up to `MaxFacetScan` records. The API gives them as `GET …/resources/{slug}?_filter_values={filter}`: `{"values": [{"value", "label", "count"}]}`.
 - The refined search is not shown with it. Rules in a saved view or a link still apply; if they are joined by *or*, the list shows the refined search and only its declared filters.
 
