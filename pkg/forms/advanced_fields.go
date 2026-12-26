@@ -170,6 +170,12 @@ func (f *CheckboxListField) HelperText(h string) *CheckboxListField {
 	return f
 }
 
+// Required asks for at least one choice.
+func (f *CheckboxListField) Required() *CheckboxListField {
+	f.BaseField.Required()
+	return f
+}
+
 func (f *CheckboxListField) Label(l string) *CheckboxListField {
 	f.BaseField.Label(l)
 	return f

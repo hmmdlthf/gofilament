@@ -17,6 +17,8 @@ type ActionDTO struct {
 	// of running on the server. A bulk action's URL comes from the bulk
 	// endpoint, as "url".
 	Link bool `json:"link,omitempty"`
+	// URL is the page a header action opens (TableAction.LinkTo).
+	URL string `json:"url,omitempty"`
 	// RefreshOnReturn: reload the list when the user comes back from the
 	// link (TableAction.RefreshOnReturn).
 	RefreshOnReturn bool `json:"refresh_on_return,omitempty"`
@@ -31,6 +33,7 @@ func (a *TableAction[T]) ToDTO() ActionDTO {
 		Custom:  a.runner != nil || a.IsLink(),
 		HasForm: a.formBuilder != nil,
 		Link:    a.IsLink(),
+		URL:     a.href,
 
 		RefreshOnReturn: a.IsLink() && a.refreshOnReturn,
 	}

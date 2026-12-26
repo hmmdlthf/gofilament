@@ -524,6 +524,16 @@ void main() {
           panel.requests.any((r) =>
               r.url.path.endsWith('/resources/items/actions/discount_all')),
           isTrue);
+
+      final opened = <String>[];
+      final previous = openLink;
+      openLink = (url) async {
+        opened.add(url);
+        return true;
+      };
+      addTearDown(() => openLink = previous);
+      await tapTool('header-help');
+      expect(opened, ['/help']);
     });
 
     testWidgets('a refresh-on-return link reloads the list once back',

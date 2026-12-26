@@ -62,6 +62,7 @@
 25. [Wallets and payment accounts](#25-wallets-and-payment-accounts)
 26. [Brand studio (`pkg/brandstudio`)](#26-brand-studio-pkgbrandstudio)
 27. [Salaries (`pkg/payroll`)](#27-salaries-pkgpayroll)
+28. [API keys (`pkg/apikeys`)](#28-api-keys-pkgapikeys)
 
 ---
 
@@ -1284,6 +1285,7 @@ table.HeaderActions(
   - the resource meta lists only the actions the user may run.
 - **Web:** the button opens a confirmation or form page at `/admin/{slug}/actions/{name}`. Running it is a POST that is CSRF-protected.
 - **Flutter:** the buttons appear in the list toolbar, or its ⋮ menu on narrow screens. Each one confirms or asks for its form, runs, then reloads the list.
+- **Links:** `tables.Action[*Product]("help").Label("Help").LinkTo("/help")` opens a page in a new tab instead of running something.
 
 ### Streaming CSV Data Export & Import
 
@@ -3197,3 +3199,24 @@ mux.Handle("GET /payslips", s) // the PDFs
 - Contributions and tax are asked only of owners whose `payroll.Rules` have them.
 - A payslip's PDF link is signed, works for an hour (`LinkTTL`) and needs no sign-in, so treat it like the file itself.
 - `payroll.Slugs()` lists the screens in menu order, for a `NavigationLayout`.
+
+---
+
+## 28. API keys (`pkg/apikeys`)
+
+The screen where an account makes and deletes the keys of an API it bought. golaravel's `pkg/apikeys` keeps and checks the keys; see its `docs/api-keys.md`.
+
+```go
+res, err := screen.Screen(screen.Config{
+    Keys:      keys, // golaravel apikeys.Keys
+    Account:   func(ctx *filament.Context) string { return ctx.Tenant() },
+    CanManage: func(ctx *filament.Context) bool { return isOwner(ctx) },
+    GuideURL:  "/developers",                                        // "How to use the API" above the list
+    Address:   func(ctx *filament.Context) string { return "https://" + ctx.Request.Host + "/api/v1" },
+})
+panel.Resource(res)
+```
+
+- The screen hides itself while the account's plan has no API (`Keys.Enabled`).
+- A new key is on its own page for ten minutes, only for the user who made it. It is kept in memory until then, never in the database: after a restart, or on another server, the user makes a new one.
+- A key can read data without a sign-in, so let only owners manage them. The screen has no tools for AI apps.
