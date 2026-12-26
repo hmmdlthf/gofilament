@@ -691,6 +691,9 @@ func (p *Panel) authorizeRelationTab(ctx *Context, res ResourceInterface, rel Re
 }
 
 func (p *Panel) authorizeRelation(ctx *Context, res ResourceInterface, parentID string, write bool) error {
+	if p.screenAccess != nil {
+		ctx.Set(ctxScreenReadOnly, p.AccessTo(ctx, res.Slug()) < ScreenFull)
+	}
 	guard, ok := res.(interface {
 		RecordAbilities(ctx *Context, id string) (any, map[string]bool, error)
 	})

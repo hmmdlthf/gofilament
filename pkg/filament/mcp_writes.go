@@ -752,7 +752,7 @@ func (rm *BaseRelationManager[T]) unvalidated() bool { return rm.acceptUnvalidat
 func (rm *BaseRelationManager[T]) mcpRows(ctx *Context, records any, hidden []string) []map[string]any {
 	list, _ := records.([]T)
 	out := make([]map[string]any, 0, len(list))
-	tbl := rm.GetTable()
+	tbl := limitRelationTable(ctx, rm.GetTable())
 	if tbl == nil {
 		return out
 	}
