@@ -2069,6 +2069,34 @@ svc.SetParent(func(ctx context.Context, t *support.Ticket) string {
 })
 ```
 
+**Partners who answer first**
+
+`support.NewInbox` is a small screen for a company that answers its own customers before you do. Give each its own target, tell customers who answers, and put the screen on the partners' panel:
+
+```go
+svc.SetParent(func(ctx context.Context, t *support.Ticket) string {
+    if id := partnerOf(ctx, t.TenantID); id != "" {
+        return "partner:" + id
+    }
+    return filament.SupportParent(ctx, t)
+})
+svc.SetAnswerer(func(ctx context.Context, t *support.Ticket) string { return partnerName(ctx, t.TargetPanel) }) // "" is your team
+
+inbox, err := support.NewInbox(support.InboxConfig{
+    Service:  svc,
+    Target:   func(ctx *filament.Context) string { return "partner:" + ctx.Tenant() },
+    Allow:    func(ctx context.Context, target string, t *support.Ticket) bool { return stillTheirs(ctx, target, t.TenantID) },
+    Customer: customerName,
+    PassTo:   "platform", PassName: "Acme",
+})
+partners.Resource(inbox.Resource)
+partners.Widgets(inbox.Widget()) // who waits, on the dashboard
+```
+
+- They see only conversations handed to them, never one the assistant still has. Every read and action asks `Target` and `Allow` again.
+- **Pass to Acme** moves the conversation with an optional note, which the customer doesn't see. Your support screen shows it under *Why it was handed over*.
+- Your own support screen shows every conversation, theirs too. To take over what waits too long, compare `support.WaitingSince(t)` and call `svc.PassOn`.
+
 **Walkthrough screens**
 
 `filament.GuideScreens(panels...)` lists the screens for `guide.Config.Screens`; `filament.GuideCanOpen` is the matching `CanOpen`.

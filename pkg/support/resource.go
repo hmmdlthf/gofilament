@@ -510,7 +510,8 @@ func NewSupportResource(opts ...SupportResourceOption) *filament.BaseResource[*T
 	res.Infolist(func(il *infolists.Infolist) *infolists.Infolist {
 		// An open conversation shows new messages and ticks by itself.
 		return il.Poll("5s").Schema(
-			conversationEntry(service),
+			conversationEntry(service, func(record any) *Ticket { t, _ := record.(*Ticket); return t }),
+			infolists.TextEntry("escalated_reason").Label("Why it was handed over"),
 			infolists.AudioEntry("voice").
 				Label("Voice Recording").
 				Source(func(record any) (string, string) {
