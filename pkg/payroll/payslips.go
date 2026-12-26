@@ -31,7 +31,6 @@ type PayslipRow struct {
 	Reference string `json:"reference"`
 	By        string `json:"by"`
 	Bank      string `json:"bank"`
-	Breakdown string `json:"breakdown"`
 
 	// what is filled in
 	Per          string    `json:"per"`
@@ -81,8 +80,8 @@ func (s *Screens) payslipRow(owner string, x payroll.Payslip) *PayslipRow {
 
 func payslipTable(t *tables.Table[*PayslipRow]) *tables.Table[*PayslipRow] {
 	return t.Columns(
-		column("month", "Month", func(r *PayslipRow) string { return r.Month }),
 		column("name", "Name", func(r *PayslipRow) string { return r.Name }).Weight("bold").Searchable(),
+		column("month", "Month", func(r *PayslipRow) string { return r.Month }),
 		column("earned", "Earned", func(r *PayslipRow) string { return r.Earned }),
 		column("taken_off", "Taken off", func(r *PayslipRow) string { return r.TakenOff }),
 		column("net", "They get", func(r *PayslipRow) string { return r.Net }).Weight("bold"),
@@ -325,7 +324,7 @@ func (s *Screens) payslipForm(f *forms.Form) *forms.Form {
 
 // make adds the drafts of a month.
 func (s *Screens) make() *tables.TableAction[*PayslipRow] {
-	return action[*PayslipRow](s, "make", "Make payslips", "plus").Color("primary").
+	return action[*PayslipRow](s, "make", "Make payslips", "document-plus").Color("primary").
 		ModalDescription("One for everyone who worked that month. You can fill in overtime, commission and leave before you pay.").
 		Form(func(f *forms.Form) *forms.Form { return f.Schema(s.monthField()) }).
 		Handle(func(ctx context.Context, _ *PayslipRow, data map[string]any) error {
@@ -367,7 +366,7 @@ func (s *Screens) pay() *tables.TableAction[*PayslipRow] {
 
 // payAll pays everyone who is ready in a month.
 func (s *Screens) payAll() *tables.TableAction[*PayslipRow] {
-	return action[*PayslipRow](s, "pay_month", "Pay everyone", "banknotes").ModalHeading("Pay everyone of a month").
+	return action[*PayslipRow](s, "pay_month", "Pay everyone", "banknotes").Color("primary").ModalHeading("Pay everyone of a month").
 		ModalDescription("Pay the salaries from your bank or in cash, then record them all here at once. Payslips that aren't ready are left out.").
 		Form(func(f *forms.Form) *forms.Form {
 			return f.Schema(append([]forms.Component{s.monthField()}, s.paymentFields()...)...)

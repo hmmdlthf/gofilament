@@ -58,16 +58,19 @@ Future<RowActionDone?> runRowAction(
     return RowActionDone(refreshOnReturn: action['refresh_on_return'] == true);
   }
   if (action['has_form'] == true) {
+    String? message;
     final done = await showResourceForm(
       context,
       admin: admin,
       slug: slug,
       id: id,
       action: action,
+      onActionDone: (m) => message = m,
     );
     if (done != true) return null;
     return RowActionDone(
-        message: '${action['label'] ?? tr('Done')}', changed: true);
+        message: message ?? '${action['label'] ?? tr('Done')}',
+        changed: true);
   }
   if (action['requires_confirmation'] == true) {
     final ok = await showDialog<bool>(

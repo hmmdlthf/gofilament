@@ -143,7 +143,7 @@ func (s *Screens) people() *filament.BaseResource[*PersonRow] {
 			column("title", "Work", func(r *PersonRow) string { return r.Title }).Toggleable(),
 			column("salary", "Salary", func(r *PersonRow) string { return r.Salary }),
 			column("adds", "Every month", func(r *PersonRow) string { return r.Adds }).Toggleable(),
-			column("law", "Counted", func(r *PersonRow) string { return r.Law }).Toggleable(),
+			column("law", "Taken off by law", func(r *PersonRow) string { return r.Law }).Toggleable(),
 			tables.BadgeColumn[*PersonRow]("state").Label("Status").
 				Colors(map[string]string{stateWorks: "success", stateSoon: "info", stateLeft: "gray"}).
 				Value(func(r *PersonRow) any { return r.State }),
@@ -154,7 +154,7 @@ func (s *Screens) people() *filament.BaseResource[*PersonRow] {
 		return il.Schema(
 			infolists.Section("Salary").Columns(3).Schema(
 				infolists.TextEntry("name").Label("Name"), infolists.TextEntry("title").Label("Work"), infolists.TextEntry("state").Label("Status"),
-				infolists.TextEntry("salary").Label("Salary"), infolists.TextEntry("adds").Label("Every month"), infolists.TextEntry("law").Label("Counted"),
+				infolists.TextEntry("salary").Label("Salary"), infolists.TextEntry("adds").Label("Every month"), infolists.TextEntry("law").Label("Taken off by law"),
 				infolists.TextEntry("start").Label("First day"), infolists.TextEntry("end").Label("Last day"),
 			),
 			infolists.Section("Details").Columns(3).Schema(
@@ -331,12 +331,12 @@ const (
 )
 
 func (s *Screens) advances() *filament.BaseResource[*AdvanceRow] {
-	res := resource[*AdvanceRow](s, SlugAdvances, "Advance", "Salary advances", "hand-raised", 13)
+	res := resource[*AdvanceRow](s, SlugAdvances, "Advance", "Salary advances", "credit-card", 13)
 	res.RecordID(func(r *AdvanceRow) string { return r.ID }).CanCreate(s.edits)
 	res.Table(func(t *tables.Table[*AdvanceRow]) *tables.Table[*AdvanceRow] {
 		return t.Columns(
-			column("date", "Given on", func(r *AdvanceRow) string { return r.Date }),
 			column("name", "To", func(r *AdvanceRow) string { return r.Name }).Weight("bold").Searchable(),
+			column("date", "Given on", func(r *AdvanceRow) string { return r.Date }),
 			column("amount", "Amount", func(r *AdvanceRow) string { return r.Amount }),
 			column("monthly", "Taken back", func(r *AdvanceRow) string { return r.Monthly }).Toggleable(),
 			column("left", "Left", func(r *AdvanceRow) string { return r.Left }),
