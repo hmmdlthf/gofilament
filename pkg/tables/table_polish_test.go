@@ -21,6 +21,9 @@ func TestDateRangeHasPresetsAndNumberRangeDoesNot(t *testing.T) {
 func TestTableToolbarHasDensityToggle(t *testing.T) {
 	type row struct{}
 	out := New[row]().Columns(TextColumn[row]("name")).Render("/admin/x")
+	if !strings.Contains(out, `data-width-toggle`) {
+		t.Error("toolbar has no button for narrow columns")
+	}
 	if !strings.Contains(out, `data-density-toggle`) || !strings.Contains(out, `data-col="name"`) {
 		t.Errorf("toolbar or column marker missing: %s", out)
 	}

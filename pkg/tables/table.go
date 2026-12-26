@@ -830,6 +830,7 @@ func (t *Table[T]) Render(basePath string) string {
 	sb.WriteString(t.columnFilterMenu())
 	sb.WriteString(t.sortMenuHTML(basePath))
 	sb.WriteString(`<button type="button" class="filament-icon-btn filament-density-btn" data-density-toggle title="Compact or comfortable rows" aria-label="Compact rows" aria-pressed="false">` + icons.SVG("density_medium") + `</button>`)
+	sb.WriteString(`<button type="button" class="filament-icon-btn filament-density-btn" data-width-toggle title="Narrow columns" aria-label="Narrow columns" aria-pressed="false">` + icons.SVG("fit_columns") + `</button>`)
 
 	// Column Toggler Popover
 	if t.toggleable {
