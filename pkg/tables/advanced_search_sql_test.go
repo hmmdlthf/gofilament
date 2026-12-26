@@ -19,20 +19,20 @@ func TestAdvancedSearchRunsOnSQLite(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	if _, err := db.Exec(`CREATE TABLE bills (id INTEGER PRIMARY KEY, number TEXT, amount INTEGER, status TEXT, note TEXT)`); err != nil {
+	if _, err := db.Exec(`CREATE TABLE bills (id INTEGER PRIMARY KEY, number TEXT, amount INTEGER, status TEXT, note TEXT, off NUMERIC)`); err != nil {
 		t.Fatal(err)
 	}
 	for _, r := range [][]any{
-		{1, "INV-100", 40, "paid", "50% off"},
-		{2, "INV-101", 75, "open", ""},
-		{3, "CR-7", 120, "open", nil},
-		{4, "INV_9", 10, "void", "5000 off"},
+		{1, "INV-100", 40, "paid", "50% off", 5.5},
+		{2, "INV-101", 75, "open", "", 0},
+		{3, "CR-7", 120, "open", nil, nil},
+		{4, "INV_9", 10, "void", "5000 off", -2},
 	} {
-		if _, err := db.Exec(`INSERT INTO bills VALUES (?, ?, ?, ?, ?)`, r...); err != nil {
+		if _, err := db.Exec(`INSERT INTO bills VALUES (?, ?, ?, ?, ?, ?)`, r...); err != nil {
 			t.Fatal(err)
 		}
 	}
-	cols := map[string]string{"number": "number", "amount": "amount", "status": "status", "note": "note"}
+	cols := map[string]string{"number": "number", "amount": "amount", "status": "status", "note": "note", "off": "off"}
 
 	cases := []struct {
 		json string
@@ -52,6 +52,8 @@ func TestAdvancedSearchRunsOnSQLite(t *testing.T) {
 		{`{"rules":[{"field":"status","operator":"not_in","value":"paid, void"}]}`, "2,3"},
 		{`{"rules":[{"field":"note","operator":"is_empty"}]}`, "2,3"},
 		{`{"rules":[{"field":"note","operator":"is_not_empty"}]}`, "1,4"},
+		{`{"rules":[{"field":"off","operator":"has_value"}]}`, "1,4"},
+		{`{"rules":[{"field":"off","operator":"no_value"}]}`, "2,3"},
 		{`{"conjunction":"OR","rules":[{"field":"status","operator":"equals","value":"void"},{"field":"amount","operator":"gt","value":"100"}]}`, "3,4"},
 		{`{"rules":[{"field":"status","operator":"equals","value":"open"},{"field":"amount","operator":"lt","value":"100"}]}`, "2"},
 		{`{"rules":[{"field":"status","operator":"equals","value":"open","not":true}]}`, "1,4"},

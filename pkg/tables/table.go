@@ -1095,7 +1095,7 @@ func (t *Table[T]) Render(basePath string) string {
 				if i == 0 && href != "" {
 					cellHTML = fmt.Sprintf(`<a href="%s" class="gf-row-link">%s</a>`, html.EscapeString(href), cellHTML)
 				}
-				sb.WriteString(fmt.Sprintf(`<td data-col="%s" data-label="%s"%s><span class="table-cell-value">%s</span></td>`, col.GetName(), html.EscapeString(col.FormatLabel()), t.cellAttrs(col), cellHTML))
+				sb.WriteString(fmt.Sprintf(`<td data-col="%s" data-label="%s"%s%s><span class="table-cell-value">%s</span></td>`, col.GetName(), html.EscapeString(col.FormatLabel()), t.cellAttrs(col), t.rawAttr(col, rec, raw), cellHTML))
 			}
 
 			if len(t.actions) > 0 || isRecTrashed {

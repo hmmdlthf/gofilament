@@ -837,6 +837,7 @@ func (r *BaseResource[T]) FiltersFor(ctx *Context) []tables.FilterDTO {
 	for _, f := range tbl.GetFilters() {
 		dto := f.ToDTO()
 		dto.Derived = tbl.IsDerivedFilter(f.GetName())
+		dto.HasValue = tbl.AsksForValue(f)
 		dtos = append(dtos, dto)
 	}
 	return dtos

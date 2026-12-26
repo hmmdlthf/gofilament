@@ -61,3 +61,41 @@ func TestNumberRangeRules(t *testing.T) {
 		t.Fatal("dto type")
 	}
 }
+
+func TestRangeAsksForAValue(t *testing.T) {
+	n, d := NumberRangeFilter("fee"), DateRangeFilter("left")
+	for _, c := range []struct {
+		f     *RangeFilterDef
+		value string
+		v     any
+		want  bool
+	}{
+		{n, ",,filled", 5, true}, {n, ",,filled", 0, false}, {n, ",,filled", nil, false}, {n, ",,filled", "0.00", false}, {n, ",,filled", -5, true},
+		{n, ",,empty", 5, false}, {n, ",,empty", 0, true}, {n, ",,empty", nil, true}, {n, "3,9,empty", 0, true},
+		{n, ",3,filled", 2, true}, {n, ",3,filled", 0, false}, {n, ",3,filled", 4, false}, {n, ",3,other", 0, true},
+		{d, ",,filled", "2026-01-05T10:00:00Z", true}, {d, ",,filled", "", false}, {d, ",,empty", nil, true}, {d, ",,empty", time.Now(), false},
+	} {
+		if got := c.f.Matches(c.value, c.v); got != c.want {
+			t.Errorf("%s: %v matches %q = %v", c.f.name, c.v, c.value, got)
+		}
+	}
+	rules := func(f *RangeFilterDef, v string) string {
+		out := ""
+		for _, r := range f.Rules(v) {
+			out += r.Operator + r.Value + " "
+		}
+		return out
+	}
+	if got := rules(n, "3,,filled") + rules(n, "3,,empty") + rules(d, ",,filled") + rules(d, ",,empty"); got != "has_value greater_or_equal3 no_value is_not_empty is_empty " {
+		t.Error(got)
+	}
+	q, _ := url.ParseQuery("filter_fee_is=filled&filter_fee_from=3&filter_x_is=maybe")
+	if got := FilterValues(q); got["fee"] != "3,,filled" || got["x"] != "" {
+		t.Errorf("%v", got)
+	}
+	for v, want := range map[any]string{1234567.5: "1234567.5", 1e6: "1000000", "12.50": "12.5", "–": "", nil: "", 0: "0"} {
+		if got := n.raw(v); got != want {
+			t.Errorf("raw(%v) = %q", v, got)
+		}
+	}
+}
