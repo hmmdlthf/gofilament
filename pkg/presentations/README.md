@@ -30,6 +30,8 @@ presentations.Mount(app.Router, "/p", lib, presentations.Options{
 
 `presentations.Handler(lib, "/p", opts)` is the same for `net/http`. `lib.Links("https://sales.example.com", "/p")` lists every deck's address, for an affiliate sales kit.
 
+**A deck that fits who shares it.** `Options.Prepare` returns the deck for one request. Start from `d.Map(fn)`, a copy with every text passed through `fn`, fill in names and today's prices, or add slides. `nil` is "not found". `lib.UseAssets(fsys)` serves the pictures from another folder than `assets/`.
+
 **Referral codes.** `/p/<slug>?ref=CODE` puts the code into the deck's buttons: `{ref}` in a URL becomes the code, and http(s) links and paths also get `?ref=CODE`. Affiliates share their own link and the sign-up keeps their attribution.
 
 ## Writing a deck

@@ -16,6 +16,7 @@ package presentations
 
 import (
 	"fmt"
+	"reflect"
 	"regexp"
 	"strings"
 )
@@ -183,6 +184,43 @@ type ValidationError struct {
 
 func (e *ValidationError) Error() string {
 	return fmt.Sprintf("presentation %s: %s", e.Deck, strings.Join(e.Problems, "; "))
+}
+
+// Map returns a copy of the deck with fn applied to every text in it, such as
+// to fill in the name of who sells. nil only copies.
+func (d *Deck) Map(fn func(string) string) *Deck {
+	out := reflect.New(reflect.TypeFor[Deck]())
+	mapText(out.Elem(), reflect.ValueOf(d).Elem(), fn)
+	return out.Interface().(*Deck)
+}
+
+func mapText(to, from reflect.Value, fn func(string) string) {
+	switch from.Kind() {
+	case reflect.String:
+		if fn != nil {
+			to.SetString(fn(from.String()))
+			return
+		}
+		to.Set(from)
+	case reflect.Pointer:
+		if !from.IsNil() {
+			to.Set(reflect.New(from.Type().Elem()))
+			mapText(to.Elem(), from.Elem(), fn)
+		}
+	case reflect.Slice:
+		if !from.IsNil() {
+			to.Set(reflect.MakeSlice(from.Type(), from.Len(), from.Len()))
+			for i := range from.Len() {
+				mapText(to.Index(i), from.Index(i), fn)
+			}
+		}
+	case reflect.Struct:
+		for i := range from.NumField() {
+			mapText(to.Field(i), from.Field(i), fn)
+		}
+	default:
+		to.Set(from)
+	}
 }
 
 // Validate checks the deck and returns a *ValidationError naming every

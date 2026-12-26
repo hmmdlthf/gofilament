@@ -188,8 +188,8 @@ p{margin:0}
 
 /* pricing */
 .plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:calc(var(--u)*1.6);align-items:start}
-.plan .price{margin:.6em 0 .3em;display:flex;align-items:baseline;gap:.4em}
-.plan .price strong{font-size:clamp(1.8rem,calc(var(--u)*3.6),3rem);letter-spacing:-.04em}
+.plan .price{margin:.6em 0 .3em;display:flex;flex-wrap:wrap;align-items:baseline;gap:.4em}
+.plan .price strong{font-size:clamp(1.8rem,calc(var(--u)*3.6),3rem);letter-spacing:-.04em;white-space:nowrap}
 .plan .price span{color:var(--muted)}
 .plan ul{list-style:none;margin:1.2em 0 0;padding:0;display:grid;gap:.6em}
 .plan li{display:flex;gap:.6em;font-size:.95rem}.plan li .ic{color:var(--good);flex:none;margin-top:.1em}
