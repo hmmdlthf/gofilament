@@ -550,9 +550,9 @@ func (p *Panel) RegisterAPIRoutes(r *router.Router) {
 				"version":                p.GetVersion(),
 				"build_id":               p.GetBuildID(),
 				"force_reload":           p.IsForceReloadOnUpdate(),
-				"check_interval_seconds": 300,
-				"title":                  "System Update Available",
-				"message":                "A new version of the admin panel is available. Please reload the page to apply the latest updates.",
+				"check_interval_seconds": int(p.webUpdateRule().CheckInterval.Seconds()),
+				"title":                  p.webUpdateRule().Title,
+				"message":                p.webUpdateRule().Message,
 			},
 			"support": map[string]any{
 				"enabled":              p.IsSupportEnabled(),
@@ -576,45 +576,13 @@ func (p *Panel) RegisterAPIRoutes(r *router.Router) {
 	// Version / Update Check Endpoint
 	r.GET(apiPrefix+"/version", func(c *gcontext.Context) error {
 		p.setCorsHeaders(c)
-		clientVersion := c.Query("version")
-		if clientVersion == "" {
-			clientVersion = c.Header("X-App-Version")
-		}
-		clientBuildID := c.Query("build_id")
-		if clientBuildID == "" {
-			clientBuildID = c.Header("X-App-Build-ID")
-		}
-
-		serverVersion := p.GetVersion()
-		serverBuildID := p.GetBuildID()
-		forceReload := p.IsForceReloadOnUpdate()
-
-		updateAvailable := false
-		if clientBuildID != "" && serverBuildID != "" {
-			updateAvailable = (clientBuildID != serverBuildID)
-		} else if clientVersion != "" && serverVersion != "" {
-			updateAvailable = (appupdate.CompareVersions(clientVersion, serverVersion) < 0)
-		}
-
-		res := map[string]any{
-			"update_available":       updateAvailable,
-			"force_reload":           forceReload,
-			"version":                serverVersion,
-			"build_id":               serverBuildID,
-			"current_version":        clientVersion,
-			"current_build_id":       clientBuildID,
-			"check_interval_seconds": 300,
-			"title":                  "System Update Available",
-			"message":                "A new version of the admin panel is available. Please reload the page to apply the latest updates.",
-		}
-
-		if updateAvailable {
+		res := p.checkAppUpdate(appupdate.QueryFrom(c))
+		if res.UpdateAvailable {
 			c.SetHeader("X-App-Update-Available", "true")
-			if forceReload {
+			if res.ForceUpdate {
 				c.SetHeader("X-App-Force-Update", "true")
 			}
 		}
-
 		return c.JSON(http.StatusOK, res)
 	})
 
