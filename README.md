@@ -1498,6 +1498,19 @@ store.AddBinding(ctx, filament.RoleBinding{UserID: "1", Role: "super_admin", Pan
   each user's bindings are listed with *Give role* (role + panels + tenants).
   API: `/admin/api/roles`, `/roles/users`, `POST/DELETE /roles/bindings`.
 
+When the app keeps its own users and rights, `ScreenAccess` limits each
+user's screens without a role store:
+
+```go
+panel.ScreenAccess(func(ctx *filament.Context, slug string) filament.ScreenLevel {
+    return levelOf(ctx.User(), slug) // ScreenHidden, ScreenReadOnly or ScreenFull
+})
+```
+
+Read-only screens show their records and export them; everything that may
+change something is left out and refused. Mark an action that changes nothing
+with `ReadOnly()` to keep it. Widgets and pages ask `panel.AccessTo(ctx, slug)`.
+
 ### 🌍 The Flutter app in other languages
 The Flutter app's own words (buttons, dialogs, messages) follow the panel's
 language: they come with boot as `ui_translations`, keyed by the English text.

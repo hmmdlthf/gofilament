@@ -29,6 +29,7 @@ type TableAction[T any] struct {
 	authorize      func(ctx context.Context, record T) bool
 	successMessage string
 	gate           func(ctx context.Context) bool
+	readOnly       bool // see ReadOnly
 	// refreshOnReturn: a link action opens its URL in a new tab (web) or
 	// the system browser (apps), and the list reloads when the user comes
 	// back, e.g. from a gateway's onboarding or checkout.
@@ -80,10 +81,11 @@ func ExportAction[T any](name ...string) *TableAction[T] {
 		actName = name[0]
 	}
 	return &TableAction[T]{
-		name:  actName,
-		label: "Export",
-		icon:  "heroicon-arrow-down-tray",
-		color: "secondary",
+		readOnly: true,
+		name:     actName,
+		label:    "Export",
+		icon:     "heroicon-arrow-down-tray",
+		color:    "secondary",
 	}
 }
 
@@ -282,6 +284,7 @@ type BulkActionDef struct {
 	color                string
 	requiresConfirmation bool
 	formats              []string
+	readOnly             bool // see ReadOnly
 	gate                 func(ctx context.Context) bool
 	urlFunc              func(ctx context.Context, ids []string) (string, error)
 }
@@ -310,9 +313,10 @@ func EditBulkAction() *BulkActionDef {
 
 func ExportBulkAction() *BulkActionDef {
 	return &BulkActionDef{
-		name:  "export_bulk",
-		label: "Export Selected",
-		color: "secondary",
+		readOnly: true,
+		name:     "export_bulk",
+		label:    "Export Selected",
+		color:    "secondary",
 	}
 }
 

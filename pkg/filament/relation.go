@@ -330,7 +330,7 @@ func (rm *BaseRelationManager[T]) RowMeta(ctx *Context, records any) map[string]
 	if !ok || len(list) == 0 {
 		return nil
 	}
-	tbl := rm.GetTable()
+	tbl := limitRelationTable(ctx, rm.GetTable())
 	if tbl == nil {
 		return nil
 	}
@@ -539,7 +539,7 @@ func (rm *BaseRelationManager[T]) findRowAction(ctx *Context, parentID, childID,
 		withSelf(ctx)
 		withRelationParent(ctx, parentID)
 	}
-	tbl := rm.GetTable()
+	tbl := limitRelationTable(ctx, rm.GetTable())
 	if tbl == nil {
 		return zero, nil, ErrActionUnavailable
 	}
