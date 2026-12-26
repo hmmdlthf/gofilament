@@ -2586,7 +2586,7 @@
   (function() {
     var timer = 0, x = 0, y = 0, held = false;
     function rowAt(el) {
-      if (!el.closest || el.closest('input, select, textarea, label, .drag-handle, .col-resize, .table-cell-actions, .rp-pop, [draggable="true"]')) return null;
+      if (!el.closest || el.closest('input, select, textarea, label, .gf-pick, .drag-handle, .col-resize, .table-cell-actions, .rp-pop, [draggable="true"]')) return null;
       var row = el.closest('.filament-table tbody tr, .rp-table tbody tr');
       return row && !row.querySelector(':scope > .filament-group-cell') ? row : null;
     }
