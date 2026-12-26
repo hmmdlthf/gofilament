@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **The Flutter admin tells people when a new version is out.** The panel could already answer `api/version`, but no client asked. Now a bar with **Reload** and **Later** appears when a release goes live while the admin is open, and installed apps offer or require their update by the rules of `Panel.AppUpdate`. It waits for open dialogs, and for pages that call `admin.updates.hold()`. See `DOCUMENTATION.md`. The web (HTML) panel doesn't show it.
 - **Brand studio: `pkg/brandstudio`.** Customers make their company, business, secretary and director seals, address and Paid stamps, business cards, letterheads, envelopes and email signatures. They fill in a form, see the result and download files for a stamp maker, a print shop or Word. Every download is in the design's history. Drawn by golaravel's `pkg/brandkit`. See `DOCUMENTATION.md`.
 - `infolists.ImageEntry(…).Large()` shows the whole picture across the card, on the web and in the Flutter admin.
 - **A print studio: `pkg/printstudio`.** Customers choose what their receipts, invoices and labels show, where, in which words and sizes, add their own text and QR codes, and see the result beside it. It edits golaravel's new `pkg/printdesign` designs; the app draws them and keeps them. `PrintStudioPage` is its screen in the Flutter admin. See `DOCUMENTATION.md`.
@@ -62,6 +63,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Desk: the developer screen has an **In progress** tab and a **Start** action for GoLaravel's new `in_progress` state.
 
 ### Fixed
+- `api/version` no longer says `force_reload` to a client that already runs the newest build, and answers installed apps by the rules of `Panel.AppUpdate`, which it ignored.
 - An empty `ColorPicker` in the web panel is saved empty. It was saved as `#6366f1`.
 - **Presentations: big figures are no longer cut off by their cards.** On a `stats` slide the numbers now shrink to fit, and four or more long ones ("LKR 300,000") use more of a wide screen. With reduced motion switched on, slides no longer shrink further than they need to.
 - Web lists show the page size the table sets (`PerPage`). They always showed 15 rows. `perPage` in the address goes up to 500.
