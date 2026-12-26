@@ -74,6 +74,7 @@ var senderColors = map[string]string{"user": "info", "ai": "primary", "agent": "
 type conversation struct {
 	*infolists.TimelineEntryDef
 	service *Service
+	about   func(record any) *Ticket
 }
 
 func (e conversation) Render(record any) string {
@@ -95,7 +96,7 @@ func (e conversation) APIData(ac infolists.APIContext, record any) (map[string]a
 // seen ticks the customer's messages blue in their chat, once a person has
 // the conversation: reading along with the assistant tells them nothing.
 func (e conversation) seen(ctx context.Context, record any) {
-	t, _ := record.(*Ticket)
+	t := e.about(record)
 	if t == nil || t.Mode != ModeLive && t.EscalatedAt == nil {
 		return
 	}
@@ -112,10 +113,10 @@ func markSeen(ctx context.Context, service *Service, t *Ticket, read bool) {
 
 // conversationEntry shows the ticket's messages on its view page, with ticks
 // on the replies when the service's store keeps them.
-func conversationEntry(service *Service) infolists.Entry {
-	return conversation{service: service, TimelineEntryDef: infolists.TimelineEntry("messages").Label("Conversation").
+func conversationEntry(service *Service, about func(record any) *Ticket) infolists.Entry {
+	return conversation{service: service, about: about, TimelineEntryDef: infolists.TimelineEntry("messages").Label("Conversation").
 		Items(func(record any) []infolists.TimelineItem {
-			t, _ := record.(*Ticket)
+			t := about(record)
 			if t == nil {
 				return nil
 			}

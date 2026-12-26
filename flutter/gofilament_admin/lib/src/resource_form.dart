@@ -1631,6 +1631,61 @@ class _ResourceFormState extends State<ResourceForm> {
           ),
         );
 
+      case 'radio'
+          when f['remote'] != true &&
+              FieldOption.listFrom(f['options']).isNotEmpty:
+        // Every choice in full: a label can be a whole question, and an option
+        // a sentence, which a select cuts off on a phone.
+        final theme = Theme.of(context);
+        return FormField<String>(
+          key: Key('field-$name'),
+          validator: (_) => requiredCheck(_values[name] as String?),
+          builder: (state) {
+            final error = state.errorText ?? _fieldErrors[name];
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  required ? '$label *' : label,
+                  style: theme.textTheme.titleSmall,
+                ),
+                if (helper != null && helper.isNotEmpty)
+                  Text(helper, style: theme.textTheme.bodySmall),
+                RadioGroup<String>(
+                  groupValue: _values[name] as String?,
+                  onChanged: (v) {
+                    setState(() => _values[name] = v);
+                    _clearError(name);
+                  },
+                  child: Column(
+                    children: [
+                      for (final o in FieldOption.listFrom(f['options']))
+                        RadioListTile<String>(
+                          key: Key('option-$name-${o.value}'),
+                          value: o.value,
+                          enabled: enabled,
+                          title: Text(o.label),
+                          subtitle: (o.description ?? '').isEmpty
+                              ? null
+                              : Text(o.description!),
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                        ),
+                    ],
+                  ),
+                ),
+                if (error != null)
+                  Text(
+                    error,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.error,
+                    ),
+                  ),
+              ],
+            );
+          },
+        );
+
       case 'select':
       case 'radio':
         final create = f['create_option'];

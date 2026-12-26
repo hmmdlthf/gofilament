@@ -61,6 +61,52 @@ void main() {
     expect(sent, containsPair('looks', ['plain']));
   });
 
+  testWidgets('a radio shows its question and every choice in full',
+      (tester) async {
+    const ask = 'The internet stops in the middle of the day. What happens?';
+    final panel = FakePanel()
+      ..moreFields = [
+        {
+          'kind': 'field',
+          'type': 'radio',
+          'name': 'q',
+          'label': ask,
+          'required': true,
+          'options': [
+            {'value': '0', 'label': 'Nobody can sell until it is back'},
+            {'value': '1', 'label': 'It keeps selling', 'description': 'Later'},
+          ],
+        },
+      ];
+    await pumpApp(tester, panel);
+    await signIn(tester);
+    await openItems(tester);
+    await tester.tap(find.byKey(const Key('list-create')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('field-code')), 'POT');
+    await tester.enterText(find.byKey(const Key('field-name')), 'Pot');
+    expect(find.text('$ask *'), findsOneWidget);
+    expect(find.text('Later'), findsOneWidget);
+
+    Future<void> save() async {
+      await tester.tap(find.byKey(const Key('form-save')));
+      await tester.pumpAndSettle();
+    }
+
+    Iterable<String> sent() => panel.requests
+        .where((r) => r.method == 'POST' && r.body.contains('"q"'))
+        .map((r) => r.body);
+    await save();
+    expect(sent(), isEmpty); // nothing chosen yet
+    for (final o in ['0', '1']) {
+      await tester.ensureVisible(find.byKey(Key('option-q-$o')));
+      await tester.tap(find.byKey(Key('option-q-$o')));
+      await tester.pumpAndSettle();
+    }
+    await save();
+    expect(jsonDecode(sent().last), containsPair('q', '1'));
+  });
+
   for (final (size, columns) in [
     (const Size(360, 740), 2),
     (const Size(1200, 900), 4),
