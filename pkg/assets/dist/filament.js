@@ -570,9 +570,10 @@
     });
   })();
 
-  // Reports kit popovers (reports.Info, Popover, PopoverURL): one panel open
-  // at a time. An ⓘ opens on click; a trigger also opens when the mouse
-  // rests on it. Panels are position: fixed next to their trigger, so a
+  // Reports kit popovers (reports.Info, Working, Popover, PopoverURL): one
+  // panel open at a time. An ⓘ and a figure's working open on click; a
+  // trigger also opens when the mouse rests on it. While a panel with a
+  // formula is open, the figures it names take its colours on the page. Panels are position: fixed next to their trigger, so a
   // scrolling table doesn't clip them. A data-rp-pop-src panel is fetched
   // the first time it opens and kept.
   (function() {
@@ -627,6 +628,20 @@
         if (open === t) place(t, p);
       }).catch(function() { fail(t, p, body); });
     }
+    var lit = [];
+    function light(t, p) {
+      // a cell of the same row first, then a tile of the page
+      var row = t.closest('tr');
+      p.querySelectorAll('[data-rp-ref]').forEach(function(r) {
+        var name = CSS.escape(r.getAttribute('data-rp-ref')), colour = (r.className.match(/rp-ref-\d/) || [])[0];
+        var at = row && !row.closest('.rp-pop') && row.querySelector(':scope > [data-col="' + name + '"]') || document.querySelector('[data-rp-name="' + name + '"]');
+        if (!at || !colour || at.contains(t)) return;
+        at.classList.add('rp-lit', colour); lit.push([at, colour]);
+      });
+      var home = t.closest('td, .rp-tile');
+      if (lit.length && home) { home.classList.add('rp-lit-home'); lit.push([home, 'rp-lit-home']); }
+    }
+    function unlight() { lit.forEach(function(l) { l[0].classList.remove('rp-lit', l[1]); }); lit = []; }
     function show(t) {
       clearTimeout(closeTimer);
       if (open === t) return;
@@ -637,6 +652,7 @@
       p.hidden = false;
       t.setAttribute('aria-expanded', 'true');
       load(t, p);
+      light(t, p);
       place(t, p);
     }
     function hide(focusBack) {
@@ -644,6 +660,7 @@
       if (!open) return;
       var t = open, p = panelOf(t);
       open = null;
+      unlight();
       if (p) p.hidden = true;
       t.setAttribute('aria-expanded', 'false');
       if (focusBack) t.focus();

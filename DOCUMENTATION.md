@@ -1582,6 +1582,26 @@ reports.Popover(reports.HTML(`<a href="/students/view?id=7">Ann Perera</a>`), "A
 - A `PopoverURL` source must be on the same origin and answer `200` with `Content-Type: text/html` and an HTML fragment (no page layout). The request carries the session cookie and `X-Requested-With: XMLHttpRequest`. Anything else (an error status, a redirect such as an expired session's login page, another content type) shows "Couldn't load this." with a "Try again" button. A panel that loaded is kept for the rest of the page's life.
 - Inside a panel, a `<table>` is laid out as label and right-aligned figure, and a row with `class="rp-strong"` is a total.
 
+#### Formulas, and a working in every cell
+
+`Formula` says which other figures one was worked out from, in words and then with the amounts. A term's `Ref` names where that figure stands: the `Key` of a column (the cell of the same row), or the label of a tile with `Info`. While the panel is open, those places take the colours of the terms, as a spreadsheet colours the cells of a formula. `Working` makes a figure a button that opens a panel on a click, a tap or Enter, and never on hover, so a table can have one in every cell.
+
+```go
+f := reports.Formula{Label: "Earned", Value: "31,000.00", Terms: []reports.Term{
+    {Label: "Per day", Value: "1,000.00", Ref: "per_day"},
+    {Op: "×", Label: "Days", Value: "31", Ref: "days"},
+}}
+t := reports.NewTable(
+    reports.Col{Title: "Per day", Num: true, Key: "per_day"},
+    reports.Col{Title: "Days", Num: true, Key: "days"},
+    reports.Col{Title: "Earned", Num: true, Key: "earned"})
+t.AddRow("1,000.00", "31", reports.Working("31,000.00", "Earned", f.HTML()))
+
+reports.Tile{Label: "Closing", Value: "120", Info: closing.HTML()} // terms with Ref: "Opening" colour that tile
+```
+
+In a row that is a link, the figure opens its working and the rest of the row follows the link. `reports.Formulas(a, b)` puts several formulas in one panel, one under the other; a place on the page has the same colour in all of them. Give a term a `Ref` only when that place shows the very same figure. The amounts are texts you give: test that they add up to the figure.
+
 ### Choosing a report table's columns
 
 A `reports.Table` can let each reader choose its columns. Give the columns a `Key`, mark the extra ones `Optional`, and add the picker:

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Formulas in reports: `reports.Formula` and `reports.Working`.** A figure in a report table opens how it was worked out when it is clicked, in words and with the amounts, and the cells and tiles it was worked out from take the colours of the formula's terms while it is open. See `DOCUMENTATION.md`, "Report popovers".
 - **Sales kit: `pkg/saleskit`**, one screen with everything someone needs to sell: messages to copy or send with WhatsApp, presentations and files to open. The app gives the ready ones, users write their own next to them (golaravel's new `pkg/saleskit`), and links and prices are filled in. See `DOCUMENTATION.md`.
 - **Presentations for one viewer: `presentations.Options.Prepare`**, with `Deck.Map` to fill in texts such as names and today's prices, and `Library.UseAssets` for pictures kept elsewhere.
 - **"Make with AI" in the brand studio: `brandstudio.Items.Picture`.** A new picture of the item for a leaflet, poster, post or banner, made from its photo in one of three looks and put into the form like an uploaded one. `PictureNote` says the price first. See `DOCUMENTATION.md`, section 26.

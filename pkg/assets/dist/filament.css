@@ -1670,6 +1670,31 @@ a.rp-tile:hover { border-color: var(--primary-500); }
 .rp-pop-body a { color: var(--primary-600); }
 .rp-pop-error { color: var(--rp-ink2); margin: 0; }
 .rp-pop-retry { border: none; background: none; color: var(--primary-600); padding: 0; cursor: pointer; text-decoration: underline; font: inherit; }
+/* A formula: its words over its amounts. While it is open, each figure it
+   names has the same colour in the words and on the page (.rp-lit). */
+.rp-formula + .rp-formula { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--rp-border); }
+.rp-formula i { font-style: normal; color: var(--rp-ink2); }
+.rp-pop-body .rp-formula-words { margin: 0 0 0.5rem; padding: 0.5rem 0.625rem; border-radius: 0.5rem; background: var(--rp-wash); line-height: 1.9; }
+.rp-sum { font-variant-numeric: tabular-nums; }
+.rp-sum > div { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: 0.125rem 0; }
+.rp-sum > div > span:first-child { padding-inline-start: 1.1em; text-align: start; }
+.rp-sum > div > span:last-child { white-space: nowrap; }
+.rp-sum i { display: inline-block; width: 1.1em; margin-inline-start: -1.1em; }
+.rp-sum > .rp-strong { font-weight: 600; border-top: 1px solid var(--rp-border); padding-top: 0.25rem; }
+.rp-formula + p { margin-top: 0.5rem; }
+.rp-ref-1 { --c: var(--rp-s1); } .rp-ref-2 { --c: var(--rp-s2); } .rp-ref-3 { --c: var(--rp-s3); }
+.rp-ref-4 { --c: var(--rp-s7); } .rp-ref-5 { --c: var(--rp-s5); } .rp-ref-6 { --c: var(--rp-s4); }
+.rp-term[data-rp-ref] { padding: 0.0625rem 0.3125rem; border-radius: 0.3125rem; border-bottom: 2px solid var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+td.rp-lit { background: color-mix(in srgb, var(--c) 18%, var(--rp-surface)) !important; box-shadow: inset 0 0 0 2px var(--c); }
+.rp-tile.rp-lit { border-color: var(--c); background: color-mix(in srgb, var(--c) 9%, var(--rp-surface)); box-shadow: 0 0 0 2px var(--c); }
+td.rp-lit-home { box-shadow: inset 0 0 0 2px var(--rp-ink2); }
+.rp-tile.rp-lit-home { border-color: var(--rp-ink2); }
+.rp-calc { appearance: none; margin: 0; padding: 0; border: 0; border-bottom: 1px dotted color-mix(in srgb, var(--rp-ink2) 55%, transparent); background: none; color: inherit; font: inherit; font-variant-numeric: inherit; text-align: inherit; cursor: pointer; user-select: text; -webkit-user-select: text; }
+.rp-calc:hover, .rp-calc[aria-expanded="true"] { color: var(--primary-600); border-bottom: 1px solid currentColor; }
+.dark .rp-calc:hover, .dark .rp-calc[aria-expanded="true"] { color: var(--primary-400); }
+.rp-calc:focus-visible { outline: 2px solid var(--primary-500); outline-offset: 2px; }
+@media (pointer: coarse) { .rp-calc { padding-block: 0.375rem; } }
+@media print { .rp-calc { border: 0; } }
 .rp-tile-info { position: relative; }
 .rp-tile-info > .rp-info { position: absolute; top: 0.75rem; right: 0.75rem; }
 .rp-tile-info:has(> .rp-tile-link:hover) { border-color: var(--primary-500); }
