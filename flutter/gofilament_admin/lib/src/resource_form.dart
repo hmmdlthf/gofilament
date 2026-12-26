@@ -115,6 +115,22 @@ Future<FieldOption?> showCreateOptionForm(
   return result is FieldOption ? result : null;
 }
 
+/// Where a [ResourceForm] that isn't a resource's own reads and writes: a
+/// step of a setup checklist, say.
+abstract class ResourceFormSource {
+  Future<FormPayload> load();
+  Future<void> save(Map<String, dynamic> data);
+  Future<List<FieldOption>> options(String field, String query);
+  Future<Map<String, dynamic>> upload(
+      String field, String filename, Uint8List bytes,
+      {UploadProgress? onProgress, Future<void>? cancel});
+}
+
+/// The buttons under a [ResourceForm] inside a page. [save] is null while the
+/// form can't be saved: loading, saving, or read only.
+typedef ResourceFormFooter = Widget Function(
+    BuildContext context, VoidCallback? save, bool saving);
+
 /// A form rendered from the server's description of the resource form.
 class ResourceForm extends StatefulWidget {
   const ResourceForm(
@@ -132,7 +148,38 @@ class ResourceForm extends StatefulWidget {
       this.onView,
       this.onCreated,
       this.onActionDone,
-      this.fill = const {}});
+      this.fill = const {}})
+      : source = null,
+        footer = null,
+        onSaved = null;
+
+  /// A form that sits in a page instead of a dialog, and reads and writes
+  /// through [source]. [slug] only names it for walkthroughs.
+  const ResourceForm.inline(
+      {super.key,
+      required this.admin,
+      required this.slug,
+      required ResourceFormSource this.source,
+      required ResourceFormFooter this.footer,
+      this.onSaved})
+      : id = null,
+        readOnly = false,
+        relation = null,
+        parentId = null,
+        title = null,
+        action = null,
+        createOptionField = null,
+        prefill = null,
+        onView = null,
+        onCreated = null,
+        onActionDone = null,
+        fill = const {};
+
+  final ResourceFormSource? source;
+  final ResourceFormFooter? footer;
+
+  /// Told after an inline form was saved.
+  final VoidCallback? onSaved;
 
   final AdminController admin;
   final String slug;
@@ -221,13 +268,16 @@ class _ResourceFormState extends State<ResourceForm> {
   /// The record (or related row) being edited.
   String? get _id => widget.id ?? _createdId;
 
-  bool get _isEdit => _id != null;
+  bool get _isInline => widget.source != null;
+  bool get _isEdit => _id != null || _isInline;
   bool get _isRelation => widget.relation != null && widget.parentId != null;
   bool get _isAction => widget.action != null;
   bool get _isCreateOption => widget.createOptionField != null;
 
   Future<List<FieldOption>> _searchOptions(String field, String query) =>
-      _isRelation
+      _isInline
+          ? widget.source!.options(field, query)
+          : _isRelation
           ? widget.admin.api.relationOptions(
               widget.slug, widget.parentId!, widget.relation!, field, query)
           : widget.admin.api.options(widget.slug, field, query);
@@ -268,7 +318,9 @@ class _ResourceFormState extends State<ResourceForm> {
   Future<void> _load() async {
     try {
       final api = widget.admin.api;
-      final payload = _isCreateOption
+      final payload = _isInline
+          ? await widget.source!.load()
+          : _isCreateOption
           ? await api.createOptionForm(widget.slug, widget.createOptionField!)
           : _isAction
               ? (_isRelation
@@ -398,6 +450,11 @@ class _ResourceFormState extends State<ResourceForm> {
     });
     try {
       final data = _collect();
+      if (_isInline) {
+        await widget.source!.save(data);
+        if (mounted) widget.onSaved?.call();
+        return;
+      }
       if (_isCreateOption) {
         final option = await widget.admin.api
             .createOption(widget.slug, widget.createOptionField!, data);
@@ -580,40 +637,8 @@ class _ResourceFormState extends State<ResourceForm> {
 
   // ------------------------------------------------------------------ build
 
-  @override
-  Widget build(BuildContext context) {
-    final phone = AdminSizes.of(context).isPhone;
-    final theme = Theme.of(context);
-    final model = widget.title ??
-        '${widget.admin.resource(widget.slug)?['model_name'] ?? ''}';
-    final title = _isCreateOption
-        ? (widget.title ?? tr('Create'))
-        : _isAction
-            ? '${widget.action!['modal_heading'] ?? widget.action!['label'] ?? ''}'
-            : (widget.readOnly
-                ? model
-                : (_isEdit
-                    ? tr('Edit {name}', {'name': model})
-                    : tr('New {name}', {'name': model})));
-
-    Widget body;
-    if (_loadError != null) {
-      body = Center(
-          child: Padding(
-              padding: const EdgeInsets.all(24), child: Text(_loadError!)));
-    } else if (_payload == null) {
-      body = const Center(
-          child: Padding(
-              padding: EdgeInsets.all(40), child: CircularProgressIndicator()));
-    } else {
-      body = Form(
-        key: _formKey,
-        child: ListView(
-          padding: EdgeInsets.all(phone ? 16 : 20),
-          shrinkWrap: true,
-          children: [
-            if (_saveError != null)
-              Container(
+  /// What went wrong with the last save.
+  Widget _errorBox(ThemeData theme) => Container(
                 key: const Key('form-error'),
                 margin: const EdgeInsets.only(bottom: 16),
                 padding: const EdgeInsets.all(12),
@@ -659,7 +684,70 @@ class _ResourceFormState extends State<ResourceForm> {
                           ]),
                         ),
                     ]),
-              ),
+              );
+
+  /// The form as part of a page: no dialog title, and the page scrolls.
+  Widget _buildInline(BuildContext context) {
+    final ready = _payload != null;
+    return Form(
+      key: _formKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (_loadError != null)
+            Padding(
+                padding: const EdgeInsets.symmetric(vertical: 24),
+                child: Text(_loadError!))
+          else if (!ready)
+            const Padding(
+                padding: EdgeInsets.all(40),
+                child: Center(child: CircularProgressIndicator()))
+          else ...[
+            if (_saveError != null) _errorBox(Theme.of(context)),
+            ..._nodes(context, _payload!.schema, 1),
+          ],
+          widget.footer!(
+              context, !ready || _locked || _saving ? null : _save, _saving),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_isInline) return _buildInline(context);
+    final phone = AdminSizes.of(context).isPhone;
+    final theme = Theme.of(context);
+    final model = widget.title ??
+        '${widget.admin.resource(widget.slug)?['model_name'] ?? ''}';
+    final title = _isCreateOption
+        ? (widget.title ?? tr('Create'))
+        : _isAction
+            ? '${widget.action!['modal_heading'] ?? widget.action!['label'] ?? ''}'
+            : (widget.readOnly
+                ? model
+                : (_isEdit
+                    ? tr('Edit {name}', {'name': model})
+                    : tr('New {name}', {'name': model})));
+
+    Widget body;
+    if (_loadError != null) {
+      body = Center(
+          child: Padding(
+              padding: const EdgeInsets.all(24), child: Text(_loadError!)));
+    } else if (_payload == null) {
+      body = const Center(
+          child: Padding(
+              padding: EdgeInsets.all(40), child: CircularProgressIndicator()));
+    } else {
+      body = Form(
+        key: _formKey,
+        child: ListView(
+          padding: EdgeInsets.all(phone ? 16 : 20),
+          shrinkWrap: true,
+          children: [
+            if (_saveError != null) _errorBox(theme),
             ..._nodes(context, _payload!.schema, 1),
             if (!_isRelation && !_isAction && _isEdit)
               RelationPanels(
@@ -992,6 +1080,7 @@ class _ResourceFormState extends State<ResourceForm> {
         _isRelation ||
         _isAction ||
         _isCreateOption ||
+        _isInline ||
         f['disabled'] == true) {
       return editor;
     }
@@ -1312,7 +1401,10 @@ class _ResourceFormState extends State<ResourceForm> {
       enabled: enabled,
       required: required,
       files: _storedFiles,
-      upload: (filename, bytes, {onProgress, cancel}) => _isRelation
+      upload: (filename, bytes, {onProgress, cancel}) => _isInline
+          ? widget.source!.upload(name, filename, bytes,
+              onProgress: onProgress, cancel: cancel)
+          : _isRelation
           ? api.uploadRelation(widget.slug, widget.parentId!, widget.relation!,
               name, filename, bytes, onProgress: onProgress, cancel: cancel)
           : api.upload(widget.slug, name, filename, bytes,
@@ -1516,7 +1608,8 @@ class _ResourceFormState extends State<ResourceForm> {
                   enabled &&
                   !_isRelation &&
                   !_isAction &&
-                  !_isCreateOption
+                  !_isCreateOption &&
+                  !_isInline
               ? (prefill) async {
                   final option = await showCreateOptionForm(context,
                       admin: widget.admin,

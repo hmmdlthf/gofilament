@@ -6,6 +6,15 @@ import "strings"
 // English text (see Panel.UITranslations). Generated from the app's tr() calls.
 var defaultUITranslations = map[string]map[string]string{
 	"ar": {
+		"{n} of {total} done":                    "اكتمل {n} من {total}",
+		"Could not load this. Please try again.": "تعذر التحميل. حاول مرة أخرى.",
+		"Optional":                               "اختياري",
+		"Not filled in yet":                      "لم يُملأ بعد",
+		"Do this later":                          "لاحقًا",
+		"Save and continue":                      "حفظ ومتابعة",
+		"Everything is filled in":                "كل شيء مكتمل",
+		"You can change any of it here later.":   "يمكنك تغيير أي منها هنا لاحقًا.",
+
 		"A seasonal look for you: {name}":                                          "مظهر موسمي لك: {name}",
 		"It goes on top of your own theme until {day}. Nothing you typed is lost.": "يظهر فوق مظهرك الخاص حتى {day}. لن يضيع أي شيء كتبته.",
 		"Show it":                    "إظهاره",
@@ -569,6 +578,15 @@ var defaultUITranslations = map[string]map[string]string{
 		"Waiting":                            "في الانتظار",
 	},
 	"de": {
+		"{n} of {total} done":                    "{n} von {total} erledigt",
+		"Could not load this. Please try again.": "Das konnte nicht geladen werden. Bitte erneut versuchen.",
+		"Optional":                               "Optional",
+		"Not filled in yet":                      "Noch nicht ausgefüllt",
+		"Do this later":                          "Später erledigen",
+		"Save and continue":                      "Speichern und weiter",
+		"Everything is filled in":                "Alles ist ausgefüllt",
+		"You can change any of it here later.":   "Sie können hier später alles ändern.",
+
 		"A seasonal look for you: {name}":                                          "Ein Saison-Look für Sie: {name}",
 		"It goes on top of your own theme until {day}. Nothing you typed is lost.": "Er liegt bis {day} über Ihrem eigenen Design. Nichts Eingegebenes geht verloren.",
 		"Show it":                    "Anzeigen",
@@ -1132,6 +1150,15 @@ var defaultUITranslations = map[string]map[string]string{
 		"Waiting":                            "Wartend",
 	},
 	"es": {
+		"{n} of {total} done":                    "{n} de {total} listos",
+		"Could not load this. Please try again.": "No se pudo cargar. Inténtalo de nuevo.",
+		"Optional":                               "Opcional",
+		"Not filled in yet":                      "Sin completar",
+		"Do this later":                          "Hacerlo más tarde",
+		"Save and continue":                      "Guardar y continuar",
+		"Everything is filled in":                "Todo está completo",
+		"You can change any of it here later.":   "Puedes cambiarlo todo aquí más tarde.",
+
 		"A seasonal look for you: {name}":                                          "Un aspecto de temporada para ti: {name}",
 		"It goes on top of your own theme until {day}. Nothing you typed is lost.": "Se pone sobre tu propio tema hasta el {day}. No se pierde nada de lo que escribiste.",
 		"Show it":                    "Mostrarlo",
@@ -1695,6 +1722,15 @@ var defaultUITranslations = map[string]map[string]string{
 		"Waiting":                            "En espera",
 	},
 	"fr": {
+		"{n} of {total} done":                    "{n} sur {total} terminés",
+		"Could not load this. Please try again.": "Impossible de charger. Veuillez réessayer.",
+		"Optional":                               "Facultatif",
+		"Not filled in yet":                      "Pas encore rempli",
+		"Do this later":                          "Plus tard",
+		"Save and continue":                      "Enregistrer et continuer",
+		"Everything is filled in":                "Tout est rempli",
+		"You can change any of it here later.":   "Vous pourrez tout modifier ici plus tard.",
+
 		"A seasonal look for you: {name}":                                          "Un décor de saison pour vous : {name}",
 		"It goes on top of your own theme until {day}. Nothing you typed is lost.": "Il s'ajoute à votre thème jusqu'au {day}. Rien de ce que vous avez saisi n'est perdu.",
 		"Show it":                    "Afficher",
