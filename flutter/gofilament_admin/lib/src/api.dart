@@ -841,9 +841,17 @@ class AdminApi {
     return AudioBytes(res.bodyBytes, type);
   }
 
-  Future<FormPayload> form(String slug, {String? id}) async {
-    final data =
-        _map(await _get('/resources/$slug/form', {if (id != null) 'id': id}));
+  ///
+  /// [fill] are values for a new record, by field, as a create link carries
+  /// them.
+  Future<FormPayload> form(String slug,
+      {String? id, Map<String, String> fill = const {}}) async {
+    final data = _map(await _get('/resources/$slug/form', {
+      if (id != null)
+        'id': id
+      else
+        for (final e in fill.entries) 'fill[${e.key}]': e.value,
+    }));
     return FormPayload(
       mode: '${data['mode'] ?? (id == null ? 'create' : 'edit')}',
       schema: (data['schema'] is List ? data['schema'] as List : const [])

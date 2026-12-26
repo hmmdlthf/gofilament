@@ -614,7 +614,11 @@ class FakePanel {
       return _json(_list(req.url.queryParameters));
     }
     if (path == '/resources/items/form') {
-      return _form(req.url.queryParameters['id']);
+      return _form(req.url.queryParameters['id'], {
+        for (final e in req.url.queryParameters.entries)
+          if (e.key.startsWith('fill['))
+            e.key.substring(5, e.key.length - 1): e.value
+      });
     }
     if (path == '/resources/items/form/field-action') {
       return _json(fieldActionAnswer, fieldActionStatus);
@@ -1031,7 +1035,7 @@ class FakePanel {
     };
   }
 
-  http.Response _form(String? id) {
+  http.Response _form(String? id, [Map<String, String> fill = const {}]) {
     final schema = [
       {
         'kind': 'section',
@@ -1117,7 +1121,7 @@ class FakePanel {
       return _json({
         'mode': 'create',
         'schema': schema,
-        'state': {},
+        'state': fill,
         'abilities': {'create': true}
       });
     }

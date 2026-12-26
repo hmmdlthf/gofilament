@@ -58,6 +58,7 @@ class ResourceListPage extends StatefulWidget {
     this.initialSearch = '',
     this.onBadge,
     this.openRecordEdit = false,
+    this.fill = const {},
     this.onOpenUrl,
   });
 
@@ -76,6 +77,9 @@ class ResourceListPage extends StatefulWidget {
   /// Opens [openRecord] in its form even when the resource has a view page
   /// (a `<slug>/<id>/edit` link).
   final bool openRecordEdit;
+
+  /// Values for the create form that [openRecord] "new" opens, by field.
+  final Map<String, String> fill;
 
   /// Opens a link to a screen of this panel in the app (a row link action
   /// whose URL starts with the panel path). Returns false when the app has
@@ -811,7 +815,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         if (open == 'new') {
-          if (_canCreate) _openForm();
+          if (_canCreate) _openForm(fill: widget.fill);
         } else if (!widget.openRecordEdit && _canView()) {
           _openView(open);
         } else if (_hasForm) {
@@ -1010,6 +1014,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
     String? id,
     bool readOnly = false,
     bool inView = false,
+    Map<String, String> fill = const {},
   }) async {
     String? created;
     final saved = await showResourceForm(
@@ -1019,6 +1024,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
       id: id,
       readOnly: readOnly,
       onCreated: (id) => created = id,
+      fill: fill,
       onView: id != null && _canView()
           ? (inView ? () {} : () => _openView(id))
           : null,

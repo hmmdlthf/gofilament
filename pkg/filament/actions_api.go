@@ -30,7 +30,7 @@ func FromContext(ctx context.Context) *Context {
 
 // withSelf makes ctx.GoContext() carry ctx itself.
 func withSelf(ctx *Context) {
-	if ctx.Request != nil && FromContext(ctx.Request.Context()) == nil {
+	if ctx != nil && ctx.Context != nil && ctx.Request != nil && FromContext(ctx.Request.Context()) == nil {
 		ctx.Request = ctx.Request.WithContext(context.WithValue(ctx.Request.Context(), filamentCtxKey{}, ctx))
 	}
 }

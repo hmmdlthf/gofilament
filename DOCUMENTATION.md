@@ -1255,6 +1255,8 @@ tables.Action[*Agent]("reassign_all").Label("Reassign all").SuccessMessage("Move
     })
 ```
 
+**A link to a create form with fields filled in:** `filament.CreateLink("/admin", "adverts", map[string]string{"product_id": id})`, for an action's `URL` or a button elsewhere. The user sees the form and saves it. Passwords, files, disabled fields and names the form doesn't have are ignored.
+
 It is a success, not an error. The web panel goes back to the list (`303`), or to the record when the action was started from its view page, as after any success and shows the message there once, as an info notice (a polling table's background refresh neither shows nor uses it up). The client API answers `200` with `{"success": true, "message": "..."}`, the message in place of the `SuccessMessage`. It works for row actions, header actions and relation row actions. The type is `*filament.ActionNoticeError`.
 
 **On the view page.** A record's web view page shows its runnable row actions (those with a `Handle` runner that `Visible` and `Authorize` allow) as buttons beside Edit. Each opens the action's confirm or form page with `?from=view`: its Cancel and its result go back to the record instead of the list. Link actions (`URL`) and the built-in View, Edit and Delete stay on the list.
@@ -3045,7 +3047,7 @@ Both have slugs as constants (`wallets.OwnerSlugs()`, `merchants.SlugAccount`) f
 
 ## 26. Brand studio (`pkg/brandstudio`)
 
-Customers make what they put their name on: seals and stamps, business cards, letterheads, envelopes and email signatures. golaravel's `pkg/brandkit` draws them.
+Customers make what they put their name on: seals and stamps, business cards, letterheads, envelopes and email signatures, and leaflets, posters and online posts for what they sell. golaravel's `pkg/brandkit` draws them.
 
 ```go
 store, err := brandstudio.NewSQLStore(db, database.Postgres) // tables brand_designs and brand_design_events
@@ -3070,3 +3072,22 @@ mux.Handle("GET /brand-files", studio)
 - **A company seal needs a registration number.** Someone without a registered company makes a business stamp.
 - `Business` is also asked for downloads, with the account from the signed link and no signed-in user.
 - **AI connector.** Mark the papers with `.MCP(...)` and `MCPHidden(brandstudio.HiddenFields...)`. Think twice before doing that for seals.
+
+**Leaflets, posters and online posts** need to know what the customer sells:
+
+```go
+Marketing: brandstudio.Access{CanManage: mayMarket},
+Items: brandstudio.Items{
+    Find:    itemOf,      // name, price as written, photo, link; brandstudio.ErrNoItem when it is gone
+    Search:  searchItems, // for the picker
+    Label:   itemName,
+    Suggest: suggest,     // optional: headline and text, such as with golaravel's describe.Advertise
+    Languages: []forms.Option{{Value: "English", Label: "English"}, {Value: "Tamil", Label: "தமிழ்"}},
+},
+// panel.Resources(studio.Marketing()) // slug marketing
+```
+
+- Start one from a product with a row action to `filament.CreateLink(panelPath, brandstudio.SlugMarketing, map[string]string{"item": id})`.
+- Someone with their own AI presses "Get a prompt", for a picture or for the whole design, and uploads what the AI made. A finished design is kept as it is: nothing checks the words in it.
+- The price is read when the design is drawn. When it has changed since the last download or upload, the design says so in the list.
+- Uploads go to a private disk (`Items.Disk`, `local` when empty) under `brand-studio/<account>`, and are deleted with their design.

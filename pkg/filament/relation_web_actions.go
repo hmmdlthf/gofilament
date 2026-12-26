@@ -190,7 +190,7 @@ func (rm *BaseRelationManager[T]) webBulk(ctx *Context, basePath, parentID, name
 	withSelf(ctx)
 	withRelationParent(ctx, parentID)
 	declared := false
-	if tbl := rm.GetTable(); tbl != nil {
+	if tbl := limitRelationTable(ctx, rm.GetTable()); tbl != nil {
 		tbl.WithContext(ctx.GoContext())
 		for _, b := range tbl.GetBulkActions() {
 			declared = declared || b.GetName() == name
