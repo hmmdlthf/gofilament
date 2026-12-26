@@ -46,7 +46,7 @@ func Tiles(tiles ...Tile) string {
 		if t.Info != "" {
 			// The tile becomes a box; its link (if any) holds the figures and
 			// the ⓘ follows it, since a button may not sit inside a link.
-			b.WriteString(`<div class="rp-tile rp-tile-info">`)
+			fmt.Fprintf(&b, `<div class="rp-tile rp-tile-info" data-rp-name="%s">`, esc(t.Label)) // the name is for Term.Ref
 			cls = "rp-tile-link"
 			if tag == "div" {
 				cls = "rp-tile-body"
@@ -324,7 +324,7 @@ type Col struct {
 	// Wrap lets the column's text run onto more lines in a compact table,
 	// whose cells otherwise stay on one line: for notes and descriptions.
 	Wrap bool
-	// Key names the column for Choose and Picker. A column with no key is
+	// Key names the column for Choose and Picker, and for Term.Ref. A column with no key is
 	// always shown.
 	Key string
 	// Optional hides a keyed column unless it is chosen.
@@ -524,6 +524,9 @@ func (t *Table) Render() string {
 			first = false
 			if cards && i < len(t.cols) && content != "" {
 				num += fmt.Sprintf(` data-label="%s"`, esc(t.cols[i].Title))
+			}
+			if i < len(t.cols) && t.cols[i].Key != "" {
+				num += fmt.Sprintf(` data-col="%s"`, esc(t.cols[i].Key)) // for Term.Ref
 			}
 			fmt.Fprintf(&b, `<%s%s>%s</%s>`, tag, num, content, tag)
 		}
