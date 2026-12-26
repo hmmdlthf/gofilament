@@ -36,6 +36,7 @@ Future<bool?> showResourceForm(
   Map<String, dynamic>? action,
   VoidCallback? onView,
   ValueChanged<String>? onCreated,
+  ValueChanged<String>? onActionDone,
   Map<String, String> fill = const {},
 }) {
   final wide = AdminFormFactor.of(context) != AdminFormFactor.phone;
@@ -50,6 +51,7 @@ Future<bool?> showResourceForm(
       action: action,
       onView: onView,
       onCreated: onCreated,
+      onActionDone: onActionDone,
       fill: fill);
   // The form's location for walkthroughs; relation and action forms have
   // none (their dialog keeps the page's).
@@ -129,6 +131,7 @@ class ResourceForm extends StatefulWidget {
       this.prefill,
       this.onView,
       this.onCreated,
+      this.onActionDone,
       this.fill = const {}});
 
   final AdminController admin;
@@ -167,6 +170,10 @@ class ResourceForm extends StatefulWidget {
 
   /// Told the new record's id, just before the form closes.
   final ValueChanged<String>? onCreated;
+
+  /// Gets what the server said when an action was done, before the form
+  /// closes.
+  final ValueChanged<String>? onActionDone;
 
   @override
   State<ResourceForm> createState() => _ResourceFormState();
@@ -398,8 +405,9 @@ class _ResourceFormState extends State<ResourceForm> {
         return;
       }
       if (_isAction) {
+        final String message;
         if (_isRelation) {
-          await widget.admin.api.runRelationRowAction(
+          message = await widget.admin.api.runRelationRowAction(
               widget.slug,
               widget.parentId!,
               widget.relation!,
@@ -407,9 +415,10 @@ class _ResourceFormState extends State<ResourceForm> {
               '${widget.action!['name']}',
               data);
         } else {
-          await widget.admin.api.runAction(
+          message = await widget.admin.api.runAction(
               widget.slug, widget.id ?? '', '${widget.action!['name']}', data);
         }
+        widget.onActionDone?.call(message);
         if (mounted) Navigator.of(context).pop(true);
         return;
       }

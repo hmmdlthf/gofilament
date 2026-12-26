@@ -61,6 +61,7 @@
 24. [Website visitors (`pkg/visitors`)](#24-website-visitors-pkgvisitors)
 25. [Wallets and payment accounts](#25-wallets-and-payment-accounts)
 26. [Brand studio (`pkg/brandstudio`)](#26-brand-studio-pkgbrandstudio)
+27. [Salaries (`pkg/payroll`)](#27-salaries-pkgpayroll)
 
 ---
 
@@ -3127,3 +3128,30 @@ Items: brandstudio.Items{
 - **An offer is an item** whose `Price` is what it takes off ("20% off"), with its `Code` and its conditions in `Terms`. Terms are printed on every design, so write all of them. When any of it changes after a download, the design says so. `Items.Word` names what people choose, such as "Product or offer".
 - The price is read when the design is drawn. When it has changed since the last download or upload, the design says so in the list.
 - Uploads go to a private disk (`Items.Disk`, `local` when empty) under `brand-studio/<account>`, and are deleted with their design.
+
+---
+
+## 27. Salaries (`pkg/payroll`)
+
+`pkg/payroll` is the screens for golaravel's `pkg/payroll`: employees and their salaries, payslips, salary advances, what is owed to funds and the tax office, and everyone's own payslips.
+
+```go
+s, err := payroll.New(payroll.Config{
+    Payroll: pr, Books: b, // the books pr records in
+    Owner:   func(ctx *filament.Context) string { return tenantOf(ctx) },
+    CanSee:  isOwner, CanEdit: isOwner,
+    Users:    teamOf,     // who can be an employee's sign-in
+    Business: businessOf, // name, address and logo on the payslip
+    Key: []byte(secret), FilesURL: "/payslips",
+    Contributions: "EPF and ETF", Tax: "APIT",
+})
+s.Screens(panel)              // slugs salaries, payslips, salary-advances, salary-contributions, my-payslips
+mux.Handle("GET /payslips", s) // the PDFs
+```
+
+- **Salaries are private.** Without `CanSee` nobody sees them. An employee whose sign-in is chosen on their salary sees only their own paid payslips, on My payslips; others don't have that screen.
+- **A month goes like this:** Make payslips, fill in overtime, commission and leave where there is any, pay the people, then Pay everyone. Someone who isn't ready, such as a day worker without days, is left out and named.
+- **Paying here records a payment, it doesn't send money.** It goes into the books, and the payslip is final. Undo payment puts the opposite entry in the books and makes it a draft again.
+- Contributions and tax are asked only of owners whose `payroll.Rules` have them.
+- A payslip's PDF link is signed, works for an hour (`LinkTTL`) and needs no sign-in, so treat it like the file itself.
+- `payroll.Slugs()` lists the screens in menu order, for a `NavigationLayout`.
