@@ -577,7 +577,7 @@
   // scrolling table doesn't clip them. A data-rp-pop-src panel is fetched
   // the first time it opens and kept.
   (function() {
-    var open = null, openTimer = 0, closeTimer = 0;
+    var open = null, openTimer = 0, closeTimer = 0, at = null;
     function panelOf(t) { return document.getElementById(t.getAttribute('data-rp-pop')); }
     function place(t, p) {
       // The page's own width and height: innerWidth counts the scrollbar.
@@ -601,6 +601,7 @@
       if (top + h > vh - m && r.top - h - 6 >= m) top = r.top - h - 6;
       p.style.left = Math.max(m, left) + 'px';
       p.style.top = Math.max(m, top) + 'px';
+      at = t.getBoundingClientRect();
     }
     function fail(t, p, body) {
       body.textContent = '';
@@ -708,7 +709,11 @@
     });
     window.addEventListener('resize', function() { hide(); });
     document.addEventListener('scroll', function(e) {
-      if (open && !(e.target.closest && e.target.closest('.rp-pop'))) hide();
+      if (!open || (e.target.closest && e.target.closest('.rp-pop'))) return;
+      // A scroll that ended just before the click is only told of now: the
+      // panel closes when its trigger has moved from under it.
+      var r = open.getBoundingClientRect();
+      if (Math.abs(r.top - at.top) > 1 || Math.abs(r.left - at.left) > 1) hide();
     }, true);
   })();
 
