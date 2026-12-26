@@ -250,6 +250,33 @@ class _FileFieldEditorState extends State<FileFieldEditor> {
     return _Entry(value: v, name: v.split('/').last, url: isLink ? v : null);
   }
 
+  /// Entries that left the field, so that an undo brings their picture back.
+  final Map<String, _Entry> _gone = {};
+
+  static List<String> _list(dynamic v) => [
+        for (final e in v is List ? v : [if (v != null) v])
+          if ('$e'.isNotEmpty) '$e'
+      ];
+
+  /// The form may fill the field in, such as with a file made by a button.
+  @override
+  void didUpdateWidget(FileFieldEditor old) {
+    super.didUpdateWidget(old);
+    final want = _list(widget.value);
+    final have = {
+      for (final e in _entries)
+        if (e.done) e.value!: e
+    };
+    if (listEquals(want, have.keys.toList())) return;
+    for (final e in _entries) {
+      _cancel(e);
+    }
+    _gone.addAll(have);
+    _entries
+      ..clear()
+      ..addAll([for (final v in want) _gone[v] ?? _stored(v)]);
+  }
+
   Map<String, dynamic> get n => widget.node;
 
   /// The field name used in widget keys; rows of a repeater prefix it
