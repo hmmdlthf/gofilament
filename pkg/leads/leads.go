@@ -20,6 +20,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/hmmdlthf/golaravel/pkg/leads"
 	"github.com/hmmdlthf/golaravel/pkg/payment"
@@ -66,6 +67,9 @@ type Config struct {
 	CountryCode string
 	// Message is the text a WhatsApp message to a lead starts with.
 	Message func(ctx context.Context, l *leads.Lead) string
+	// Messages adds a screen for one message to many leads. nil: no such
+	// screen.
+	Messages *MessagesConfig
 
 	// Slug, Name, Plural, Group, Icon and Sort are how the panel shows it.
 	Slug, Name, Plural, Group, Icon string
@@ -93,6 +97,14 @@ func New(cfg Config) (*Screens, error) {
 	}
 	cfg.Slug, cfg.Name, cfg.Plural = cmp.Or(cfg.Slug, Slug), cmp.Or(cfg.Name, "Lead"), cmp.Or(cfg.Plural, "Leads")
 	cfg.Icon = cmp.Or(cfg.Icon, "heroicon-phone")
+	if cfg.Messages != nil {
+		m := *cfg.Messages
+		m.Slug, m.Icon = cmp.Or(m.Slug, MessagesSlug), cmp.Or(m.Icon, "heroicon-envelope")
+		if m.Wait <= 0 {
+			m.Wait = 10 * time.Minute
+		}
+		cfg.Messages = &m
+	}
 	return &Screens{cfg}, nil
 }
 
@@ -353,7 +365,12 @@ func (r *Row) boardText() string {
 }
 
 // Screens adds the screen to a panel. Call it before p.Register.
-func (s *Screens) Screens(p *filament.Panel) { p.Resources(s.resource()) }
+func (s *Screens) Screens(p *filament.Panel) {
+	p.Resources(s.resource())
+	if s.cfg.Messages != nil {
+		p.Resources(s.messages())
+	}
+}
 
 func (s *Screens) resource() *filament.BaseResource[*Row] {
 	res := filament.NewResource[*Row](s.cfg.Slug)

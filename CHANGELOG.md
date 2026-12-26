@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **Formulas in reports: `reports.Formula` and `reports.Working`.** A figure in a report table opens how it was worked out when it is clicked, in words and with the amounts, and the cells and tiles it was worked out from take the colours of the formula's terms while it is open. See `DOCUMENTATION.md`, "Report popovers".
+- **Campaigns: `pkg/campaigns`**, a link and QR code for each post, ad or leaflet, how often it was opened, and how many leads and customers it brought, with a screen for the owner's own page (golaravel's new `pkg/campaigns`). See `DOCUMENTATION.md`, section 31.
+- **Messages to many leads: `leads.Config.Messages`.** One message to all leads in a stage: by email, or with one tap in WhatsApp for each. See `DOCUMENTATION.md`, section 31.
 - **An inbox for partners: `support.NewInbox`**, a small screen for someone who answers their customers' help chat before the platform does: the conversations handed to them, a reply, *Solved*, and a button that passes one on with a note. `support.WaitingSince` says since when a customer waits. The full support screen shows why a conversation was handed over, and `sqlstore` now keeps to `TicketFilter.TargetPanel`. See `DOCUMENTATION.md`.
 - **Training: `pkg/training`**, short lessons to read, with questions at the end that are asked until they are answered right, and how far each person is (golaravel's new `pkg/training`). See `DOCUMENTATION.md`.
 - **Answers in the sales kit: `saleskit.KindAnswer`**, what to say when customers ask something, on a tab of their own.
@@ -99,6 +101,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Reloading the Flutter admin no longer downloads the whole app again.** GoLaravel sends it compressed and browsers keep it until it changes.
 
 ### Changed
+- **Press and hold a row to keep it marked**, in web lists and in the tables of `pkg/reports`, with a mouse or a finger. The press does not open the record. Holding it again, holding another row or Escape takes the mark off.
 - **Narrow or full-width columns: a button in the toolbar of every web list**, beside the row height one. Narrow makes each column as narrow as its longest word; full width, the usual state, keeps headings on one line. The choice is remembered in the browser.
 - **Report pages scroll sideways on a computer.** Columns no longer squeeze to fit, headings included: with many of them the table scrolls and its first column stays in view. The scrollbar of a wide web list sticks to the bottom of the window until the end of the list. Phones and tablets keep their cards.
 - Flutter admin: the fields of a repeater's row sit side by side, as many as `Grid(n)` says and the width allows. They were always one below the other.

@@ -61,6 +61,8 @@ const _icons = <String, IconData>{
   'check': Icons.check,
   'check-circle': Icons.check_circle_outline,
   'x-circle': Icons.cancel_outlined,
+  'x-mark': Icons.close,
+  'arrow-top-right-on-square': Icons.open_in_new,
   'exclamation': Icons.warning_amber_outlined,
   'information-circle': Icons.info_outline,
   'pencil': Icons.edit_outlined,
