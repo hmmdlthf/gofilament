@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"html"
+	"reflect"
 	"strings"
 	"time"
 
@@ -656,6 +657,12 @@ func firstValue(v any) string {
 			return fmt.Sprint(x[0])
 		}
 		return ""
+	}
+	if r := reflect.ValueOf(v); r.Kind() == reflect.Pointer { // an optional field
+		if r.IsNil() {
+			return ""
+		}
+		return firstValue(r.Elem().Interface())
 	}
 	return fmt.Sprint(v)
 }

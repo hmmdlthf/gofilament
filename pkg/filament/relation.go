@@ -466,6 +466,7 @@ func (rm *BaseRelationManager[T]) FormField(name string) forms.Component {
 // FormFieldFor is FormField for a request (fields gated out for ctx are
 // not found).
 func (rm *BaseRelationManager[T]) FormFieldFor(ctx *Context, name string) forms.Component {
+	withSelf(ctx) // gates and option searches may ask who is signed in
 	return forms.FindFieldFor(ctx.GoContext(), rm.formComponents(), name)
 }
 

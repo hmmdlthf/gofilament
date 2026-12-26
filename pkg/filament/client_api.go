@@ -338,6 +338,7 @@ func (r *BaseResource[T]) FormFieldFor(ctx *Context, name string) forms.Componen
 	if r.formBuilder == nil {
 		return nil
 	}
+	withSelf(ctx) // gates and option searches may ask who is signed in
 	return forms.FindFieldFor(ctx.GoContext(), r.formBuilder(forms.New()).GetSchema(), name)
 }
 
@@ -543,11 +544,14 @@ func (p *Panel) registerClientRoutes(r *router.Router) {
 				if !describer.Meta(ctx).Abilities["create"] {
 					return p.apiError(c, ErrForbidden)
 				}
+				nodes := describer.DescribeForm(ctx)
+				state := linkFill(ctx, nodes)
 				return c.JSON(http.StatusOK, map[string]any{
-					"mode":      "create",
-					"schema":    describer.DescribeForm(ctx),
-					"state":     map[string]any{},
-					"abilities": map[string]bool{"create": true},
+					"mode":          "create",
+					"schema":        nodes,
+					"state":         state,
+					"option_labels": remoteLabels(ctx, describer.FormFieldFor, nodes, state),
+					"abilities":     map[string]bool{"create": true},
 				})
 			}
 
