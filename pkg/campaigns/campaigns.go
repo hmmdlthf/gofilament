@@ -220,16 +220,16 @@ func (s *Screens) campaigns() *filament.BaseResource[*Row] {
 	res.Table(func(t *tables.Table[*Row]) *tables.Table[*Row] {
 		cols := []tables.ColumnRenderer[*Row]{
 			tables.TextColumn[*Row]("name").Label("Campaign").Weight("bold").Searchable(),
-			tables.TextColumn[*Row]("where").Label("Where"),
+			tables.TextColumn[*Row]("where").Label("Where").Toggleable().ToggledHiddenByDefault(),
 			tables.TextColumn[*Row]("opened").Label("Opened"),
 		}
 		if s.cfg.Results != nil {
 			cols = append(cols, tables.TextColumn[*Row]("leads").Label("Left their details"), tables.TextColumn[*Row]("customers").Label("Customers"))
 		}
 		if s.cfg.Currency != nil {
-			cols = append(cols, tables.TextColumn[*Row]("spent").Label("Cost").Toggleable(), tables.TextColumn[*Row]("each").Label("Cost of a lead").Toggleable())
+			cols = append(cols, tables.TextColumn[*Row]("spent").Label("Cost").Toggleable().ToggledHiddenByDefault(), tables.TextColumn[*Row]("each").Label("Cost of a lead").Toggleable())
 		}
-		cols = append(cols, tables.TextColumn[*Row]("link").Label("Link").Copyable().Limit(40),
+		cols = append(cols, tables.TextColumn[*Row]("link").Label("Link").Copyable().Limit(32),
 			tables.BadgeColumn[*Row]("state").Label("State").Colors(states),
 			tables.TextColumn[*Row]("started").Label("Since").Toggleable().ToggledHiddenByDefault())
 		return t.Columns(cols...).Actions(s.actions()...)
