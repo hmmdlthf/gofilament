@@ -73,10 +73,16 @@ func (r *BaseResource[T]) countFacet(ctx *Context, tbl *tables.Table[T], col, se
 	filters = r.listFilters(ctx, filters)
 	if r.facetCounts != nil {
 		counts, err := r.facetCounts(ctx, col, search, filters)
+		if err == nil && tbl.ListsValues(col) {
+			counts = listedCounts(counts)
+		}
 		return counts, err == nil
 	}
 	if r.onList == nil {
 		return nil, false
+	}
+	if tbl.ListsValues(col) {
+		return r.countListed(ctx, tbl, col, search, filters)
 	}
 	rows, total, err := r.onList(ctx, search, "", "", 1, MaxFacetScan, filters)
 	if err != nil || total > MaxFacetScan {
@@ -87,6 +93,32 @@ func (r *BaseResource[T]) countFacet(ctx *Context, tbl *tables.Table[T], col, se
 		addFacetValue(counts, tbl.ExtractFieldValue(rec, col))
 	}
 	return counts, true
+}
+
+// countListed counts a Table.ListValues column among all the matching
+// records, however many, a page at a time.
+func (r *BaseResource[T]) countListed(ctx *Context, tbl *tables.Table[T], col, search string, filters map[string]string) (map[string]int, bool) {
+	counts := map[string]int{}
+	for page, seen := 1, 0; ; page++ {
+		rows, total, err := r.onList(ctx, search, "", "", page, MaxFacetScan, filters)
+		if err != nil {
+			return nil, false
+		}
+		for _, rec := range rows {
+			addFacetValue(counts, tbl.ExtractFieldValue(rec, col))
+		}
+		if seen += len(rows); len(rows) == 0 || seen >= total {
+			return listedCounts(counts), true
+		}
+	}
+}
+
+func listedCounts(counts map[string]int) map[string]int {
+	out := make(map[string]int, len(counts))
+	for v, n := range counts {
+		out[tables.ListedValue(v)] += n
+	}
+	return out
 }
 
 // addFacetValue counts one record's value; list values count each element.

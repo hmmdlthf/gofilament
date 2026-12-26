@@ -2,6 +2,7 @@ package filament
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http/httptest"
 	"net/url"
 	"strings"
@@ -186,5 +187,57 @@ func TestDeclaredRangeKeepsItsBounds(t *testing.T) {
 	got := tb.DerivedFiltersAsRules(map[string]string{"heavy": "3,,filled"})
 	if got["heavy"] != "3," || !strings.Contains(got["_advanced_search"], "has_value") {
 		t.Errorf("%v", got)
+	}
+}
+
+func TestTextFilterTakesACell(t *testing.T) {
+	app, _ := parcelApp(t, true)
+	body := reportGet(t, app, "/admin/parcels")
+	for _, want := range []string{`data-colf-pick="search"`, `data-raw="Lamp shade"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the list lacks %s", want)
+		}
+	}
+	if strings.Contains(body, `data-raw="galle"`) {
+		t.Error("a column with values to tick has nothing to pick")
+	}
+}
+
+func TestListValues(t *testing.T) {
+	all := make([]parcel, MaxFacetScan+7)
+	for i := range all {
+		all[i] = parcel{ID: fmt.Sprint(i), Name: "Perera, A"}
+	}
+	all[0].Name = "Silva"
+	var asked map[string]string
+	res := NewResource[parcel]("parcels").
+		CanViewAny(func(*Context) bool { return true }).
+		Table(func(tb *tables.Table[parcel]) *tables.Table[parcel] {
+			return tb.Columns(tables.TextColumn[parcel]("name")).AdvancedSearchable("name").ListValues("name")
+		}).
+		// a list that gives no more than 1,000 rows whatever it is asked for
+		OnList(func(ctx *Context, search, sort, dir string, page, perPage int, filters map[string]string) ([]parcel, int, error) {
+			asked = filters
+			from := min((page-1)*min(perPage, 1000), len(all))
+			return all[from:min(from+min(perPage, 1000), len(all))], len(all), nil
+		})
+	app := golaravel.New()
+	if err := NewPanel("admin").Path("/admin").ColumnFilters().Resources(res).Register(app); err != nil {
+		t.Fatal(err)
+	}
+	var api struct{ Values []tables.ValueCount }
+	if err := json.Unmarshal([]byte(reportGet(t, app, "/admin/api/resources/parcels?_filter_values=name")), &api); err != nil {
+		t.Fatal(err)
+	}
+	if len(api.Values) != 2 || api.Values[0].Label != "Perera, A" || *api.Values[0].Count != MaxFacetScan+6 || *api.Values[1].Count != 1 {
+		t.Fatalf("values %+v", api.Values)
+	}
+	// a value with a comma stays one value
+	body := reportGet(t, app, "/admin/parcels?filter_name="+url.QueryEscape(api.Values[0].Value))
+	if r := rulesOf(t, asked); len(r) != 1 || r[0].Operator != "in" || len(r[0].Values) != 1 || r[0].Values[0] != "Perera, A" {
+		t.Errorf("rules %+v", r)
+	}
+	if !strings.Contains(body, "Perera, A") || strings.Contains(body, "Contains…") {
+		t.Error("the heading should list the values")
 	}
 }
