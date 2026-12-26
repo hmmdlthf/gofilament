@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'i18n.dart';
 
 import 'package:flutter/foundation.dart';
+import 'package:golaravel/golaravel.dart' show isUnreachable;
 import 'package:http/http.dart' as http;
 
 import 'format.dart' show recordId;
@@ -328,6 +329,15 @@ class AdminApi {
         ...authHeaders,
       };
 
+  /// Names what this panel keeps on the device, apart from other panels.
+  String get storageKey => _key;
+
+  /// Whether [error] means that the server was not reached, rather than that
+  /// it answered with an error.
+  static bool unreachable(Object error) => error is ApiException
+      ? error.status == 0 || (error.status >= 502 && error.status <= 504)
+      : isUnreachable(error);
+
   Uri _uri(String path, [Map<String, String>? query]) {
     final uri = Uri.parse('$baseUrl/api$path');
     if (query == null || query.isEmpty) return uri;
@@ -354,6 +364,8 @@ class AdminApi {
     if (res.statusCode == 401 && isAuthenticated) {
       token = null;
       user = null;
+      // or a device without internet would open the panel with it again
+      unawaited(_store.remove('$_key:session'));
       if (isDelegated) {
         // ended, revoked or expired: back to signing in
         delegationToken = null;
@@ -580,15 +592,18 @@ class AdminApi {
     return '${data['message'] ?? 'Check your email.'}';
   }
 
-  /// Restores a stored session. Returns false when there is none or it expired.
-  Future<bool> restore() async {
+  /// Restores a stored session. Returns false when there is none or it
+  /// expired. [evenExpired] is for a server that can't be reached: only it
+  /// can say who may do what, and it will once it is back.
+  Future<bool> restore({bool evenExpired = false}) async {
     final raw = await _store.read('$_key:session');
     if (raw == null || raw.isEmpty) return false;
     try {
       final data = _map(json.decode(raw));
       final expires = DateTime.tryParse('${data['expires_at'] ?? ''}');
-      if (expires != null && DateTime.now().isAfter(expires)) {
-        await _store.remove('$_key:session');
+      if (!evenExpired &&
+          expires != null &&
+          DateTime.now().isAfter(expires)) {
         return false;
       }
       token = data['token'] as String?;
@@ -1443,11 +1458,27 @@ class AdminApi {
 
   /// Authenticated GET against a custom panel endpoint (for app-specific pages).
   Future<dynamic> get(String path, [Map<String, String>? query]) =>
-      _get(path, query);
+      _reached(() => _get(path, query));
+
+  /// Runs a request of an app page. When the server can't be reached it
+  /// throws an [ApiException] with status 0, so a page that shows the message
+  /// of an [ApiException] shows this one too.
+  static Future<T> _reached<T>(Future<T> Function() ask) async {
+    try {
+      return await ask();
+    } on ApiException {
+      rethrow;
+    } catch (e) {
+      if (!unreachable(e)) rethrow;
+      throw ApiException(
+          0, "Can't reach the server. Check the internet connection.");
+    }
+  }
 
   /// Authenticated GET returning the raw response text (HTML, CSV, ...).
   Future<String> getText(String path, [Map<String, String>? query]) async {
-    final res = await _http.get(_uri(path, query), headers: _headers);
+    final res = await _reached(
+        () => _http.get(_uri(path, query), headers: _headers));
     if (res.statusCode >= 200 && res.statusCode < 300) {
       return utf8.decode(res.bodyBytes);
     }
@@ -1457,7 +1488,7 @@ class AdminApi {
 
   /// Authenticated request with a JSON body against a custom panel endpoint.
   Future<dynamic> send(String method, String path, [Object? body]) =>
-      _send(method, path, body);
+      _reached(() => _send(method, path, body));
 }
 
 /// A multipart request that reports how much of its body was sent.

@@ -3,7 +3,13 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:golaravel/golaravel.dart' show AppUpdateController;
+import 'package:golaravel/golaravel.dart'
+    show
+        AppUpdateController,
+        OfflineAnswers,
+        OfflineStore,
+        connectionRestored;
+import 'package:http/http.dart' as http;
 
 import 'api.dart';
 import 'download_stub.dart' if (dart.library.js_interop) 'download_web.dart'
@@ -73,8 +79,10 @@ class AdminController extends ChangeNotifier {
       this.initialSchema,
       this.components = const AdminComponents(),
       this.appVersion,
-      AppUpdateController? updates})
-      : _updates = updates {
+      AppUpdateController? updates,
+      OfflineStore? deviceStore})
+      : _updates = updates,
+        _deviceStore = deviceStore {
     api.onUnauthorized = _sessionRejected;
     api.onWrite = _written;
   }
@@ -295,6 +303,7 @@ class AdminController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _stopReconnecting();
     _help?.dispose();
     _updates?.dispose();
     season.dispose();
@@ -355,8 +364,118 @@ class AdminController extends ChangeNotifier {
   /// The access link token to use instead of the address bar (tests).
   String? delegationLink;
 
+  // ------------------------------------------------------------ offline
+
+  OfflineStore? _deviceStore;
+  bool _keeps = false;
+  Timer? _reconnect;
+  StreamSubscription<void>? _online;
+
+  /// Where app pages keep what must outlive a sign-out, such as sales the
+  /// server has not got yet. Null when the panel does not work offline (Go:
+  /// Panel.Offline).
+  OfflineStore? get offlineStore => _keeps
+      ? (_deviceStore ??= OfflineStore('gofilament')).under('${api.storageKey}/')
+      : null;
+
+  /// Where app pages keep copies of what the signed-in user may see. It is
+  /// emptied when they sign out. Null as [offlineStore] is.
+  OfflineStore? get userStore => offlineStore?.under('user/');
+
+  /// True while the panel is drawn from what this device kept, because the
+  /// server could not be reached. It keeps trying, and becomes false once
+  /// the server has answered.
+  bool get isOffline => offlineSince != null;
+
+  /// When the server last described the panel; null when not [isOffline].
+  DateTime? offlineSince;
+
+  /// [ask], or its last answer when the server can't be reached.
+  Future<Map<String, dynamic>> _ask(
+      String name, Future<Map<String, dynamic>> Function() ask) async {
+    final store = userStore;
+    if (store == null) return ask();
+    if (isOffline) {
+      // it was tried a moment ago
+      final kept = await store.lastAnswer(name);
+      if (kept != null) return kept.data;
+    }
+    final answer = await store.lastKnown(name, () async {
+      final data = await ask();
+      // the sign-in page of a hotel or a mobile network is an answer too
+      if (data.isEmpty) throw http.ClientException('Not the panel');
+      return data;
+    }, unreachable: AdminApi.unreachable);
+    if (answer.isOld) _wentOffline(answer.at);
+    return answer.data;
+  }
+
+  Future<Map<String, dynamic>> _boot() async {
+    final b = await _ask('boot', api.boot);
+    final keeps = b['offline'] == true;
+    if (keeps != _keeps && !isOffline) {
+      if (!keeps) await _forget();
+      _keeps = keeps;
+      await api.writePreference('offline', keeps ? '1' : '');
+      if (keeps) await _ask('boot', () async => b);
+    }
+    return b;
+  }
+
+  String get _schemaName =>
+      'schema/${api.user?['id'] ?? ''}/${api.tenant ?? ''}/${api.locale ?? ''}';
+
+  void _wentOffline(DateTime since) {
+    offlineSince = since;
+    _reconnect ??=
+        Timer.periodic(const Duration(seconds: 15), (_) => reconnect());
+    _online ??= connectionRestored.listen((_) => reconnect());
+  }
+
+  void _stopReconnecting() {
+    offlineSince = null;
+    _reconnect?.cancel();
+    _online?.cancel();
+    _reconnect = null;
+    _online = null;
+  }
+
+  bool _reconnecting = false;
+
+  /// Asks the server again while [isOffline]. Returns whether it answered.
+  Future<bool> reconnect() async {
+    if (!isOffline || _reconnecting) return !isOffline;
+    _reconnecting = true;
+    try {
+      final b = await api.boot().timeout(const Duration(seconds: 8));
+      if (b.isEmpty || !isOffline) return !isOffline;
+      _stopReconnecting();
+      boot = await _ask('boot', () async => b);
+      _applyTheme(boot);
+      _applyStrings(boot);
+      if (stage == AdminStage.signedIn) {
+        await _loadSchema();
+      } else {
+        notifyListeners();
+      }
+      return !isOffline;
+    } catch (_) {
+      return false;
+    } finally {
+      _reconnecting = false;
+    }
+  }
+
+  /// Removes what was kept for the user.
+  Future<void> _forget() async {
+    try {
+      await userStore?.clear();
+    } catch (_) {}
+  }
+
   /// Loads the brand, restores a stored session and, when signed in, the schema.
   Future<void> start() async {
+    _stopReconnecting();
     stage = AdminStage.loading;
     error = null;
     notifyListeners();
@@ -394,6 +513,8 @@ class AdminController extends ChangeNotifier {
         api.locale = savedLocale;
       }
 
+      _keeps = await api.readPreference('offline') == '1';
+
       final seed = initialSchema;
       var restored = false;
       if (seed != null) {
@@ -407,10 +528,20 @@ class AdminController extends ChangeNotifier {
         }
       }
 
-      boot = await api.boot();
+      boot = await _boot();
       _applyTheme(boot);
       _applyStrings(boot);
 
+      if (isOffline) {
+        if (await api.restore(evenExpired: true) &&
+            await userStore?.lastAnswer(_schemaName) != null) {
+          await _loadSchema();
+          return;
+        }
+        // nobody to show the panel to, and nobody can sign in now
+        _stopReconnecting();
+        throw http.ClientException('No server');
+      }
       if (await api.restoreDelegation()) {
         await _loadSchema();
         return;
@@ -438,7 +569,7 @@ class AdminController extends ChangeNotifier {
 
   Future<void> _loadSchema() async {
     try {
-      schema = await api.schema();
+      schema = await _ask(_schemaName, api.schema);
       _applyTheme(schema);
       season.useSchema(schema['season']);
       stage = AdminStage.signedIn;
@@ -760,6 +891,7 @@ class AdminController extends ChangeNotifier {
 
   Future<void> logout() async {
     if (api.isDelegated) return endDelegation();
+    await _forget();
     await api.logout();
     emailVerified = true;
     schema = const {};
@@ -790,6 +922,7 @@ class AdminController extends ChangeNotifier {
   }
 
   void _sessionRejected() {
+    unawaited(_forget());
     schema = const {};
     stage = AdminStage.signedOut;
     notifyListeners();

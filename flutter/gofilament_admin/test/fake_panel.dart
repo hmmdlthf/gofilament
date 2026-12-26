@@ -350,6 +350,9 @@ class FakePanel {
   /// The page the panel opens on (schema `start_page`), '' for none.
   String startPage = '';
 
+  /// Panel.Offline.
+  bool offline = false;
+
   /// Pages the server lists in `client_pages`.
   List<String> clientPages = const [];
 
@@ -416,6 +419,7 @@ class FakePanel {
           if (signInOptions.isNotEmpty) 'sign_in': signInOptions,
         },
         if (layout != null) 'layout': layout,
+        if (offline) 'offline': true,
         if (storefront != null) 'storefront': storefront,
       });
     }

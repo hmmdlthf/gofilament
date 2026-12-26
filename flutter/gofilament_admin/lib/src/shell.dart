@@ -13,6 +13,7 @@ import 'delegation.dart';
 import 'icons.dart';
 import 'login.dart';
 import 'notifications.dart';
+import 'offline_banner.dart';
 import 'responsive.dart';
 import 'season.dart';
 import 'season_notice.dart';
@@ -553,6 +554,7 @@ class _AdminShellState extends State<AdminShell> {
               ),
             Expanded(
               child: Column(children: [
+                OfflineBanner(admin: admin),
                 DelegationBanner(admin: admin),
                 VerifyEmailBanner(admin: admin),
                 if (admin.hasSeasons) SeasonNotice(admin: admin),
