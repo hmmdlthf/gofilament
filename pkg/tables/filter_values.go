@@ -8,11 +8,12 @@ import (
 // FilterValues collects the filter_* query parameters of a list request:
 // repeated values (checkbox filters) are joined with ",", and the
 // filter_<name>_from / filter_<name>_to inputs of range filters become
-// "<from>,<to>" under <name> (the _from / _to keys are kept too, so a
+// "<from>,<to>" under <name>, with ",filled" or ",empty" after it when
+// filter_<name>_is says so (the _from / _to keys are kept too, so a
 // filter that is really named "valid_from" still gets its value).
 func FilterValues(q url.Values) map[string]string {
 	out := map[string]string{}
-	ranges := map[string][2]string{}
+	ranges := map[string][3]string{}
 	for k, vs := range q {
 		if !strings.HasPrefix(k, "filter_") || len(vs) == 0 {
 			continue
@@ -27,6 +28,10 @@ func FilterValues(q url.Values) map[string]string {
 			r := ranges[strings.TrimSuffix(name, "_to")]
 			r[1] = strings.TrimSpace(vs[0])
 			ranges[strings.TrimSuffix(name, "_to")] = r
+		case strings.HasSuffix(name, "_is") && (vs[0] == RangeFilled || vs[0] == RangeEmpty):
+			r := ranges[strings.TrimSuffix(name, "_is")]
+			r[2] = vs[0]
+			ranges[strings.TrimSuffix(name, "_is")] = r
 		}
 		var vals []string
 		for _, v := range vs {
@@ -39,9 +44,12 @@ func FilterValues(q url.Values) map[string]string {
 		}
 	}
 	for name, r := range ranges {
-		if r[0] != "" || r[1] != "" {
+		if r[0] != "" || r[1] != "" || r[2] != "" {
 			if _, set := out[name]; !set {
 				out[name] = r[0] + "," + r[1]
+				if r[2] != "" {
+					out[name] += "," + r[2]
+				}
 			}
 		}
 	}

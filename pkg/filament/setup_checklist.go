@@ -120,8 +120,13 @@ type SetupState struct {
 // Complete reports that nothing required is missing.
 func (s SetupState) Complete() bool { return s.DoneCount == s.Total }
 
+// visibleSteps are the steps the user may fill in: none when
+// Panel.ScreenAccess doesn't let them change this screen.
 func (s *SetupChecklist) visibleSteps(ctx *Context) []*SetupStep {
 	var out []*SetupStep
+	if p := ctx.Panel(); p != nil && p.AccessTo(ctx, s.ID()) < ScreenFull {
+		return nil
+	}
 	for _, st := range s.steps {
 		if st.visible == nil || st.visible(ctx) {
 			out = append(out, st)

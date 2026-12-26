@@ -133,6 +133,7 @@ type Panel struct {
 	mobileBottomNavShowLabels       *bool
 	mobileBottomNavItems            []string
 	flutterLoadingConfig            flutter.LoadingConfig
+	offline                         bool
 	version                         string
 	buildID                         string
 	forceReloadOnUpdate             bool
@@ -145,8 +146,11 @@ type Panel struct {
 	maxPerPage                      int
 	currencyResolver                func(ctx *Context) string
 	topbarMeter                     func(ctx *Context) (*Meter, error)
+	seasonalLook                    *SeasonalLook
 	exportMaxRows                   func(ctx *Context) int
 	canAccess                       func(ctx *Context) bool
+	screenAccess                    func(ctx *Context, slug string) ScreenLevel
+	screensLimited                  bool
 	middlewares                     []gcontext.HandlerFunc
 	supportStaff                    func(ctx *Context) bool
 	corsAllowedOrigins              []string
@@ -408,6 +412,23 @@ func (p *Panel) GetFlutterDistDir() string {
 	return p.flutterDistDir
 }
 
+// Offline lets the Flutter admin open when the server can't be reached: the
+// browser keeps the app, and the app keeps the panel's description for the
+// user who is signed in. Pages of the app that keep their own data on the
+// device (AdminController.offlineStore) then go on working; the panel's own
+// lists and forms need the server. What was kept is removed at sign-out.
+//
+// Someone whose session ran out while the server was away can still open the
+// panel on that device until it is back. Leave it off for panels where that
+// matters more than working on.
+func (p *Panel) Offline(on ...bool) *Panel {
+	p.offline = len(on) == 0 || on[0]
+	return p
+}
+
+// IsOffline reports whether the Flutter admin opens without the server.
+func (p *Panel) IsOffline() bool { return p.offline }
+
 // FlutterLoading configures the visual pre-Flutter HTML/CSS loading screen.
 func (p *Panel) FlutterLoading(fn func(cfg *flutter.LoadingConfig)) *Panel {
 	if fn != nil {
@@ -476,7 +497,10 @@ func (p *Panel) GetBuildID() string {
 	return p.buildID
 }
 
-// RequireReloadOnUpdate specifies whether clients must reload immediately upon update detection.
+// RequireReloadOnUpdate decides how a new version reaches people who have the
+// panel open in a browser: false (the default) offers a Reload button they
+// can put off, true lets them do nothing else until they reload. Either way
+// it waits for open dialogs and unsaved work, and never reloads by itself.
 func (p *Panel) RequireReloadOnUpdate(force bool) *Panel {
 	p.forceReloadOnUpdate = force
 	return p
@@ -487,7 +511,9 @@ func (p *Panel) IsForceReloadOnUpdate() bool {
 	return p.forceReloadOnUpdate
 }
 
-// AppUpdate attaches an appupdate.Manager to the panel.
+// AppUpdate sets the rules for installed apps of this panel (Android, iOS,
+// Windows, macOS, Linux): the newest version, the oldest that may still be
+// used and where to get it. Its web rule gives the words and how often to ask.
 func (p *Panel) AppUpdate(mgr *appupdate.Manager) *Panel {
 	p.appUpdateManager = mgr
 	return p
@@ -1293,6 +1319,7 @@ func (p *Panel) Mount(r *router.Router) {
 
 	// Resources without their own Can* checks use the panel's roles.
 	p.enforceRoles()
+	p.limitScreens()
 
 	// 0. Panel middleware (must precede every route registration below).
 	p.installMiddleware(r)
@@ -1971,6 +1998,7 @@ func (p *Panel) mountFlutter(r *router.Router) {
 			LoadingConfig: p.GetFlutterLoadingConfig(),
 			Version:       p.GetVersion(),
 			BuildID:       p.GetBuildID(),
+			Offline:       p.offline,
 		}
 		p.brandedFlutterPage(&o)
 		flutter.ServeWeb(r, o)

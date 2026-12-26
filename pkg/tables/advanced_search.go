@@ -17,7 +17,7 @@ type AdvancedSearchCondition struct {
 // AdvancedSearchRule defines a single comparison predicate.
 type AdvancedSearchRule struct {
 	Field    string   `json:"field"`            // e.g. "bill_number", "amount", "status"
-	Operator string   `json:"operator"`         // "contains", "not_contains", "equals", "not_equals", "starts_with", "ends_with", "greater_than", "greater_or_equal", "less_than", "less_or_equal", "between", "is_empty", "is_not_empty", "in", "not_in"
+	Operator string   `json:"operator"`         // "contains", "not_contains", "equals", "not_equals", "starts_with", "ends_with", "greater_than", "greater_or_equal", "less_than", "less_or_equal", "between", "is_empty", "is_not_empty", "has_value", "no_value", "in", "not_in"
 	Value    string   `json:"value"`            // target comparison value
 	Values   []string `json:"values,omitempty"` // for range (between) or multiple values (in)
 	Not      bool     `json:"not,omitempty"`    // negation flag
@@ -172,6 +172,10 @@ func buildAdvancedSearch(cond *AdvancedSearchCondition, dbColumnMapping map[stri
 			clause = fmt.Sprintf("(%s IS NULL OR %s = '')", dbCol, text(dbCol))
 		case "is_not_empty":
 			clause = fmt.Sprintf("(%s IS NOT NULL AND %s != '')", dbCol, text(dbCol))
+		case "has_value": // a figure other than zero
+			clause = fmt.Sprintf("(%s IS NOT NULL AND %s != 0)", dbCol, dbCol)
+		case "no_value":
+			clause = fmt.Sprintf("(%s IS NULL OR %s = 0)", dbCol, dbCol)
 		case "in", "not_in":
 			if vals := list(rule, val); len(vals) > 0 {
 				phs := make([]string, len(vals))

@@ -338,6 +338,7 @@ func (r *BaseResource[T]) FormFieldFor(ctx *Context, name string) forms.Componen
 	if r.formBuilder == nil {
 		return nil
 	}
+	withSelf(ctx) // gates and option searches may ask who is signed in
 	return forms.FindFieldFor(ctx.GoContext(), r.formBuilder(forms.New()).GetSchema(), name)
 }
 
@@ -454,6 +455,10 @@ func (p *Panel) decorateSchema(ctx *Context, schema map[string]any) {
 	}
 	schema["notifications"] = p.hasNotifications
 	schema["topbar_meter"] = p.topbarMeter != nil
+	if p.seasonalLook != nil {
+		// present, also as null, when the panel can have one
+		schema["season"] = p.season(ctx)
+	}
 	schema["background_jobs"] = p.jobs != nil
 	schema["export"] = map[string]any{
 		"enabled":      maxRows > 0,
@@ -509,6 +514,7 @@ func (p *Panel) registerClientRoutes(r *router.Router) {
 			"ui_translations":   p.GetUITranslations(ctx.Locale()),
 			"version":           p.GetVersion(),
 			"build_id":          p.GetBuildID(),
+			"offline":           p.offline,
 		})
 	})
 
@@ -543,11 +549,14 @@ func (p *Panel) registerClientRoutes(r *router.Router) {
 				if !describer.Meta(ctx).Abilities["create"] {
 					return p.apiError(c, ErrForbidden)
 				}
+				nodes := describer.DescribeForm(ctx)
+				state := linkFill(ctx, nodes)
 				return c.JSON(http.StatusOK, map[string]any{
-					"mode":      "create",
-					"schema":    describer.DescribeForm(ctx),
-					"state":     map[string]any{},
-					"abilities": map[string]bool{"create": true},
+					"mode":          "create",
+					"schema":        nodes,
+					"state":         state,
+					"option_labels": remoteLabels(ctx, describer.FormFieldFor, nodes, state),
+					"abilities":     map[string]bool{"create": true},
 				})
 			}
 
@@ -687,6 +696,9 @@ func (p *Panel) authorizeRelationTab(ctx *Context, res ResourceInterface, rel Re
 }
 
 func (p *Panel) authorizeRelation(ctx *Context, res ResourceInterface, parentID string, write bool) error {
+	if p.screenAccess != nil {
+		ctx.Set(ctxScreenReadOnly, p.AccessTo(ctx, res.Slug()) < ScreenFull)
+	}
 	guard, ok := res.(interface {
 		RecordAbilities(ctx *Context, id string) (any, map[string]bool, error)
 	})

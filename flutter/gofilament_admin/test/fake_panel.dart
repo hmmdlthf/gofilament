@@ -242,6 +242,10 @@ class FakePanel {
 
   Map<String, Object Function(http.Request req)> extraRoutes = {};
 
+  /// Whether the panel can have a seasonal look, and the one it has now.
+  bool hasSeasons = false;
+  Map<String, dynamic>? season;
+
   /// Status codes for extra routes (default 200), keyed like extraRoutes.
   /// Read after the route runs, so a route can set its own status.
   Map<String, int> extraStatus = {};
@@ -346,6 +350,9 @@ class FakePanel {
   /// The page the panel opens on (schema `start_page`), '' for none.
   String startPage = '';
 
+  /// Panel.Offline.
+  bool offline = false;
+
   /// Pages the server lists in `client_pages`.
   List<String> clientPages = const [];
 
@@ -412,6 +419,7 @@ class FakePanel {
           if (signInOptions.isNotEmpty) 'sign_in': signInOptions,
         },
         if (layout != null) 'layout': layout,
+        if (offline) 'offline': true,
         if (storefront != null) 'storefront': storefront,
       });
     }
@@ -610,7 +618,11 @@ class FakePanel {
       return _json(_list(req.url.queryParameters));
     }
     if (path == '/resources/items/form') {
-      return _form(req.url.queryParameters['id']);
+      return _form(req.url.queryParameters['id'], {
+        for (final e in req.url.queryParameters.entries)
+          if (e.key.startsWith('fill['))
+            e.key.substring(5, e.key.length - 1): e.value
+      });
     }
     if (path == '/resources/items/form/field-action') {
       return _json(fieldActionAnswer, fieldActionStatus);
@@ -1027,7 +1039,7 @@ class FakePanel {
     };
   }
 
-  http.Response _form(String? id) {
+  http.Response _form(String? id, [Map<String, String> fill = const {}]) {
     final schema = [
       {
         'kind': 'section',
@@ -1113,7 +1125,7 @@ class FakePanel {
       return _json({
         'mode': 'create',
         'schema': schema,
-        'state': {},
+        'state': fill,
         'abilities': {'create': true}
       });
     }
@@ -1168,6 +1180,7 @@ class FakePanel {
         'workflow_maps': workflowMaps,
         'notifications': notificationsOn,
         'topbar_meter': topbarMeter,
+        if (hasSeasons) 'season': season,
         'saved_views': savedViews,
         'background_jobs': backgroundJobs,
         if (startPage != '') 'start_page': startPage,

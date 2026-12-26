@@ -41,11 +41,14 @@ func (s *setupShop) checklist() *SetupChecklist {
 	)
 }
 
-func setupServe(t *testing.T, list *SetupChecklist) func(method, path, contentType, body string) (int, map[string]any) {
+func setupServe(t *testing.T, list *SetupChecklist, change ...func(*Panel)) func(method, path, contentType, body string) (int, map[string]any) {
 	t.Helper()
 	app := golaravel.New()
 	p := NewPanel("app").Path("/app").Engine(EngineFlutter)
 	p.Page(list)
+	for _, fn := range change {
+		fn(p)
+	}
 	p.Widgets(list.Widget().Heading("Complete it"))
 	if err := p.Register(app); err != nil {
 		t.Fatal(err)
@@ -160,5 +163,22 @@ func TestSetupChecklistHidesSteps(t *testing.T) {
 	}
 	if _, out := do("GET", "/widgets", "", ""); out["widgets"] != nil && len(out["widgets"].([]any)) != 0 {
 		t.Errorf("notice when unreadable: %v", out)
+	}
+}
+
+// With Panel.ScreenAccess, only users who may change the screen can use it.
+func TestSetupChecklistScreenAccess(t *testing.T) {
+	for level, want := range map[ScreenLevel]int{ScreenHidden: 403, ScreenReadOnly: 403, ScreenFull: 200} {
+		shop := &setupShop{}
+		do := setupServe(t, shop.checklist(), func(p *Panel) {
+			p.ScreenAccess(func(*Context, string) ScreenLevel { return level })
+		})
+		if code, _ := do("GET", "/setup/profile", "", ""); code != want {
+			t.Errorf("level %v, page: %d, want %d", level, code, want)
+		}
+		_, out := do("GET", "/widgets", "", "")
+		if list, _ := out["widgets"].([]any); (len(list) > 0) != (level == ScreenFull) {
+			t.Errorf("level %v, notice: %v", level, list)
+		}
 	}
 }

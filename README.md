@@ -1278,6 +1278,9 @@ panel.Accounts(filament.Accounts{
 - **Themes customers choose.** `pkg/panelthemes` adds screens to pick a ready-made
   theme for the admin, change it or have an AI write one, for the account itself
   and for the accounts below it. See section 22 of `DOCUMENTATION.md`.
+- **Seals and business papers.** `pkg/brandstudio` adds screens to make seals,
+  stamps, business cards, letterheads and email signatures, and to download them
+  for a stamp maker or a print shop. See section 25 of `DOCUMENTATION.md`.
 - `GET /api/boot` lists all of this under `auth.sign_in`, with `layout` and
   `storefront`.
 
@@ -1494,6 +1497,19 @@ store.AddBinding(ctx, filament.RoleBinding{UserID: "1", Role: "super_admin", Pan
 - Screens: Roles (web Settings menu, Flutter account menu) and Users, where
   each user's bindings are listed with *Give role* (role + panels + tenants).
   API: `/admin/api/roles`, `/roles/users`, `POST/DELETE /roles/bindings`.
+
+When the app keeps its own users and rights, `ScreenAccess` limits each
+user's screens without a role store:
+
+```go
+panel.ScreenAccess(func(ctx *filament.Context, slug string) filament.ScreenLevel {
+    return levelOf(ctx.User(), slug) // ScreenHidden, ScreenReadOnly or ScreenFull
+})
+```
+
+Read-only screens show their records and export them; everything that may
+change something is left out and refused. Mark an action that changes nothing
+with `ReadOnly()` to keep it. Widgets and pages ask `panel.AccessTo(ctx, slug)`.
 
 ### 🌍 The Flutter app in other languages
 The Flutter app's own words (buttons, dialogs, messages) follow the panel's

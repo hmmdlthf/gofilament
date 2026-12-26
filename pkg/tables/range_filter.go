@@ -3,6 +3,7 @@ package tables
 import (
 	"fmt"
 	"html"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -14,9 +15,16 @@ const (
 	FilterTypeNumberRange FilterType = "number_range"
 )
 
+// What a range filter's value can say after its bounds.
+const (
+	RangeFilled = "filled" // the column has a value; for figures, one other than zero
+	RangeEmpty  = "empty"  // it has none; for figures, or zero
+)
+
 // RangeFilterDef filters a date or number column between two bounds. Its
 // value is "from,to" (either side may be empty: "2026-01-01," is "on or
-// after"). Dates are YYYY-MM-DD and the end date is inclusive.
+// after"). Dates are YYYY-MM-DD and the end date is inclusive. A third part
+// asks whether there is a value at all: ",,filled" or ",,empty".
 type RangeFilterDef struct {
 	name   string
 	label  string
@@ -78,13 +86,35 @@ func (f *RangeFilterDef) Render(currentValue string) string {
 		filterClass(from+to), html.EscapeString(f.GetLabel()), input("from", from, "from"), input("to", to, "to"), presets)
 }
 
+func splitRange(value string) (from, to, state string) {
+	parts := append(strings.SplitN(value, ",", 3), "", "")
+	if state = strings.TrimSpace(parts[2]); state != RangeFilled && state != RangeEmpty {
+		state = ""
+	}
+	return strings.TrimSpace(parts[0]), strings.TrimSpace(parts[1]), state
+}
+
+// emptyLabel names RangeEmpty: the figures it finds include zeros.
+func emptyLabel(kind FilterType) string {
+	if kind == FilterTypeNumberRange {
+		return "Empty or 0"
+	}
+	return "Empty"
+}
+
+// State is what the value asks beside the bounds: RangeFilled, RangeEmpty or
+// "" for neither.
+func (f *RangeFilterDef) State(value string) string {
+	_, _, state := splitRange(value)
+	return state
+}
+
 // Bounds returns the valid from / to of a "from,to" value ("" for a
-// missing or malformed side).
+// missing or malformed side). Rows without a value have no bounds.
 func (f *RangeFilterDef) Bounds(value string) (from, to string) {
-	parts := strings.SplitN(value, ",", 2)
-	from = strings.TrimSpace(parts[0])
-	if len(parts) == 2 {
-		to = strings.TrimSpace(parts[1])
+	from, to, state := splitRange(value)
+	if state == RangeEmpty {
+		return "", ""
 	}
 	valid := func(s string) bool {
 		if s == "" {
@@ -113,6 +143,13 @@ func (f *RangeFilterDef) Bounds(value string) (from, to string) {
 func (f *RangeFilterDef) Rules(value string) []AdvancedSearchRule {
 	from, to := f.Bounds(value)
 	var rules []AdvancedSearchRule
+	ops := map[string]string{RangeFilled: "has_value", RangeEmpty: "no_value"}
+	if f.kind == FilterTypeDateRange {
+		ops = map[string]string{RangeFilled: "is_not_empty", RangeEmpty: "is_empty"}
+	}
+	if op := ops[f.State(value)]; op != "" {
+		rules = append(rules, AdvancedSearchRule{Field: f.column, Operator: op})
+	}
 	if from != "" {
 		rules = append(rules, AdvancedSearchRule{Field: f.column, Operator: "greater_or_equal", Value: from})
 	}
@@ -141,6 +178,9 @@ func (f *RangeFilterDef) Condition(value string) *AdvancedSearchCondition {
 // number) is inside the range, for in-memory lists.
 func (f *RangeFilterDef) Matches(value string, v any) bool {
 	from, to := f.Bounds(value)
+	if state := f.State(value); state != "" && f.isFilled(v) != (state == RangeFilled) {
+		return false
+	}
 	if from == "" && to == "" {
 		return true
 	}
@@ -166,4 +206,42 @@ func (f *RangeFilterDef) Matches(value string, v any) bool {
 	lo, _ := strconv.ParseFloat(from, 64)
 	hi, _ := strconv.ParseFloat(to, 64)
 	return (from == "" || n >= lo) && (to == "" || n <= hi)
+}
+
+// isFilled reports whether v counts as a value: a date, or a figure other
+// than zero.
+func (f *RangeFilterDef) isFilled(v any) bool {
+	raw := f.raw(v)
+	return raw != "" && (f.kind == FilterTypeDateRange || raw != "0")
+}
+
+// raw writes v as the filter's own bounds are written, "" for none.
+func (f *RangeFilterDef) raw(v any) string {
+	if v == nil {
+		return ""
+	}
+	if f.kind == FilterTypeNumberRange {
+		n, ok := toFloat(v)
+		if !ok || math.IsNaN(n) || math.IsInf(n, 0) {
+			return ""
+		}
+		return strconv.FormatFloat(n+0, 'f', -1, 64)
+	}
+	switch t := v.(type) {
+	case time.Time:
+		if !t.IsZero() {
+			return t.Format("2006-01-02")
+		}
+	case *time.Time:
+		if t != nil {
+			return f.raw(*t)
+		}
+	case string:
+		if len(t) >= 10 {
+			if _, err := time.Parse("2006-01-02", t[:10]); err == nil {
+				return t[:10]
+			}
+		}
+	}
+	return ""
 }

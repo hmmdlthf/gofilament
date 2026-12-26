@@ -60,6 +60,8 @@
 23. [Panel themes (`pkg/panelthemes`)](#23-panel-themes-pkgpanelthemes)
 24. [Website visitors (`pkg/visitors`)](#24-website-visitors-pkgvisitors)
 25. [Wallets and payment accounts](#25-wallets-and-payment-accounts)
+26. [Brand studio (`pkg/brandstudio`)](#26-brand-studio-pkgbrandstudio)
+27. [Salaries (`pkg/payroll`)](#27-salaries-pkgpayroll)
 
 ---
 
@@ -353,18 +355,37 @@ and each task shows its next steps as **Then** chips. A tap opens the task's `ur
 shell (list, `/new`, page) or `openLink` for external links. Maps marked `OnDashboard` are drawn at
 the top of the dashboard. The map mirrors in RTL and follows the theme.
 
-### App Versioning & Hot Update Detection
-
-Panels support build identification and automatic hot reload prompts:
+### Telling users about new versions
 
 ```go
 adminPanel.
     Version("v1.25.0").
-    BuildID("20261109-prod-sha9a1a").
-    RequireReloadOnUpdate(true)
+    BuildID("20261109-prod-sha9a1a")
 ```
 
-Clients poll `GET /admin/api/version`. If a new `BuildID` or `Version` is published, clients automatically surface a non-intrusive update banner or trigger a smooth reload.
+People who have the Flutter admin open when a release with another `BuildID` goes live see a bar across the top, "A new
+version is ready", with **Reload** and **Later** (it returns after four hours). The app asks `GET /admin/api/version`
+when it opens, every five minutes, and when the user comes back to it. The page never reloads by itself.
+
+The message waits while a dialog is open, so a form is not lost. A page of your own with unsaved work holds it back too:
+
+```dart
+final release = admin.updates.hold(); // when the work starts
+release();                            // when it is saved or given up
+```
+
+`RequireReloadOnUpdate(true)` replaces the bar with a screen that only lets the user reload.
+
+**Installed apps** (Android, iOS, Windows, macOS, Linux) follow the rules you attach. Below the minimum version the app
+shows "Update to continue" and nothing else:
+
+```go
+adminPanel.AppUpdate(appupdate.New().LoadEnv("APP_UPDATE_")) // or SetMobile("android", appupdate.AppRule{…})
+```
+
+Build them with `--dart-define=APP_VERSION=1.4.0`, or pass `AdminController(appVersion: ...)`, so they know which version
+they are (`0.0.0` is a build without a version, which is never told to update), and set `openLink` so that the
+Update button can open the store or download page. See GoLaravel's `docs/app-updates.md`.
 
 ### Customizable Pre-Flutter Loading Screen
 
@@ -384,6 +405,29 @@ adminPanel.FlutterLoading(func(cfg *flutter.LoadingConfig) {
     cfg.TextColor = "#F8FAFC"
 })
 ```
+
+### Opening Without the Server
+
+```go
+adminPanel.Offline()
+```
+
+After the first visit the browser keeps the app, and the app keeps the panel's description for the signed-in user, their
+workspace and language. When the server can't be reached the panel opens with these, shows a banner, and goes on by
+itself once the server answers (it asks every 15 seconds, and when the connection is back). Online, everything comes from
+the server as before. A user who signed out, or whom the server refused, has to sign in online.
+
+The panel's own lists and forms still need the server. This is for app pages that hold their own data, such as a till:
+
+```dart
+controller.userStore;    // copies of what this user may see: emptied when they sign out
+controller.offlineStore; // work the server has not got yet: stays on the device after a sign-out
+controller.isOffline;    // a listenable controller: rebuild on change
+controller.reconnect();  // ask now
+```
+
+Both are an `OfflineStore` of golaravel, for its `Mirror` and `Outbox`: see golaravel's `docs/offline-apps.md`. What is
+kept on the device is not encrypted.
 
 ### Global Search Configuration
 
@@ -1071,6 +1115,7 @@ A button in each heading opens the column, as in a spreadsheet: sorting, and the
 
 - A declared filter moves to the heading of its `Column`. Filters of no shown column stay over the table.
 - An `AdvancedSearchable` column without a filter gets one named after it: its options (a badge column's `Labels`) to tick, a range for `Money` and `DateTime`, and a piece of text for the rest. Its value reaches `OnList` as rules of `tables.GetAdvancedSearch(filters)`, so a list that answers the advanced search needs no change. A declared filter still arrives as `filters[name]`.
+- A range also asks for the rows that have a value or have none (*Has a value*, *Empty*). For figures zero is none, so a discount of 0 is left out of *Has a value*. They arrive as the rules `has_value` and `no_value`, or `is_not_empty` and `is_empty` for dates; `BuildAdvancedSearchSQL` knows them. The button in From and in To takes the value from a cell of the column that is clicked.
 - Values and counts are read when a column is opened, with `FacetCounts` or else by reading up to `MaxFacetScan` records. The API gives them as `GET …/resources/{slug}?_filter_values={filter}`: `{"values": [{"value", "label", "count"}]}`.
 - The refined search is not shown with it. Rules in a saved view or a link still apply; if they are joined by *or*, the list shows the refined search and only its declared filters.
 
@@ -1211,6 +1256,8 @@ tables.Action[*Agent]("reassign_all").Label("Reassign all").SuccessMessage("Move
         return nil
     })
 ```
+
+**A link to a create form with fields filled in:** `filament.CreateLink("/admin", "adverts", map[string]string{"product_id": id})`, for an action's `URL` or a button elsewhere. The user sees the form and saves it. Passwords, files, disabled fields and names the form doesn't have are ignored.
 
 It is a success, not an error. The web panel goes back to the list (`303`), or to the record when the action was started from its view page, as after any success and shows the message there once, as an info notice (a polling table's background refresh neither shows nor uses it up). The client API answers `200` with `{"success": true, "message": "..."}`, the message in place of the `SuccessMessage`. It works for row actions, header actions and relation row actions. The type is `*filament.ActionNoticeError`.
 
@@ -2507,6 +2554,8 @@ Each field shows **Overridden** (with the inherited value and **Reset to default
 
 Who may use it: `TenantSettingsConfig.CanManage`, else the `tenant-settings.manage` permission when the panel has `Roles`, else every user of the panel. The page needs a tenant the panel resolved and checked (403 without one). With `TenantPathScoping` it is also served at `<panel>/<tenant>/tenant-settings`, and a path tenant the user may not use is refused.
 
+Settings that another screen changes can be left out with `TenantSettingsConfig.Hide` (their keys). They can still be changed by key.
+
 **SuperAdmin features** are never listed. Every endpoint checks the keys it is asked to change before writing anything, and answers 403 for a `SuperAdmin` feature (404 for an unknown key), so hiding the field is not the only protection.
 
 ### JSON API
@@ -2937,6 +2986,75 @@ panel.BrandUsing(func(ctx *filament.Context) *filament.Brand {
 
 To colour a panel without the screens, set the `Brand` fields yourself or use `Brand.WithTheme`. A resource whose changes alter the panel's look or menu can call `RefreshesPanel()`, and the Flutter admin loads both again after each change.
 
+### Seasonal looks
+
+A decoration on top of whatever theme an account has, for some days: snow and a string of lights at Christmas, paper lanterns at Vesak. The accounts above it put it on, and it can say no. The looks are golaravel's `paneltheme.Seasons()`. They change no colour or font of the theme, so everything stays readable.
+
+```go
+seasons, err := panelthemes.NewSeasons(db, database.Postgres) // tables panel_seasons and panel_seasons_off
+if err := seasons.Migrate(ctx); err != nil { ... }            // or create them in your own migrations
+
+// the panels that wear them
+panel.SeasonalLook(seasons.WornBy(panelthemes.Wearer{
+    Account:    func(ctx *filament.Context) string { return ctx.Tenant() },
+    Above:      accountsAbove, // nearest first: reseller, distributor, the operator
+    Now:        timeInTheShop,
+    CanTurnOff: isOwner,
+}))
+
+// the screen to put them on, in the panels of the accounts above
+screen, err := panelthemes.SeasonScreen(panelthemes.SeasonConfig{
+    Seasons: seasons, Above: accountsAbove, Now: timeWhere,
+    Owner:    func(ctx *filament.Context) string { return ctx.Tenant() }, // an operator uses a name of its own
+    Accounts: &panelthemes.Customers{One: "Shop", Many: "Shops", List: myShops, Find: myShop},
+})
+operatorPanel.Resource(screen) // slug seasonal-looks
+```
+
+- **One look at a time.** The nearest account above with a look for today wins. A look holds for the account it was given to, not for the ones below it.
+- **It ends by itself** after its last day, in the account's own time zone. Without days it gets the season's usual ones; Ramadan and Eid, Vesak and Deepavali move every year and need a last day.
+- **Opting out.** `CanTurnOff` users turn a season off for the whole account, also for later years, until they turn it on again. Everybody can hide a look on their own device. Both are in the account menu.
+- **`Accounts.Find` must refuse accounts that are not below the signed-in one**, as for themes.
+- **AI connector.** Mark the screen with `.MCP(...)` and `SeasonActions`.
+
+The Flutter admin draws the look behind the side menu and the page, and a trim below the top bar, so it covers nothing and takes no taps. It moves for 45 seconds after each change of screen (`seasonMotion`) and stands still when the device asks for less motion. It asks `GET <panel>/api/season` every five minutes. When a look arrives while somebody works, a bar offers **Show it**, **Hide for me** and **Turn off for everyone**; the page isn't reloaded. Full-screen pages, the storefront layout and the web (HTML) panel don't draw it.
+
+## 24. Print studio (`pkg/printstudio`)
+
+One screen where customers choose what their receipts, invoices, labels and other prints show: what is on them, where, in which order and words, how big, with their own text, lines and QR codes, and see it at once. The documents are golaravel's `pkg/printdesign`; the app says what can be on each, draws it, and keeps the designs.
+
+```go
+panel.Page(printstudio.New(printstudio.Config{
+    ID: "print-studio", Label: "Print studio", Icon: "heroicon-printer", Group: "Settings",
+    Intro: "Choose what your prints show.",
+    Documents: []printstudio.Document{{
+        Document: receiptDocument, // a printdesign.Document: areas, fields, options, presets
+        Views:    []printdesign.Choice{{Value: "80", Label: "80 mm"}, {Value: "58", Label: "58 mm"}},
+        Preview: func(ctx *filament.Context, d printdesign.Design, view string) (printstudio.Preview, error) {
+            return printstudio.Preview{HTML: drawSample(ctx, d, view), Width: 302}, nil
+        },
+        Start: designFromOldSettings, // for accounts that saved none; nil: the document's Standard
+    }},
+    Store:   designs,         // Design, Save, Forget
+    Details: businessDetails, // optional card: registered name, tax number…
+    CanSave: isOwner,
+}))
+```
+
+```dart
+AdminPage(
+  id: 'print-studio',
+  label: 'Print studio',
+  serverControlled: true,
+  builder: (_, admin) => PrintStudioPage(admin: admin, id: 'print-studio'),
+)
+```
+
+- **Nothing changes until someone saves.** An account without a design prints the standard one, or what `Start` makes of its older settings.
+- **Designs from the client are checked** against the document (`Document.Check`): unknown parts, places and options, and parts that must stay, are refused.
+- **Previews** are drawn by the app with the same code as the real print, and shown in a sandboxed frame. `Width` is the paper's width in CSS pixels; the frame scales it to fit. Escape the design's texts as you would any user's.
+- The API is `<panel>/api/print-studio/<id>`: `GET` the state, `POST documents/<key>/preview`, `PUT` and `DELETE documents/<key>`, `PUT details`.
+
 ## Summary Checklist for AI Agents & Developers
 
 When using this documentation to build applications with GoFilament:
@@ -3000,3 +3118,81 @@ Owners see what is on hold, what can be sent and what is on its way; they add ba
 **`pkg/merchants`**: each customer gets a gateway account of their own. They fill in an application (`payment-account`); staff open the account at the payment company and enter its keys (`payment-applications`), which go straight onto the customer's own gateway. Identity and bank numbers are encrypted and masked; "Show the full numbers" reveals them to staff and calls `OnReveal`. A payment company with an API for this plugs in as a `merchants.Provider` in golaravel, and the staff step falls away.
 
 Both have slugs as constants (`wallets.OwnerSlugs()`, `merchants.SlugAccount`) for a `NavigationLayout`. `payments.Fields` and `payments.FieldValues` turn a gateway's `[]payment.Field` into form fields and back, for screens of your own.
+
+---
+
+## 26. Brand studio (`pkg/brandstudio`)
+
+Customers make what they put their name on: seals and stamps, business cards, letterheads, envelopes and email signatures, and leaflets, posters and online posts for what they sell. golaravel's `pkg/brandkit` draws them.
+
+```go
+store, err := brandstudio.NewSQLStore(db, database.Postgres) // tables brand_designs and brand_design_events
+if err := store.Migrate(ctx); err != nil { ... }             // or create them in your own migrations
+
+studio, err := brandstudio.New(brandstudio.Config{
+    Store:        store,
+    Account:      func(ctx *filament.Context) string { return ctx.Tenant() },
+    Business:     businessOf,   // name, registered name and number, contact, logo, colour of an account
+    SaveBusiness: saveBusiness, // what is typed on the Business details screen; nil: no such screen
+    Seals:        brandstudio.Access{CanView: isOwner, CanManage: isOwner},
+    Key:          []byte(secret), FilesURL: "/brand-files",
+})
+panel.Resources(studio.Seals(), studio.Papers(), studio.Details()) // slugs seals, business-papers, business-details
+mux.Handle("GET /brand-files", studio)
+```
+
+- **Only trusted people should see seals.** Whoever sees one can download it. `Seals` has its own `Access` for that.
+- **Download opens a page** with the files that fit the design, each with what it is for. The link is signed, works for an hour (`LinkTTL`) and needs no sign-in, so treat it like the file itself.
+- **History.** Creating, changing, deleting and downloading are recorded with who did it, and shown on the design's page. A file that can't be recorded isn't sent.
+- **Designs follow the business details.** What a form leaves empty comes from `Business` when the design is drawn, so a new phone number reaches every card.
+- **A company seal needs a registration number.** Someone without a registered company makes a business stamp.
+- `Business` is also asked for downloads, with the account from the signed link and no signed-in user.
+- **AI connector.** Mark the papers with `.MCP(...)` and `MCPHidden(brandstudio.HiddenFields...)`. Think twice before doing that for seals.
+
+**Leaflets, posters and online posts** need to know what the customer sells:
+
+```go
+Marketing: brandstudio.Access{CanManage: mayMarket},
+Items: brandstudio.Items{
+    Find:    itemOf,      // name, price as written, photo, link; brandstudio.ErrNoItem when it is gone
+    Search:  searchItems, // for the picker
+    Label:   itemName,
+    Suggest: suggest,     // optional: headline and text, such as with golaravel's describe.Advertise
+    Languages: []forms.Option{{Value: "English", Label: "English"}, {Value: "Tamil", Label: "தமிழ்"}},
+},
+// panel.Resources(studio.Marketing()) // slug marketing
+```
+
+- Start one from a product with a row action to `filament.CreateLink(panelPath, brandstudio.SlugMarketing, map[string]string{"item": id})`.
+- Someone with their own AI presses "Get a prompt", for a picture or for the whole design, and uploads what the AI made. A finished design is kept as it is: nothing checks the words in it.
+- **Banners, roll-up stands and billboards** are sizes too, with a width and height in centimetres. With a side over 5 metres the print file is drawn at one tenth of the size, and the download page says so. The design's page gives tips, such as fewer words on a billboard or a larger photo.
+- **An offer is an item** whose `Price` is what it takes off ("20% off"), with its `Code` and its conditions in `Terms`. Terms are printed on every design, so write all of them. When any of it changes after a download, the design says so. `Items.Word` names what people choose, such as "Product or offer".
+- The price is read when the design is drawn. When it has changed since the last download or upload, the design says so in the list.
+- Uploads go to a private disk (`Items.Disk`, `local` when empty) under `brand-studio/<account>`, and are deleted with their design.
+
+---
+
+## 27. Salaries (`pkg/payroll`)
+
+`pkg/payroll` is the screens for golaravel's `pkg/payroll`: employees and their salaries, payslips, salary advances, what is owed to funds and the tax office, and everyone's own payslips.
+
+```go
+s, err := payroll.New(payroll.Config{
+    Payroll: pr, Books: b, // the books pr records in
+    Owner:   func(ctx *filament.Context) string { return tenantOf(ctx) },
+    CanSee:  isOwner, CanEdit: isOwner,
+    Users:    teamOf,     // who can be an employee's sign-in
+    Business: businessOf, // name, address and logo on the payslip
+    Key: []byte(secret), FilesURL: "/payslips",
+    Contributions: "EPF and ETF", Tax: "APIT",
+})
+s.Screens(panel)              // slugs salaries, payslips, salary-advances, salary-contributions, my-payslips
+mux.Handle("GET /payslips", s) // the PDFs
+```
+
+- **Salaries are private.** Without `CanSee` nobody sees them. An employee whose sign-in is chosen on their salary sees only their own paid payslips, on My payslips; others don't have that screen.
+- **A month goes like this:** Make payslips, fill in overtime, commission and leave where there is any, pay the people, then Pay everyone. Someone who isn't ready, such as a day worker without days, is left out and named.
+- **Paying here records a payment, it doesn't send money.** It goes into the books, and the payslip is final. Undo payment puts the opposite entry in the books and makes it a draft again.
+- Contributions and tax are asked only of owners whose `payroll.Rules` have them.
+- A payslip's PDF link is signed, works for an hour (`LinkTTL`) and needs no sign-in, so treat it like the file itself.
+- `payroll.Slugs()` lists the screens in menu order, for a `NavigationLayout`.

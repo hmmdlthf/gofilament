@@ -58,6 +58,7 @@ class ResourceListPage extends StatefulWidget {
     this.initialSearch = '',
     this.onBadge,
     this.openRecordEdit = false,
+    this.fill = const {},
     this.onOpenUrl,
   });
 
@@ -76,6 +77,9 @@ class ResourceListPage extends StatefulWidget {
   /// Opens [openRecord] in its form even when the resource has a view page
   /// (a `<slug>/<id>/edit` link).
   final bool openRecordEdit;
+
+  /// Values for the create form that [openRecord] "new" opens, by field.
+  final Map<String, String> fill;
 
   /// Opens a link to a screen of this panel in the app (a row link action
   /// whose URL starts with the panel path). Returns false when the app has
@@ -489,6 +493,9 @@ class _ResourceListPageState extends State<ResourceListPage> {
     switch (f['type']) {
       case 'date_range':
       case 'number_range':
+        if (f['type'] == 'number_range' && value.endsWith(',empty')) {
+          return tr('Empty or 0');
+        }
         return rangeSummary('', value).replaceFirst(': ', '');
       case 'text':
         return tr('contains {text}', {'text': value});
@@ -500,7 +507,76 @@ class _ResourceListPageState extends State<ResourceListPage> {
     return value.split(',').map((v) => labels[v] ?? v).join(', ');
   }
 
-  Future<void> _openColumnFilter(String name, {BuildContext? anchor}) async {
+  /// The bound being taken from the cells of [name], with what the window
+  /// held when it stepped aside.
+  ({
+    String name,
+    String key,
+    bool to,
+    bool dates,
+    Map<String, String> values,
+    BuildContext? anchor,
+  })? _pick;
+
+  void _endPick([String? bound]) {
+    final p = _pick;
+    if (p == null) return;
+    setState(() => _pick = null);
+    final anchor = p.anchor;
+    _openColumnFilter(
+      p.name,
+      anchor: anchor != null && anchor.mounted ? anchor : null,
+      held: {
+        ...p.values,
+        if (bound != null)
+          p.key: withRangeBound(p.values[p.key] ?? '', bound, to: p.to),
+      },
+    );
+  }
+
+  /// What a click on the cell takes while a bound is chosen: null for a cell
+  /// of another column or without a value.
+  VoidCallback? _picker(Map<String, dynamic> column, Map<String, dynamic> row) {
+    final p = _pick;
+    if (p == null || column['name'] != p.name) return null;
+    final bound = rangeBound(row[p.name], dates: p.dates);
+    return bound == null ? null : () => _endPick(bound);
+  }
+
+  /// Says what to click, over the list.
+  Widget _pickBar(BuildContext context) {
+    final p = _pick!;
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      key: const Key('column-pick-bar'),
+      color: scheme.primary.withValues(alpha: 0.08),
+      padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
+      child: Row(
+        children: [
+          Icon(Icons.my_location, size: 18, color: scheme.primary),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              '${tr('Click a value in {name}', {
+                    'name': _columnLabel(p.name)
+                  })} (${p.to ? tr('To') : tr('From')})',
+            ),
+          ),
+          TextButton(
+            key: const Key('column-pick-cancel'),
+            onPressed: _endPick,
+            child: Text(tr('Cancel')),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openColumnFilter(
+    String name, {
+    BuildContext? anchor,
+    Map<String, String>? held,
+  }) async {
     final c = _allColumns.firstWhere((c) => c['name'] == name);
     final filters = _headingFilters(name);
     final type = '${c['type']}';
@@ -510,7 +586,15 @@ class _ResourceListPageState extends State<ResourceListPage> {
       anchor: anchor,
       label: _columnLabel(name),
       filters: filters,
-      values: _filters,
+      values: {..._filters, ...?held},
+      canPick: !_showBoard &&
+          (_resource['content_grid'] as num? ?? 0) <= 0 &&
+          _columns.any((c) => c['name'] == name) &&
+          _rows.any(
+            (r) =>
+                rangeBound(r[name], dates: kinds.contains('date_range')) !=
+                null,
+          ),
       sortable: c['sortable'] == true,
       sorted: _sort == name ? _descending : null,
       kind: type == 'money' || kinds.contains('number_range')
@@ -527,6 +611,20 @@ class _ResourceListPageState extends State<ResourceListPage> {
       ),
     );
     if (result == null || !mounted) return;
+    final pick = result.pick;
+    if (pick != null) {
+      setState(
+        () => _pick = (
+          name: name,
+          key: pick.key,
+          to: pick.to,
+          dates: kinds.contains('date_range'),
+          values: result.values!,
+          anchor: anchor,
+        ),
+      );
+      return;
+    }
     setState(() {
       result.values?.forEach((k, v) {
         v.isEmpty ? _filters.remove(k) : _filters[k] = v;
@@ -706,17 +804,53 @@ class _ResourceListPageState extends State<ResourceListPage> {
         : const [];
   }
 
+  /// What people come to a list for when it has no create button: its
+  /// primary header actions, drawn as buttons with words.
+  List<Map<String, dynamic>> get _mainActions => _canCreate
+      ? const []
+      : _headerActions.where((a) => a['color'] == 'primary').toList();
+
+  Widget _mainButton(Map<String, dynamic> action, {required bool first}) {
+    final name = '${action['name']}';
+    final label = '${action['label'] ?? humanize(name)}';
+    final icon = Icon(
+      adminIcon(action['icon'] as String?, fallback: Icons.play_circle_outline),
+      size: 18,
+    );
+    final text = Text(label, maxLines: 1, overflow: TextOverflow.ellipsis);
+    return GuideTarget.button(
+      key: 'list.${widget.slug}.header.$name',
+      label: label,
+      onPressed: () => _runHeaderAction(action),
+      builder: (_, onPressed) => first
+          ? FilledButton.icon(
+              key: Key('list-header-$name'),
+              onPressed: onPressed,
+              icon: icon,
+              label: text,
+            )
+          : OutlinedButton.icon(
+              key: Key('list-header-$name'),
+              onPressed: onPressed,
+              icon: icon,
+              label: text,
+            ),
+    );
+  }
+
   Future<void> _runHeaderAction(Map<String, dynamic> action) async {
     final name = '${action['name']}';
     if (action['has_form'] == true) {
+      String? message;
       final done = await showResourceForm(
         context,
         admin: admin,
         slug: widget.slug,
         action: action,
+        onActionDone: (m) => message = m,
       );
       if (done == true) {
-        _toast('${action['label'] ?? 'Done'}');
+        _toast(message ?? '${action['label'] ?? tr('Done')}');
         _load();
       }
       return;
@@ -811,7 +945,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         if (open == 'new') {
-          if (_canCreate) _openForm();
+          if (_canCreate) _openForm(fill: widget.fill);
         } else if (!widget.openRecordEdit && _canView()) {
           _openView(open);
         } else if (_hasForm) {
@@ -832,6 +966,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
   /// What tapping [row] does: its view page when there is one, else its
   /// edit form, else its read-only form; null when none applies.
   VoidCallback? _rowOpener(Map<String, dynamic> row) {
+    if (_pick != null) return null;
     final id = recordId(row);
     if (_canView(row)) return () => _openView(id);
     if (_actions.contains('edit') && _hasForm && _rowAllows(row, 'update')) {
@@ -1010,6 +1145,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
     String? id,
     bool readOnly = false,
     bool inView = false,
+    Map<String, String> fill = const {},
   }) async {
     String? created;
     final saved = await showResourceForm(
@@ -1019,6 +1155,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
       id: id,
       readOnly: readOnly,
       onCreated: (id) => created = id,
+      fill: fill,
       onView: id != null && _canView()
           ? (inView ? () {} : () => _openView(id))
           : null,
@@ -1325,6 +1462,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
                     const LinearProgressIndicator(minHeight: 2)
                   else
                     const SizedBox(height: 2),
+                  if (_pick != null) _pickBar(context),
                   Expanded(child: _content(context, wide)),
                   const Divider(),
                   _pagination(context),
@@ -1360,19 +1498,21 @@ class _ResourceListPageState extends State<ResourceListPage> {
   /// do not fit go under the "more" menu (on a phone, all of them).
   List<_ToolAction> _toolActions(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
+    final main = {for (final a in _mainActions) a['name']};
     return [
       for (final a in _headerActions)
-        _ToolAction(
-          id: 'header-${a['name']}',
-          label: '${a['label'] ?? humanize('${a['name']}')}',
-          icon: Icon(
-            adminIcon(
-              a['icon'] as String?,
-              fallback: Icons.play_circle_outline,
+        if (!main.contains(a['name']))
+          _ToolAction(
+            id: 'header-${a['name']}',
+            label: '${a['label'] ?? humanize('${a['name']}')}',
+            icon: Icon(
+              adminIcon(
+                a['icon'] as String?,
+                fallback: Icons.play_circle_outline,
+              ),
             ),
+            onPressed: () => _runHeaderAction(a),
           ),
-          onPressed: () => _runHeaderAction(a),
-        ),
       // the headings have its filters; rules of a saved view stay editable
       if (_advancedEnabled && (!_columnFilters || !_advanced.isEmpty))
         _ToolAction(
@@ -1731,6 +1871,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
         );
 
     final all = _toolActions(context);
+    final main = _mainActions;
 
     return LayoutBuilder(
       builder: (context, c) {
@@ -1740,17 +1881,21 @@ class _ResourceListPageState extends State<ResourceListPage> {
         final createText =
             sizes.isDesktop || c.maxWidth >= 720 ? _createLabel : tr('New');
         var createWidth = 0.0;
-        if (_canCreate && !sizes.isPhone) {
+        for (final text in [
+          if (_canCreate && !sizes.isPhone) createText,
+          if (!sizes.isPhone)
+            for (final a in main) '${a['label'] ?? humanize('${a['name']}')}',
+        ]) {
           final painter = TextPainter(
             text: TextSpan(
-              text: createText,
+              text: text,
               style: theme.textTheme.labelLarge?.copyWith(
                 fontWeight: FontWeight.w600,
               ),
             ),
             textDirection: Directionality.of(context),
           )..layout();
-          createWidth = painter.width + 18 + 8 + 32 + sizes.gap;
+          createWidth += painter.width + 18 + 8 + 32 + sizes.gap;
         }
         final filtersInline = sizes.isDesktop && filters.isNotEmpty;
         final searchWidth = sizes.isPhone
@@ -1788,6 +1933,14 @@ class _ResourceListPageState extends State<ResourceListPage> {
         final actions = <Widget>[
           for (final a in inline) _inlineAction(a),
           if (overflow.isNotEmpty) _moreMenu(overflow),
+          if (!sizes.isPhone)
+            for (final (i, a) in main.reversed.indexed) ...[
+              SizedBox(width: sizes.gap),
+              SizedBox(
+                height: sizes.searchHeight,
+                child: _mainButton(a, first: i == main.length - 1),
+              ),
+            ],
           if (_canCreate && !sizes.isPhone) ...[
             SizedBox(width: sizes.gap),
             SizedBox(
@@ -1829,6 +1982,17 @@ class _ResourceListPageState extends State<ResourceListPage> {
                 ...actions,
               ],
             ),
+            if (sizes.isPhone && main.isNotEmpty) ...[
+              SizedBox(height: sizes.gap),
+              Row(
+                children: [
+                  for (final (i, a) in main.indexed) ...[
+                    if (i > 0) SizedBox(width: sizes.gap),
+                    Expanded(child: _mainButton(a, first: i == 0)),
+                  ],
+                ],
+              ),
+            ],
             if (filters.isNotEmpty) ...[
               SizedBox(height: sizes.gap),
               filterRow(),
@@ -2485,7 +2649,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
                                       _widths['${c['name']}'],
                                       _cell(context, c, row),
                                     ),
-                                    onTap: _rowOpener(row),
+                                    onTap: _picker(c, row) ?? _rowOpener(row),
                                   ),
                                 if (hasRowActions)
                                   DataCell(_rowActions(context, row)),
@@ -2839,9 +3003,8 @@ class _ResourceListPageState extends State<ResourceListPage> {
                   fallback: Icons.play_circle_outline,
                 ),
                 size: 19,
-                color: AdminPalette.of(
-                  context,
-                ).color('${a['color'] ?? 'primary'}', 500),
+                color: AdminPalette.of(context)
+                    .color('${a['color'] ?? 'primary'}', 500),
               ),
               onPressed: onPressed,
             ),
@@ -2934,7 +3097,8 @@ class _ResourceListPageState extends State<ResourceListPage> {
     Map<String, dynamic> column,
     Map<String, dynamic> row,
   ) {
-    return adminCell(
+    final pick = _picker(column, row);
+    final cell = adminCell(
       context,
       column,
       row,
@@ -2943,6 +3107,23 @@ class _ResourceListPageState extends State<ResourceListPage> {
       currency: '${admin.schema['currency'] ?? ''}',
       admin: admin,
       meta: _rowMeta[recordId(row)],
+    );
+    if (pick == null) return cell;
+    final color = Theme.of(context).colorScheme.primary;
+    return InkWell(
+      key: Key('column-pick-${recordId(row)}'),
+      onTap: pick,
+      mouseCursor: SystemMouseCursors.precise,
+      borderRadius: BorderRadius.circular(6),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.10),
+          border: Border.all(color: color.withValues(alpha: 0.6)),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: IgnorePointer(child: cell),
+      ),
     );
   }
 

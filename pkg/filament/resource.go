@@ -837,6 +837,7 @@ func (r *BaseResource[T]) FiltersFor(ctx *Context) []tables.FilterDTO {
 	for _, f := range tbl.GetFilters() {
 		dto := f.ToDTO()
 		dto.Derived = tbl.IsDerivedFilter(f.GetName())
+		dto.HasValue = tbl.AsksForValue(f)
 		dtos = append(dtos, dto)
 	}
 	return dtos
@@ -1806,6 +1807,9 @@ func (r *BaseResource[T]) handleCreateView(ctx *Context, basePath string) error 
 		form = r.formBuilder(form)
 	}
 	form.Action(basePath + "/create").Method("POST").LiveUpdates()
+	if fill := linkFill(ctx, r.DescribeForm(ctx)); len(fill) > 0 {
+		form.Fill(fill)
+	}
 
 	content := fmt.Sprintf(`
 <div class="filament-header">

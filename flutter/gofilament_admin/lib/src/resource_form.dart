@@ -36,6 +36,8 @@ Future<bool?> showResourceForm(
   Map<String, dynamic>? action,
   VoidCallback? onView,
   ValueChanged<String>? onCreated,
+  ValueChanged<String>? onActionDone,
+  Map<String, String> fill = const {},
 }) {
   final wide = AdminFormFactor.of(context) != AdminFormFactor.phone;
   final form = ResourceForm(
@@ -48,7 +50,9 @@ Future<bool?> showResourceForm(
       title: title,
       action: action,
       onView: onView,
-      onCreated: onCreated);
+      onCreated: onCreated,
+      onActionDone: onActionDone,
+      fill: fill);
   // The form's location for walkthroughs; relation and action forms have
   // none (their dialog keeps the page's).
   final String? location = relation != null || action != null
@@ -142,7 +146,9 @@ class ResourceForm extends StatefulWidget {
       this.createOptionField,
       this.prefill,
       this.onView,
-      this.onCreated})
+      this.onCreated,
+      this.onActionDone,
+      this.fill = const {}})
       : source = null,
         footer = null,
         onSaved = null;
@@ -165,7 +171,9 @@ class ResourceForm extends StatefulWidget {
         createOptionField = null,
         prefill = null,
         onView = null,
-        onCreated = null;
+        onCreated = null,
+        onActionDone = null,
+        fill = const {};
 
   final ResourceFormSource? source;
   final ResourceFormFooter? footer;
@@ -197,6 +205,9 @@ class ResourceForm extends StatefulWidget {
   /// [FieldOption].
   final String? createOptionField;
 
+  /// Values for a new record, by field, such as those of a create link.
+  final Map<String, String> fill;
+
   /// Text for the first text field of a new record (create option).
   final String? prefill;
 
@@ -206,6 +217,10 @@ class ResourceForm extends StatefulWidget {
 
   /// Told the new record's id, just before the form closes.
   final ValueChanged<String>? onCreated;
+
+  /// Gets what the server said when an action was done, before the form
+  /// closes.
+  final ValueChanged<String>? onActionDone;
 
   @override
   State<ResourceForm> createState() => _ResourceFormState();
@@ -317,7 +332,7 @@ class _ResourceFormState extends State<ResourceForm> {
                   ? await api.relationForm(
                       widget.slug, widget.parentId!, widget.relation!,
                       childId: _id)
-                  : await api.form(widget.slug, id: _id);
+                  : await api.form(widget.slug, id: _id, fill: widget.fill);
       _collectFields(payload.schema);
       for (final f in _fields) {
         final name = '${f['name']}';
@@ -447,8 +462,9 @@ class _ResourceFormState extends State<ResourceForm> {
         return;
       }
       if (_isAction) {
+        final String message;
         if (_isRelation) {
-          await widget.admin.api.runRelationRowAction(
+          message = await widget.admin.api.runRelationRowAction(
               widget.slug,
               widget.parentId!,
               widget.relation!,
@@ -456,9 +472,10 @@ class _ResourceFormState extends State<ResourceForm> {
               '${widget.action!['name']}',
               data);
         } else {
-          await widget.admin.api.runAction(
+          message = await widget.admin.api.runAction(
               widget.slug, widget.id ?? '', '${widget.action!['name']}', data);
         }
+        widget.onActionDone?.call(message);
         if (mounted) Navigator.of(context).pop(true);
         return;
       }
