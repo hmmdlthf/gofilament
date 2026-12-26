@@ -86,7 +86,7 @@ func (s *Studio) preview(d Design, b brandkit.Business, side int) string {
 	d.Advert.Shown = "" // isn't drawn
 	key := sha256.New()
 	if err := json.NewEncoder(key).Encode([]any{side, d.Group, d.Seal, d.Paper, d.Advert, b, sha256.Sum256(b.Logo),
-		d.item.Name, d.item.Price, d.item.OldPrice, d.item.Link, sha256.Sum256(d.item.Photo), sha256.Sum256(d.finished)}); err != nil {
+		d.item.Name, d.item.Price, d.item.OldPrice, d.item.Link, d.item.Code, d.item.Terms, sha256.Sum256(d.item.Photo), sha256.Sum256(d.finished)}); err != nil {
 		return preview(d, b, side)
 	}
 	k := [sha256.Size]byte(key.Sum(nil))
@@ -194,6 +194,7 @@ type screen[T any] struct {
 	kind        func(T) string
 	row         func(d Design, b brandkit.Business, user string, side int) T
 	notice      func(T) string // optional
+	tips        bool           // T has them
 	form        func(f *forms.Form) *forms.Form
 	fill        func(d *Design, b brandkit.Business, data map[string]any) error
 
@@ -227,6 +228,9 @@ func resource[T any](s *Studio, c screen[T]) *filament.BaseResource[T] {
 		entries := []infolists.Entry{infolists.ImageEntry("preview").Large(), infolists.TextEntry("kind_label").Label("Kind")}
 		if c.notice != nil {
 			entries = append(entries, infolists.TextEntry("notice").Label("Notice"))
+		}
+		if c.tips {
+			entries = append(entries, infolists.TextEntry("tips").Label("Tips"))
 		}
 		return il.Schema(infolists.Section("Design").Columns(1).Schema(append(entries,
 			infolists.TextEntry("updated_at").Label("Last changed").DateTime())...))
