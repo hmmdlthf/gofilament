@@ -143,11 +143,11 @@ func (s *Screens) List(ctx *filament.Context) ([]*Row, error) {
 		switch n := len(l.Questions); {
 		case r.Done != "":
 		case n == 1:
-			r.Next = "Press " + answerLabel + ". There is one question."
+			r.Next = "Press " + answerLabel + ", the tick at the top. There is one question."
 		case n > 1:
-			r.Next = fmt.Sprintf("Press %s. There are %d questions, and you can try as often as you like.", answerLabel, n)
+			r.Next = fmt.Sprintf("Press %s, the tick at the top. There are %d questions, and you can try as often as you like.", answerLabel, n)
 		default:
-			r.Next = "Press " + readLabel + "."
+			r.Next = "Press " + readLabel + ", the tick at the top."
 		}
 		out[i] = r
 	}

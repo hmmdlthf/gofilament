@@ -102,6 +102,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Flutter admin: the fields of a repeater's row sit side by side, as many as `Grid(n)` says and the width allows. They were always one below the other.
 - The Flutter admin's help button sits in the bottom corner on wide screens. Lists leave room for it at the end of their pagination bar.
 - Requires GoLaravel's request steps, `ask_user`, message ticks, `flutter.Options.FS`, `AppLoading`, `pkg/sorting` and `pkg/seo` (newer than v1.45.0), in Go and in the Flutter package.
+- **A radio field shows its label and every choice in full** in the Flutter admin. It was a closed list, which cut a question off on a phone. `select` stays a list.
 
 ### Fixed
 - View pages show the value of nullable fields (`*string`, `*time.Time`) instead of a memory address.
