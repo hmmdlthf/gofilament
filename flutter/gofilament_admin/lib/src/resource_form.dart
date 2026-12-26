@@ -1107,7 +1107,11 @@ class _ResourceFormState extends State<ResourceForm> {
                   ),
                   onPressed: _runningAction != null || _saving
                       ? null
-                      : () => _runFieldAction(name, '${a['name']}'),
+                      : () => _runFieldAction(
+                            name,
+                            '${a['name']}',
+                            '${a['confirm'] ?? ''}',
+                          ),
                   icon: _runningAction == '$name.${a['name']}'
                       ? const SizedBox(
                           width: 16,
@@ -1158,7 +1162,31 @@ class _ResourceFormState extends State<ResourceForm> {
     );
   }
 
-  Future<void> _runFieldAction(String field, String action) async {
+  Future<void> _runFieldAction(
+    String field,
+    String action,
+    String confirm,
+  ) async {
+    if (confirm.isNotEmpty) {
+      final go = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          content: Text(confirm),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(tr('Cancel')),
+            ),
+            FilledButton(
+              key: const Key('field-action-confirm'),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(tr('Continue')),
+            ),
+          ],
+        ),
+      );
+      if (go != true || !mounted) return;
+    }
     setState(() {
       _runningAction = '$field.$action';
       _notice = null;
@@ -1183,6 +1211,7 @@ class _ResourceFormState extends State<ResourceForm> {
       );
       if (!mounted) return;
       setState(() => _runningAction = null);
+      _madeFiles.addAll(out.files);
       final before = _fill(out.set);
       if (before.isNotEmpty) {
         say(
@@ -1383,7 +1412,13 @@ class _ResourceFormState extends State<ResourceForm> {
   /// The stored files the form was loaded with, from every file field
   /// (repeater rows included): the editors look files up by value.
   List<StoredFile> get _storedFiles =>
-      [for (final list in (_payload?.files ?? const {}).values) ...list];
+      [
+        ..._madeFiles,
+        for (final list in (_payload?.files ?? const {}).values) ...list,
+      ];
+
+  /// Files that buttons under fields made since the form was opened.
+  final List<StoredFile> _madeFiles = [];
 
   /// A file field editor that uploads to this form's endpoint (the
   /// resource's, or the relation's).

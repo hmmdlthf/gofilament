@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"image"
 	"image/png"
 	"mime/multipart"
@@ -17,6 +19,7 @@ import (
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/forms"
 	"github.com/hmmdlthf/golaravel/pkg/ai/describe"
+	"github.com/hmmdlthf/golaravel/pkg/ai/images"
 	"github.com/hmmdlthf/golaravel/pkg/brandkit"
 	"github.com/hmmdlthf/golaravel/pkg/golaravel"
 	"github.com/hmmdlthf/golaravel/pkg/storage"
@@ -32,6 +35,8 @@ func TestBrandStudioMarketing(t *testing.T) {
 	storage.RegisterDisk("studio-marketing", disk)
 	price := "Rs. 1,250"
 	var asked []brandstudio.Suggestion
+	var pictures []images.Request
+	var refuse error
 	studio, err := brandstudio.New(brandstudio.Config{
 		Store:   studioStore(t),
 		Account: func(ctx *filament.Context) string { return ctx.Header("X-Account") },
@@ -58,8 +63,14 @@ func TestBrandStudioMarketing(t *testing.T) {
 				asked = append(asked, ask)
 				return describe.Advert{Headline: "Made by hand", Text: "In Kandy."}, nil
 			},
-			CanSuggest: func(ctx *filament.Context) bool { return ctx.Header("X-Role") != "no-ai" },
-			Languages:  []forms.Option{{Value: "English", Label: "English"}, {Value: "Sinhala", Label: "සිංහල"}},
+			Picture: func(_ *filament.Context, account string, r images.Request) ([]byte, error) {
+				pictures = append(pictures, r)
+				return photo.Bytes(), refuse
+			},
+			CanPicture:  func(ctx *filament.Context) bool { return ctx.Header("X-Role") != "no-ai" },
+			PictureNote: func(*filament.Context) string { return "This uses about 71 credits." },
+			CanSuggest:  func(ctx *filament.Context) bool { return ctx.Header("X-Role") != "no-ai" },
+			Languages:   []forms.Option{{Value: "English", Label: "English"}, {Value: "Sinhala", Label: "සිංහල"}},
 		},
 		Key: []byte("secret"), FilesURL: "/brand-files",
 	})
@@ -265,6 +276,45 @@ func TestBrandStudioMarketing(t *testing.T) {
 	}
 	if code, out := press("picture", "prompt", map[string]any{"item": "2"}); code != 200 || !strings.Contains(out, "Plain studio") {
 		t.Errorf("picture prompt %d %s", code, out)
+	}
+
+	// a picture made with AI goes into the form like an uploaded one
+	if _, form := call("GET", "/form", nil); !strings.Contains(fmt.Sprint(form), "This uses about 71 credits.") {
+		t.Error("the form doesn't say what a picture costs")
+	}
+	if _, form := call("GET", "/form", nil, "X-Role", "no-ai"); strings.Contains(fmt.Sprint(form), "Make with AI") || strings.Contains(fmt.Sprint(form), "Anything special") {
+		t.Error("offered AI pictures to an account without them")
+	}
+	made := func(state map[string]any, headers ...string) (int, map[string]any) {
+		return call("POST", "/form/field-action?field=picture&action=make", state, headers...)
+	}
+	code, out := made(map[string]any{"item": "1", "size": "story", "scene": "in-use", "wish": "on a mat"})
+	if code != 200 {
+		t.Fatalf("make a picture: %d %v", code, out)
+	}
+	if r := pictures[0]; len(r.Photos) != 1 || r.Height != 1800 || !strings.Contains(r.Prompt, "on a mat") || !strings.Contains(r.Prompt, "Clay pot") || !strings.Contains(r.Prompt, "real place") {
+		t.Errorf("asked for %+v", r)
+	}
+	value := out["set"].(map[string]any)["picture"].(string)
+	if f := out["files"].(map[string]any)["picture"].(map[string]any); f["value"] != value || f["name"] != "ai-picture.jpg" || f["url"] == "" {
+		t.Errorf("file %v", f)
+	}
+	kept := ok("POST", "", map[string]any{"item": "1", "picture": value})["id"].(string)
+	if ref := rows()[kept]["picture"].(string); !strings.HasPrefix(ref, "brand-studio/clay/") || !disk.Exists(ref) {
+		t.Errorf("kept as %q", ref)
+	}
+	if code, out := made(map[string]any{"item": "2"}); code != 200 || len(pictures[1].Photos) != 0 || !strings.Contains(out["message"].(string), "made one up") {
+		t.Errorf("without a photo: %d %v", code, out)
+	}
+	if code, _ := made(map[string]any{"item": "1"}, "X-Role", "no-ai"); code < 400 || len(pictures) != 2 {
+		t.Error("made a picture for an account without them")
+	}
+	if code, _ := made(map[string]any{"item": "1"}, "X-Role", "viewer"); code < 400 || len(pictures) != 2 {
+		t.Error("made a picture for a viewer")
+	}
+	refuse = errors.New("the AI would not make it")
+	if code, out := made(map[string]any{"item": "1"}); code < 400 || out["error"] != refuse.Error() {
+		t.Errorf("refused: %d %v", code, out)
 	}
 
 	// others

@@ -3161,6 +3161,7 @@ Items: brandstudio.Items{
     Search:  searchItems, // for the picker
     Label:   itemName,
     Suggest: suggest,     // optional: headline and text, such as with golaravel's describe.Advertise
+    Picture: picture,     // optional: "Make with AI", such as with golaravel's pkg/ai/images
     Languages: []forms.Option{{Value: "English", Label: "English"}, {Value: "Tamil", Label: "தமிழ்"}},
 },
 // panel.Resources(studio.Marketing()) // slug marketing
@@ -3168,6 +3169,7 @@ Items: brandstudio.Items{
 
 - Start one from a product with a row action to `filament.CreateLink(panelPath, brandstudio.SlugMarketing, map[string]string{"item": id})`.
 - Someone with their own AI presses "Get a prompt", for a picture or for the whole design, and uploads what the AI made. A finished design is kept as it is: nothing checks the words in it.
+- **"Make with AI"** is a button on the picture when `Items.Picture` is set. It sends the item's photo and what the user chose, and puts the answer into the form. Nothing is saved until they press Save. `PictureNote` returns what they agree to first, such as the price in credits, and `CanPicture` hides the button. Give your error a `StatusCode() int` method: its text is shown.
 - **Banners, roll-up stands and billboards** are sizes too, with a width and height in centimetres. With a side over 5 metres the print file is drawn at one tenth of the size, and the download page says so. The design's page gives tips, such as fewer words on a billboard or a larger photo.
 - **An offer is an item** whose `Price` is what it takes off ("20% off"), with its `Code` and its conditions in `Terms`. Terms are printed on every design, so write all of them. When any of it changes after a download, the design says so. `Items.Word` names what people choose, such as "Product or offer".
 - **Ready-made subjects.** An item can bring its own sentence in `Text`, printed when the design has none (not on billboards). Set `Items.Texts` so that the form says so.
