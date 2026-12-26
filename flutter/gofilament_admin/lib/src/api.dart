@@ -958,6 +958,44 @@ class AdminApi {
     return _map(_decode(await http.Response.fromStream(await _http.send(req))));
   }
 
+  /// How complete a setup checklist is (filament.SetupChecklist): label,
+  /// percent, done, total and its steps.
+  Future<Map<String, dynamic>> setup(String id) async =>
+      _map(await _get('/setup/$id'));
+
+  /// The form of a setup step, with its current values.
+  Future<FormPayload> setupForm(String id, String step) async =>
+      _formPayload(_map(await _get('/setup/$id/steps/$step/form')), true);
+
+  /// Saves a setup step and returns the checklist's new state.
+  Future<Map<String, dynamic>> saveSetup(
+          String id, String step, Map<String, dynamic> data) async =>
+      _map(await _send('POST', '/setup/$id/steps/$step', data));
+
+  /// Choices of a server-searched select of a setup step.
+  Future<List<FieldOption>> setupOptions(
+      String id, String step, String field, String query) async {
+    final data = _map(await _get('/setup/$id/steps/$step/form/options',
+        {'field': field, if (query.isNotEmpty) 'q': query}));
+    return FieldOption.listFrom(data['options']);
+  }
+
+  /// Uploads a file for a field of a setup step, as [upload] does.
+  Future<Map<String, dynamic>> uploadSetup(String id, String step, String field,
+      String filename, Uint8List bytes,
+      {UploadProgress? onProgress, Future<void>? cancel}) async {
+    final req = _ProgressMultipartRequest(
+        'POST', _uri('/setup/$id/steps/$step/uploads', {'field': field}),
+        onProgress: onProgress, abortTrigger: cancel)
+      ..headers.addAll({
+        'Accept': 'application/json',
+        ...authHeaders,
+      })
+      ..files
+          .add(http.MultipartFile.fromBytes('file', bytes, filename: filename));
+    return _map(_decode(await http.Response.fromStream(await _http.send(req))));
+  }
+
   /// A record's history (Resource.History): newest first, each entry
   /// {event, description, causer_name, at, changes: [{field, label, old, new}]}.
   Future<List<Map<String, dynamic>>> history(String slug, String id) async {

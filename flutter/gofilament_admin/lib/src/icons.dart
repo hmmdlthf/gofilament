@@ -114,6 +114,7 @@ const _icons = <String, IconData>{
   'envelope': Icons.mail_outline,
   'inbox': Icons.inbox_outlined,
   'map': Icons.map_outlined,
+  'phone': Icons.phone_outlined,
   'map-pin': Icons.place_outlined,
   'gift': Icons.card_giftcard,
   'megaphone': Icons.campaign_outlined,

@@ -86,7 +86,7 @@ func (s *Studio) preview(d Design, b brandkit.Business, side int) string {
 	d.Advert.Shown = "" // isn't drawn
 	key := sha256.New()
 	if err := json.NewEncoder(key).Encode([]any{side, d.Group, d.Seal, d.Paper, d.Advert, b, sha256.Sum256(b.Logo),
-		d.item.Name, d.item.Price, d.item.OldPrice, d.item.Link, d.item.Code, d.item.Terms, sha256.Sum256(d.item.Photo), sha256.Sum256(d.finished)}); err != nil {
+		d.item.Name, d.item.Price, d.item.OldPrice, d.item.Link, d.item.Code, d.item.Terms, d.item.Text, sha256.Sum256(d.item.Photo), sha256.Sum256(d.finished)}); err != nil {
 		return preview(d, b, side)
 	}
 	k := [sha256.Size]byte(key.Sum(nil))
