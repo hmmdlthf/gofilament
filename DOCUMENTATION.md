@@ -65,6 +65,7 @@
 28. [API keys (`pkg/apikeys`)](#28-api-keys-pkgapikeys)
 29. [Sales kit (`pkg/saleskit`)](#29-sales-kit-pkgsaleskit)
 30. [Training (`pkg/training`)](#30-training-pkgtraining)
+31. [Campaigns and messages to leads (`pkg/campaigns`, `pkg/leads`)](#31-campaigns-and-messages-to-leads-pkgcampaigns-pkgleads)
 
 ---
 
@@ -3304,3 +3305,37 @@ panel.Widgets(s.Progress("Your training")) // gone once everything is finished
 - Placeholders such as `{app}` work in titles and texts, not in questions.
 - `OnFinished` runs when someone finishes the last lesson that isn't `Optional`.
 - The right answers never reach the browser.
+
+---
+
+## 31. Campaigns and messages to leads (`pkg/campaigns`, `pkg/leads`)
+
+`pkg/campaigns` has two screens for golaravel's `pkg/campaigns`: **Campaigns**, a link and QR code for each post, ad or leaflet with what it brought, and **My page**, where an owner turns its own page on and writes its own words. The app serves the page itself, for example with golaravel's `pkg/landing`.
+
+```go
+s, err := campaigns.New(campaigns.Config{
+    Campaigns: c, // golaravel campaigns.New(store)
+    Owner:     tenantOf,
+    Link:      func(ctx *filament.Context, code string) (string, error) { return pageOf(ctx) + "/" + code, nil },
+    Topics:    topics,  // what a page can be about; optional
+    Results:   results, // leads and customers by campaign ID; optional
+    Currency:  func(*filament.Context) string { return "LKR" }, // asks the cost; optional
+})
+s.Screens(panel) // call before panel.Register
+```
+
+"Open the page" adds `?look=1` to the link, so that the app can leave the owner's own looks out of the count.
+
+**Messages to many leads** are a screen of `pkg/leads`, with `leads.Config.Messages`:
+
+```go
+Messages: &leads.MessagesConfig{
+    Ready:   func(ctx *filament.Context) ([]leads.Text, error) { return myMessages(ctx) },
+    HandURL: func(ctx context.Context, owner, message, lead string) string { return signedLink(owner, message, lead) },
+}
+```
+
+- Leads with an email address get it by email. The app sends them: call golaravel's `leads.Leads.Deliver` every few minutes, and give each email a link that calls `StopMail`.
+- For leads with only a phone number, one tap opens WhatsApp with the message. `HandURL` is an address of the app that calls `Handed` and goes on to `leads.WhatsAppURL`; without it there is a button "I sent it".
+- Nothing goes out for the first ten minutes (`Wait`). "Stop this message" takes back what isn't sent yet.
+- Users who don't see all leads write only to their own.
