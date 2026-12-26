@@ -6,7 +6,7 @@ require (
 	entgo.io/ent v0.14.3
 	github.com/a-h/templ v0.3.1100
 	github.com/goccy/go-json v0.12.0
-	github.com/hmmdlthf/golaravel v1.45.1-0.20261226092931-8f8742b1b673
+	github.com/hmmdlthf/golaravel v1.45.1-0.20261226102641-86e39455df15
 	github.com/mattn/go-sqlite3 v1.14.52
 )
 
