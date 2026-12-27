@@ -348,7 +348,6 @@ func (s *Screens) team() *filament.BaseResource[*Row] {
 			column("name", "Name", func(r *Row) string { return r.Name }).Weight("bold").Searchable(),
 			state(),
 			column("sold", "Sold", func(r *Row) string { return r.Sold }),
-			column("pays", "What it pays", func(r *Row) string { return r.Pays }),
 			column("commission", "Commission", func(r *Row) string { return r.Commission }).Toggleable(),
 			column("bonus_got", "Bonus", func(r *Row) string { return r.BonusGot }).Toggleable(),
 			column("total", "Together", func(r *Row) string { return r.Total }).Weight("bold"),
@@ -356,6 +355,7 @@ func (s *Screens) team() *filament.BaseResource[*Row] {
 		if s.cfg.OnPayroll != nil {
 			cols = append(cols, column("payslip", "On the payslip", func(r *Row) string { return r.Payslip }))
 		}
+		cols = append(cols, column("pays", "What it pays", func(r *Row) string { return r.Pays }))
 		return t.Columns(cols...).Actions(tables.ViewAction[*Row]().Visible(func(r *Row) bool { return r.State != stateNone }),
 			tables.EditAction[*Row]().Label("Set the goal"))
 	})
