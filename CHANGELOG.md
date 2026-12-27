@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v1.96.0] - 2026-12-27
+
 ### Security
 - **The deprecated `<panel>/api/support/*` routes were open.** Visitors who were not signed in could write to support, and use the app's AI, on every panel; and unless the panel had `SupportStaff`, every one of its users could list, read and answer everyone's conversations, those of the help chat at `<panel>/api/help` included.
   - They now need a signed-in user whom the panel lets in, and everyone reaches only their own tickets.
