@@ -3419,6 +3419,22 @@ s.Screens(panel) // call before panel.Register
 
 "Open the page" adds `?look=1` to the link, so that the app can leave the owner's own looks out of the count.
 
+**How the page looks**: these are all optional.
+
+```go
+Themes:       func(ctx *filament.Context) []landing.Theme { return landing.Themes() },
+ThemePicture: func(ctx *filament.Context, id string) string { return "/pictures/" + id + ".jpg" },
+Languages:    []forms.Option{{Value: "en", Label: "English"}, {Value: "si", Label: "සිංහල"}},
+PhotoDisk:    "public", PhotoDirectory: photosOf, // photos of the owner, turned upright and without the camera's notes
+Front:        func(ctx *filament.Context) string { return ownDomainOf(ctx) }, // "" hides the switch
+Look:         signedLook, // an address to look at a page before anyone else can
+Own:          &campaigns.OwnConfig{Brief: briefOf, Languages: languages},
+```
+
+**Pages from my AI** (`Own`): `Brief` tells the prompts what the owner sells and what is true (golaravel's `landing.Brief`). The owner copies a prompt, pastes the HTML back, and `landing.Check` says what has to change, with a text to give back to the AI. A saved page is a draft until the owner publishes it. The app shows it with golaravel's `campaigns.Shown` and `landing.Check`. `Screens.Prompts`, `Check` and `AddOwn` are the same for AI tools.
+
+`campaigns.Review(campaigns.ReviewConfig{…})` is a screen for the people who run the app: every owner's pages, a look at each, *Take down* with a reason, and whether that owner may publish again. `TakenDown` is called so that you can tell the owner. Its slug is `own-pages`.
+
 **A list of leads from a file**: *Import* on the leads takes Excel and CSV files with the headings people use ("Shop
 name", "Mobile no", "Remarks", "Assigned to"). Whoever is on the owner's list already, or twice in the file, is left out
 and named in the preview. A lead without a stage is new, and nobody gets a message.

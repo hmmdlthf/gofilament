@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/hmmdlthf/golaravel/pkg/campaigns"
+	"github.com/hmmdlthf/golaravel/pkg/landing"
 	"github.com/hmmdlthf/golaravel/pkg/payment"
 	"github.com/hmmdlthf/golaravel/pkg/qrcode"
 
@@ -30,6 +31,9 @@ import (
 const (
 	Slug     = "campaigns"
 	SlugPage = "my-page"
+	SlugOwn  = "my-own-pages"
+	// SlugReview is the screen of the people who run the app (Review).
+	SlugReview = "own-pages"
 )
 
 // Config configures the screens. Campaigns, Owner and Link are required.
@@ -55,6 +59,30 @@ type Config struct {
 	// Hint is shown over the page's settings.
 	Hint string
 
+	// Themes are the looks to choose from (landing.Themes). nil: it isn't
+	// asked. ThemePicture is the address of a picture of one.
+	Themes       func(ctx *filament.Context) []landing.Theme
+	ThemePicture func(ctx *filament.Context, id string) string
+	// Languages are those the form of the page can be in. nil: it isn't
+	// asked.
+	Languages []forms.Option
+	// PhotoDisk is where photos for the page are kept, PhotoDirectory the
+	// folder on it. "": there are none.
+	PhotoDisk, PhotoDirectory string
+	// Front is the owner's own website that may show the page at its front
+	// ("": none), such as "www.example.com". Optional.
+	Front func(ctx *filament.Context) string
+	// FrontHint says what else changes then, such as where to sign in.
+	FrontHint string
+	// Look is an address where only the owner can look at a page before
+	// others can: one of its own pages by ID, or campaigns.PageID for the
+	// ready-made one. Optional without Own.
+	Look func(ctx *filament.Context, id string) (string, error)
+	// Own adds pages made with the owner's own AI. Optional.
+	Own *OwnConfig
+	// Location is where the times of own pages are told. nil: UTC.
+	Location *time.Location
+
 	// Group and Sort are how the panel shows them.
 	Group string
 	Sort  int
@@ -79,6 +107,9 @@ type Screens struct{ cfg Config }
 func New(cfg Config) (*Screens, error) {
 	if cfg.Campaigns == nil || cfg.Owner == nil || cfg.Link == nil {
 		return nil, errors.New("campaigns: Campaigns, Owner and Link are required")
+	}
+	if cfg.Own != nil && (cfg.Own.Brief == nil || cfg.Look == nil) {
+		return nil, errors.New("campaigns: Own needs Own.Brief and Look")
 	}
 	return &Screens{cfg}, nil
 }
@@ -206,7 +237,12 @@ func (s *Screens) row(ctx *filament.Context, id string) (*Row, error) {
 }
 
 // Screens adds the screens to a panel. Call it before p.Register.
-func (s *Screens) Screens(p *filament.Panel) { p.Resources(s.campaigns(), s.page()) }
+func (s *Screens) Screens(p *filament.Panel) {
+	p.Resources(s.campaigns(), s.page())
+	if s.cfg.Own != nil {
+		p.Resources(s.owns())
+	}
+}
 
 func (s *Screens) campaigns() *filament.BaseResource[*Row] {
 	res := filament.NewResource[*Row](Slug)
