@@ -90,6 +90,10 @@ func markComponent(ctx context.Context, c Component, out string) string {
 		return markWrapper(out, ` data-guide="`+key+`" data-guide-kind="radio" data-guide-label="`+html.EscapeString(f.formatLabel())+`"`)
 	case *CheckboxListField:
 		return out // guide.js has no kind for a list of checkboxes
+	case *SelectField:
+		if f.multiple {
+			return out // a list of checkboxes on the web
+		}
 	case *TextInputField:
 		return MarkField(out, name, key, f.inputType == "password")
 	}

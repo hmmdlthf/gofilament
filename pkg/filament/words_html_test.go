@@ -25,6 +25,7 @@ type pageRow struct {
 	Status string `json:"status"`
 	Rule   string `json:"rule"`
 	Size   string `json:"size"`
+	Typed  string `json:"-"`
 }
 
 // One of the rows is called "Save" and says "Active", as people may type.
@@ -34,7 +35,7 @@ func pagesInArabic(t *testing.T) func(method, path, lang string) *httptest.Respo
 		"Clients":"العملاء","Client":"عميل","Title of it":"اسمه","Save":"حفظ","Active":"نشط","Twice a week":"مرتين في الأسبوع",
 		"Large":"كبير","How people know them":"كما يعرفه الناس","Lines":"البنود","Note":"ملاحظة","Really remove this client?":"هل تريد إزالة العميل؟"
 	}`)}}, "lang").WordKeys("clients.rule")
-	row := pageRow{"1", "Save", "Active", "Twice a week", "l"}
+	row := pageRow{"1", "Save", "Active", "Twice a week", "l", "Large"}
 	p.Resources(NewResource[pageRow]("clients").ModelName("Client").PluralModelName("Clients").
 		Form(func(f *forms.Form) *forms.Form {
 			return f.Schema(
@@ -47,6 +48,7 @@ func pagesInArabic(t *testing.T) func(method, path, lang string) *httptest.Respo
 				tables.TextColumn[pageRow]("name").Label("Title of it"),
 				tables.TextColumn[pageRow]("status"),
 				tables.TextColumn[pageRow]("rule"),
+				tables.TextColumn[pageRow]("branch").Value(func(r pageRow) any { return r.Typed }),
 				tables.BadgeColumn[pageRow]("size").Labels(map[string]string{"l": "Large"}),
 			).Actions(tables.DeleteAction[pageRow]().RequiresConfirmation().ModalDescription("Really remove this client?"))
 		}).
@@ -102,7 +104,10 @@ func TestPagesAreTranslated(t *testing.T) {
 	list := get("GET", "/shop/clients", "ar").Body.String()
 	has(t, "list", list, `lang="ar" dir="rtl"`, "<title>العملاء - ", `data-label="اسمه"`, ">Save</span>", ">نشط</span>", "مرتين في الأسبوع", "كبير",
 		`data-text="هل تريد إزالة العميل؟"`)
-	hasNot(t, "list", list, "Title of it", "Twice a week", ">Large<", "Really remove")
+	hasNot(t, "list", list, "Title of it", "Twice a week", "Really remove")
+	if strings.Count(list, ">Large<") != 1 { // the computed column's, not the badge's
+		t.Errorf("a computed column's text was translated, or a badge's was not")
+	}
 
 	form := get("GET", "/shop/clients/1/edit", "ar").Body.String()
 	has(t, "form", form, "اسمه", "كما يعرفه الناس", `value="Save"`, "<template", "</template>")
@@ -115,6 +120,15 @@ func TestPagesAreTranslated(t *testing.T) {
 	has(t, "English", en, `lang="en"`, "Title of it", ">Large<", `name="filament-words" content="{}"`)
 	if regexp.MustCompile(`translate="no"`).MatchString(en) {
 		t.Error("the English page was gone through")
+	}
+}
+
+// A number after a "#" is no reason to take a row of links for one phrase.
+func TestLinksAreTranslatedOneByOne(t *testing.T) {
+	p := NewPanel("shop").Path("/shop").Locales("en", "ar")
+	got := string(p.translatePage(p.pageWords(), "ar", "", []byte(`<div><a href="/a">Date</a><a href="/b">Form #</a><a href="/c">Status</a></div>`)))
+	if want := `<div><a href="/a">التاريخ</a><a href="/b">Form #</a><a href="/c">الحالة</a></div>`; got != want {
+		t.Errorf("got %s", got)
 	}
 }
 

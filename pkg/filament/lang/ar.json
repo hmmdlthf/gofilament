@@ -3464,7 +3464,6 @@
   "your accounting has no account for tax customers keep back": "لا يوجد في محاسبتك حساب للضريبة التي يحتجزها العملاء",
   "your accounting has no account for tax you keep back": "لا يوجد في محاسبتك حساب للضريبة التي تحتجزها",
   "{amount} written down. {left} is still to pay.": "سُجّل مبلغ {amount}. المتبقي {left}.",
-  "{a} #{raw_b}": "{a} رقم {raw_b}",
   "{a} #{raw_b} is in the trash": "{a} رقم {raw_b} في سلة المحذوفات",
   "{a} (can't sign in now)": "{a} (لا يمكنه تسجيل الدخول الآن)",
   "{a} (late)": "{a} (متأخر)",

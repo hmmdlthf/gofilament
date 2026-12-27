@@ -479,6 +479,8 @@ func (f *SelectField) Searchable(s ...bool) *SelectField {
 	return f
 }
 
+// Multiple lets the user pick several choices. The value is a list. A web
+// form shows the choices as a list to tick.
 func (f *SelectField) Multiple(m ...bool) *SelectField {
 	f.multiple = len(m) == 0 || m[0]
 	return f
@@ -520,6 +522,9 @@ func (f *SelectField) AfterStateUpdated(fn func(state any, form *Form)) *SelectF
 }
 
 func (f *SelectField) Render(ctx context.Context, state map[string]any, errors map[string]string) string {
+	if f.multiple {
+		return f.renderMultiple(ctx, state, errors)
+	}
 	currentVal := ""
 	if v, ok := state[f.name]; ok && v != nil {
 		currentVal = fmt.Sprintf("%v", v)
@@ -572,6 +577,81 @@ func (f *SelectField) Render(ctx context.Context, state map[string]any, errors m
 		f.name, f.name, liveAttr,
 		optHTML.String(), helperNote(f.helperText)+errorNote(errors, f.name),
 	)
+}
+
+// firstMatches is how many choices of SearchUsing a web form lists.
+const firstMatches = 50
+
+// renderMultiple is a Select with Multiple on a web form: checkboxes, which
+// work with one tap where a browser's own list wants Ctrl held.
+func (f *SelectField) renderMultiple(ctx context.Context, state map[string]any, errors map[string]string) string {
+	val := state[f.name]
+	if val == nil {
+		val = f.resolvedDefault(ctx)
+	}
+	chosen := map[string]bool{}
+	var options []Option
+	for _, v := range choices(val) {
+		if v == "" || chosen[v] {
+			continue
+		}
+		chosen[v] = true
+		if f.searchFunc != nil {
+			label := f.OptionLabel(ctx, v)
+			if label == "" {
+				label = v
+			}
+			options = append(options, Option{Value: v, Label: label})
+		}
+	}
+	record := ""
+	if f.searchFunc != nil {
+		record = ` data-record=""` // labels from records are not translated
+		for _, o := range f.searchFunc(ctx, "", firstMatches) {
+			if !chosen[o.Value] {
+				options = append(options, o)
+			}
+		}
+	} else {
+		options = f.ResolveOptions(ctx)
+	}
+
+	attrs := ""
+	if f.live {
+		attrs += ` onchange="Filament.liveUpdate('filament-form', event.target.name.replace('[]', ''))"`
+	}
+	if f.optionsFunc != nil && f.searchFunc == nil {
+		attrs += " data-options-using"
+	}
+	disabled := ""
+	if f.disabled {
+		disabled = "disabled "
+	}
+	colClass := ""
+	if f.columnSpan > 0 {
+		colClass = fmt.Sprintf(" col-span-%d", f.columnSpan)
+	}
+
+	var b strings.Builder
+	label := html.EscapeString(f.formatLabel())
+	fmt.Fprintf(&b, `
+<div class="form-group%s">
+  <span class="form-label">%s</span>
+  <div class="gf-choices" role="group" aria-label="%s"%s>`, colClass, label, label, attrs)
+	for _, o := range options {
+		checked := ""
+		if chosen[o.Value] {
+			checked = "checked "
+		}
+		fmt.Fprintf(&b, `
+    <label><input type="checkbox" name="%s[]" value="%s" %s%s/><span%s>%s</span></label>`,
+			f.name, html.EscapeString(o.Value), checked, disabled, record, html.EscapeString(o.Label))
+	}
+	b.WriteString(`
+  </div>
+  ` + helperNote(f.helperText) + errorNote(errors, f.name) + f.offMarker(f.name+"[]") + `
+</div>`)
+	return b.String()
 }
 
 // ----------------------------------------------------
