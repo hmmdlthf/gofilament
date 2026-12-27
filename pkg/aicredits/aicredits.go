@@ -4,7 +4,7 @@
 // packs for sale and giving credits away.
 //
 //	c, _ := aicredits.New(aicredits.Config{Meter: meter, Account: tenantOf, ...})
-//	c.CustomerScreens(shopPanel)     // AI usage and credits added; the balance in the top bar
+//	c.CustomerScreens(shopPanel)     // AI usage, credits added, buying; the balance in the top bar
 //	c.OperatorScreens(platformPanel) // usage by customer, credits added, packs, profit
 //
 // Customers see tokens and credits. The real cost and the profit show only
@@ -59,8 +59,12 @@ type Config struct {
 	UserName func(ctx *filament.Context) string
 	// Currencies are the codes packs have a price in, such as "LKR".
 	Currencies []string
+	// Buy lets customers buy packs through the app's payment gateways, on a
+	// screen of its own (SlugBuy). nil: no such screen.
+	Buy *Buy
 	// BuyURL is the screen where the customer buys credits, for the user
-	// ("": no link). Set it to show "Buy credits" in the top bar's details.
+	// ("": no link). It shows "Buy credits" in the top bar's details. nil:
+	// the screen of Buy, when there is one.
 	BuyURL func(ctx *filament.Context) string
 
 	CustomerGroup, OperatorGroup string // navigation groups ("AI" when empty)
@@ -80,6 +84,14 @@ func New(cfg Config) (*Credits, error) {
 	if cfg.OperatorGroup == "" {
 		cfg.OperatorGroup = "AI"
 	}
+	if cfg.Buy != nil {
+		if cfg.Buy.Sales == nil {
+			return nil, errors.New("aicredits: Buy.Sales is required")
+		}
+		if cfg.Buy.Currency == nil && len(cfg.Currencies) == 0 {
+			return nil, errors.New("aicredits: Buy needs Currency or Currencies")
+		}
+	}
 	return &Credits{cfg}, nil
 }
 
@@ -91,6 +103,9 @@ func (c *Credits) CustomerScreens(p *filament.Panel) {
 	}
 	p.TopbarMeter(c.CustomerMeter(p.GetPath()))
 	p.Resources(c.usage(), c.added(false))
+	if c.cfg.Buy != nil {
+		p.Resources(c.buy())
+	}
 }
 
 // OperatorScreens puts this month's real AI cost in the panel's top bar and
@@ -189,10 +204,14 @@ func (c *Credits) CustomerMeter(panelPath string) func(*filament.Context) (*fila
 		case b.Left() < max(b.Free/5, 20*credits.Credit):
 			m.Color = "warning"
 		}
+		url := ""
 		if c.cfg.BuyURL != nil {
-			if url := c.cfg.BuyURL(ctx); url != "" {
-				m.Links = append(m.Links, filament.MeterLink{Label: "Buy credits", URL: url})
-			}
+			url = c.cfg.BuyURL(ctx)
+		} else if c.cfg.Buy != nil && c.buys(ctx) {
+			url = panelPath + "/" + SlugBuy
+		}
+		if url != "" {
+			m.Links = append(m.Links, filament.MeterLink{Label: "Buy credits", URL: url})
 		}
 		return m, nil
 	}
