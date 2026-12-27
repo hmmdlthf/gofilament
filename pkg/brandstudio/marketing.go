@@ -78,6 +78,9 @@ type Items struct {
 	Picture func(ctx *filament.Context, account string, r images.Request) ([]byte, error)
 	// CanPicture hides the button from accounts that can't use it. Optional.
 	CanPicture func(ctx *filament.Context) bool
+	// PictureLock shows the button grey while it returns something, such as
+	// for customers who have to ask for it first. Optional.
+	PictureLock func(ctx *filament.Context) *forms.ActionLock
 	// PictureNote is what the user agrees to before a picture is made, such
 	// as its price ("": nobody is asked). Optional.
 	PictureNote func(ctx *filament.Context) string
@@ -489,8 +492,8 @@ func (s *Studio) advertForm(f *forms.Form) *forms.Form {
 	if items.Picture != nil {
 		looks := options(brandkit.PictureLooks())
 		look = append(look,
-			forms.Select("scene").Label("Picture made with AI").OptionList(looks...).Default(looks[0].Value).RequiresFeature(s.mayPicture),
-			forms.TextInput("wish").Label("Anything special in it").MaxLength(300).Placeholder("On a table with tea and flowers").RequiresFeature(s.mayPicture))
+			forms.Select("scene").Label("Picture made with AI").OptionList(looks...).Default(looks[0].Value).RequiresFeature(s.unlocked),
+			forms.TextInput("wish").Label("Anything special in it").MaxLength(300).Placeholder("On a table with tea and flowers").RequiresFeature(s.unlocked))
 	}
 	look = append(look, photo,
 		forms.Toggle("whole_photo").Label("Show the whole picture").HelperText("Otherwise its edges may be cut to fill the space"),
@@ -536,13 +539,24 @@ func (s *Studio) mayPicture(ctx context.Context) bool {
 	return s.cfg.Items.CanPicture == nil || fc != nil && s.cfg.Items.CanPicture(fc)
 }
 
+func (s *Studio) pictureLock(ctx context.Context) *forms.ActionLock {
+	if fc := filament.FromContext(ctx); fc != nil && s.cfg.Items.PictureLock != nil {
+		return s.cfg.Items.PictureLock(fc)
+	}
+	return nil
+}
+
+func (s *Studio) unlocked(ctx context.Context) bool {
+	return s.mayPicture(ctx) && s.pictureLock(ctx) == nil
+}
+
 // pictureActions are the buttons of the picture: "Make with AI", when the app
 // has it, then more.
 func (s *Studio) pictureActions(more ...forms.FieldAction) []forms.FieldAction {
 	if s.cfg.Items.Picture == nil {
 		return more
 	}
-	make := forms.FieldAction{Name: "make", Label: "Make with AI", Icon: "sparkles", Feature: s.mayPicture, Run: s.makePicture,
+	make := forms.FieldAction{Name: "make", Label: "Make with AI", Icon: "sparkles", Feature: s.mayPicture, Lock: s.pictureLock, Run: s.makePicture,
 		Confirm: func(ctx context.Context) string {
 			if fc := filament.FromContext(ctx); fc != nil && s.cfg.Items.PictureNote != nil {
 				return s.cfg.Items.PictureNote(fc)

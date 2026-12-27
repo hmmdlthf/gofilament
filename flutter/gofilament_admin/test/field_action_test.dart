@@ -131,4 +131,45 @@ void main() {
     expect(_textOf(tester, 'remarks'), 'rough');
     expect(tester.widget<OutlinedButton>(_button).onPressed, isNotNull);
   });
+
+  testWidgets('a locked button is grey, says why, and asks for access',
+      (tester) async {
+    final panel = FakePanel()
+      ..remarksActions = [
+        {
+          ..._write,
+          'lock': {
+            'hint': 'Request access: this costs extra',
+            'help': 'We switch it on for shops one by one.',
+            'button': 'Request access',
+          },
+        }
+      ]
+      ..fieldActionAnswer = {
+        'message': "We'll email you.",
+        'lock': {'hint': 'You asked for this'},
+      };
+    await _newItem(tester, panel);
+    Iterable asked() =>
+        panel.requests.where((r) => r.url.path.endsWith('/form/field-action'));
+    expect(find.byTooltip('Request access: this costs extra'), findsOneWidget);
+    expect(find.byIcon(Icons.lock_outline), findsOneWidget);
+
+    await _press(tester);
+    expect(find.text('We switch it on for shops one by one.'), findsOneWidget);
+    await tester.tap(find.text('Cancel').last);
+    await tester.pumpAndSettle();
+    expect(asked(), isEmpty);
+
+    await _press(tester);
+    await tester.tap(find.byKey(const Key('field-action-unlock')));
+    await tester.pumpAndSettle();
+    expect(asked().single.url.queryParameters['unlock'], '1');
+    expect(find.text("We'll email you."), findsOneWidget);
+    expect(find.byTooltip('You asked for this'), findsOneWidget);
+
+    await _press(tester); // nothing left to ask for
+    expect(find.byKey(const Key('field-action-unlock')), findsNothing);
+    expect(find.text('You asked for this'), findsOneWidget);
+  });
 }

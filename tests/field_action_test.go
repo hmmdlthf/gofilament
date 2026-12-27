@@ -105,3 +105,62 @@ func TestFieldActions(t *testing.T) {
 		t.Fatal("a gated action is described")
 	}
 }
+
+// A locked button says why and offers what to do about it. It never runs
+// what it is there for.
+func TestLockedFieldAction(t *testing.T) {
+	state, ran := "locked", 0
+	articles := filament.NewResource[*article]("articles").RecordID(func(a *article) string { return a.ID })
+	articles.Form(func(f *forms.Form) *forms.Form {
+		return f.Schema(forms.Textarea("body").Actions(forms.FieldAction{Name: "write", Label: "Write it",
+			Confirm: func(context.Context) string { return "Costs 5." },
+			Lock: func(context.Context) *forms.ActionLock {
+				switch state {
+				case "locked":
+					return &forms.ActionLock{Hint: "Request access", Help: "It costs extra.", Button: "Request access",
+						Run: func(context.Context) (string, error) { state = "asked"; return "We'll email you.", nil }}
+				case "asked":
+					return &forms.ActionLock{Hint: "You asked for this"}
+				}
+				return nil
+			},
+			Run: func(context.Context, forms.FieldActionInput) (forms.FieldActionResult, error) {
+				ran++
+				return forms.FieldActionResult{Message: "Done"}, nil
+			}}))
+	})
+	articles.CanCreate(func(*filament.Context) bool { return true })
+	articles.OnCreate(func(*filament.Context, map[string]any) error { return nil })
+	app := golaravel.New()
+	filament.NewPanel("shop").Path("/shop").Resources(articles).Register(app)
+	call := func(method, path string) (int, string) {
+		req := httptest.NewRequest(method, "/shop/api/resources/articles/form"+path, bytes.NewReader([]byte("{}")))
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		app.ServeHTTP(w, req)
+		return w.Code, w.Body.String()
+	}
+	const press = "/field-action?field=body&action=write"
+	for i, step := range []struct {
+		method, path string
+		code         int
+		has, hasNot  string
+	}{
+		{"GET", "", 200, `"lock":{"hint":"Request access","help":"It costs extra.","button":"Request access"}`, "Costs 5."},
+		{"POST", press, 403, "It costs extra.", "Done"}, // an older app doesn't know about locks
+		{"POST", press + "&unlock=1", 200, `"lock":{"hint":"You asked for this"}`, "Done"},
+		{"POST", press + "&unlock=1", 403, "You asked for this", "Done"},
+	} {
+		code, body := call(step.method, step.path)
+		if code != step.code || !bytes.Contains([]byte(body), []byte(step.has)) || bytes.Contains([]byte(body), []byte(step.hasNot)) {
+			t.Errorf("step %d: %d %s", i, code, body)
+		}
+	}
+	state = "" // given while the form was open: asking must not start the work
+	if code, body := call("POST", press+"&unlock=1"); code != 200 || ran != 0 {
+		t.Errorf("%d %s, ran %d", code, body, ran)
+	}
+	if code, body := call("POST", press); code != 200 || ran != 1 {
+		t.Errorf("%d %s, ran %d", code, body, ran)
+	}
+}
