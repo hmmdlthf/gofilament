@@ -485,7 +485,7 @@ func (s *Screens) taxes(ctx context.Context) bool {
 // paperForm is the form of a paper; extra are fields of the last section.
 func (s *Screens) paperForm(f *forms.Form, extra ...forms.Component) *forms.Form {
 	who := forms.Select("customer").Label("Choose a customer").OptionsUsing(s.customerOptions).Searchable().ColumnSpan(2).Live()
-	who.HelperText("Or type someone new below")
+	who.HelperText("Then you can leave the rest empty. Or type someone new below")
 	who.AfterStateUpdated(func(v any, f *forms.Form) {
 		var c sales.Customer
 		if json.Unmarshal([]byte(text(v)), &c) != nil {
@@ -496,6 +496,7 @@ func (s *Screens) paperForm(f *forms.Form, extra ...forms.Component) *forms.Form
 		}
 	})
 	item := forms.Select("item").Label("From your price list").OptionsUsing(s.itemOptions).Searchable().Live()
+	item.HelperText("Then you can leave the name and price empty")
 	item.AfterStateUpdated(func(v any, f *forms.Form) {
 		var it listed
 		if json.Unmarshal([]byte(text(v)), &it) != nil {
