@@ -48,6 +48,10 @@ type Item struct {
 	Text string
 	// Link opens it: a full address, because it is sent to people.
 	Link string
+	// Language is the name of the language of Text when it isn't the usual
+	// one, such as "Español": each has a tab of its own. Title and Note stay in
+	// the language of the panel, for who sends it.
+	Language string
 }
 
 // Config configures the screen. Owner is required, and Ready or Kit.
@@ -65,6 +69,10 @@ type Config struct {
 	Values func(ctx *filament.Context) (map[string]string, error)
 	// Placeholders explains them to who writes a message, in the order given.
 	Placeholders []Placeholder
+
+	// Languages are the other languages Ready items are in (Item.Language), in
+	// the order of their tabs.
+	Languages []string
 
 	// Slug, Group, Icon and Sort are how the panel shows it.
 	Slug, Group, Icon string
@@ -100,6 +108,16 @@ type Row struct {
 	Text string `json:"text"`
 	Own  bool   `json:"own"`
 	Mine string `json:"mine"`
+	// Language is Item.Language ("" for own messages).
+	Language string `json:"language"`
+}
+
+// Name is the title, with the language when it isn't the usual one.
+func (r *Row) Name() string {
+	if r.Language == "" {
+		return r.Title
+	}
+	return r.Title + " (" + r.Language + ")"
 }
 
 const own = "own-"
@@ -119,7 +137,7 @@ func (s *Screens) edits(ctx *filament.Context) bool {
 	return s.cfg.Kit != nil && s.sees(ctx) && (s.cfg.CanEdit == nil || s.cfg.CanEdit(ctx))
 }
 
-// List is the kit of the signed-in user, own messages first.
+// List is the kit of the signed-in user in every language, own messages first.
 func (s *Screens) List(ctx *filament.Context) ([]*Row, error) {
 	if !s.sees(ctx) {
 		return nil, nil
@@ -145,7 +163,7 @@ func (s *Screens) List(ctx *filament.Context) ([]*Row, error) {
 			return nil, err
 		}
 		for _, it := range list {
-			r := &Row{ID: it.ID, Kind: it.Kind, Title: it.Title, Note: it.Note, Share: saleskit.Fill(it.Text, values), Link: it.Link, Text: it.Text}
+			r := &Row{ID: it.ID, Kind: it.Kind, Title: it.Title, Note: it.Note, Share: saleskit.Fill(it.Text, values), Link: it.Link, Text: it.Text, Language: it.Language}
 			if it.Link != "" && !strings.Contains(r.Share, it.Link) {
 				r.Share = strings.TrimSpace(r.Share + "\n" + it.Link)
 			}
@@ -168,15 +186,19 @@ func (s *Screens) Screens(p *filament.Panel) { p.Resources(s.resource()) }
 func (s *Screens) resource() *filament.BaseResource[*Row] {
 	res := filament.NewResource[*Row](s.cfg.Slug)
 	mine := func(ctx *filament.Context, r *Row) bool { return s.edits(ctx) && (r == nil || r.Own) }
+	tabs := []*filament.ResourceTab{{Key: "all", Label: "All"}}
+	for _, l := range s.cfg.Languages { // before the others, to be seen on a phone
+		tabs = append(tabs, &filament.ResourceTab{Key: "in-" + l, Label: l, Query: map[string]string{"language": l}})
+	}
+	tabs = append(tabs, &filament.ResourceTab{Key: "messages", Label: "Messages", Query: map[string]string{"show": "messages"}},
+		&filament.ResourceTab{Key: "answers", Label: "Answers", Query: map[string]string{"show": "answers"}},
+		&filament.ResourceTab{Key: "material", Label: "To show and hand over", Query: map[string]string{"show": "material"}})
 	res.ModelName("Message").PluralModelName("Sales kit").NavigationGroup(s.cfg.Group).NavigationIcon(s.cfg.Icon).
 		NavigationSort(s.cfg.Sort).Pagination(50).
 		RecordID(func(r *Row) string { return r.ID }).
 		CanViewAny(s.sees).CanView(func(ctx *filament.Context, _ *Row) bool { return s.sees(ctx) }).
 		CanCreate(s.edits).CanEdit(mine).CanDelete(mine).CanDeleteAny(func(*filament.Context) bool { return false }).
-		Tabs(&filament.ResourceTab{Key: "all", Label: "All"},
-			&filament.ResourceTab{Key: "messages", Label: "Messages", Query: map[string]string{"show": "messages"}},
-			&filament.ResourceTab{Key: "answers", Label: "Answers", Query: map[string]string{"show": "answers"}},
-			&filament.ResourceTab{Key: "material", Label: "To show and hand over", Query: map[string]string{"show": "material"}})
+		Tabs(tabs...)
 	res.Table(func(t *tables.Table[*Row]) *tables.Table[*Row] {
 		return t.Columns(
 			tables.TextColumn[*Row]("title").Label("What").Weight("bold").Searchable(),
@@ -201,6 +223,9 @@ func (s *Screens) resource() *filament.BaseResource[*Row] {
 		}
 		q := strings.ToLower(strings.TrimSpace(search))
 		list = slices.DeleteFunc(list, func(r *Row) bool {
+			if r.Language != filters["language"] {
+				return true
+			}
 			switch filters["show"] {
 			case "messages":
 				if r.Link != "" || r.Kind == KindAnswer {
@@ -358,7 +383,7 @@ func (s *Screens) actions() []*tables.TableAction[*Row] {
 		tables.Action[*Row]("copy").Label("Make my own version").Icon("heroicon-document-duplicate").
 			Visible(func(r *Row) bool { return !r.Own && r.Link == "" }).Authorize(may(false)).
 			Handle(func(ctx context.Context, r *Row, _ map[string]any) error {
-				_, err := s.Save(filament.FromContext(ctx), "", r.Title+" (mine)", r.Note, r.Text)
+				_, err := s.Save(filament.FromContext(ctx), "", r.Name()+" (mine)", r.Note, r.Text)
 				return err
 			}).SuccessMessage("It is the last of your messages now. Change it as you like."),
 		tables.DeleteAction[*Row]().Visible(func(r *Row) bool { return r.Own }).Authorize(may(true)))

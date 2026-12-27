@@ -3,6 +3,7 @@ package tests
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"regexp"
 	"strings"
 	"testing"
@@ -26,8 +27,10 @@ func TestSalesKitScreen(t *testing.T) {
 		CanEdit: func(ctx *filament.Context) bool { r, _ := who(ctx); return r == "boss" },
 		Ready: func(*filament.Context) ([]saleskit.Item, error) {
 			return []saleskit.Item{{ID: "hello", Kind: saleskit.KindMessage, Title: "First hello", Text: "Hello from {name}!\nFrom {price}."},
-				{ID: "deck", Kind: "Presentation", Title: "For shops", Text: "Have a look:", Link: "https://example.com/p/shops"}}, nil
+				{ID: "deck", Kind: "Presentation", Title: "For shops", Text: "Have a look:", Link: "https://example.com/p/shops"},
+				{ID: "hello-es", Kind: saleskit.KindMessage, Title: "First hello", Text: "¡Hola! Soy {name}.", Language: "Español"}}, nil
 		},
+		Languages: []string{"Español"},
 		Values: func(ctx *filament.Context) (map[string]string, error) {
 			_, org := who(ctx)
 			return map[string]string{"name": "Team " + org, "price": ""}, nil
@@ -78,6 +81,16 @@ func TestSalesKitScreen(t *testing.T) {
 	if out := do(200, "GET", path+"?filter_show=material", clerk, nil); strings.Contains(out, "First hello") {
 		t.Errorf("material has %s", out)
 	}
+
+	// another language has a tab of its own
+	if strings.Contains(list, "Hola") {
+		t.Errorf("the usual tab has another language: %s", list)
+	}
+	if out := do(200, "GET", path+"?filter_language="+url.QueryEscape("Español"), clerk, nil, "¡Hola! Soy Team org1."); strings.Contains(out, "Hello from") {
+		t.Errorf("the tab of a language has %s", out)
+	}
+	do(200, "POST", path+"/hello-es/actions/copy", boss, map[string]any{})
+	do(200, "GET", path, boss, nil, "First hello (Español) (mine)")
 
 	// own messages
 	mine := map[string]any{"title": "Price", "text": "Ayubowan, {name} here"}

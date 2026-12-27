@@ -3304,6 +3304,7 @@ s.Screens(panel)
 - **Every row is ready to use**: copy it, send it with WhatsApp (which asks to whom), or open its link.
 - A line whose placeholder has no value is left out. A placeholder that `Values` doesn't have is refused while writing, with the list of the ones there are.
 - Ready items can't be changed. "Make my own version" copies one to the user's own messages.
+- For the same text in other languages, give an `Item` for each with its `Language` ("Español"), and list them in `Config.Languages`: each has a tab of its own, and the other tabs stay as they are.
 - `CanEdit` says who writes messages; everyone who `CanSee` uses them. `List` and `Save` are for another way in, such as AI tools.
 - For presentations with today's prices of who shares them, see `presentations.Options.Prepare`.
 
