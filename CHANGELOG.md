@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Links in presenter notes (`pkg/presentations`)** open with a click and have a Copy link button. It copies the full address, also of a page written as `/app/students`.
 - **Buttons under form fields can be locked: `forms.FieldAction.Lock`.** The button is grey, says why when pointed at, and pressing it explains and can offer something to do, such as asking for access. "Make with AI" in the brand studio has one: `brandstudio.Items.PictureLock`.
 - **Access requests: `pkg/access`.** The screen for golaravel's `pkg/access`, where staff allow a feature customer by customer, refuse it or take it back. See `DOCUMENTATION.md`, section 26.
 - **Chats with visitors of public pages: `support.NewWebsiteChats`.** The screen for golaravel's new AI chat on landing pages and online stores: who wants to be contacted, every conversation of your own website, and a reply that takes over from the assistant. `support.DeleteOldWebsiteChats` deletes old ones. See `DOCUMENTATION.md`, section 38.
