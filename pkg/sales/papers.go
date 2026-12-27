@@ -13,6 +13,7 @@ import (
 
 	"github.com/hmmdlthf/golaravel/pkg/invoice"
 	"github.com/hmmdlthf/golaravel/pkg/sales"
+	"github.com/hmmdlthf/golaravel/pkg/taxes"
 
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/forms"
@@ -419,7 +420,11 @@ func (s *Screens) invoiceRow(owner, base string, inv *invoice.Invoice) *InvoiceR
 		r.Credited = money(inv.AmountCredited, cur)
 	}
 	for _, x := range inv.Payments {
-		r.Payments = append(r.Payments, paymentLine{s.cfg.Sales.Day(x.At), money(x.Amount, cur), x.Note})
+		note := x.Note
+		if x.Method == taxes.HeldAccount {
+			note = strings.TrimPrefix(note+", tax they kept back", ", ")
+		}
+		r.Payments = append(r.Payments, paymentLine{s.cfg.Sales.Day(x.At), money(x.Amount, cur), note})
 	}
 	r.link, r.pdf = s.cfg.Site.Link(base, owner, sales.InvoicePaper, inv.ID), s.cfg.Site.PDF(base, owner, sales.InvoicePaper, inv.ID)
 	r.wa = s.whatsapp(owner, sales.InvoicePaper, inv.ID, p.Customer.Phone)
@@ -597,7 +602,9 @@ func (s *Screens) invoiceActions() []*tables.TableAction[*InvoiceRow] {
 							return ""
 						}))
 				}
-				return f.Schema(append(fields, forms.TextInput("reference").Label("Reference").MaxLength(100).Placeholder("Bank reference or cheque number"))...)
+				return f.Schema(append(fields, forms.TextInput("reference").Label("Reference").MaxLength(100).Placeholder("Bank reference or cheque number"),
+					forms.TextInput("held").Label("Of this, tax they kept back").Numeric().HelperText(cmp.Or(s.cfg.HeldHelp, "Leave empty when you got it all")).
+						RequiresFeature(func(ctx context.Context) bool { return s.cfg.Sales.HoldsTax(ctx, s.owner(filament.FromContext(ctx))) }))...)
 			}).
 			Handle(handle(s, func(ctx context.Context, _ *filament.Context, owner string, r *InvoiceRow, data map[string]any) error {
 				inv, err := s.cfg.Sales.Invoice(ctx, owner, r.ID)
@@ -610,9 +617,13 @@ func (s *Screens) invoiceActions() []*tables.TableAction[*InvoiceRow] {
 						return err
 					}
 				}
-				inv, err = s.cfg.Sales.Pay(ctx, owner, r.ID, sales.Payment{Amount: amount, Date: day(data["date"]), Money: text(data["money"]), Reference: text(data["reference"])})
+				held, err := minor("held", data["held"], inv.Currency)
 				if err != nil {
-					return explain(err, "amount", "date", "money", "reference")
+					return err
+				}
+				inv, err = s.cfg.Sales.Pay(ctx, owner, r.ID, sales.Payment{Amount: amount, Held: held, Date: day(data["date"]), Money: text(data["money"]), Reference: text(data["reference"])})
+				if err != nil {
+					return explain(err, "amount", "held", "date", "money", "reference")
 				}
 				if inv.AmountDue > 0 {
 					return filament.ActionNotice(money(amount, inv.Currency) + " written down. " + money(inv.AmountDue, inv.Currency) + " is still to pay.")

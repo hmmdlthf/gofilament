@@ -86,7 +86,11 @@ func (s *Screens) row(c *costs.Cost, names, payTo map[string]string) *CostRow {
 	}
 	for _, p := range c.Payments {
 		if !p.Undone {
-			r.Payments = append(r.Payments, paymentLine{p.Date, money(p.Amount, cur), cmp.Or(names[p.Money], p.Money), p.Reference})
+			note := p.Reference
+			if p.Held > 0 {
+				note = strings.TrimPrefix(note+", "+money(p.Held, cur)+" kept back as tax", ", ")
+			}
+			r.Payments = append(r.Payments, paymentLine{p.Date, money(p.Amount, cur), cmp.Or(names[p.Money], p.Money), note})
 		}
 	}
 	return r
@@ -363,6 +367,9 @@ func (s *Screens) costActions() []*tables.TableAction[*CostRow] {
 					forms.DatePicker("date").Label("Paid on").Required().DefaultUsing(today(s)),
 					forms.Select("money").Label("Paid from").Required().OptionsUsing(s.moneyAccounts()).DefaultUsing(s.firstAccount),
 					forms.TextInput("reference").Label("Reference").MaxLength(100).Placeholder("Bank reference or cheque number"),
+					forms.TextInput("held").Label("Of this, tax you kept back").Numeric().HelperText(s.cfg.KeptHelp).RequiresFeature(func(ctx context.Context) bool {
+						return s.cfg.Costs.KeepsTax(ctx, s.owner(filament.FromContext(ctx)))
+					}),
 				)
 			}).
 			Handle(handle(s, func(ctx context.Context, fc *filament.Context, owner string, r *CostRow, data map[string]any) error {
@@ -374,9 +381,12 @@ func (s *Screens) costActions() []*tables.TableAction[*CostRow] {
 				if p.Amount == 0 && text(data["amount"]) != "" {
 					return wrong("amount", "Type how much was paid.")
 				}
+				if p.Held, err = minor("held", data["held"], r.c.Currency); err != nil {
+					return err
+				}
 				c, err := s.cfg.Costs.Pay(ctx, owner, r.ID, p)
 				if err != nil {
-					return explain(err, "amount", "date", "money", "reference")
+					return explain(err, "amount", "held", "date", "money", "reference")
 				}
 				if left := c.Left(); left > 0 {
 					return filament.ActionNotice(money(left, c.Currency) + " is still to pay.")

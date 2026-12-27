@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Taxes and files for the accountant: `pkg/taxes`**, the screens for golaravel's new `pkg/taxes`. VAT for each month or quarter, tax kept back from people the business paid and tax its customers kept back, with the lists behind them and payments; and one spreadsheet for the accountant for each tax year and month. *Paid* on a cost and *They paid* on an invoice ask for the tax that was kept back. See `DOCUMENTATION.md`, section 36.
+- **Salary lists and gratuity in `pkg/payroll`**: spreadsheets of who is in each month's contributions and tax, half-yearly and yearly lists to hand in, and what everyone gets when they leave.
+- **`xlsx.Workbook` and `xlsx.Serve`**: spreadsheets of several sheets. Columns are as wide as what is in them, and phone and identity card numbers keep all their digits.
 - **Day plan and leave: `pkg/planner`**, the screens for golaravel's new `pkg/planner`. Everyone's tasks, visits and calls with what other screens want done (such as leads to get back to), as a list and as a board with the next seven days; the signed-in user's day on the dashboard; asking for leave, saying yes or no, and the days that are left. See `DOCUMENTATION.md`, section 35.
 - **Boards whose columns change: `KanbanConfig.ColumnsUsing` and `Move`.** Columns can be made on every request, such as the next seven days, and moving a card can do something else than an edit.
 - **`payroll.Config.CountsLeave`** says on the payslip that approved unpaid leave is off already.

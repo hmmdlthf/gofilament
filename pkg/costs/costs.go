@@ -57,6 +57,10 @@ type Config struct {
 	// OnClaim runs after an employee handed a claim in, and after it was
 	// decided on, such as to tell them.
 	OnClaim func(ctx context.Context, owner string, c *costs.Cost)
+	// KeptHelp says when to keep tax back from someone the owner pays. It is
+	// asked only of owners whose books have the account for it
+	// (golaravel's taxes.Accounts).
+	KeptHelp string
 	// UserName is written on what a user writes (nil: the user's ID).
 	UserName func(ctx *filament.Context) string
 	// Group is the navigation group ("Costs" when empty).
@@ -72,6 +76,7 @@ func New(cfg Config) (*Screens, error) {
 	if cfg.Costs == nil || cfg.Owner == nil {
 		return nil, errors.New("costs: Costs and Owner are required")
 	}
+	cfg.KeptHelp = cmp.Or(cfg.KeptHelp, "Leave empty when you paid it all to them")
 	cfg.Group, cfg.Directory = cmp.Or(cfg.Group, "Costs"), cmp.Or(cfg.Directory, "receipts")
 	return &Screens{cfg}, nil
 }

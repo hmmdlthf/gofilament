@@ -3244,14 +3244,16 @@ s, err := payroll.New(payroll.Config{
     Key: []byte(secret), FilesURL: "/payslips",
     Contributions: "EPF and ETF", Tax: "APIT",
 })
-s.Screens(panel)              // slugs salaries, payslips, salary-advances, salary-contributions, my-payslips
-mux.Handle("GET /payslips", s) // the PDFs
+s.Screens(panel)              // slugs salaries, payslips, salary-advances, salary-contributions, salary-papers, gratuity, my-payslips
+mux.Handle("GET /payslips", s) // the PDFs and lists
 ```
 
 - **Salaries are private.** Without `CanSee` nobody sees them. An employee whose sign-in is chosen on their salary sees only their own paid payslips, on My payslips; others don't have that screen.
 - **A month goes like this:** Make payslips, fill in overtime, commission and leave where there is any, pay the people, then Pay everyone. Someone who isn't ready, such as a day worker without days, is left out and named.
 - **Paying here records a payment, it doesn't send money.** It goes into the books, and the payslip is final. Undo payment puts the opposite entry in the books and makes it a draft again.
 - Contributions and tax are asked only of owners whose `payroll.Rules` have them.
+- **Contributions and tax** and **Yearly lists** have spreadsheets for the funds and the tax office: who is in each month, half year or tax year, with the numbers and amounts the offices ask for. *Your employer number* is written on them.
+- **Gratuity** says what everyone gets when they leave, and from which day. It is there when `payroll.Rules.Gratuity` is set.
 - A payslip's PDF link is signed, works for an hour (`LinkTTL`) and needs no sign-in, so treat it like the file itself.
 - `payroll.Slugs()` lists the screens in menu order, for a `NavigationLayout`.
 
@@ -3459,3 +3461,23 @@ panel.Widgets(s.Widget()) // the signed-in user's own day; who has nothing to do
 - **My leave** says how many days of each kind are left. Employees can take leave back until it starts.
 - **Leave** is for whoever decides: approve, refuse with a reason, or write down leave they agreed on already. *Days a year* sets how many days there are and when nobody works.
 - Give golaravel's payroll `Unpaid: engine.UnpaidDays` and set `payroll.Config.CountsLeave`, and unpaid leave is off the salary by itself.
+
+## 36. Taxes and files for the accountant (`pkg/taxes`)
+
+`pkg/taxes` is the screens for golaravel's `pkg/taxes`: what a small business owes the tax office, worked out from its books.
+
+```go
+s, err := taxes.New(taxes.Config{
+    Taxes: engine, Books: b, // golaravel taxes.New, and the books it reads
+    Owner: tenantOf, CanSee: isBoss, CanEdit: isBoss,
+    Key: []byte(secret), FilesURL: "/tax-files",
+})
+s.Screens(panel)                 // slugs tax-papers, accountant-files
+mux.Handle("GET /tax-files", s)  // the spreadsheets
+```
+
+- **Tax to pay** lists the VAT of each month or quarter, the tax kept back from people the business paid, and the tax its customers kept back, with the day to pay by. *Get the list* is a spreadsheet with the totals and every invoice and bill behind them. *Record payment* puts it in the books.
+- **For your accountant** has one spreadsheet for each tax year and each of the last twelve months: journal, trial balance, profit and loss, balance sheet and the tax lists.
+- Give the books `taxes.Accounts()` of golaravel's `pkg/taxes`. Then *Paid* on a cost and *They paid* on an invoice ask for the part that was kept back as tax. `costs.Config.KeptHelp` and `sales.Config.HeldHelp` say when the law asks for it.
+- Links to files are signed, work for an hour (`LinkTTL`) and need no sign-in, so treat them like the file itself.
+- `xlsx.Workbook` writes any spreadsheet of several sheets, `xlsx.Serve` sends one to download.

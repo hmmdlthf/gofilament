@@ -17,6 +17,7 @@ import (
 	"github.com/hmmdlthf/golaravel/pkg/golaravel"
 	"github.com/hmmdlthf/golaravel/pkg/ledger"
 	"github.com/hmmdlthf/golaravel/pkg/storage"
+	"github.com/hmmdlthf/golaravel/pkg/taxes"
 
 	"github.com/golaravel/gofilament/pkg/costs"
 	"github.com/golaravel/gofilament/pkg/filament"
@@ -39,6 +40,12 @@ func newCostsApp(t *testing.T) *costsApp {
 		return time.Date(2026, 12, 28, 9, 0, 0, 0, time.UTC).Add(time.Duration(asked.Add(1)) * time.Second)
 	}
 	b := books.New(books.Options{Ledger: ledger.New(ledger.Options{Tenancy: true, Now: now}), Now: now,
+		Chart: func(owner string) []books.Account {
+			if strings.HasSuffix(owner, "org1") {
+				return books.WithAccounts(books.DefaultChart(), taxes.Accounts()...)
+			}
+			return books.DefaultChart()
+		},
 		Defaults: func(context.Context, string) books.Settings { return books.Settings{Base: "LKR"} }})
 	var err error
 	a.engine, err = spent.New(spent.Options{Store: &spent.MemoryStore{}, Books: b, Now: now,
@@ -124,6 +131,7 @@ func TestCostsScreens(t *testing.T) {
 	has(form, "Printer House", "Office and phone", "Not paid yet", "Your own money", "2026-12-28", "default:1000")
 	sid := strings.TrimPrefix(first(suppliers, boss), suppliers+"/")
 	bill := map[string]any{"amount": 85000, "for": "6800", "money": "later", "supplier_id": sid, "date": "2026-12-20", "due": "2026-12-27", "number": "A-7"}
+	bill2 := map[string]any{"amount": 100, "for": "6800", "money": "later", "supplier": "Printer House", "date": "2026-12-20", "due": "2026-12-27"}
 	refused("POST", list, clerk, bill)
 	do(201, "POST", list, boss, bill)
 	has(do(422, "POST", list, boss, bill), "number")
@@ -147,6 +155,18 @@ func TestCostsScreens(t *testing.T) {
 	has(do(200, "GET", c, boss, nil), "state:Paid", "from:Bank")
 	do(200, "POST", c+"/actions/undo", boss, nil)
 	has(do(200, "GET", c, boss, nil), "owed:LKR 45,000.00")
+	// tax kept back is asked only where the books have an account for it
+	has(do(200, "GET", c+"/actions/pay/form", boss, nil), "tax you kept back")
+	do(201, "POST", list, "boss@org2", bill2)
+	if s := do(200, "GET", first(list, "boss@org2")+"/actions/pay/form", "boss@org2", nil); !strings.Contains(s, "Paid from") || strings.Contains(s, "tax you kept back") {
+		t.Fatalf("org2 keeps no tax: %s", s)
+	}
+	pay["held"] = 45000
+	has(do(422, "POST", c+"/actions/pay", boss, pay), "held", "part of the payment")
+	pay["held"] = 2250
+	do(200, "POST", c+"/actions/pay", boss, pay)
+	has(do(200, "GET", c, boss, nil), "state:Paid", "LKR 2,250.00 kept back as tax")
+	do(200, "POST", c+"/actions/undo", boss, nil)
 	do(200, "PUT", c, boss, map[string]any{"supplier_id": sid, "supplier": "Another shop"})
 	has(do(200, "GET", c, boss, nil), "title:Another shop")
 	do(200, "DELETE", c, boss, nil)

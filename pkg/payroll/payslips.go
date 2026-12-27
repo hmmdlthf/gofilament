@@ -530,6 +530,8 @@ type DueRow struct {
 	By     string `json:"by"`
 	State  string `json:"state"`
 	PaidOn string `json:"paid_on"`
+
+	list string // the link to who is in it
 }
 
 const (
@@ -571,7 +573,10 @@ func (s *Screens) dues() *filament.BaseResource[*DueRow] {
 				Value(func(r *DueRow) any { return r.State }),
 			column("paid_on", "Paid on", func(r *DueRow) string { return r.PaidOn }).Toggleable(),
 		).Filters(tables.RefinedFilter("month").Label("Month"), tables.RefinedFilter("name").Label("For"), tables.RefinedFilter("state").Label("Status")).
+			HeaderActions(s.employer()).
 			Actions(
+				tables.Action[*DueRow]("list").Label("Get the list").Icon("heroicon-arrow-down-tray").ReadOnly().
+					Visible(func(r *DueRow) bool { return r.People > 0 }).URL(func(r *DueRow) string { return r.list }),
 				action[*DueRow](s, "pay", "Record payment", "banknotes").Color("success").
 					ModalDescription("Pay it as you always do, then record it here. It goes into your accounting.").
 					Visible(func(r *DueRow) bool { return r.State == dueOpen || r.State == dueLate }).
@@ -606,6 +611,7 @@ func (s *Screens) dues() *filament.BaseResource[*DueRow] {
 		out := make([]*DueRow, len(all))
 		for i, d := range all {
 			out[i] = s.dueRow(d)
+			out[i].list = s.listLink(s.owner(ctx), listDue, d.ID())
 		}
 		return out, err
 	}

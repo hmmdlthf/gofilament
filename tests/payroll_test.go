@@ -197,6 +197,27 @@ func TestPayrollScreens(t *testing.T) {
 	// what is owed to the funds and the tax office
 	has(do(200, "GET", dues, clerk, nil), "total:3", "EPF", "LKR 42,000.00", "ETF", "LKR 6,300.00", "LKR 4,200.00", "by:2027-01-15")
 	d := dues + "/" + first(dues+"?search=EPF", boss)
+	refused("POST", dues+"/actions/employer", clerk, map[string]any{"zone": "A", "number": "12345"})
+	has(do(422, "POST", dues+"/actions/employer", boss, map[string]any{"zone": "A", "number": "12 x"}), "only the digits")
+	do(200, "POST", dues+"/actions/employer", boss, map[string]any{"zone": "a", "number": "12345"})
+	link = fileLink.FindString(do(200, "GET", d, clerk, nil))
+	has(sheetText(t, open(link)), "NIMAL", "<v>12345</v>", "<v>42000.00</v>", "Identity card no.")
+	if w := open(strings.Replace(link, "k=due", "k=return", 1)); w.Code != 403 {
+		t.Fatalf("a changed link: %d", w.Code)
+	}
+
+	// the yearly lists, and what they get when they leave
+	yearly, gratuity := booksAPI+payroll.SlugPapers, booksAPI+payroll.SlugGratuity
+	list = do(200, "GET", yearly, clerk, nil)
+	has(list, "total:2", "Apr 2026 to Mar 2027", "Jul 2026 to Dec 2026", "Not over yet", "by:2027-04-30")
+	has(sheetText(t, open(fileLink.FindString(list))), "Nimal", "Tax taken off")
+	refused("GET", yearly, nimal, nil)
+	refused("GET", yearly, "boss@org2", nil) // no such law
+	has(do(200, "GET", gratuity, clerk, nil), "total:2", "First day missing", "Fill it in on Salaries")
+	do(200, "PUT", one, boss, map[string]any{"start": "2019-06-01"})
+	has(do(200, "GET", gratuity+strings.TrimPrefix(one, people), clerk, nil), "years:7", "LKR 700,000.00", "Gets it when they leave", "50% of a month's salary", "15 people or more", "You had 2 at most")
+	refused("GET", gratuity, nimal, nil)
+	refused("GET", gratuity, "boss@org2", nil)
 	refused("POST", d+"/actions/pay", clerk, pay)
 	has(do(200, "POST", d+"/actions/pay", boss, pay), "recorded")
 	refused("POST", d+"/actions/pay", boss, pay)
