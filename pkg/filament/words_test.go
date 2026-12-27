@@ -1,6 +1,7 @@
 package filament
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -12,6 +13,7 @@ import (
 	"github.com/hmmdlthf/golaravel/pkg/auth"
 	gcontext "github.com/hmmdlthf/golaravel/pkg/context"
 
+	"github.com/golaravel/gofilament/pkg/infolists"
 	"github.com/golaravel/gofilament/pkg/tables"
 )
 
@@ -119,5 +121,32 @@ func TestColumnWordsLeaveTheRow(t *testing.T) {
 	}
 	if en := meta("en"); len(en) != 1 || en["rule"] != "10% off" {
 		t.Errorf("en: %v", en)
+	}
+}
+
+// A record's view is only read: its badges and wording are translated there,
+// and what people typed stays.
+func TestViewWords(t *testing.T) {
+	p := NewPanel("shop").Path("/shop").Locales("en", "ar").Words(fstest.MapFS{
+		"lang/ar.json": {Data: []byte(`{"Active":"نشط","Paid":"مدفوع"}`)},
+	}, "lang")
+	res := NewResource[wordRow]("rows").Infolist(func(il *infolists.Infolist) *infolists.Infolist {
+		return il.Schema(infolists.Section("Row").Schema(infolists.TextEntry("status"), infolists.BadgeEntry("state"), infolists.TextEntry("name")))
+	})
+	view := func(lang string) string {
+		c := gcontext.NewContext()
+		req := httptest.NewRequest("GET", "/shop/api/resources/rows/1", nil)
+		req.Header.Set("Accept-Language", lang)
+		c.Reset(httptest.NewRecorder(), req)
+		ctx := NewContext(c, p)
+		p.resolveLocale(ctx)
+		b, _ := json.Marshal(res.RecordInfolist(ctx, wordRow{"1", "Active", "Paid", "ten", "Active"}, nil))
+		return string(b)
+	}
+	if ar := view("ar"); !strings.Contains(ar, `"value":"نشط"`) || !strings.Contains(ar, `"value":"مدفوع"`) || strings.Count(ar, `"value":"Active"`) != 1 {
+		t.Errorf("ar: %s", ar)
+	}
+	if en := view("en"); strings.Count(en, `"value":"Active"`) != 2 {
+		t.Errorf("en: %s", en)
 	}
 }

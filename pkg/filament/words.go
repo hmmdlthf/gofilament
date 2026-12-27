@@ -178,6 +178,31 @@ func columnWords[T any](ctx *Context, slug string, tbl *tables.Table[T], rec T, 
 	return display
 }
 
+// entryWords puts the badges and the wording entries of a record's view in the
+// request's language: a view is only read, so the text itself changes.
+func entryWords(ctx *Context, slug string, entries []map[string]any) {
+	p := ctx.Panel()
+	if p == nil || !p.allWords().Has(ctx.Locale()) {
+		return
+	}
+	for _, e := range entries {
+		name, _ := e["name"].(string)
+		if v, ok := e["value"].(string); ok && (e["type"] == "badge" || p.wordColumn(slug, name)) {
+			e["value"] = ctx.Word(v)
+		}
+		for _, inner := range []string{"entries", "items"} {
+			switch list := e[inner].(type) {
+			case []map[string]any:
+				entryWords(ctx, slug, list)
+			case [][]map[string]any:
+				for _, row := range list {
+					entryWords(ctx, slug, row)
+				}
+			}
+		}
+	}
+}
+
 func set(keys ...string) map[string]bool {
 	out := make(map[string]bool, len(keys))
 	for _, k := range keys {

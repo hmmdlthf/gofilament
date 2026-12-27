@@ -1221,7 +1221,9 @@ func (r *BaseResource[T]) HasInfolist() bool {
 // infolists.APIContext).
 func (r *BaseResource[T]) RecordInfolist(ctx *Context, record any, audioURL func(name string, index int) string) []map[string]any {
 	il := r.buildInfolist(record)
-	return infolists.APIEntries(infolists.APIContext{Ctx: ctx.GoContext(), AudioURL: audioURL}, il, record)
+	entries := infolists.APIEntries(infolists.APIContext{Ctx: ctx.GoContext(), AudioURL: audioURL}, il, record)
+	entryWords(ctx, r.Slug(), entries)
+	return entries
 }
 
 // RecordInfolistPoll is how often a client refreshes record's open view page
