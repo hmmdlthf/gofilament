@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- **The deprecated `<panel>/api/support/*` routes were open.** Visitors who were not signed in could write to support, and use the app's AI, on every panel; and unless the panel had `SupportStaff`, every one of its users could list, read and answer everyone's conversations, those of the help chat at `<panel>/api/help` included.
+  - They now need a signed-in user whom the panel lets in, and everyone reaches only their own tickets.
+  - **To keep a staff view on these routes, set `Panel.SupportStaff`.** It used to be everyone who passed `CanAccess`.
+  - New tickets carry the help chat's user key (`<panel ID>:<user>`), so the same identifier in two panels is two people. Tickets opened through these routes before are reachable by staff only.
+  - Apps on an older version can answer 404 for `<panel>/api/support/`; the help chat doesn't use it.
+
 ### Added
 - **Devices: `pkg/devices`**, the screens for golaravel's new `pkg/devices`. The printers, scanners and tills a small business sells or lends: what is in stock, which customer has which, repairs, and until when each warranty runs, with the ones that end soon on the dashboard. See `DOCUMENTATION.md`, section 37.
 - **A list of leads from Excel in `pkg/leads`.** *Import* takes a list as people have it: headings such as "Shop name", "Mobile no" and "Remarks" are matched by themselves, names of employees and stages are understood, and whoever is on the owner's list or twice in the file is left out.

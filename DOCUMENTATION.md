@@ -1926,7 +1926,9 @@ ticket, aiReply, err := service.SubmitVoiceFeatureRequest(ctx, support.VoiceFeat
 
 ### Support REST API Endpoints (deprecated)
 
-> **Deprecated.** The `<panel>/api/support/*` routes keep working unchanged, but new clients should use the help chat at `<panel>/api/help` (see "Help chat and walkthroughs in the Flutter admin"). They will not get new features.
+> **Deprecated.** The `<panel>/api/support/*` routes keep working for people who are signed in to the panel, but new clients should use the help chat at `<panel>/api/help` (see "Help chat and walkthroughs in the Flutter admin"). They will not get new features.
+>
+> Everyone reaches only their own tickets. `Panel.SupportStaff(func(ctx) bool)` names who may read, answer and escalate the others in their scope; without it nobody may.
 
 | Endpoint | Method | Description |
 | :--- | :--- | :--- |
