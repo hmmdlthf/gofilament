@@ -862,14 +862,11 @@ func (p *Panel) RegisterAPIRoutes(r *router.Router) {
 	// GET /support/tickets - List support tickets scoped to tenant / super admin
 	r.GET(apiPrefix+"/support/tickets", func(c *gcontext.Context) error {
 		p.setCorsHeaders(c)
-		ctx, err := p.AuthorizeAccess(c)
+		sc, err := p.supportCallerFor(c)
 		if err != nil {
 			return err
 		}
-		sc := p.supportCallerFor(c)
-		if ctx.User() == nil {
-			return c.JSON(http.StatusUnauthorized, map[string]string{"error": "Sign in to list support tickets"})
-		}
+		ctx := sc.ctx
 		filter := gosupport.TicketFilter{
 			Status:     c.Query("status"),
 			Category:   c.Query("category"),
@@ -906,7 +903,11 @@ func (p *Panel) RegisterAPIRoutes(r *router.Router) {
 	// POST /support/message - Send customer message & get instant AI response / auto-escalation
 	r.POST(apiPrefix+"/support/message", func(c *gcontext.Context) error {
 		p.setCorsHeaders(c)
-		ctx := p.resolveUser(c) // anonymous visitors may write to support
+		sc, err := p.supportCallerFor(c)
+		if err != nil {
+			return err
+		}
+		ctx := sc.ctx
 		var req struct {
 			TicketID  string `json:"ticket_id"`
 			TenantID  string `json:"tenant_id"`
@@ -953,7 +954,6 @@ func (p *Panel) RegisterAPIRoutes(r *router.Router) {
 		}
 		// Identity comes from the session, never from the request body:
 		// otherwise anyone could post as another user or into another tenant.
-		sc := p.supportCallerFor(c)
 		req.TenantID = ctx.Tenant()
 		req.UserID = sc.key
 		if u := ctx.User(); u != nil {
@@ -962,7 +962,7 @@ func (p *Panel) RegisterAPIRoutes(r *router.Router) {
 		// An existing ticket must be one the caller may see; new tickets
 		// get a server-generated ID (clients cannot pick or guess one).
 		if req.TicketID != "" {
-			if _, _, ok := p.loadSupportTicket(c, req.TicketID); !ok {
+			if _, ok := p.loadSupportTicket(c, sc, req.TicketID); !ok {
 				return nil
 			}
 		} else {
@@ -998,7 +998,11 @@ func (p *Panel) RegisterAPIRoutes(r *router.Router) {
 	// POST /support/voice-feature - Submit multimodal voice feature request in any language
 	r.POST(apiPrefix+"/support/voice-feature", func(c *gcontext.Context) error {
 		p.setCorsHeaders(c)
-		ctx := p.resolveUser(c) // anonymous visitors may write to support
+		sc, err := p.supportCallerFor(c)
+		if err != nil {
+			return err
+		}
+		ctx := sc.ctx
 
 		var (
 			ticketID   string
@@ -1075,7 +1079,6 @@ func (p *Panel) RegisterAPIRoutes(r *router.Router) {
 		// Identity from the session; a voice request always opens a new
 		// ticket with a server-generated ID (a client-supplied ID could
 		// overwrite someone else's ticket).
-		sc := p.supportCallerFor(c)
 		tenantID = ctx.Tenant()
 		userID = sc.key
 		if u := ctx.User(); u != nil {
@@ -1116,7 +1119,11 @@ func (p *Panel) RegisterAPIRoutes(r *router.Router) {
 	// GET /support/audio/:id - Stream preserved voice recording
 	r.GET(apiPrefix+"/support/audio/:id", func(c *gcontext.Context) error {
 		p.setCorsHeaders(c)
-		ticket, _, ok := p.loadSupportTicket(c, c.Param("id"))
+		sc, err := p.supportCallerFor(c)
+		if err != nil {
+			return err
+		}
+		ticket, ok := p.loadSupportTicket(c, sc, c.Param("id"))
 		if !ok {
 			return nil
 		}
@@ -1138,6 +1145,10 @@ func (p *Panel) RegisterAPIRoutes(r *router.Router) {
 	// POST /support/escalate - Escalate to Live Support Agent or Super Admin Panel
 	r.POST(apiPrefix+"/support/escalate", func(c *gcontext.Context) error {
 		p.setCorsHeaders(c)
+		sc, err := p.supportCallerFor(c)
+		if err != nil {
+			return err
+		}
 		var req struct {
 			TicketID string `json:"ticket_id"`
 			Target   string `json:"target"`
@@ -1156,7 +1167,7 @@ func (p *Panel) RegisterAPIRoutes(r *router.Router) {
 				req.Reason = v
 			}
 		}
-		_, sc, ok := p.loadSupportTicket(c, req.TicketID)
+		_, ok := p.loadSupportTicket(c, sc, req.TicketID)
 		if !ok {
 			return nil
 		}
@@ -1215,6 +1226,9 @@ func (p *Panel) RegisterAPIRoutes(r *router.Router) {
 	// GET /support/knowledge - Return system features known up to latest release
 	r.GET(apiPrefix+"/support/knowledge", func(c *gcontext.Context) error {
 		p.setCorsHeaders(c)
+		if _, err := p.supportCallerFor(c); err != nil {
+			return err
+		}
 		return c.JSON(http.StatusOK, map[string]any{
 			"features": gosupport.GetDefaultKnowledgeBase().All(),
 			"count":    len(gosupport.GetDefaultKnowledgeBase().All()),

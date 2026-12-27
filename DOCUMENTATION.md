@@ -1943,7 +1943,9 @@ ticket, aiReply, err := service.SubmitVoiceFeatureRequest(ctx, support.VoiceFeat
 
 ### Support REST API Endpoints (deprecated)
 
-> **Deprecated.** The `<panel>/api/support/*` routes keep working unchanged, but new clients should use the help chat at `<panel>/api/help` (see "Help chat and walkthroughs in the Flutter admin"). They will not get new features.
+> **Deprecated.** The `<panel>/api/support/*` routes keep working for people who are signed in to the panel, but new clients should use the help chat at `<panel>/api/help` (see "Help chat and walkthroughs in the Flutter admin"). They will not get new features.
+>
+> Everyone reaches only their own tickets. `Panel.SupportStaff(func(ctx) bool)` names who may read, answer and escalate the others in their scope; without it nobody may.
 
 | Endpoint | Method | Description |
 | :--- | :--- | :--- |
@@ -3027,8 +3029,22 @@ c.OperatorScreens(platformPanel)
 | Operator | `ai-platform-calls` | Every AI call with its model and real cost |
 | Operator | `ai-packs` | Packs for sale, with what their AI costs you |
 | Operator | `ai-profit` | The profit percentage and how it is counted |
+| Customer | `ai-buy` | Packs to buy and pay for, with `Buy` |
 
-Customers never get the real cost or the profit. Selling the packs is the app's part; gofilament-saas does it with its invoices.
+Customers never get the real cost or the profit.
+
+**Selling the packs.** With `Buy`, customers pay for a pack with any of the app's payment gateways, and get the credits as soon as the payment is confirmed. The top bar's *Buy credits* then links to that screen:
+
+```go
+sales, err := packs.New(meter, payments, packs.Config{}) // golaravel's pkg/ai/credits/packs
+c, err := aicredits.New(aicredits.Config{
+    // ...
+    Buy: &aicredits.Buy{Sales: sales, CanBuy: owner,
+        ReturnURL: func(*filament.Context) string { return "https://app.example.com/app/ai-buy" }},
+})
+```
+
+An app that bills with gofilament-saas sells them on its invoices instead: use its `panels.CreditPacks` with `BuyURL`, and leave `Buy` out.
 
 ## 22. Accounting (`pkg/accounting`)
 

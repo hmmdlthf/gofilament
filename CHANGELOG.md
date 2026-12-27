@@ -9,9 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- **The deprecated `<panel>/api/support/*` routes were open.** Visitors who were not signed in could write to support, and use the app's AI, on every panel; and unless the panel had `SupportStaff`, every one of its users could list, read and answer everyone's conversations, those of the help chat at `<panel>/api/help` included.
+  - They now need a signed-in user whom the panel lets in, and everyone reaches only their own tickets.
+  - **To keep a staff view on these routes, set `Panel.SupportStaff`.** It used to be everyone who passed `CanAccess`.
+  - New tickets carry the help chat's user key (`<panel ID>:<user>`), so the same identifier in two panels is two people. Tickets opened through these routes before are reachable by staff only.
+  - Apps on an older version can answer 404 for `<panel>/api/support/`; the help chat doesn't use it.
+
 ### Added
 - **The web engine's pages are in the reader's language**, as the API's answers are: lists, forms, record pages, sign-in, the dashboard and an app's own pages in the panel, with the words of `Panel.Words` and `RegisterWords`. Resources stay as they are. What is in records stays as it was typed, apart from the columns that are wording (`status`, and those of `Panel.WordKeys`). The browser script's messages and the questions before deleting are translated too, and about 250 Arabic words of the web pages were added. German, Spanish and French panels get the buttons the Flutter app has words for. `translate="no"` on an element, or on `<html>`, leaves it alone.
 - `forms.Hint(field, "…")` puts a hint under a select, a date or a radio and keeps the field's type.
+- **Customers buy AI credits in the panel: `aicredits.Config.Buy`.** A screen with the packs for sale, paid with any payment gateway of the app through golaravel's new `pkg/ai/credits/packs`. Apps no longer need gofilament-saas to sell credits. See `DOCUMENTATION.md`, section 21.
 - **A modern help chat, on the web and in the Flutter admin.** It shows what the assistant is doing and writes the answer out as it comes, with a stop button, questions to press, earlier chats and a bigger window, in the panel's colours, font and dark mode (golaravel's new support chat). `Panel.HelpChat` sets its title, greeting and suggested questions. The support screen shows an answer's lists and bold words instead of stars (`infolists.TimelineItem.Formatted`). See `DOCUMENTATION.md`, "Help chat and walkthroughs in the Flutter admin". An app's server must allow answers that take a minute or more.
 - **Devices: `pkg/devices`**, the screens for golaravel's new `pkg/devices`. The printers, scanners and tills a small business sells or lends: what is in stock, which customer has which, repairs, and until when each warranty runs, with the ones that end soon on the dashboard. See `DOCUMENTATION.md`, section 37.
 - **A list of leads from Excel in `pkg/leads`.** *Import* takes a list as people have it: headings such as "Shop name", "Mobile no" and "Remarks" are matched by themselves, names of employees and stages are understood, and whoever is on the owner's list or twice in the file is left out.
