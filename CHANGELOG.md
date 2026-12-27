@@ -9,12 +9,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [v1.96.1] - 2026-12-27
-
-### Fixed
-- Web pages in another language: the text of a column with only a `Value` function stays as it was typed. It could be translated, such as a branch called "Settings". `Panel.WordKeys` still marks a column as wording.
-- Web pages in Arabic: a menu with an entry such as "Form #" is translated entry by entry. The entries before it stayed in English.
-
 ## [v1.96.0] - 2026-12-27
 
 ### Security
@@ -133,6 +127,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Web forms: an unticked switch is saved.** A browser doesn't send an unticked box, so a switch could be turned on but never off, and the last tick of a checkbox list could not be taken away.
 - **Web forms: a checkbox list ticks what is saved**, also when the record holds a type of its own or a list read from JSON. It showed every box unticked, and saving then cleared it.
 - **Web forms: the hint and the error show under every field.** Selects, dates, times, radios, checkbox lists and code fields left them out.
+- Web pages in another language: the text of a column with only a `Value` function stays as it was typed. It could be translated, such as a branch called "Settings". `Panel.WordKeys` still marks a column as wording.
+- Web pages in Arabic: a menu with an entry such as "Form #" is translated entry by entry. The entries before it stayed in English.
 - Web forms: a field shown by a switch (`VisibleWhen("active", "true")`) is saved. Its value was dropped.
 - A question before an action may have an apostrophe in it ("Don't you need it?"). It broke the button.
 - **A record's view page shows its badges and statuses in the reader's language**, as the list does.
