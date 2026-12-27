@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Customers buy AI credits in the panel: `aicredits.Config.Buy`.** A screen with the packs for sale, paid with any payment gateway of the app through golaravel's new `pkg/ai/credits/packs`. Apps no longer need gofilament-saas to sell credits. See `DOCUMENTATION.md`, section 21.
 - **Devices: `pkg/devices`**, the screens for golaravel's new `pkg/devices`. The printers, scanners and tills a small business sells or lends: what is in stock, which customer has which, repairs, and until when each warranty runs, with the ones that end soon on the dashboard. See `DOCUMENTATION.md`, section 37.
 - **A list of leads from Excel in `pkg/leads`.** *Import* takes a list as people have it: headings such as "Shop name", "Mobile no" and "Remarks" are matched by themselves, names of employees and stages are understood, and whoever is on the owner's list or twice in the file is left out.
 - **Imports for people's own files: `Resource.ImportHeadings`, `OnImport` and `ImportHelp`.** Other headings for a field, a check of each row that also shows in the preview, and a text before the file is chosen with a button for an empty Excel file (`GET /api/resources/:slug/import/example`). A select takes the labels people see, and long numbers from Excel keep all their digits. Problems name the field as the form does.
