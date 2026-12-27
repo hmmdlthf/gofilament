@@ -135,7 +135,7 @@ var wordText = translation.JSONText{
 // wordColumns are the list columns whose text is wording in every panel.
 var wordColumns = set("status", "state", "section", "account_type", "status_label", "type_label", "kind_label", "renews",
 	"trial", "active", "enabled", "in_use", "schedule", "everyone", "locked_through", "year_start", "lost", "real",
-	"driver_label")
+	"driver_label", "every")
 
 // wordColumn reports whether what a list shows in a column is wording.
 func (p *Panel) wordColumn(slug, name string) bool {

@@ -3379,3 +3379,32 @@ Messages: &leads.MessagesConfig{
 - For leads with only a phone number, one tap opens WhatsApp with the message. `HandURL` is an address of the app that calls `Handed` and goes on to `leads.WhatsAppURL`; without it there is a button "I sent it".
 - Nothing goes out for the first ten minutes (`Wait`). "Stop this message" takes back what isn't sent yet.
 - Users who don't see all leads write only to their own.
+
+---
+
+## 32. Quotes and invoices (`pkg/sales`)
+
+`pkg/sales` is the screens for golaravel's `pkg/sales`: what a small business writes for its own work. It is made for many owners in one app.
+
+```go
+s, err := sales.New(sales.Config{
+    Sales: engine, Site: site, Books: b, // golaravel sales.New and sales.NewSite
+    Owner: tenantOf, CanSee: isStaff, CanEdit: isStaff,
+    Base:      addressOf,  // the owner's address, for the customer's links
+    Business:  businessOf, // who writes to the customer
+    Customers: customers,  // who can be chosen instead of typed; optional
+    Send:      email,      // optional
+    CountryCode: "94", Key: []byte(secret), WhatsAppURL: "/papers-whatsapp",
+})
+s.Screens(panel)                        // slugs sales-quotes, sales-invoices, sales-repeats, sales-items
+panel.Widgets(s.Widget())               // who still has to pay
+mux.Handle("/papers/", site)            // the customer's page
+mux.Handle("GET /papers-whatsapp", s)   // writes down that it was sent, and opens WhatsApp
+```
+
+- **A sale goes like this:** write a quote, send it, the customer says yes on its page (or tells the owner, who writes it down), Make the invoice, Give it its number, send it, and write down the payment. An invoice can also be written without a quote.
+- **An invoice with a number can't change.** Take something off with a credit note, cancel it, or give it up as a loss.
+- Choosing a customer or a price-list item fills in the other fields. They can still be changed for this one paper.
+- `OnQuote` tells the app when a quote was sent, answered or billed here. Answers on the customer's page go to the Site's `OnAnswer`.
+- Call `engine.Run` every hour, so that repeating invoices are written.
+- The WhatsApp links are signed and work for 12 hours (`LinkTTL`).

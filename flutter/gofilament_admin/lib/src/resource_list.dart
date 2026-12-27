@@ -127,10 +127,10 @@ class _ResourceListPageState extends State<ResourceListPage> {
   }
 
   Map<String, List<String>> get _summarized => {
-        for (final c in _allColumns)
-          if (c['summaries'] is List && (c['summaries'] as List).isNotEmpty)
-            '${c['name']}': (c['summaries'] as List).map((e) => '$e').toList(),
-      };
+    for (final c in _allColumns)
+      if (c['summaries'] is List && (c['summaries'] as List).isNotEmpty)
+        '${c['name']}': (c['summaries'] as List).map((e) => '$e').toList(),
+  };
 
   String _columnLabel(String name) {
     final c = _allColumns.where((c) => c['name'] == name);
@@ -195,9 +195,9 @@ class _ResourceListPageState extends State<ResourceListPage> {
     final cols = _resource['columns'];
     return cols is List
         ? cols
-            .whereType<Map>()
-            .map((m) => Map<String, dynamic>.from(m))
-            .toList()
+              .whereType<Map>()
+              .map((m) => Map<String, dynamic>.from(m))
+              .toList()
         : <Map<String, dynamic>>[];
   }
 
@@ -294,16 +294,16 @@ class _ResourceListPageState extends State<ResourceListPage> {
   }
 
   Map<String, dynamic> get _viewState => {
-        if (_search.text.trim().isNotEmpty) 'search': _search.text.trim(),
-        if (_sort.isNotEmpty) 'sort': _sort,
-        if (_sort.isNotEmpty) 'direction': _descending ? 'desc' : 'asc',
-        if (_filters.isNotEmpty) 'filters': {..._filters},
-        if (_activeTab.isNotEmpty) 'tab': _activeTab,
-        if (!_advanced.isEmpty) 'advanced_search': _advanced.encode(),
-        if (_shown != null) 'columns': _shown!.toList()..sort(),
-        if (_group.isNotEmpty) 'group': _group,
-        'per_page': _perPage,
-      };
+    if (_search.text.trim().isNotEmpty) 'search': _search.text.trim(),
+    if (_sort.isNotEmpty) 'sort': _sort,
+    if (_sort.isNotEmpty) 'direction': _descending ? 'desc' : 'asc',
+    if (_filters.isNotEmpty) 'filters': {..._filters},
+    if (_activeTab.isNotEmpty) 'tab': _activeTab,
+    if (!_advanced.isEmpty) 'advanced_search': _advanced.encode(),
+    if (_shown != null) 'columns': _shown!.toList()..sort(),
+    if (_group.isNotEmpty) 'group': _group,
+    'per_page': _perPage,
+  };
 
   void _applyView(Map<String, dynamic>? view) {
     final st = view?['state'] is Map
@@ -447,7 +447,8 @@ class _ResourceListPageState extends State<ResourceListPage> {
   }
 
   void _toggleColumn(String name) {
-    final shown = _shown ??
+    final shown =
+        _shown ??
         _allColumns
             .where((c) => c['toggled_hidden_by_default'] != true)
             .map((c) => '${c['name']}')
@@ -516,7 +517,8 @@ class _ResourceListPageState extends State<ResourceListPage> {
     String type,
     Map<String, String> values,
     BuildContext? anchor,
-  })? _pick;
+  })?
+  _pick;
 
   void _endPick([String? bound]) {
     final p = _pick;
@@ -545,11 +547,11 @@ class _ResourceListPageState extends State<ResourceListPage> {
 
   /// A cell's value as a filter of [type] takes it.
   static String? _pickable(dynamic value, String? type) => switch (type) {
-        'text' => searchText(value),
-        'number_range' => rangeBound(value, dates: false),
-        'date_range' => rangeBound(value, dates: true),
-        _ => null,
-      };
+    'text' => searchText(value),
+    'number_range' => rangeBound(value, dates: false),
+    'date_range' => rangeBound(value, dates: true),
+    _ => null,
+  };
 
   /// What a click on the cell takes while a value is chosen: null for a cell
   /// of another column or without a value.
@@ -578,9 +580,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
                   ? tr('Click a value in {name} to search for it', {
                       'name': _columnLabel(p.name),
                     })
-                  : '${tr('Click a value in {name}', {
-                          'name': _columnLabel(p.name)
-                        })} (${p.to ? tr('To') : tr('From')})',
+                  : '${tr('Click a value in {name}', {'name': _columnLabel(p.name)})} (${p.to ? tr('To') : tr('From')})',
             ),
           ),
           TextButton(
@@ -608,7 +608,8 @@ class _ResourceListPageState extends State<ResourceListPage> {
       label: _columnLabel(name),
       filters: filters,
       values: {..._filters, ...?held},
-      canPick: !_showBoard &&
+      canPick:
+          !_showBoard &&
           (_resource['content_grid'] as num? ?? 0) <= 0 &&
           _columns.any((c) => c['name'] == name) &&
           _rows.any(
@@ -619,8 +620,8 @@ class _ResourceListPageState extends State<ResourceListPage> {
       kind: type == 'money' || kinds.contains('number_range')
           ? 'number'
           : type.startsWith('date') || kinds.contains('date_range')
-              ? 'date'
-              : '',
+          ? 'date'
+          : '',
       load: (f) => api.filterValues(
         widget.slug,
         '${f['name']}',
@@ -662,27 +663,29 @@ class _ResourceListPageState extends State<ResourceListPage> {
   Future<void> _chooseColumnFilter() async {
     final name = await showFilterColumns(
       context,
-      columns: [
-        for (final c in _allColumns)
-          if (c['sortable'] == true ||
-              _headingFilters('${c['name']}').isNotEmpty)
-            (
-              name: '${c['name']}',
-              label: _columnLabel('${c['name']}'),
-              now: [
-                for (final f in _headingFilters('${c['name']}'))
-                  if ((_filters[filterKey(f)] ?? '').isNotEmpty)
-                    _filterText(f, _filters[filterKey(f)]!),
-                if (_sort == c['name'])
-                  _descending ? tr('Sorted, descending') : tr('Sorted'),
-              ].join(', '),
-            ),
-      ]
-          .map(
-            (c) =>
-                c.now.isEmpty ? (name: c.name, label: c.label, now: null) : c,
-          )
-          .toList(),
+      columns:
+          [
+                for (final c in _allColumns)
+                  if (c['sortable'] == true ||
+                      _headingFilters('${c['name']}').isNotEmpty)
+                    (
+                      name: '${c['name']}',
+                      label: _columnLabel('${c['name']}'),
+                      now: [
+                        for (final f in _headingFilters('${c['name']}'))
+                          if ((_filters[filterKey(f)] ?? '').isNotEmpty)
+                            _filterText(f, _filters[filterKey(f)]!),
+                        if (_sort == c['name'])
+                          _descending ? tr('Sorted, descending') : tr('Sorted'),
+                      ].join(', '),
+                    ),
+              ]
+              .map(
+                (c) => c.now.isEmpty
+                    ? (name: c.name, label: c.label, now: null)
+                    : c,
+              )
+              .toList(),
     );
     if (name != null && mounted) await _openColumnFilter(name);
   }
@@ -753,10 +756,10 @@ class _ResourceListPageState extends State<ResourceListPage> {
     final list = table is Map ? table['actions'] : null;
     return list is List
         ? list
-            .whereType<Map>()
-            .map((a) => Map<String, dynamic>.from(a))
-            .where((a) => a['custom'] == true)
-            .toList()
+              .whereType<Map>()
+              .map((a) => Map<String, dynamic>.from(a))
+              .where((a) => a['custom'] == true)
+              .toList()
         : const [];
   }
 
@@ -818,12 +821,14 @@ class _ResourceListPageState extends State<ResourceListPage> {
     final list = table is Map ? table['header_actions'] : null;
     return list is List
         ? list
-            .whereType<Map>()
-            .map((a) => Map<String, dynamic>.from(a))
-            .where((a) =>
-                (a['custom'] == true && a['link'] != true) ||
-                '${a['url'] ?? ''}' != '')
-            .toList()
+              .whereType<Map>()
+              .map((a) => Map<String, dynamic>.from(a))
+              .where(
+                (a) =>
+                    (a['custom'] == true && a['link'] != true) ||
+                    '${a['url'] ?? ''}' != '',
+              )
+              .toList()
         : const [];
   }
 
@@ -1023,10 +1028,10 @@ class _ResourceListPageState extends State<ResourceListPage> {
           id: id,
           onEdit: _hasForm
               ? () => _openForm(
-                    id: id,
-                    readOnly: !_actions.contains('edit'),
-                    inView: true,
-                  )
+                  id: id,
+                  readOnly: !_actions.contains('edit'),
+                  inView: true,
+                )
               : null,
           onOpenUrl: widget.onOpenUrl,
         ),
@@ -1092,16 +1097,16 @@ class _ResourceListPageState extends State<ResourceListPage> {
 
   /// Fetches the list as it stands: tab, search, sort, filters and page.
   Future<ListPage> _fetch({bool background = false}) => api.list(
-        widget.slug,
-        page: _page,
-        perPage: _perPage,
-        search: _search.text.trim(),
-        sort: _group.isNotEmpty ? _group : _sort,
-        descending: _group.isNotEmpty ? false : _descending,
-        filters: _requestFilters,
-        advancedSearch: _advanced.encode(),
-        background: background,
-      );
+    widget.slug,
+    page: _page,
+    perPage: _perPage,
+    search: _search.text.trim(),
+    sort: _group.isNotEmpty ? _group : _sort,
+    descending: _group.isNotEmpty ? false : _descending,
+    filters: _requestFilters,
+    advancedSearch: _advanced.encode(),
+    background: background,
+  );
 
   /// Shows a list answer and follows its `poll` and `badge`.
   void _show(ListPage page) {
@@ -1120,8 +1125,9 @@ class _ResourceListPageState extends State<ResourceListPage> {
       _poll = page.poll;
       _pollTimer?.cancel();
       final every = parsePollInterval(_poll);
-      _pollTimer =
-          every == null ? null : Timer.periodic(every, (_) => _pollRound());
+      _pollTimer = every == null
+          ? null
+          : Timer.periodic(every, (_) => _pollRound());
     }
   }
 
@@ -1399,7 +1405,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
       final limits = admin.schema['export'];
       final maxRows =
           (limits is Map ? (limits['max_rows'] as num?)?.toInt() : null) ??
-              5000;
+          5000;
       final chunkSize =
           ((limits is Map ? (limits['max_per_page'] as num?)?.toInt() : null) ??
                   200)
@@ -1707,11 +1713,11 @@ class _ResourceListPageState extends State<ResourceListPage> {
       );
     }
     IconButton button(VoidCallback? onPressed) => IconButton(
-          key: Key('list-${a.id}'),
-          tooltip: a.label,
-          icon: a.icon,
-          onPressed: onPressed,
-        );
+      key: Key('list-${a.id}'),
+      tooltip: a.label,
+      icon: a.icon,
+      onPressed: onPressed,
+    );
     if (a.id.startsWith('header-')) {
       return GuideTarget.button(
         key: 'list.${widget.slug}.header.${a.id.substring(7)}',
@@ -1773,10 +1779,9 @@ class _ResourceListPageState extends State<ResourceListPage> {
           final anchor = _moreKey.currentContext;
           if (anchor == null) return;
           final button = anchor.findRenderObject()! as RenderBox;
-          final overlay = Navigator.of(anchor)
-              .overlay!
-              .context
-              .findRenderObject()! as RenderBox;
+          final overlay =
+              Navigator.of(anchor).overlay!.context.findRenderObject()!
+                  as RenderBox;
           final rect = Rect.fromPoints(
             button.localToGlobal(
               Offset(0, button.size.height),
@@ -1804,12 +1809,12 @@ class _ResourceListPageState extends State<ResourceListPage> {
   /// The create button, marked for walkthroughs as the link to the create
   /// form; [build] gets the tap to give the button.
   Widget _createLink(Widget Function(VoidCallback onTap) build) => guideLink(
-        key: 'list.${widget.slug}.create',
-        path: '${admin.panelPath}/resources/${widget.slug}/new',
-        label: _createLabel,
-        onTap: () => _openForm(),
-        builder: (_, onTap) => build(onTap),
-      );
+    key: 'list.${widget.slug}.create',
+    path: '${admin.panelPath}/resources/${widget.slug}/new',
+    label: _createLabel,
+    onTap: () => _openForm(),
+    builder: (_, onTap) => build(onTap),
+  );
 
   Widget _toolbar(BuildContext context) {
     final theme = Theme.of(context);
@@ -1867,7 +1872,8 @@ class _ResourceListPageState extends State<ResourceListPage> {
       if (_columnFilters)
         for (final c in _allColumns) '${c['name']}',
     };
-    final headings = !sizes.isPhone &&
+    final headings =
+        !sizes.isPhone &&
         !_showBoard &&
         ((_resource['content_grid'] as num?) ?? 0) <= 0;
     final filters = [
@@ -1885,21 +1891,21 @@ class _ResourceListPageState extends State<ResourceListPage> {
           _activeChip(f),
     ];
     Widget filterRow() => GuideTarget.custom(
-          key: 'list.${widget.slug}.filters',
-          label: tr('Filters'),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (final f in filters)
-                  Padding(
-                    padding: EdgeInsetsDirectional.only(end: sizes.gap - 2),
-                    child: f,
-                  ),
-              ],
-            ),
-          ),
-        );
+      key: 'list.${widget.slug}.filters',
+      label: tr('Filters'),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (final f in filters)
+              Padding(
+                padding: EdgeInsetsDirectional.only(end: sizes.gap - 2),
+                child: f,
+              ),
+          ],
+        ),
+      ),
+    );
 
     final all = _toolActions(context);
     final main = _mainActions;
@@ -1909,8 +1915,9 @@ class _ResourceListPageState extends State<ResourceListPage> {
         // which actions show as icons: all of them when they fit, otherwise
         // the most important ones and a ⋮ menu; phones keep only ⋮
         final slot = sizes.iconButtonSize + 4;
-        final createText =
-            sizes.isDesktop || c.maxWidth >= 720 ? _createLabel : tr('New');
+        final createText = sizes.isDesktop || c.maxWidth >= 720
+            ? _createLabel
+            : tr('New');
         var createWidth = 0.0;
         for (final text in [
           if (_canCreate && !sizes.isPhone) createText,
@@ -1932,9 +1939,10 @@ class _ResourceListPageState extends State<ResourceListPage> {
         final searchWidth = sizes.isPhone
             ? c.maxWidth * 0.6
             : (sizes.isDesktop
-                ? 300.0
-                : (c.maxWidth * 0.42).clamp(200.0, 300.0));
-        final room = c.maxWidth -
+                  ? 300.0
+                  : (c.maxWidth * 0.42).clamp(200.0, 300.0));
+        final room =
+            c.maxWidth -
             searchWidth -
             sizes.gap -
             createWidth -
@@ -2348,9 +2356,9 @@ class _ResourceListPageState extends State<ResourceListPage> {
   Widget _grid(BuildContext context, double minCardWidth) {
     final theme = Theme.of(context);
     final imageColumn = _columns.cast<Map<String, dynamic>?>().firstWhere(
-          (c) => c!['type'] == 'image',
-          orElse: () => null,
-        );
+      (c) => c!['type'] == 'image',
+      orElse: () => null,
+    );
     final columns = [
       for (final c in _columns)
         if (imageColumn == null || c['name'] != imageColumn['name']) c,
@@ -2364,15 +2372,19 @@ class _ResourceListPageState extends State<ResourceListPage> {
         const gap = 12.0;
         final usable = box.maxWidth - gap * 2;
         // phones: two narrow cards side by side rather than one huge card
-        final min =
-            usable < minCardWidth * 2 ? (usable - gap) / 2 : minCardWidth;
+        final min = usable < minCardWidth * 2
+            ? (usable - gap) / 2
+            : minCardWidth;
         final cols = (usable / min).floor().clamp(1, 6);
         final cardWidth = (usable - gap * (cols - 1)) / cols;
         final pictureHeight = imageColumn == null ? 0.0 : cardWidth * 3 / 4;
         final extra = columns.length > 1 ? (columns.length > 2 ? 2 : 1) : 0;
         // an audio player is a 48px button, not a 20px line of text
-        final players =
-            columns.skip(1).take(2).where((c) => c['type'] == 'audio').length;
+        final players = columns
+            .skip(1)
+            .take(2)
+            .where((c) => c['type'] == 'audio')
+            .length;
         final extent = pictureHeight + 74 + extra * 20 + players * 28 + 44;
         return GridView.builder(
           key: const Key('resource-grid'),
@@ -2462,8 +2474,10 @@ class _ResourceListPageState extends State<ResourceListPage> {
     final column = '${filter['column'] ?? filter['name']}';
     final label = '${filter['label'] ?? humanize(column)}';
     final options = refinedOptions(filter['options'], facets: _facets[column]);
-    final current =
-        (_filters[column] ?? '').split(',').where((v) => v.isNotEmpty).toSet();
+    final current = (_filters[column] ?? '')
+        .split(',')
+        .where((v) => v.isNotEmpty)
+        .toSet();
     final labels = [
       for (final o in options)
         if (current.contains('${o['value']}')) '${o['label'] ?? o['value']}',
@@ -2498,8 +2512,9 @@ class _ResourceListPageState extends State<ResourceListPage> {
           border: Border.all(
             color: active ? theme.colorScheme.primary : theme.dividerColor,
           ),
-          color:
-              active ? theme.colorScheme.primary.withValues(alpha: 0.08) : null,
+          color: active
+              ? theme.colorScheme.primary.withValues(alpha: 0.08)
+              : null,
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -2516,8 +2531,8 @@ class _ResourceListPageState extends State<ResourceListPage> {
               !active
                   ? label
                   : labels.length <= 2
-                      ? '$label: ${labels.join(', ')}'
-                      : '$label: ${labels.length} selected',
+                  ? '$label: ${labels.join(', ')}'
+                  : '$label: ${labels.length} selected',
               style: const TextStyle(fontSize: 13),
             ),
           ],
@@ -2561,8 +2576,9 @@ class _ResourceListPageState extends State<ResourceListPage> {
           border: Border.all(
             color: active ? theme.colorScheme.primary : theme.dividerColor,
           ),
-          color:
-              active ? theme.colorScheme.primary.withValues(alpha: 0.08) : null,
+          color: active
+              ? theme.colorScheme.primary.withValues(alpha: 0.08)
+              : null,
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -2594,8 +2610,8 @@ class _ResourceListPageState extends State<ResourceListPage> {
     // a resource whose only row actions are custom still gets the column
     final hasRowActions =
         _actions.intersection({'view', 'edit', 'delete'}).isNotEmpty ||
-            _customActions.isNotEmpty ||
-            _canView();
+        _customActions.isNotEmpty ||
+        _canView();
     // Rows are keyed by id; a row whose id is missing or repeats goes
     // unkeyed, since a table with two rows keyed alike fails (a null check
     // in release builds).
@@ -2671,10 +2687,10 @@ class _ResourceListPageState extends State<ResourceListPage> {
                               selected: _selected.contains(recordId(row)),
                               onSelectChanged: _selectable
                                   ? (v) => setState(
-                                        () => v == true
-                                            ? _selected.add(recordId(row))
-                                            : _selected.remove(recordId(row)),
-                                      )
+                                      () => v == true
+                                          ? _selected.add(recordId(row))
+                                          : _selected.remove(recordId(row)),
+                                    )
                                   : null,
                               cells: [
                                 for (final c in columns)
@@ -2723,10 +2739,9 @@ class _ResourceListPageState extends State<ResourceListPage> {
     final out = <_TableRow>[];
     final summarized = _summarized;
     Map<String, Map<String, double>> sums(List<Map<String, dynamic>> rows) => {
-          for (final e in summarized.entries)
-            e.key:
-                computeSummaries(rows.map((r) => valueAt(r, e.key)), e.value),
-        };
+      for (final e in summarized.entries)
+        e.key: computeSummaries(rows.map((r) => valueAt(r, e.key)), e.value),
+    };
     if (_group.isEmpty) {
       out.addAll(_rows.map((r) => _TableRow(row: r)));
     } else {
@@ -2798,27 +2813,27 @@ class _ResourceListPageState extends State<ResourceListPage> {
               _widths['${columns[i]['name']}'],
               group
                   ? (i == 0
-                      ? Text(
-                          entry.label,
-                          key: Key('group-row-${entry.label}'),
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        )
-                      : const SizedBox.shrink())
+                        ? Text(
+                            entry.label,
+                            key: Key('group-row-${entry.label}'),
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          )
+                        : const SizedBox.shrink())
                   : summarized.containsKey('${columns[i]['name']}')
-                      ? summaryCell(
-                          context,
-                          entry.sums?['${columns[i]['name']}'],
-                          summarized['${columns[i]['name']}']!,
-                        )
-                      : (i == 0
-                          ? Text(
-                              entry.label,
-                              style: TextStyle(
-                                fontWeight: FontWeight.w600,
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            )
-                          : const SizedBox.shrink()),
+                  ? summaryCell(
+                      context,
+                      entry.sums?['${columns[i]['name']}'],
+                      summarized['${columns[i]['name']}']!,
+                    )
+                  : (i == 0
+                        ? Text(
+                            entry.label,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          )
+                        : const SizedBox.shrink()),
             ),
           ),
         if (hasRowActions) const DataCell(SizedBox.shrink()),
@@ -2831,9 +2846,9 @@ class _ResourceListPageState extends State<ResourceListPage> {
     // the first image column becomes the card's picture; the others are
     // listed like any column
     final imageColumn = _columns.cast<Map<String, dynamic>?>().firstWhere(
-          (c) => c!['type'] == 'image',
-          orElse: () => null,
-        );
+      (c) => c!['type'] == 'image',
+      orElse: () => null,
+    );
     final columns = [
       for (final c in _columns)
         if (imageColumn == null || c['name'] != imageColumn['name']) c,
@@ -2843,7 +2858,8 @@ class _ResourceListPageState extends State<ResourceListPage> {
       // room for the floating "New" button over the last card
       padding: EdgeInsets.only(bottom: _canCreate ? 76 : 0),
       itemCount: entries.length,
-      separatorBuilder: (_, i) => entries[i].row == null &&
+      separatorBuilder: (_, i) =>
+          entries[i].row == null &&
               (i + 1 >= entries.length || entries[i + 1].row == null)
           ? const SizedBox.shrink()
           : const Divider(height: 1),
@@ -2857,6 +2873,9 @@ class _ResourceListPageState extends State<ResourceListPage> {
           style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
         );
         final titlePick = columns.isEmpty ? null : _picker(columns.first, row);
+        final buttons = _rowButtons(context, row);
+        // more than a few leave no room for the title beside them
+        final below = buttons.length > 3;
         return InkWell(
           onTap: _rowOpener(row),
           child: Padding(
@@ -2880,7 +2899,8 @@ class _ResourceListPageState extends State<ResourceListPage> {
                                 ? titleText
                                 : _pickBox(context, row, titlePick, titleText),
                           ),
-                          _rowActions(context, row),
+                          if (!below)
+                            _rowActions(context, row, buttons: buttons),
                         ],
                       ),
                       const SizedBox(height: 4),
@@ -2910,6 +2930,16 @@ class _ResourceListPageState extends State<ResourceListPage> {
                             ),
                         ],
                       ),
+                      if (below)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: _rowActions(
+                            context,
+                            row,
+                            buttons: buttons,
+                            wrap: true,
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -2978,7 +3008,27 @@ class _ResourceListPageState extends State<ResourceListPage> {
     );
   }
 
-  Widget _rowActions(BuildContext context, Map<String, dynamic> row) {
+  /// The buttons of a row side by side, or on several lines with [wrap].
+  Widget _rowActions(
+    BuildContext context,
+    Map<String, dynamic> row, {
+    List<Widget>? buttons,
+    bool wrap = false,
+  }) {
+    buttons ??= _rowButtons(context, row);
+    final actions = wrap
+        ? Wrap(children: buttons)
+        : Row(mainAxisSize: MainAxisSize.min, children: buttons);
+    // the first row's are marked for walkthroughs, see _rowButtons
+    if (_rows.isEmpty || recordId(_rows.first) != recordId(row)) return actions;
+    return GuideTarget.custom(
+      key: 'list.${widget.slug}.row.menu',
+      label: tr('Row actions'),
+      child: actions,
+    );
+  }
+
+  List<Widget> _rowButtons(BuildContext context, Map<String, dynamic> row) {
     final theme = Theme.of(context);
     final id = recordId(row);
     // the first row's actions are marked for walkthroughs (a key names one
@@ -2989,135 +3039,126 @@ class _ResourceListPageState extends State<ResourceListPage> {
       String label,
       VoidCallback onPressed,
       Widget Function(VoidCallback? onPressed) build,
-    ) =>
-        marked
-            ? GuideTarget.button(
-                key: 'list.${widget.slug}.row.$name',
-                label: label,
-                onPressed: onPressed,
-                builder: (_, onPressed) => build(onPressed),
-              )
-            : build(onPressed);
-    final actions = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (_canView(row))
-          action(
-            'view',
-            tr('View'),
-            () => _openView(id),
-            (onPressed) => IconButton(
-              key: Key('row-view-$id'),
-              tooltip: tr('View'),
-              visualDensity: VisualDensity.compact,
-              icon: const Icon(Icons.visibility_outlined, size: 19),
-              onPressed: onPressed,
-            ),
+    ) => marked
+        ? GuideTarget.button(
+            key: 'list.${widget.slug}.row.$name',
+            label: label,
+            onPressed: onPressed,
+            builder: (_, onPressed) => build(onPressed),
           )
-        else if (_actions.contains('view') && _hasForm)
-          action(
-            'view',
-            tr('View'),
-            () => _openForm(id: id, readOnly: true),
-            (onPressed) => IconButton(
-              key: Key('row-view-$id'),
-              tooltip: tr('View'),
-              visualDensity: VisualDensity.compact,
-              icon: const Icon(Icons.visibility_outlined, size: 19),
-              onPressed: onPressed,
-            ),
+        : build(onPressed);
+    return [
+      if (_canView(row))
+        action(
+          'view',
+          tr('View'),
+          () => _openView(id),
+          (onPressed) => IconButton(
+            key: Key('row-view-$id'),
+            tooltip: tr('View'),
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.visibility_outlined, size: 19),
+            onPressed: onPressed,
           ),
-        for (final a in _rowCustomActions(row))
-          action(
-            '${a['name']}',
-            '${a['label'] ?? a['name']}',
-            () => _runAction(row, a),
-            (onPressed) => IconButton(
-              key: Key('row-action-${a['name']}-$id'),
-              tooltip: '${a['label'] ?? a['name']}',
-              visualDensity: VisualDensity.compact,
-              icon: Icon(
-                adminIcon(
-                  a['icon'] as String?,
-                  fallback: Icons.play_circle_outline,
-                ),
-                size: 19,
-                color: AdminPalette.of(context)
-                    .color('${a['color'] ?? 'primary'}', 500),
+        )
+      else if (_actions.contains('view') && _hasForm)
+        action(
+          'view',
+          tr('View'),
+          () => _openForm(id: id, readOnly: true),
+          (onPressed) => IconButton(
+            key: Key('row-view-$id'),
+            tooltip: tr('View'),
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.visibility_outlined, size: 19),
+            onPressed: onPressed,
+          ),
+        ),
+      for (final a in _rowCustomActions(row))
+        action(
+          '${a['name']}',
+          '${a['label'] ?? a['name']}',
+          () => _runAction(row, a),
+          (onPressed) => IconButton(
+            key: Key('row-action-${a['name']}-$id'),
+            tooltip: '${a['label'] ?? a['name']}',
+            visualDensity: VisualDensity.compact,
+            icon: Icon(
+              adminIcon(
+                a['icon'] as String?,
+                fallback: Icons.play_circle_outline,
               ),
-              onPressed: onPressed,
+              size: 19,
+              color: AdminPalette.of(
+                context,
+              ).color('${a['color'] ?? 'primary'}', 500),
             ),
+            onPressed: onPressed,
           ),
-        if (_actions.contains('edit') && _hasForm && _rowAllows(row, 'update'))
-          action(
-            'edit',
-            tr('Edit'),
-            () => _openForm(id: id),
-            (onPressed) => IconButton(
-              key: Key('row-edit-$id'),
-              tooltip: tr('Edit'),
-              visualDensity: VisualDensity.compact,
-              icon: const Icon(Icons.edit_outlined, size: 19),
-              onPressed: onPressed,
+        ),
+      if (_actions.contains('edit') && _hasForm && _rowAllows(row, 'update'))
+        action(
+          'edit',
+          tr('Edit'),
+          () => _openForm(id: id),
+          (onPressed) => IconButton(
+            key: Key('row-edit-$id'),
+            tooltip: tr('Edit'),
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.edit_outlined, size: 19),
+            onPressed: onPressed,
+          ),
+        ),
+      if (_rowMeta[id]?['restore'] == true)
+        action(
+          'restore',
+          tr('Restore'),
+          () => _restore(row),
+          (onPressed) => IconButton(
+            key: Key('row-restore-$id'),
+            tooltip: tr('Restore'),
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.restore_from_trash_outlined, size: 19),
+            onPressed: onPressed,
+          ),
+        ),
+      if (_rowMeta[id]?['force_delete'] == true)
+        action(
+          'force_delete',
+          tr('Delete for good'),
+          () => _forceDelete(row),
+          (onPressed) => IconButton(
+            key: Key('row-force-delete-$id'),
+            tooltip: tr('Delete for good'),
+            visualDensity: VisualDensity.compact,
+            icon: Icon(
+              Icons.delete_forever_outlined,
+              size: 19,
+              color: theme.colorScheme.error,
             ),
+            onPressed: onPressed,
           ),
-        if (_rowMeta[id]?['restore'] == true)
-          action(
-            'restore',
-            tr('Restore'),
-            () => _restore(row),
-            (onPressed) => IconButton(
-              key: Key('row-restore-$id'),
-              tooltip: tr('Restore'),
-              visualDensity: VisualDensity.compact,
-              icon: const Icon(Icons.restore_from_trash_outlined, size: 19),
-              onPressed: onPressed,
+        ),
+      if (_actions.contains('delete') &&
+          _canDeleteAny &&
+          _rowAllows(row, 'delete'))
+        action(
+          'delete',
+          tr('Delete'),
+          () => _delete(row),
+          (onPressed) => IconButton(
+            key: Key('row-delete-$id'),
+            tooltip: tr('Delete'),
+            visualDensity: VisualDensity.compact,
+            icon: Icon(
+              Icons.delete_outline,
+              size: 19,
+              color: theme.colorScheme.error,
             ),
+            onPressed: onPressed,
           ),
-        if (_rowMeta[id]?['force_delete'] == true)
-          action(
-            'force_delete',
-            tr('Delete for good'),
-            () => _forceDelete(row),
-            (onPressed) => IconButton(
-              key: Key('row-force-delete-$id'),
-              tooltip: tr('Delete for good'),
-              visualDensity: VisualDensity.compact,
-              icon: Icon(
-                Icons.delete_forever_outlined,
-                size: 19,
-                color: theme.colorScheme.error,
-              ),
-              onPressed: onPressed,
-            ),
-          ),
-        if (_actions.contains('delete') &&
-            _canDeleteAny &&
-            _rowAllows(row, 'delete'))
-          action(
-            'delete',
-            tr('Delete'),
-            () => _delete(row),
-            (onPressed) => IconButton(
-              key: Key('row-delete-$id'),
-              tooltip: tr('Delete'),
-              visualDensity: VisualDensity.compact,
-              icon: Icon(
-                Icons.delete_outline,
-                size: 19,
-                color: theme.colorScheme.error,
-              ),
-              onPressed: onPressed,
-            ),
-          ),
-      ],
-    );
-    if (!marked) return actions;
-    return GuideTarget.custom(
-      key: 'list.${widget.slug}.row.menu',
-      label: tr('Row actions'),
-      child: actions,
-    );
+        ),
+    ];
   }
 
   /// A record's title in cards, the grid and the reorder dialog: the first
@@ -3191,8 +3232,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
           ? raw.whereType<num>().map((n) => n.toInt())
           : const <int>[10, 25, 50, 100]),
       _perPage,
-    }.toList()
-      ..sort();
+    }.toList()..sort();
 
     // count and controls share a line when both fit at their natural size;
     // otherwise the count goes above the controls, which shrink only when
@@ -3313,40 +3353,40 @@ class _SaveViewDialogState extends State<_SaveViewDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: Text(tr('Save view')),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              key: const Key('view-name'),
-              controller: _name,
-              autofocus: true,
-              maxLength: 80,
-              decoration: InputDecoration(labelText: tr('Name')),
-              onSubmitted: (_) => _ok(),
-            ),
-            if (widget.canShare)
-              SwitchListTile(
-                key: const Key('view-shared'),
-                contentPadding: EdgeInsets.zero,
-                title: Text(tr('Share with everyone')),
-                value: _shared,
-                onChanged: (v) => setState(() => _shared = v),
-              ),
-          ],
+    title: Text(tr('Save view')),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        TextField(
+          key: const Key('view-name'),
+          controller: _name,
+          autofocus: true,
+          maxLength: 80,
+          decoration: InputDecoration(labelText: tr('Name')),
+          onSubmitted: (_) => _ok(),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(tr('Cancel')),
+        if (widget.canShare)
+          SwitchListTile(
+            key: const Key('view-shared'),
+            contentPadding: EdgeInsets.zero,
+            title: Text(tr('Share with everyone')),
+            value: _shared,
+            onChanged: (v) => setState(() => _shared = v),
           ),
-          FilledButton(
-            key: const Key('view-save-ok'),
-            onPressed: _ok,
-            child: Text(tr('Save')),
-          ),
-        ],
-      );
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: Text(tr('Cancel')),
+      ),
+      FilledButton(
+        key: const Key('view-save-ok'),
+        onPressed: _ok,
+        child: Text(tr('Save')),
+      ),
+    ],
+  );
 }
 
 /// A list toolbar action: an icon button, or an icon with its own menu.
