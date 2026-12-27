@@ -61,6 +61,7 @@ class BrandMark extends StatelessWidget {
         ),
       ),
       child: Text(text.toUpperCase(),
+          textDirection: TextDirection.ltr,
           style: TextStyle(
               color: Colors.white,
               fontWeight: FontWeight.w700,

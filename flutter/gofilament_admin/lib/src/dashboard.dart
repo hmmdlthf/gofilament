@@ -119,7 +119,7 @@ class _DashboardPageState extends State<DashboardPage> {
         children: [
           Text(
               name.isEmpty
-                  ? 'Welcome'
+                  ? tr('Welcome')
                   : tr('Welcome back, {name}', {'name': name}),
               style: theme.textTheme.headlineSmall
                   ?.copyWith(fontWeight: FontWeight.w700)),

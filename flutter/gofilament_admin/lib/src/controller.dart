@@ -246,6 +246,27 @@ class AdminController extends ChangeNotifier {
         listed.any((p) => p is Map && p['id'] == page.id);
   }
 
+  /// The name of an app page in the panel's language: from the app's strings,
+  /// else as the server names the page (`client_pages`), which translates it.
+  String pageLabel(AdminPage page) => _pageText(page, 'label', page.label);
+
+  /// The menu group of an app page, in the panel's language.
+  String pageGroup(AdminPage page) => _pageText(page, 'group', page.group);
+
+  String _pageText(AdminPage page, String key, String own) {
+    final words = tr(own);
+    if (own.isEmpty || words != own || locale.startsWith('en')) return words;
+    final listed = schema['client_pages'];
+    if (listed is List) {
+      for (final p in listed) {
+        if (p is Map && p['id'] == page.id && '${p[key] ?? ''}' != '') {
+          return '${p[key]}';
+        }
+      }
+    }
+    return own;
+  }
+
   /// The page the panel opens on instead of a dashboard (schema
   /// `start_page`, `Panel.StartPage` in Go), when the user may open it. A
   /// full-screen page can't be one: it opens over the shell.
@@ -849,6 +870,14 @@ class AdminController extends ChangeNotifier {
   Future<void> setLanguage(String code) async {
     api.locale = code;
     await api.writePreference('locale', code);
+    if (stage == AdminStage.signedIn) {
+      // the server may keep it with the person; the panel doesn't wait on it
+      try {
+        await api.switchLocale(code);
+      } on ApiException {
+        // it stays this device's choice
+      }
+    }
     boot = await api.boot();
     _applyTheme(boot);
     _applyStrings(boot);

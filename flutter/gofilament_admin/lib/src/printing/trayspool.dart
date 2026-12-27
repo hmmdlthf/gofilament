@@ -1,12 +1,16 @@
 import 'dart:async';
 import 'dart:convert';
 
+import '../i18n.dart';
 import 'link.dart';
 
 /// Something the print bridge or its printer refused; [message] can be shown.
 class PrintException implements Exception {
-  const PrintException(this.message);
-  final String message;
+  const PrintException(this._text);
+  final String _text;
+
+  /// In the language of the panel.
+  String get message => tr(_text);
   @override
   String toString() => message;
 }

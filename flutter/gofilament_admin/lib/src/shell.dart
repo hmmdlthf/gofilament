@@ -311,8 +311,8 @@ class _AdminShellState extends State<AdminShell> {
     }
     for (final page in admin.pages) {
       if (!admin.canOpenPage(page)) continue;
-      entries
-          .add(NavEntry('page:${page.id}', page.label, page.icon, page.group));
+      entries.add(NavEntry('page:${page.id}', admin.pageLabel(page), page.icon,
+          admin.pageGroup(page)));
     }
     for (final r in admin.resources) {
       entries.add(NavEntry(
@@ -415,7 +415,7 @@ class _AdminShellState extends State<AdminShell> {
   }
 
   String _title() {
-    if (_current == _dashboard) return 'Dashboard';
+    if (_current == _dashboard) return tr('Dashboard');
     if (_current.startsWith('map:')) {
       return '${admin.workflowMap(_current.substring(4))?['label'] ?? ''}';
     }
@@ -424,7 +424,7 @@ class _AdminShellState extends State<AdminShell> {
       return '${r?['plural_model_name'] ?? r?['model_name'] ?? ''}';
     }
     final page = admin.pages.where((p) => 'page:${p.id}' == _current);
-    return page.isEmpty ? '' : page.first.label;
+    return page.isEmpty ? '' : admin.pageLabel(page.first);
   }
 
   Widget _body() {
@@ -632,7 +632,7 @@ class _Sidebar extends StatelessWidget {
         _item(
             context,
             NavEntry(
-                'dashboard', 'Dashboard', Icons.space_dashboard_outlined, '')),
+                'dashboard', tr('Dashboard'), Icons.space_dashboard_outlined, '')),
     ];
     for (final g in groups) {
       final isOpen = !g.collapsible || open.contains(_navKey(g.name));
@@ -704,7 +704,7 @@ class _Sidebar extends StatelessWidget {
         _railItem(
             context,
             NavEntry(
-                'dashboard', 'Dashboard', Icons.space_dashboard_outlined, '')),
+                'dashboard', tr('Dashboard'), Icons.space_dashboard_outlined, '')),
     ];
     for (final g in groups) {
       if (g.collapsible) {
@@ -861,7 +861,7 @@ class _Sidebar extends StatelessWidget {
     final theme = Theme.of(context);
     return Container(
       key: key,
-      margin: const EdgeInsets.only(left: 8),
+      margin: const EdgeInsetsDirectional.only(start: 8),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
         color: AdminPalette.of(context)

@@ -456,7 +456,7 @@ class _PrintStudioPageState extends State<PrintStudioPage> {
   }
 
   Widget _previewPane() => Padding(
-    padding: const EdgeInsets.fromLTRB(8, 16, 16, 16),
+    padding: const EdgeInsetsDirectional.fromSTEB(8, 16, 16, 16),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -516,7 +516,7 @@ class _PrintStudioPageState extends State<PrintStudioPage> {
     final small = Theme.of(context).textTheme.bodySmall;
     return ListView(
       key: const Key('studio-editor'),
-      padding: const EdgeInsets.fromLTRB(16, 16, 8, 16),
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 8, 16),
       children: [
         if ('${s['intro'] ?? ''}'.isNotEmpty)
           Padding(

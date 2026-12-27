@@ -20,6 +20,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Boards whose columns change: `KanbanConfig.ColumnsUsing` and `Move`.** Columns can be made on every request, such as the next seven days, and moving a card can do something else than an edit.
 - **`payroll.Config.CountsLeave`** says on the payslip that approved unpaid leave is off already.
 - **Conversations one user may not see: `support.InboxConfig.Sees`.** An inbox shared by a team can leave out some of its conversations for some of its users, such as someone else's customers.
+- **Panels in Arabic.** Every screen, message and setting of gofilament has Arabic words, and the Flutter admin lays itself
+  out from right to left with an Arabic font (Tajawal, included). `Panel.Locales("en", "ar")` switches it on; people pick the
+  language on their account, or get their browser's.
+- **Your own words**: `Panel.Words(fsys, dir)`, or `filament.RegisterWords` for a plugin, adds `<locale>.json` files with the
+  English text as the key. The panel's API answers in the language of the request; records are left alone. `WordKeys` names
+  more fields with wording, `Context.Word` translates a text, and `RegisterAppWords` is for `tr('…')` in a Flutter app.
+- `Panel.OnLocale` runs when a signed-in person picks a language, to keep it with them.
+- `PrintRoll` prints from right to left (`rtl`).
 - **Formulas in reports: `reports.Formula` and `reports.Working`.** A figure in a report table opens how it was worked out when it is clicked, in words and with the amounts, and the cells and tiles it was worked out from take the colours of the formula's terms while it is open. See `DOCUMENTATION.md`, "Report popovers".
 - **Goals and commission: `pkg/goals`**, the screens for golaravel's new `pkg/goals`. A goal for each month, how far everyone is, and the commission and bonus they earn; employees see their own, also on the dashboard. See `DOCUMENTATION.md`, section 34.
 - **Costs and suppliers: `pkg/costs`**, the screens for golaravel's new `pkg/costs`. What a small business paid, bills to pay with their day, a photo of the receipt, costs that come back every month, suppliers with what is owed to them, and what employees paid themselves and want back. See `DOCUMENTATION.md`, section 33.

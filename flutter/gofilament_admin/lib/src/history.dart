@@ -75,7 +75,7 @@ class _HistoryDialogState extends State<_HistoryDialog> {
           final changes =
               e['changes'] is List ? e['changes'] as List : const [];
           final who = '${e['causer_name'] ?? ''}'.isEmpty
-              ? 'System'
+              ? tr('System')
               : '${e['causer_name']}';
           return Column(
             key: Key('history-entry-$i'),
@@ -95,7 +95,7 @@ class _HistoryDialogState extends State<_HistoryDialog> {
               for (final c in changes)
                 if (c is Map)
                   Padding(
-                    padding: const EdgeInsets.only(top: 4, left: 8),
+                    padding: const EdgeInsetsDirectional.only(top: 4, start: 8),
                     child: Text.rich(TextSpan(children: [
                       TextSpan(
                           text: '${c['label'] ?? c['field']}: ',

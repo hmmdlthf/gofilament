@@ -769,9 +769,9 @@ class _FileFieldEditorState extends State<FileFieldEditor> {
                   ),
                   _status(_entries[i], radius: sizes.radius),
                   if (widget.enabled)
-                    Positioned(
+                    PositionedDirectional(
                       top: 4,
-                      right: 4,
+                      end: 4,
                       child: _RoundIcon(
                         key: Key('$_name-file-remove-$i'),
                         icon: Icons.close,

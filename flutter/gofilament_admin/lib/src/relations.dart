@@ -563,13 +563,13 @@ class _RelationTableState extends State<_RelationTable> {
                   key: Key('rel-$_name-card-${recordId(row)}'),
                   onTap: canEdit ? () => _open(childId: recordId(row)) : null,
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+                    padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 6, 10),
                     child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           if (imageColumn != null)
                             Padding(
-                              padding: const EdgeInsets.only(right: 12, top: 2),
+                              padding: const EdgeInsetsDirectional.only(end: 12, top: 2),
                               child: cardPicture(context, imageColumn, row,
                                   size: 44),
                             ),
@@ -660,7 +660,7 @@ class _RelationTableState extends State<_RelationTable> {
       clipBehavior: Clip.antiAlias,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 8, 8),
           child: Row(children: [
             Icon(
                 adminIcon(widget.relation['icon'] as String?,

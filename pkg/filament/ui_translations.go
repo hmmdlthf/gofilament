@@ -6,6 +6,26 @@ import "strings"
 // English text (see Panel.UITranslations). Generated from the app's tr() calls.
 var defaultUITranslations = map[string]map[string]string{
 	"ar": {
+		"Board":                                "لوحة",
+		"Table":                                "جدول",
+		"Check your email.":                    "تحقق من بريدك الإلكتروني.",
+		"Key":                                  "المفتاح",
+		"Yes":                                  "نعم",
+		"No":                                   "لا",
+		"Not a recording":                      "ليس تسجيلًا",
+		"Request failed ({code})":              "فشل الطلب ({code})",
+		"Saved":                                "تم الحفظ",
+		"Welcome":                              "مرحبًا",
+		"This access link is no longer valid.": "لم يعد رابط الوصول هذا صالحًا.",
+		"The connection to the printer app was lost":                         "انقطع الاتصال بتطبيق الطابعة",
+		"The printer app did not answer":                                     "لم يستجب تطبيق الطابعة",
+		"The printer has not finished yet. Check it before you print again.": "لم تنتهِ الطابعة بعد. تفقّدها قبل أن تطبع مرة أخرى.",
+		"(none)":                                 "(بلا)",
+		"Subtotal":                               "المجموع الفرعي",
+		"Dashboard":                              "لوحة المعلومات",
+		"Help":                                   "المساعدة",
+		"Minimise":                               "تصغير",
+		"Can't play this recording here":         "لا يمكن تشغيل هذا التسجيل هنا",
 		"{n} of {total} done":                    "اكتمل {n} من {total}",
 		"Could not load this. Please try again.": "تعذر التحميل. حاول مرة أخرى.",
 		"Optional":                               "اختياري",
@@ -424,7 +444,7 @@ var defaultUITranslations = map[string]map[string]string{
 		"New":                                          "جديد",
 		"New password":                                 "كلمة مرور جديدة",
 		"New role":                                     "دور جديد",
-		"New {name}":                                   "{name} جديد",
+		"New {name}":                                   "إضافة {name}",
 		"Next":                                         "التالي",
 		"Next page":                                    "الصفحة التالية",
 		"No account yet? Create one":                   "ليس لديك حساب؟ أنشئ واحدًا",
@@ -580,6 +600,26 @@ var defaultUITranslations = map[string]map[string]string{
 		"Waiting":                            "في الانتظار",
 	},
 	"de": {
+		"Board":                                "Board",
+		"Table":                                "Tabelle",
+		"Check your email.":                    "Prüfen Sie Ihre E-Mails.",
+		"Key":                                  "Schlüssel",
+		"Yes":                                  "Ja",
+		"No":                                   "Nein",
+		"Not a recording":                      "Keine Aufnahme",
+		"Request failed ({code})":              "Anfrage fehlgeschlagen ({code})",
+		"Saved":                                "Gespeichert",
+		"Welcome":                              "Willkommen",
+		"This access link is no longer valid.": "Dieser Zugangslink ist nicht mehr gültig.",
+		"The connection to the printer app was lost":                         "Die Verbindung zur Drucker-App ist abgebrochen",
+		"The printer app did not answer":                                     "Die Drucker-App hat nicht geantwortet",
+		"The printer has not finished yet. Check it before you print again.": "Der Drucker ist noch nicht fertig. Prüfen Sie ihn, bevor Sie erneut drucken.",
+		"(none)":                                 "(keine)",
+		"Subtotal":                               "Zwischensumme",
+		"Dashboard":                              "Dashboard",
+		"Help":                                   "Hilfe",
+		"Minimise":                               "Minimieren",
+		"Can't play this recording here":         "Diese Aufnahme kann hier nicht abgespielt werden",
 		"{n} of {total} done":                    "{n} von {total} erledigt",
 		"Could not load this. Please try again.": "Das konnte nicht geladen werden. Bitte erneut versuchen.",
 		"Optional":                               "Optional",
@@ -1154,6 +1194,26 @@ var defaultUITranslations = map[string]map[string]string{
 		"Waiting":                            "Wartend",
 	},
 	"es": {
+		"Board":                                "Tablero",
+		"Table":                                "Tabla",
+		"Check your email.":                    "Revisa tu correo.",
+		"Key":                                  "Clave",
+		"Yes":                                  "Sí",
+		"No":                                   "No",
+		"Not a recording":                      "No es una grabación",
+		"Request failed ({code})":              "La solicitud falló ({code})",
+		"Saved":                                "Guardado",
+		"Welcome":                              "Te damos la bienvenida",
+		"This access link is no longer valid.": "Este enlace de acceso ya no es válido.",
+		"The connection to the printer app was lost":                         "Se perdió la conexión con la aplicación de impresión",
+		"The printer app did not answer":                                     "La aplicación de impresión no respondió",
+		"The printer has not finished yet. Check it before you print again.": "La impresora aún no ha terminado. Revísala antes de volver a imprimir.",
+		"(none)":                                 "(ninguno)",
+		"Subtotal":                               "Subtotal",
+		"Dashboard":                              "Panel",
+		"Help":                                   "Ayuda",
+		"Minimise":                               "Minimizar",
+		"Can't play this recording here":         "No se puede reproducir esta grabación aquí",
 		"{n} of {total} done":                    "{n} de {total} listos",
 		"Could not load this. Please try again.": "No se pudo cargar. Inténtalo de nuevo.",
 		"Optional":                               "Opcional",
@@ -1728,6 +1788,26 @@ var defaultUITranslations = map[string]map[string]string{
 		"Waiting":                            "En espera",
 	},
 	"fr": {
+		"Board":                                "Tableau",
+		"Table":                                "Liste",
+		"Check your email.":                    "Vérifiez vos e-mails.",
+		"Key":                                  "Clé",
+		"Yes":                                  "Oui",
+		"No":                                   "Non",
+		"Not a recording":                      "Ce n'est pas un enregistrement",
+		"Request failed ({code})":              "La requête a échoué ({code})",
+		"Saved":                                "Enregistré",
+		"Welcome":                              "Bienvenue",
+		"This access link is no longer valid.": "Ce lien d'accès n'est plus valide.",
+		"The connection to the printer app was lost":                         "La connexion à l'application d'impression a été perdue",
+		"The printer app did not answer":                                     "L'application d'impression n'a pas répondu",
+		"The printer has not finished yet. Check it before you print again.": "L'imprimante n'a pas encore terminé. Vérifiez-la avant de réimprimer.",
+		"(none)":                                 "(aucun)",
+		"Subtotal":                               "Sous-total",
+		"Dashboard":                              "Tableau de bord",
+		"Help":                                   "Aide",
+		"Minimise":                               "Réduire",
+		"Can't play this recording here":         "Impossible de lire cet enregistrement ici",
 		"{n} of {total} done":                    "{n} sur {total} terminés",
 		"Could not load this. Please try again.": "Impossible de charger. Veuillez réessayer.",
 		"Optional":                               "Facultatif",
@@ -2320,7 +2400,8 @@ func (p *Panel) UITranslations(locale string, lines map[string]string) *Panel {
 }
 
 // GetUITranslations returns the Flutter app's words for locale: the
-// built-in ones (ar, de, es, fr) with the panel's own on top.
+// built-in ones (ar, de, es, fr), those of RegisterAppWords, and the
+// panel's own on top.
 func (p *Panel) GetUITranslations(locale string) map[string]string {
 	out := map[string]string{}
 	base := locale
@@ -2329,6 +2410,9 @@ func (p *Panel) GetUITranslations(locale string) map[string]string {
 	}
 	for _, l := range []string{base, locale} {
 		for k, v := range defaultUITranslations[l] {
+			out[k] = v
+		}
+		for k, v := range sharedAppWords.Lines(l) {
 			out[k] = v
 		}
 		for k, v := range p.uiTranslations[l] {

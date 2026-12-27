@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:golaravel/golaravel.dart';
 import 'i18n.dart';
 
@@ -239,6 +240,9 @@ class _GoFilamentAdminState extends State<GoFilamentAdmin>
       builder: (context, _) => MaterialApp(
         title: _admin.brandName,
         debugShowCheckedModeBanner: false,
+        locale: _materialLocale(_admin.locale),
+        supportedLocales: kMaterialSupportedLanguages.map(Locale.new),
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         navigatorKey: _navigatorKey,
         navigatorObservers: _navigatorObservers,
         themeMode: _admin.themeMode,
@@ -275,6 +279,14 @@ class _GoFilamentAdminState extends State<GoFilamentAdmin>
       ),
     );
   }
+}
+
+/// The language Flutter's own parts (calendars, text menus) show in: the
+/// panel's, or English when Flutter doesn't have it.
+Locale _materialLocale(String code) {
+  final language = code.split(RegExp('[-_]')).first;
+  return Locale(
+      kMaterialSupportedLanguages.contains(language) ? language : 'en');
 }
 
 class _Splash extends StatelessWidget {

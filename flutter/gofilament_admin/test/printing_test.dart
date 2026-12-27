@@ -311,4 +311,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(await printing.isOn, isFalse);
   });
+
+  test('a roll in a right-to-left language turns around', () {
+    final roll = PrintRoll(80, title: 'x', locale: 'ar', rtl: true)
+      ..text('شكرا')
+      ..pair('الإجمالي', '10.00');
+    expect(roll.html, contains('<html lang="ar" dir="rtl">'));
+    final blocks = roll.documents.single['blocks'] as List;
+    expect(blocks[0]['align'], 'right');
+    expect([for (final c in blocks[1]['columns']) c['text']],
+        ['10.00', 'الإجمالي']);
+    expect(blocks[1]['columns'][0]['align'], 'left');
+  });
 }

@@ -761,7 +761,7 @@ class _ResourceFormState extends State<ResourceForm> {
       );
     }
 
-    final cancelText = _locked ? 'Close' : 'Cancel';
+    final cancelText = _locked ? tr('Close') : tr('Cancel');
     final cancel = GuideTarget.button(
       key: 'form.${widget.slug}.cancel',
       label: cancelText,
@@ -773,8 +773,8 @@ class _ResourceFormState extends State<ResourceForm> {
       ),
     );
     final saveText = _isAction
-        ? '${widget.action!['label'] ?? 'Run'}'
-        : (_isEdit ? tr('Save changes') : 'Create');
+        ? '${widget.action!['label'] ?? tr('Run')}'
+        : (_isEdit ? tr('Save changes') : tr('Create'));
     final save = !_locked && _payload != null
         ? GuideTarget.button(
             key: 'form.${widget.slug}.save',
@@ -810,8 +810,8 @@ class _ResourceFormState extends State<ResourceForm> {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Padding(
               padding: phone
-                  ? const EdgeInsets.fromLTRB(16, 6, 4, 6)
-                  : const EdgeInsets.fromLTRB(20, 12, 8, 12),
+                  ? const EdgeInsetsDirectional.fromSTEB(16, 6, 4, 6)
+                  : const EdgeInsetsDirectional.fromSTEB(20, 12, 8, 12),
               child: Row(children: [
                 Expanded(
                   child: Text(title.trim(),
@@ -2073,7 +2073,7 @@ class _OptionPickerState extends State<_OptionPicker> {
             ]),
           ),
           Align(
-            alignment: Alignment.centerRight,
+            alignment: AlignmentDirectional.centerEnd,
             child: Padding(
               padding: const EdgeInsets.all(8),
               child: TextButton(
