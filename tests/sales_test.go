@@ -20,6 +20,7 @@ import (
 	bills "github.com/hmmdlthf/golaravel/pkg/invoice"
 	"github.com/hmmdlthf/golaravel/pkg/ledger"
 	papers "github.com/hmmdlthf/golaravel/pkg/sales"
+	"github.com/hmmdlthf/golaravel/pkg/taxes"
 
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/sales"
@@ -41,6 +42,12 @@ func newSalesApp(t *testing.T) *salesApp {
 	a := &salesApp{now: time.Date(2026, 12, 28, 9, 0, 0, 0, time.UTC)}
 	now := func() time.Time { return a.now }
 	b := books.New(books.Options{Ledger: ledger.New(ledger.Options{Tenancy: true, Now: now}), Now: now,
+		Chart: func(owner string) []books.Account {
+			if strings.HasSuffix(owner, "org1") {
+				return books.WithAccounts(books.DefaultChart(), taxes.Accounts()...)
+			}
+			return books.DefaultChart()
+		},
 		Defaults: func(context.Context, string) books.Settings { return books.Settings{Base: "LKR"} }})
 	business := func(_ context.Context, owner string) (brandkit.Business, error) {
 		return brandkit.Business{Name: "Company " + owner}, nil
@@ -228,7 +235,7 @@ func TestSalesScreens(t *testing.T) {
 	refused("DELETE", i, boss, nil)
 	has(do(200, "GET", i, boss, nil), "To be paid", "due:2026-12-31", "owed:LKR 15,501.50")
 	a.now = a.now.AddDate(0, 0, 8)
-	has(do(200, "GET", invoices+"?show=late", boss, nil), "total:1", "Late")
+	has(do(200, "GET", invoices+"?filter_show=late", boss, nil), "total:1", "Late")
 	w = open(wa.FindString(do(200, "GET", invoices, boss, nil)))
 	to, _ = url.Parse(w.Header().Get("Location"))
 	has(to.Query().Get("text"), "a friendly reminder: LKR 15,501.50", "was due on 31 December 2026")
@@ -240,6 +247,12 @@ func TestSalesScreens(t *testing.T) {
 	delete(pay, "amount")
 	has(do(200, "POST", i+"/actions/pay", boss, pay), "is paid")
 	do(200, "POST", i+"/actions/undo", boss, nil)
+	pay["held"] = 501.5
+	has(do(200, "GET", i+"/actions/pay/form", boss, nil), "tax they kept back")
+	has(do(200, "POST", i+"/actions/pay", boss, pay), "is paid")
+	has(do(200, "GET", i, clerk, nil), "LKR 10,000.00", "reference:T1, tax they kept back")
+	do(200, "POST", i+"/actions/undo", boss, nil)
+	delete(pay, "held")
 	has(do(200, "GET", i, clerk, nil), "owed:LKR 10,501.50", "reference:T1")
 	has(do(200, "POST", i+"/actions/credit", boss, map[string]any{"amount": 501.5, "reason": "Less cable"}), "Credit note")
 	refused("POST", i+"/actions/cancel", boss, nil)

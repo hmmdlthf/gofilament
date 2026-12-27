@@ -141,6 +141,7 @@ const _icons = <String, IconData>{
   'funnel': Icons.filter_alt_outlined,
   'ticket': Icons.confirmation_number_outlined,
   'wallet': Icons.account_balance_wallet_outlined,
+  'sun': Icons.wb_sunny_outlined,
   'calendar-days': Icons.calendar_month_outlined,
   'history': Icons.history,
   'clipboard': Icons.content_paste,

@@ -88,6 +88,10 @@ type Config struct {
 	Key         []byte
 	WhatsAppURL string
 	LinkTTL     time.Duration
+	// HeldHelp says when a customer keeps back tax. It is asked only of
+	// owners whose books have the account for it (golaravel's
+	// taxes.Accounts).
+	HeldHelp string
 	// UserName is written on what a user writes (nil: the user's ID).
 	UserName func(ctx *filament.Context) string
 	// Group is the navigation group ("Sales" when empty).

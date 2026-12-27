@@ -5,7 +5,7 @@
 //	s, err := payroll.New(payroll.Config{Payroll: pr, Books: b, Owner: tenantOf, CanSee: isOwner, CanEdit: isOwner,
 //		Business: businessOf, Key: []byte(secret), FilesURL: "/payslips"})
 //	s.Screens(panel)
-//	mux.Handle("GET /payslips", s) // the PDFs
+//	mux.Handle("GET /payslips", s) // the PDFs and the lists
 //
 // Salaries are private: CanSee decides who sees everyone's. An employee who
 // signs in sees only their own, on My payslips (Person.UserID).
@@ -42,12 +42,16 @@ const (
 	SlugPayslips = "payslips"
 	SlugAdvances = "salary-advances"
 	SlugDues     = "salary-contributions"
+	SlugPapers   = "salary-papers"
+	SlugGratuity = "gratuity"
 	SlugMine     = "my-payslips"
 )
 
 // Slugs are the screens about everyone's salary, in the order of a menu.
 // SlugMine is not among them.
-func Slugs() []string { return []string{SlugPeople, SlugPayslips, SlugAdvances, SlugDues} }
+func Slugs() []string {
+	return []string{SlugPeople, SlugPayslips, SlugAdvances, SlugDues, SlugPapers, SlugGratuity}
+}
 
 // Config configures the screens. Payroll, Owner, Business, Key and FilesURL
 // are required.
@@ -71,6 +75,9 @@ type Config struct {
 	Currency func(ctx *filament.Context) string
 	// Business is what a payslip says about the employer.
 	Business func(ctx context.Context, owner string) (brandkit.Business, error)
+	// CountsLeave says golaravel's payroll.Options.Unpaid is set, so that
+	// approved leave is off the salary by itself.
+	CountsLeave bool
 	// Key signs the links to payslips, which work for LinkTTL (an hour when
 	// 0). FilesURL is where the app serves the Screens as an http.Handler.
 	Key      []byte
@@ -112,7 +119,7 @@ func New(cfg Config) (*Screens, error) {
 
 // Screens adds the screens to a panel. Call it before p.Register.
 func (s *Screens) Screens(p *filament.Panel) {
-	p.Resources(s.people(), s.payslips(), s.advances(), s.dues(), s.mine())
+	p.Resources(s.people(), s.payslips(), s.advances(), s.dues(), s.papers(), s.gratuity(), s.mine())
 }
 
 func (s *Screens) owner(ctx *filament.Context) string {
@@ -374,14 +381,19 @@ func action[T any](s *Screens, name, label, icon string) *tables.TableAction[T] 
 
 // ---- files ------------------------------------------------------------------
 
-// link opens a payslip's PDF.
+// link opens a payslip's PDF, listLink a list of papers.go.
 func (s *Screens) link(owner, id string) string {
 	return s.sign.URL(s.cfg.FilesURL, purpose, id, s.cfg.LinkTTL, url.Values{"o": {owner}})
 }
 
+func (s *Screens) listLink(owner, kind, id string) string {
+	return s.sign.URL(s.cfg.FilesURL, purpose, id, s.cfg.LinkTTL, url.Values{"o": {owner}, "k": {kind}})
+}
+
 var notInName = regexp.MustCompile(`[^A-Za-z0-9]+`)
 
-// ServeHTTP serves the PDF of a payslip. Its link is signed and names the
+// ServeHTTP serves the PDF of a payslip, and the lists for the funds and the
+// tax office. Links are signed and name the
 // owner, so it needs no signed-in user.
 func (s *Screens) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h := w.Header()
@@ -393,7 +405,7 @@ func (s *Screens) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		msg := "This link is not valid."
 		if errors.Is(err, signed.ErrExpired) {
-			msg = "This link has expired. Go back to the payslip and open it again."
+			msg = "This link has expired. Go back and open it again."
 		}
 		http.Error(w, msg, http.StatusForbidden)
 		return
@@ -403,6 +415,15 @@ func (s *Screens) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "This didn't work. Please try again.", http.StatusInternalServerError)
 	}
 	owner := claims.Params.Get("o")
+	if kind := claims.Params.Get("k"); kind != "" {
+		switch err := s.serveList(r.Context(), w, owner, kind, claims.Subject); {
+		case errors.Is(err, payroll.ErrNotFound):
+			http.Error(w, "There is nothing on this list any more.", http.StatusNotFound)
+		case err != nil:
+			fail(err)
+		}
+		return
+	}
 	slip, err := s.cfg.Payroll.Payslip(r.Context(), owner, claims.Subject)
 	if errors.Is(err, payroll.ErrNotFound) {
 		http.Error(w, "This payslip no longer exists.", http.StatusNotFound)

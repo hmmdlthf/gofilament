@@ -2,32 +2,119 @@ import 'package:flutter/material.dart';
 import 'i18n.dart';
 
 import 'api.dart';
+import 'export.dart';
 import 'files.dart';
 
 /// Imports a CSV, TSV or Excel file into a resource: the user picks the
 /// file, matches its columns to fields, sees every row's problems, then
 /// imports the valid rows. Returns the number of imported rows (null when
 /// cancelled). With [after], the result has a button with that label which
-/// closes the dialog and calls [onAfter].
+/// closes the dialog and calls [onAfter]. With [help], that text comes
+/// first, with a button for an empty file that has the right headings.
 Future<int?> showImportDialog(BuildContext context,
     {required AdminApi api,
     required String slug,
     required String title,
+    String? help,
     String? after,
     VoidCallback? onAfter}) async {
-  final picked =
-      await adminPickFiles(extensions: const ['csv', 'tsv', 'txt', 'xlsx']);
-  if (picked.isEmpty || !context.mounted) return null;
+  final file = help == null
+      ? await _pick()
+      : await showDialog<PickedFile>(
+          context: context,
+          builder: (_) =>
+              _ImportIntro(api: api, slug: slug, title: title, help: help));
+  if (file == null || !context.mounted) return null;
   return showDialog<int>(
     context: context,
     builder: (_) => _ImportDialog(
         api: api,
         slug: slug,
         title: title,
-        file: picked.first,
+        file: file,
         after: after,
         onAfter: onAfter),
   );
+}
+
+Future<PickedFile?> _pick() async {
+  final picked =
+      await adminPickFiles(extensions: const ['csv', 'tsv', 'txt', 'xlsx']);
+  return picked.firstOrNull;
+}
+
+/// What can be imported, before a file is chosen.
+class _ImportIntro extends StatefulWidget {
+  const _ImportIntro(
+      {required this.api,
+      required this.slug,
+      required this.title,
+      required this.help});
+  final AdminApi api;
+  final String slug;
+  final String title;
+  final String help;
+
+  @override
+  State<_ImportIntro> createState() => _ImportIntroState();
+}
+
+class _ImportIntroState extends State<_ImportIntro> {
+  String? _error;
+
+  Future<void> _example() async {
+    try {
+      final f = await widget.api
+          .downloadFile('/resources/${widget.slug}/import/example');
+      await saveFile(f.name, f.bytes,
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = tr('Could not reach the server.'));
+    }
+  }
+
+  // The picker opens from the tap itself: browsers refuse it otherwise.
+  Future<void> _choose() async {
+    final file = await _pick();
+    if (file != null && mounted) Navigator.pop(context, file);
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: Text(tr('Import {name}', {'name': widget.title})),
+        content: SizedBox(
+          width: 480,
+          child: SingleChildScrollView(
+            child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(widget.help),
+                  const SizedBox(height: 12),
+                  TextButton.icon(
+                      key: const Key('import-example'),
+                      onPressed: _example,
+                      icon: const Icon(Icons.download_outlined),
+                      label: Text(tr('Get an empty file to fill in'))),
+                  if (_error != null)
+                    Text(_error!,
+                        style: TextStyle(
+                            color: Theme.of(context).colorScheme.error)),
+                ]),
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(tr('Cancel'))),
+          FilledButton(
+              key: const Key('import-choose'),
+              onPressed: _choose,
+              child: Text(tr('Choose file'))),
+        ],
+      );
 }
 
 class _ImportDialog extends StatefulWidget {
@@ -115,12 +202,21 @@ class _ImportDialogState extends State<_ImportDialog> {
         : const [];
   }
 
-  static String _describe(Map<String, dynamic> row) {
+  String _label(String name) {
+    for (final f in _list('fields')) {
+      if (f['name'] == name) return '${f['label']}';
+    }
+    return name;
+  }
+
+  String _describe(Map<String, dynamic> row) {
     if ('${row['message'] ?? ''}'.isNotEmpty) return '${row['message']}';
     final errs = row['errors'];
     if (errs is! Map) return '';
     return errs.entries
-        .map((e) => '${e.key}'.isEmpty ? '${e.value}' : '${e.key}: ${e.value}')
+        .map((e) => '${e.key}'.isEmpty
+            ? '${e.value}'
+            : '${_label('${e.key}')}: ${e.value}')
         .join('; ');
   }
 
@@ -162,10 +258,6 @@ class _ImportDialogState extends State<_ImportDialog> {
       final f = _mapping[h] ?? '';
       if (f.isNotEmpty && !cols.contains(f)) cols.add(f);
     }
-    String label(String name) =>
-        '${fields.firstWhere((f) => f['name'] == name, orElse: () => {
-              'label': name
-            })['label']}';
 
     return SingleChildScrollView(
       child: Column(
@@ -210,7 +302,9 @@ class _ImportDialogState extends State<_ImportDialog> {
                         DropdownMenuItem(
                             value: '${f['name']}',
                             child: Text(
-                                '${f['label']}${f['required'] == true ? ' *' : ''}')),
+                                '${f['label']}${f['required'] == true ? ' *' : ''}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis)),
                     ],
                     onChanged: _busy
                         ? null
@@ -233,7 +327,7 @@ class _ImportDialogState extends State<_ImportDialog> {
               child: DataTable(
                 columns: [
                   DataColumn(label: Text(tr('Row'))),
-                  for (final c in cols) DataColumn(label: Text(label(c))),
+                  for (final c in cols) DataColumn(label: Text(_label(c))),
                   DataColumn(label: Text(tr('Problems'))),
                 ],
                 rows: [

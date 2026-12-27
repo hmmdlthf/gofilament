@@ -302,6 +302,8 @@ type ResourceMeta struct {
 	AfterCreate string `json:"after_create,omitempty"`
 	// AfterImport is offered once an import is done (Resource.AfterImport).
 	AfterImport *ImportFollowUp `json:"after_import,omitempty"`
+	// ImportHelp is shown before a file is chosen (Resource.ImportHelp).
+	ImportHelp string `json:"import_help,omitempty"`
 	// RefreshesPanel makes clients load the panel's schema again after a
 	// change here (Resource.RefreshesPanel).
 	RefreshesPanel bool `json:"refreshes_panel,omitempty"`
@@ -352,7 +354,7 @@ func (r *BaseResource[T]) Meta(ctx *Context) ResourceMeta {
 		SoftDeletes: r.IsSoftDeletesEnabled(),
 		Table:       tables.TableMeta{Actions: []tables.ActionDTO{}, BulkActions: []tables.ActionDTO{}, HeaderActions: []tables.ActionDTO{}},
 		BulkEdit:    r.BulkEditFields(),
-		Board:       r.boardMeta(),
+		Board:       r.boardMeta(ctx),
 		AfterCreate: r.afterCreate,
 
 		RefreshesPanel: r.refreshesPanel,
@@ -372,6 +374,7 @@ func (r *BaseResource[T]) Meta(ctx *Context) ResourceMeta {
 		for _, a := range m.Table.HeaderActions {
 			if a.Name == "import" {
 				m.Abilities["import"] = m.Abilities["create"]
+				m.ImportHelp = r.importHelp
 				if r.afterImport != nil && ctx != nil && ctx.Panel().showsClientPage(ctx, r.afterImport.Page) {
 					m.AfterImport = r.afterImport
 				}

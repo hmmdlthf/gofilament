@@ -10,6 +10,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Devices: `pkg/devices`**, the screens for golaravel's new `pkg/devices`. The printers, scanners and tills a small business sells or lends: what is in stock, which customer has which, repairs, and until when each warranty runs, with the ones that end soon on the dashboard. See `DOCUMENTATION.md`, section 37.
+- **A list of leads from Excel in `pkg/leads`.** *Import* takes a list as people have it: headings such as "Shop name", "Mobile no" and "Remarks" are matched by themselves, names of employees and stages are understood, and whoever is on the owner's list or twice in the file is left out.
+- **Imports for people's own files: `Resource.ImportHeadings`, `OnImport` and `ImportHelp`.** Other headings for a field, a check of each row that also shows in the preview, and a text before the file is chosen with a button for an empty Excel file (`GET /api/resources/:slug/import/example`). A select takes the labels people see, and long numbers from Excel keep all their digits. Problems name the field as the form does.
+- **Taxes and files for the accountant: `pkg/taxes`**, the screens for golaravel's new `pkg/taxes`. VAT for each month or quarter, tax kept back from people the business paid and tax its customers kept back, with the lists behind them and payments; and one spreadsheet for the accountant for each tax year and month. *Paid* on a cost and *They paid* on an invoice ask for the tax that was kept back. See `DOCUMENTATION.md`, section 36.
+- **Salary lists and gratuity in `pkg/payroll`**: spreadsheets of who is in each month's contributions and tax, half-yearly and yearly lists to hand in, and what everyone gets when they leave.
+- **`xlsx.Workbook` and `xlsx.Serve`**: spreadsheets of several sheets. Columns are as wide as what is in them, and phone and identity card numbers keep all their digits.
+- **Day plan and leave: `pkg/planner`**, the screens for golaravel's new `pkg/planner`. Everyone's tasks, visits and calls with what other screens want done (such as leads to get back to), as a list and as a board with the next seven days; the signed-in user's day on the dashboard; asking for leave, saying yes or no, and the days that are left. See `DOCUMENTATION.md`, section 35.
+- **Boards whose columns change: `KanbanConfig.ColumnsUsing` and `Move`.** Columns can be made on every request, such as the next seven days, and moving a card can do something else than an edit.
+- **`payroll.Config.CountsLeave`** says on the payslip that approved unpaid leave is off already.
+- **Conversations one user may not see: `support.InboxConfig.Sees`.** An inbox shared by a team can leave out some of its conversations for some of its users, such as someone else's customers.
 - **Panels in Arabic.** Every screen, message and setting of gofilament has Arabic words, and the Flutter admin lays itself
   out from right to left with an Arabic font (Tajawal, included). `Panel.Locales("en", "ar")` switches it on; people pick the
   language on their account, or get their browser's.
@@ -19,6 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Panel.OnLocale` runs when a signed-in person picks a language, to keep it with them.
 - `PrintRoll` prints from right to left (`rtl`).
 - **Formulas in reports: `reports.Formula` and `reports.Working`.** A figure in a report table opens how it was worked out when it is clicked, in words and with the amounts, and the cells and tiles it was worked out from take the colours of the formula's terms while it is open. See `DOCUMENTATION.md`, "Report popovers".
+- **Goals and commission: `pkg/goals`**, the screens for golaravel's new `pkg/goals`. A goal for each month, how far everyone is, and the commission and bonus they earn; employees see their own, also on the dashboard. See `DOCUMENTATION.md`, section 34.
+- **Costs and suppliers: `pkg/costs`**, the screens for golaravel's new `pkg/costs`. What a small business paid, bills to pay with their day, a photo of the receipt, costs that come back every month, suppliers with what is owed to them, and what employees paid themselves and want back. See `DOCUMENTATION.md`, section 33.
 - **Quotes and invoices: `pkg/sales`**, the screens for golaravel's new `pkg/sales`. Quotes the customer answers on a page of their own, invoices with payments and credit notes, invoices that come back every month or year, a price list, sending by WhatsApp or email, and who still has to pay on the dashboard. See `DOCUMENTATION.md`, section 32.
 - **Campaigns: `pkg/campaigns`**, a link and QR code for each post, ad or leaflet, how often it was opened, and how many leads and customers it brought, with a screen for the owner's own page (golaravel's new `pkg/campaigns`). See `DOCUMENTATION.md`, section 31.
 - **Messages to many leads: `leads.Config.Messages`.** One message to all leads in a stage: by email, or with one tap in WhatsApp for each. See `DOCUMENTATION.md`, section 31.

@@ -35,6 +35,9 @@ type InboxConfig struct {
 	// Allow, when set, is asked for each conversation too, such as whether the
 	// customer is still theirs.
 	Allow func(ctx context.Context, target string, t *Ticket) bool
+	// Sees, when set, is asked for each conversation too, for what one of the
+	// users with this Target may not see, such as someone else's customers.
+	Sees func(ctx *filament.Context, t *Ticket) bool
 	// Customer names the workspace a question comes from.
 	Customer func(ctx context.Context, tenantID string) string
 	// PassTo is the panel that gets what they can't solve (required), and
@@ -115,10 +118,10 @@ func NewInbox(cfg InboxConfig) (*Inbox, error) {
 	return b, nil
 }
 
-// mine reports whether t is the target's: every read and every action asks.
-func (b *Inbox) mine(ctx context.Context, target string, t *Ticket) bool {
+// mine reports whether t is the target's and the user may see it: every read and every action asks.
+func (b *Inbox) mine(ctx context.Context, fc *filament.Context, target string, t *Ticket) bool {
 	return target != "" && t != nil && t.TargetPanel == target && (t.Mode == ModeLive || t.Status == StatusResolved || t.Status == StatusClosed) &&
-		(b.cfg.Allow == nil || b.cfg.Allow(ctx, target, t))
+		(b.cfg.Allow == nil || b.cfg.Allow(ctx, target, t)) && (b.cfg.Sees == nil || b.cfg.Sees(fc, t))
 }
 
 // Questions are the signed-in user's conversations: the ones that wait
@@ -135,7 +138,7 @@ func (b *Inbox) Questions(ctx *filament.Context) ([]*Question, error) {
 	}
 	var out []*Question
 	for _, t := range list {
-		if b.mine(c, target, t) {
+		if b.mine(c, ctx, target, t) {
 			out = append(out, b.question(c, t))
 		}
 	}
@@ -211,7 +214,7 @@ func (b *Inbox) resource() *filament.BaseResource[*Question] {
 			if err != nil {
 				return err
 			}
-			if !b.mine(ctx, b.cfg.Target(fc), t) {
+			if !b.mine(ctx, fc, b.cfg.Target(fc), t) {
 				return filament.ErrRecordNotFound
 			}
 			return fn(ctx, fc, t, data)
@@ -325,7 +328,7 @@ func (b *Inbox) resource() *filament.BaseResource[*Question] {
 	res.OnFind(func(ctx *filament.Context, id string) (*Question, error) {
 		c := ctx.GoContext()
 		t, err := svc.Store().GetTicket(c, id)
-		if err != nil || !b.mine(c, b.cfg.Target(ctx), t) {
+		if err != nil || !b.mine(c, ctx, b.cfg.Target(ctx), t) {
 			return nil, filament.ErrRecordNotFound
 		}
 		return b.question(c, t), nil

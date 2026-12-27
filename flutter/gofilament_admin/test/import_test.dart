@@ -90,4 +90,41 @@ void main() {
     await openItems(tester);
     expect(find.byKey(const Key('list-import')), findsNothing);
   });
+
+  testWidgets('says what can be imported before a file is chosen',
+      (tester) async {
+    tester.view.physicalSize = const Size(1400, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final panel = FakePanel()
+      ..canImport = true
+      ..importHelp = 'A name and a phone number';
+    var picks = 0;
+    adminPickFiles =
+        ({bool multiple = false, List<String> extensions = const []}) async {
+      picks++;
+      if (picks == 1) return const []; // closed without a file
+      return [
+        (
+          name: 'people.csv',
+          bytes: Uint8List.fromList(utf8.encode('Name,Mail\nCal,nope\n'))
+        )
+      ];
+    };
+    await tester.pumpWidget(GoFilamentAdmin(api: panel.api()));
+    await tester.pumpAndSettle();
+    await signIn(tester);
+    await openItems(tester);
+    await tester.tap(find.byKey(const Key('list-import')));
+    await tester.pumpAndSettle();
+    expect(picks, 0);
+    expect(find.text('A name and a phone number'), findsOneWidget);
+    expect(find.byKey(const Key('import-example')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('import-choose')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('import-choose')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('import-choose')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('import-summary')), findsOneWidget);
+  });
 }
