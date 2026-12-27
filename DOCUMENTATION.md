@@ -3412,3 +3412,24 @@ panel.Widgets(s.Widget()) // what must be paid, the most urgent first
 - **Receipts** are photos or PDFs of up to 10 MB, in a folder for each owner. Use a private disk: the links are signed and work for 30 minutes. A deleted cost takes its receipt along.
 - Call `engine.Run` every hour, so that repeating costs are written.
 - `OnClaim` runs when an employee hands a cost in, and when it is decided on: look at `Cost.Decision`.
+
+## 34. Goals and commission (`pkg/goals`)
+
+`pkg/goals` is the screens for golaravel's `pkg/goals`: what everyone who sells is asked for in a month, and what they earn with it.
+
+```go
+s, err := goals.New(goals.Config{
+    Goals: engine, // golaravel goals.New
+    Owner: tenantOf, CanSee: isBoss, CanEdit: isBoss,
+    Users: team, Currency: currencyOf,
+    OnPayroll: onPayroll,             // whose commission gets on a payslip by itself; optional
+    Sold:      "a lead that was won", // what counts as a sale, for the help
+})
+s.Screens(panel)          // slugs team-goals, my-goal
+panel.Widgets(s.Widget()) // everyone's own goal; who has none doesn't see it
+```
+
+- **Goals and commission** lists every user, for this month and the two before. *Set the goal* asks for the sales a month, an amount for each sale, a percentage of what it is worth, and a bonus. Months that are over can't be changed.
+- Opening someone shows the sales behind the commission, and how each is known (`Sale.Proof`): look at it before paying.
+- **My goal** and the dashboard show employees their own.
+- Give golaravel's payroll `Earned: engine.Earned`, and the commission is on the payslips by itself.
