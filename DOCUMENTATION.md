@@ -849,7 +849,7 @@ forms.Builder("homepage_sections").
 |---|---|---|
 | `forms.TextInput(name)` | `.Email()`, `.Password()`, `.Numeric()`, `.Tel()`, `.URL()`, `.Prefix("$")`, `.Suffix("/mo")`, `.Placeholder(...)`, `.Required()`, `.Min(n)`, `.Max(n)` | Versatile text field with input mask formats |
 | `forms.Textarea(name)` | `.Rows(n)`, `.Cols(n)`, `.MaxLength(n)`, `.Placeholder(...)` | Multi-line text field |
-| `forms.Select(name)` | `.Options(map[string]string)`, `.Searchable()`, `.Multiple()` | Single or multi-select dropdown |
+| `forms.Select(name)` | `.Options(map[string]string)`, `.Searchable()`, `.Multiple()` | A dropdown. With `Multiple()` the value is a list; web forms show the choices to tick |
 | `forms.Toggle(name)` | `.OnColor("success")`, `.OffColor("gray")`, `.Default(bool)` | Boolean toggle switch |
 | `forms.Checkbox(name)` | `.Label(...)`, `.Default(bool)` | Single checkbox |
 | `forms.CheckboxList(name)` | `.Options(map[string]string)`, `.OptionsUsing(fn)`, `.OptionImages(map[string]string)` | Group of checkboxes. Choices with a picture (`Option.Image`) are cards in the Flutter admin; the same goes for `forms.Radio` |

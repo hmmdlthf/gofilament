@@ -1931,6 +1931,12 @@ a.rp-bar-row:hover, a.rp-funnel-row:hover { background: var(--rp-wash); }
 
 /* Form controls (pkg/forms, filament.js "Form controls") */
 .wizard-container [hidden], .repeater-wrapper [hidden], .builder-field [hidden], [data-upload] [hidden], [data-md] [hidden], [data-tags] [hidden], .activity-timeline-item[hidden] { display: none !important; }
+.gf-choices { max-height: 15rem; overflow-y: auto; border: 1px solid var(--gf-line); border-radius: var(--gf-radius); background: var(--gf-surface); padding: 0.25rem; }
+.gf-choices label { display: flex; align-items: center; gap: 0.625rem; min-height: 36px; padding: 0.25rem 0.5rem; border-radius: calc(var(--gf-radius) - 2px); font-size: 0.875rem; cursor: pointer; }
+.gf-choices label:hover { background: var(--gf-wash); }
+.gf-choices label:has(:disabled) { cursor: default; opacity: 0.6; }
+.gf-choices input { accent-color: var(--primary-600); flex: none; }
+.gf-choices span { min-width: 0; overflow-wrap: anywhere; }
 .gf-hint { display: block; font-size: 0.75rem; color: var(--gf-muted); margin-top: 0.25rem; }
 .gf-row-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.75rem; }
 .gf-row-head > div { display: flex; align-items: center; gap: 0.25rem; min-width: 0; }
