@@ -70,6 +70,9 @@ type Config struct {
 	// Messages adds a screen for one message to many leads. nil: no such
 	// screen.
 	Messages *MessagesConfig
+	// Actions are more things to do with a lead, after the built-in ones, for
+	// who may change it.
+	Actions []Action
 
 	// Slug, Name, Plural, Group, Icon and Sort are how the panel shows it.
 	Slug, Name, Plural, Group, Icon string
@@ -79,6 +82,17 @@ type Config struct {
 // User is someone who can sign in to the panel, or an owner to pass a lead
 // on to.
 type User struct{ ID, Name string }
+
+// Action is something an app lets people do with an open lead.
+type Action struct {
+	// Name is its key in the API ("register"); Help is asked before it runs,
+	// and Done is said after.
+	Name, Label, Icon, Help, Done string
+	// For decides which open leads have it (nil: all).
+	For func(ctx *filament.Context, leadID string) bool
+	// Do runs it. The user sees what its error says.
+	Do func(ctx *filament.Context, l *leads.Lead) error
+}
 
 // Offer is something a lead can be offered: Label says what and for how much.
 type Offer struct {
@@ -837,6 +851,25 @@ func (s *Screens) actions() []*tables.TableAction[*Row] {
 				}
 				return nil
 			}).SuccessMessage("Passed on"))
+	}
+	for _, a := range s.cfg.Actions {
+		out = append(out, tables.Action[*Row](a.Name).Label(a.Label).Icon("heroicon-"+a.Icon).Visible(open).
+			Authorize(func(ctx context.Context, r *Row) bool {
+				fc := filament.FromContext(ctx)
+				return s.edits(fc) && (a.For == nil || r == nil || a.For(fc, r.ID))
+			}).
+			RequiresConfirmation().ModalHeading(a.Label).ModalDescription(a.Help).
+			Handle(func(ctx context.Context, r *Row, _ map[string]any) error {
+				fc := filament.FromContext(ctx)
+				l, err := s.lead(fc, r.ID)
+				if err != nil {
+					return err
+				}
+				if err := a.Do(fc, l); err != nil {
+					return filament.ActionConflict(err.Error())
+				}
+				return nil
+			}).SuccessMessage(cmp.Or(a.Done, "Done")))
 	}
 	return out
 }

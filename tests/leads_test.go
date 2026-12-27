@@ -27,7 +27,7 @@ func TestLeadsScreens(t *testing.T) {
 		role, org, _ = strings.Cut(ctx.User().GetAuthIdentifier(), "@")
 		return
 	}
-	told := ""
+	told, registered := "", ""
 	s, err := leads.New(leads.Config{Leads: l, CountryCode: "94",
 		Offers: func(*filament.Context) ([]leads.Offer, error) {
 			return []leads.Offer{{ID: "pro", Label: "Pro, LKR 4,900.00 a month", Amount: 490000, Currency: "LKR"}}, nil
@@ -49,6 +49,15 @@ func TestLeadsScreens(t *testing.T) {
 			return nil, nil
 		},
 		Currency: func(*filament.Context) string { return "LKR" },
+		Actions: []leads.Action{{Name: "register", Label: "Register", Icon: "shield-check", Help: "Nobody else gets it.", Done: "Registered",
+			For: func(_ *filament.Context, id string) bool { return id != registered },
+			Do: func(_ *filament.Context, l *talks.Lead) error {
+				if l.Name != "Lanka Hardware" {
+					return errors.New("Somebody was first.")
+				}
+				registered = l.ID
+				return nil
+			}}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -118,6 +127,12 @@ func TestLeadsScreens(t *testing.T) {
 		refused("POST", one+"/actions/pass", u, map[string]any{"to": "org2"})
 	}
 	refused("POST", one+"/actions/won", clerk, map[string]any{})
+
+	refused("POST", one+"/actions/register", clerk, map[string]any{})
+	refused("POST", one+"/actions/register", other, map[string]any{})
+	do(200, "POST", one+"/actions/register", nimal, map[string]any{}, "Registered")
+	refused("POST", one+"/actions/register", nimal, map[string]any{})
+	do(409, "POST", find("green", boss)+"/actions/register", boss, map[string]any{}, "Somebody was first.")
 
 	do(422, "POST", one+"/actions/note", nimal, map[string]any{"what": "Call", "next_at": "soon"})
 	do(200, "POST", one+"/actions/note", nimal, map[string]any{"what": "Call", "text": "Wants a printer", "next_at": "2026-12-30"})

@@ -3354,6 +3354,15 @@ s.Screens(panel) // call before panel.Register
 name", "Mobile no", "Remarks", "Assigned to"). Whoever is on the owner's list already, or twice in the file, is left out
 and named in the preview. A lead without a stage is new, and nobody gets a message.
 
+**More to do with a lead**: `leads.Config.Actions` adds an app's own actions to open leads, for who may change them:
+
+```go
+Actions: []leads.Action{{Name: "register", Label: "Register", Icon: "shield-check", Done: "Registered",
+    Help: "Nobody else can take this lead then.",
+    Do:   func(ctx *filament.Context, l *talks.Lead) error { return register(ctx, l) }, // its error is shown
+}},
+```
+
 **Messages to many leads** are a screen of `pkg/leads`, with `leads.Config.Messages`:
 
 ```go
