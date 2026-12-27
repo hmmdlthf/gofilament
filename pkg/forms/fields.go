@@ -566,10 +566,11 @@ func (f *SelectField) Render(ctx context.Context, state map[string]any, errors m
   <select id="%s" name="%s" class="form-control" %s>
     %s
   </select>
+  %s
 </div>`,
 		colClass, f.name, html.EscapeString(f.formatLabel()),
 		f.name, f.name, liveAttr,
-		optHTML.String(),
+		optHTML.String(), helperNote(f.helperText)+errorNote(errors, f.name),
 	)
 }
 
@@ -636,9 +637,9 @@ func (f *ToggleField) Render(ctx context.Context, state map[string]any, errors m
     <input type="checkbox" id="%s" name="%s" value="1" %s style="width: 1.25rem; height: 1.25rem; accent-color: var(--primary-600); cursor: pointer;" />
     <label for="%s" style="font-size: 0.875rem; font-weight: 500; cursor: pointer; margin-bottom: 0;">%s</label>
   </div>
-  %s
+  %s%s
 </div>`,
-		f.name, f.name, checked, f.name, html.EscapeString(f.formatLabel()), helper,
+		f.name, f.name, checked, f.name, html.EscapeString(f.formatLabel()), helper+errorNote(errors, f.name), f.offMarker(f.name),
 	)
 }
 
@@ -689,8 +690,10 @@ func (f *DatePickerField) Render(ctx context.Context, state map[string]any, erro
 <div class="form-group">
   <label class="form-label" for="%s">%s</label>
   <input type="%s" id="%s" name="%s" value="%s" class="form-control" />
+  %s
 </div>`,
 		f.name, html.EscapeString(f.formatLabel()), inputType, f.name, f.name, html.EscapeString(val),
+		helperNote(f.helperText)+errorNote(errors, f.name),
 	)
 }
 

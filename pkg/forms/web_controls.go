@@ -6,6 +6,7 @@ import (
 	"html"
 	"net/url"
 	"path"
+	"reflect"
 	"strings"
 	"time"
 
@@ -36,6 +37,78 @@ func helperNote(text string) string {
 		return ""
 	}
 	return fmt.Sprintf(`<span class="gf-hint">%s</span>`, html.EscapeString(text))
+}
+
+// offField is the hidden input that names the checkboxes on a web form. A
+// browser sends nothing for an unticked one, which would read as "not
+// changed"; ParseFormData turns it off (or into an empty list for "name[]").
+// It is a name of its own, so a handler that reads the request itself finds
+// what it always found.
+const offField = "_checkboxes"
+
+func (f *BaseField) offMarker(name string) string {
+	if f.disabled {
+		return "" // its value is not taken from the form
+	}
+	if f.required && !strings.HasSuffix(name, "[]") {
+		name += "!" // has to be on: nothing, so that Validate asks for it
+	}
+	return fmt.Sprintf(`<input type="hidden" name="%s" value="%s" />`, offField, html.EscapeString(name))
+}
+
+// setUnticked fills in the checkboxes of a posted form, or of one repeater
+// row, that were on it and not ticked.
+func setUnticked(data map[string]any) {
+	marked, ok := data[offField]
+	if !ok {
+		return
+	}
+	delete(data, offField)
+	names, _ := toStrings(marked)
+	for _, name := range names {
+		base, list := strings.CutSuffix(name, "[]")
+		base, required := strings.CutSuffix(base, "!")
+		if _, ticked := data[base]; ticked || base == "" {
+			continue
+		}
+		switch {
+		case list:
+			data[base] = []string{}
+		case required:
+			data[base] = ""
+		default:
+			data[base] = false
+		}
+	}
+}
+
+// choices is a list field's value as text: a posted list, or one read from a
+// record as JSON or as a slice of the app's own type.
+func choices(v any) []string {
+	if list, ok := toStrings(v); ok {
+		return list
+	}
+	r := reflect.ValueOf(v)
+	if r.Kind() != reflect.Slice {
+		return nil
+	}
+	out := make([]string, r.Len())
+	for i := range out {
+		out[i] = scalarString(r.Index(i).Interface())
+	}
+	return out
+}
+
+// Hint puts a hint under any field and returns the field, for the ones whose
+// HelperText returns a *BaseField, which a Schema does not take:
+//
+//	forms.Hint(forms.DatePicker("due").Label("Due"), "The last day to pay.")
+func Hint[F interface {
+	Component
+	basic() *BaseField
+}](field F, text string) F {
+	field.basic().helperText = text
+	return field
 }
 
 func textValue(state map[string]any, name string) string {

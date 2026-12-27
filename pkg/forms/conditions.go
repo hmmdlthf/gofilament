@@ -39,7 +39,7 @@ func (c *Condition) Matches(get Get) bool {
 	}
 	for _, have := range cur {
 		for _, want := range c.Values {
-			if have == want {
+			if have == want || want == "true" && have == "1" || want == "false" && have == "0" { // a posted switch
 				return true
 			}
 		}
