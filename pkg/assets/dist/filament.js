@@ -479,7 +479,7 @@
       els.forEach(function(el) {
         if (el.disabled) return;
         if (el.type === 'checkbox' || el.type === 'radio') {
-          if (el.type === 'checkbox' && els.length === 1) { out.push(el.checked ? 'true' : 'false'); return; }
+          if (el.type === 'checkbox' && els.length === 1 && !/\[\]$/.test(el.name)) { out.push(el.checked ? 'true' : 'false'); return; }
           if (el.checked) out.push(el.value);
         } else if (el.tagName === 'SELECT' && el.multiple) {
           Array.prototype.forEach.call(el.selectedOptions, function(o) { out.push(o.value); });
@@ -1793,6 +1793,8 @@
     Array.prototype.forEach.call(form.elements, function(el) {
       if (!el.name) return;
       if (el.type === 'file') body.delete(el.name);
+      // of a list of checkboxes nothing is sent when none is ticked: its marker says so
+      else if (el.type === 'checkbox' && /\[\]$/.test(el.name)) { if (el.disabled && el.checked) body.append(el.name, el.value); }
       else if (el.type === 'checkbox' || el.type === 'radio') { if (!body.has(el.name)) body.append(el.name, el.checked ? el.value : ''); }
       else if (el.disabled && el.tagName !== 'BUTTON' && el.type !== 'submit' && !body.has(el.name)) body.append(el.name, el.value);
     });
@@ -1857,7 +1859,9 @@
       a.forEach(function(el, j) {
         if (whole || liveState(el) === liveState(b[j])) return;
         var widget = el.closest(WIDGETS);
-        if (widget && group.contains(widget)) { whole = true; return; }
+        // another choice than before: its label changes with it
+        var swapped = (el.type === 'checkbox' || el.type === 'radio') && el.value !== b[j].value;
+        if (swapped || (widget && group.contains(widget))) { whole = true; return; }
         setLive(el, b[j]);
       });
       if (!whole) return;
