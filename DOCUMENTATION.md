@@ -2855,7 +2855,7 @@ presentations.Mount(app.Router, "/p", lib, presentations.Options{})
 ```
 
 - Slide types: `title`, `statement`, `problem`, `before_after`, `stats`, `steps`, `features`, `screenshot`, `quote`, `pricing`, `cta`.
-- One self-contained page per deck: keyboard, swipe and click navigation, presenter view (`P`), overview (`O`), print-to-PDF (`?print`), phone layout.
+- One self-contained page per deck: keyboard, swipe and click navigation, presenter view (`P`, links in the notes have a Copy link button), overview (`O`), print-to-PDF (`?print`), phone layout.
 - `?ref=CODE` puts an affiliate's code into the deck's buttons; `Options.Brand` returns a per-viewer `Branding` (name, logo, colours, contact).
 - `Library.Links(base, prefix)` lists every deck's address for a sales kit.
 - Preview and validate with `go run github.com/golaravel/gofilament/cmd/present -dir presentations` (`-check` for CI).
@@ -3290,6 +3290,21 @@ Items: brandstudio.Items{
 - Start one from a product with a row action to `filament.CreateLink(panelPath, brandstudio.SlugMarketing, map[string]string{"item": id})`.
 - Someone with their own AI presses "Get a prompt", for a picture or for the whole design, and uploads what the AI made. A finished design is kept as it is: nothing checks the words in it.
 - **"Make with AI"** is a button on the picture when `Items.Picture` is set. It sends the item's photo and what the user chose, and puts the answer into the form. Nothing is saved until they press Save. `PictureNote` returns what they agree to first, such as the price in credits, and `CanPicture` hides the button. Give your error a `StatusCode() int` method: its text is shown.
+- **Not for everybody yet?** `PictureLock` shows the button grey, with a hint on hover and a "Request access" of your own. golaravel's `pkg/access` keeps the requests, and `access.Screen` is where staff decide:
+
+```go
+PictureLock: func(ctx *filament.Context) *forms.ActionLock {
+    if requests.Allows(ctx.GoContext(), ctx.Tenant(), "ai-pictures") {
+        return nil
+    }
+    return &forms.ActionLock{Hint: "Request access: this costs extra", Help: "...", Button: "Request access", Run: ask}
+},
+
+list, err := access.Screen(access.Config{Store: requests, Features: map[string]string{"ai-pictures": "Pictures made with AI"},
+    Names: tenantNames, CanManage: isStaff}) // slug access-requests, on the staff's panel
+```
+
+  Any button under a form field can have a lock (`forms.FieldAction.Lock`). The server refuses a locked button, whatever the app shows.
 - **Banners, roll-up stands and billboards** are sizes too, with a width and height in centimetres. With a side over 5 metres the print file is drawn at one tenth of the size, and the download page says so. The design's page gives tips, such as fewer words on a billboard or a larger photo.
 - **An offer is an item** whose `Price` is what it takes off ("20% off"), with its `Code` and its conditions in `Terms`. Terms are printed on every design, so write all of them. When any of it changes after a download, the design says so. `Items.Word` names what people choose, such as "Product or offer".
 - **Ready-made subjects.** An item can bring its own sentence in `Text`, printed when the design has none (not on billboards). Set `Items.Texts` so that the form says so.

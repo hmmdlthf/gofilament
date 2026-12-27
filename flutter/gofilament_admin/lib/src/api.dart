@@ -17,6 +17,7 @@ class FieldActionResult {
     this.files = const [],
     this.message = '',
     this.copy,
+    this.lock,
   });
 
   factory FieldActionResult.fromJson(Map<String, dynamic> json) =>
@@ -33,6 +34,7 @@ class FieldActionResult {
         copy: json['copy'] is Map
             ? CopyTexts.fromJson(Map<String, dynamic>.from(json['copy'] as Map))
             : null,
+        lock: json['lock'] is Map ? json['lock'] as Map : null,
       );
 
   /// Values to fill into the form, by field name.
@@ -42,6 +44,9 @@ class FieldActionResult {
   final List<StoredFile> files;
   final String message;
   final CopyTexts? copy;
+
+  /// The button's lock (forms.ActionLock) from now on.
+  final Map? lock;
 }
 
 /// Texts to choose from and copy.
@@ -918,15 +923,17 @@ class AdminApi {
 
   /// Runs [action] of form field [field] (`actions` in the field's schema)
   /// with the form's current values. [id] is the record being edited.
+  /// [unlock] presses the button of its lock instead.
   Future<FieldActionResult> runFieldAction(
           String slug, String field, String action, Map<String, dynamic> data,
-          {String? id}) async =>
+          {String? id, bool unlock = false}) async =>
       FieldActionResult.fromJson(_map(await _send(
           'POST',
           Uri(path: '/resources/$slug/form/field-action', queryParameters: {
             'field': field,
             'action': action,
             if (id != null) 'id': id,
+            if (unlock) 'unlock': '1',
           }).toString(),
           data)));
 

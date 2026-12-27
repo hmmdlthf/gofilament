@@ -69,8 +69,14 @@ func TestBrandStudioMarketing(t *testing.T) {
 			},
 			CanPicture:  func(ctx *filament.Context) bool { return ctx.Header("X-Role") != "no-ai" },
 			PictureNote: func(*filament.Context) string { return "This uses about 71 credits." },
-			CanSuggest:  func(ctx *filament.Context) bool { return ctx.Header("X-Role") != "no-ai" },
-			Languages:   []forms.Option{{Value: "English", Label: "English"}, {Value: "Sinhala", Label: "සිංහල"}},
+			PictureLock: func(ctx *filament.Context) *forms.ActionLock {
+				if ctx.Header("X-Role") == "locked" {
+					return &forms.ActionLock{Hint: "Ask for it"}
+				}
+				return nil
+			},
+			CanSuggest: func(ctx *filament.Context) bool { return ctx.Header("X-Role") != "no-ai" },
+			Languages:  []forms.Option{{Value: "English", Label: "English"}, {Value: "Sinhala", Label: "සිංහල"}},
 		},
 		Key: []byte("secret"), FilesURL: "/brand-files",
 	})
@@ -285,6 +291,9 @@ func TestBrandStudioMarketing(t *testing.T) {
 	if _, form := call("GET", "/form", nil, "X-Role", "no-ai"); strings.Contains(fmt.Sprint(form), "Make with AI") || strings.Contains(fmt.Sprint(form), "Anything special") {
 		t.Error("offered AI pictures to an account without them")
 	}
+	if _, form := call("GET", "/form", nil, "X-Role", "locked"); !strings.Contains(fmt.Sprint(form), "Ask for it") || strings.Contains(fmt.Sprint(form), "Anything special") {
+		t.Error("the locked button is missing, or has its choices")
+	}
 	made := func(state map[string]any, headers ...string) (int, map[string]any) {
 		return call("POST", "/form/field-action?field=picture&action=make", state, headers...)
 	}
@@ -308,6 +317,9 @@ func TestBrandStudioMarketing(t *testing.T) {
 	}
 	if code, _ := made(map[string]any{"item": "1"}, "X-Role", "no-ai"); code < 400 || len(pictures) != 2 {
 		t.Error("made a picture for an account without them")
+	}
+	if code, _ := made(map[string]any{"item": "1"}, "X-Role", "locked"); code != 403 || len(pictures) != 2 {
+		t.Error("made a picture with a locked button")
 	}
 	if code, _ := made(map[string]any{"item": "1"}, "X-Role", "viewer"); code < 400 || len(pictures) != 2 {
 		t.Error("made a picture for a viewer")

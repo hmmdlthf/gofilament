@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **Looks and own pages in `pkg/campaigns`.** *My page* can have looks to choose from pictures (`Config.Themes`), parts to switch on and order, photos, points and questions of the owner's own, a language, and a place at the front of its own domain (`Config.Front`). With `Config.Own` there is a new screen, *Pages from my AI*: copy a prompt, paste the page back, see what has to change, look at it on a phone and a computer, publish it, and go back with one press. `campaigns.Review` is the staff's list of these pages, to take one down. See `DOCUMENTATION.md`, section 31.
+- **Links in presenter notes (`pkg/presentations`)** open with a click and have a Copy link button. It copies the full address, also of a page written as `/app/students`.
+- **Buttons under form fields can be locked: `forms.FieldAction.Lock`.** The button is grey, says why when pointed at, and pressing it explains and can offer something to do, such as asking for access. "Make with AI" in the brand studio has one: `brandstudio.Items.PictureLock`.
+- **Access requests: `pkg/access`.** The screen for golaravel's `pkg/access`, where staff allow a feature customer by customer, refuse it or take it back. See `DOCUMENTATION.md`, section 26.
 - **Chats with visitors of public pages: `support.NewWebsiteChats`.** The screen for golaravel's new AI chat on landing pages and online stores: who wants to be contacted, every conversation of your own website, and a reply that takes over from the assistant. `support.DeleteOldWebsiteChats` deletes old ones. See `DOCUMENTATION.md`, section 38.
 
 ## [v1.96.0] - 2026-12-27

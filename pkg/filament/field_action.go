@@ -15,7 +15,7 @@ import (
 
 // Buttons under form fields (forms.FieldAction):
 //
-//	POST .../resources/{slug}/form/field-action?field=<name>&action=<name>[&id=<id>]
+//	POST .../resources/{slug}/form/field-action?field=<name>&action=<name>[&id=<id>][&unlock=1]
 //
 // The body is the form's current values. It needs the right to create
 // records, or to edit record id. The answer is a forms.FieldActionResult,
@@ -56,7 +56,7 @@ func (p *Panel) registerFieldActionRoute(r *router.Router, res ResourceInterface
 		}
 		withSelf(ctx)
 		out, err := forms.RunFieldAction(ctx.GoContext(), form.FormFieldFor(ctx, c.Query("field")), c.Query("action"),
-			forms.FieldActionInput{RecordID: id, State: parseRequestData(c)})
+			forms.FieldActionInput{RecordID: id, Unlock: c.Query("unlock") == "1", State: parseRequestData(c)})
 		if errors.Is(err, forms.ErrNoFieldAction) {
 			return p.apiErrorStatus(c, err, http.StatusNotFound)
 		}
