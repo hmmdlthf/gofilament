@@ -131,6 +131,13 @@ func (p *Panel) pageWord(ctx *Context, english string) string {
 	return p.pageWords().Translate(ctx.Locale(), english)
 }
 
+func (c *Context) pageWord(english string) string {
+	if c == nil || c.panel == nil {
+		return english
+	}
+	return c.panel.pageWord(c, english)
+}
+
 // Word returns English text in the request's language, for pages and files a
 // panel makes itself (the API's answers are translated on their own).
 func (c *Context) Word(english string) string {

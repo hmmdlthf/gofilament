@@ -20,6 +20,17 @@ func recordMark[T any](col ColumnRenderer[T], raw any) string {
 	return fmt.Sprintf(` data-record="%s"`, html.EscapeString(col.GetName()))
 }
 
+// shownValue is what a cell shows: a column's Value goes before the field of
+// its name, which a computed column doesn't have.
+func shownValue[T any](col ColumnRenderer[T], rec T, raw any) any {
+	if c, ok := col.(interface{ computed(T) (any, bool) }); ok {
+		if v, ok := c.computed(rec); ok {
+			return v
+		}
+	}
+	return raw
+}
+
 // groupMark is recordMark for the heading of a group of rows.
 func (t *Table[T]) groupMark(value string) string {
 	if value == "" {

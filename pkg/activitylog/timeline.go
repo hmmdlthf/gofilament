@@ -347,7 +347,7 @@ func (tc *TimelineComponent) renderActivityItem(a *Activity, isLast bool) string
 	// Subject badge if present
 	subjectBadge := ""
 	if a.SubjectType != "" && a.SubjectID != "" {
-		subjectBadge = fmt.Sprintf(`<span style="font-size: 0.6875rem; font-weight: 600; background-color: var(--gf-wash-2); color: var(--gf-text); padding: 0.125rem 0.375rem; border-radius: 0.25rem;">%s #%s</span>`, html.EscapeString(a.SubjectType), html.EscapeString(a.SubjectID))
+		subjectBadge = fmt.Sprintf(`<span style="font-size: 0.6875rem; font-weight: 600; background-color: var(--gf-wash-2); color: var(--gf-text); padding: 0.125rem 0.375rem; border-radius: 0.25rem;"><span>%s</span> #%s</span>`, html.EscapeString(a.SubjectType), html.EscapeString(a.SubjectID))
 	}
 
 	// Diff Inspector
