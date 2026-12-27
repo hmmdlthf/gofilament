@@ -526,6 +526,16 @@ gofilament brings Arabic for its own screens, and plugins bring theirs (`filamen
 request's language: labels, helps, messages and options are translated, records are not. `ctx.Word("…")` translates a text
 for a file or page you make yourself.
 
+The web engine's pages are translated the same way, your own pages in the panel included, with nothing to change in a
+resource. The value of a text column stays as it was typed, unless the column is wording: `status` and the like are, and
+`WordKeys("data.plan")` adds one of yours. In HTML you write yourself:
+
+- `translate="no"` on an element leaves it alone; on `<html>` it keeps the whole page, such as a printed form that is one
+  document for everybody.
+- `data-record=""` marks a record's own text (`data-record="plan"`: of that column, translated if it is wording).
+- `data-text="Send it now?" onclick="return confirm(this.dataset.text)"` asks in the reader's language, and
+  `Filament.notify` and `Filament.word('…')` know the words of `filament.js`.
+
 ---
 
 ## 5. Resource System (`Resource[T]` & `BaseResource[T]`)
@@ -856,6 +866,13 @@ forms.Builder("homepage_sections").
 | `forms.KeyValue(name)` | `.KeyLabel(...)`, `.ValueLabel(...)` | Key-value dictionary editor |
 | `forms.CodeEditor(name)` | `.Language("json")` | Monospace code editor with syntax highlighting |
 | `forms.Hidden(name)` | `.Default(val)` | Hidden input field |
+
+`HelperText("…")` puts a hint under any field. On a select, a date, a radio or another field with settings of its own it
+gives back the plain field, so call it last, or wrap the field and keep its type:
+`forms.Hint(forms.DatePicker("due_on"), "The day it must be back").MinDate(…)`.
+
+A switch or a checkbox list that is on the form and left unticked is saved as `false` or an empty list. One that is not on
+the form, such as a hidden or disabled field, is not in the data.
 
 **Defaults per request.** Every field has `.Default(val)` and `.DefaultUsing(fn)`. `DefaultUsing` computes a new record's value for each request, e.g. the next free code, today's date, or the user's branch. It wins over `Default`, and the web form and the Flutter app both use it:
 

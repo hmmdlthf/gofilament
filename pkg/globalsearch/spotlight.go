@@ -126,7 +126,7 @@ func RenderResultsHTML(groups []GroupDTO, query string) string {
 				var detSB strings.Builder
 				detSB.WriteString(`<div class="spotlight-item-details">`)
 				for k, v := range item.Details {
-					detSB.WriteString(fmt.Sprintf(`<span class="spotlight-detail-tag"><strong>%s:</strong> %s</span>`,
+					detSB.WriteString(fmt.Sprintf(`<span class="spotlight-detail-tag"><strong><span>%s</span>:</strong> <span data-record="">%s</span></span>`,
 						html.EscapeString(k), html.EscapeString(v)))
 				}
 				detSB.WriteString(`</div>`)
@@ -145,9 +145,9 @@ func RenderResultsHTML(groups []GroupDTO, query string) string {
 				actionsHTML = actSB.String()
 			}
 
-			iconSpan := `📁`
+			iconSpan, titleMark := `📁`, ` data-record=""`
 			if item.Group == "Navigation" {
-				iconSpan = `⚡`
+				iconSpan, titleMark = `⚡`, "" // a page of the panel, not a record
 			} else if item.Icon != "" {
 				iconSpan = html.EscapeString(item.Icon)
 			}
@@ -163,14 +163,14 @@ func RenderResultsHTML(groups []GroupDTO, query string) string {
     <span class="spotlight-item-icon">%s</span>
     <div style="flex: 1; min-width: 0;">
       <div style="display: flex; align-items: center; gap: 0.5rem;">
-        <span class="spotlight-item-title">%s</span>
+        <span class="spotlight-item-title"%s>%s</span>
         %s
       </div>
       %s
     </div>
   </div>
   %s
-</a>`, html.EscapeString(item.URL), itemIdx, iconSpan, highlightedTitle, badgeHTML, detailsHTML, actionsHTML))
+</a>`, html.EscapeString(item.URL), itemIdx, iconSpan, titleMark, highlightedTitle, badgeHTML, detailsHTML, actionsHTML))
 
 			itemIdx++
 		}

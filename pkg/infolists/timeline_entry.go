@@ -120,9 +120,9 @@ func (e *TimelineEntryDef) Render(record any) string {
 				it.State, t.label, t.label, t.marks)
 		}
 		if it.Body != "" && it.Formatted {
-			fmt.Fprintf(&sb, `<div class="filament-timeline-body filament-formatted" dir="auto">%s</div>`, formattedHTML(it.Body))
+			fmt.Fprintf(&sb, `<div class="filament-timeline-body filament-formatted" dir="auto" data-record="">%s</div>`, formattedHTML(it.Body))
 		} else if it.Body != "" {
-			fmt.Fprintf(&sb, `<div class="filament-timeline-body" style="margin-top: 0.125rem; font-size: 0.8125rem; white-space: pre-line;">%s</div>`, html.EscapeString(it.Body))
+			fmt.Fprintf(&sb, `<div class="filament-timeline-body" style="margin-top: 0.125rem; font-size: 0.8125rem; white-space: pre-line;" data-record="">%s</div>`, html.EscapeString(it.Body))
 		}
 		sb.WriteString(`</li>`)
 	}

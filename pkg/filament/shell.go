@@ -59,7 +59,7 @@ func (p *Panel) renderShell(ctx *Context, status int, titleHTML, content string)
 </body>
 </html>`,
 		ctx.Locale(), ctx.Direction(),
-		titleHTML, p.brandHTML(ctx),
+		html.EscapeString(p.pageWord(ctx, html.UnescapeString(titleHTML))), p.brandHTML(ctx),
 		p.path, p.path,
 		p.RenderHeadHTML(ctx),
 		p.renderSidebarHTML(ctx),
@@ -116,7 +116,7 @@ func (p *Panel) renderSidebarHTML(ctx *Context) string {
 	// before anything is painted: the mode this device last chose
 	sb.WriteString(`<script>if(window.Filament&&Filament.sidebar.init)Filament.sidebar.init()</script>`)
 	fmt.Fprintf(&sb, `<div class="filament-sidebar-brand">
-		<span class="filament-brand">%s<span class="filament-brand-name">%s</span></span>
+		<span class="filament-brand">%s<span class="filament-brand-name" data-record="">%s</span></span>
 		<button type="button" class="filament-sidebar-close-btn" onclick="Filament.sidebar.close()" aria-label="Close Sidebar">%s</button>
 	</div>`, p.brandMarkHTML(ctx), p.brandHTML(ctx), icons.SVG("close"))
 	sb.WriteString(`<nav class="filament-sidebar-nav">`)
@@ -271,7 +271,7 @@ func (p *Panel) renderAuthCard(ctx *Context, status int, pageTitle, heading, sub
 	}
 	return p.renderAuthDocument(ctx, status, pageTitle, "", fmt.Sprintf(`<body class="filament-auth">
   <main class="%s">
-    <div class="filament-auth-brand">%s<div><p class="filament-brand-name">%s</p>%s</div></div>
+    <div class="filament-auth-brand">%s<div><p class="filament-brand-name" data-record="">%s</p>%s</div></div>
     <h1 class="filament-auth-title login-title">%s</h1>
     %s
     %s
@@ -294,7 +294,7 @@ func (p *Panel) renderAuthDocument(ctx *Context, status int, pageTitle, headEnd,
 %s
   %s
 </body>
-</html>`, ctx.Locale(), ctx.Direction(), html.EscapeString(pageTitle), p.brandHTML(ctx), p.path, p.path, p.RenderHeadHTML(ctx),
+</html>`, ctx.Locale(), ctx.Direction(), html.EscapeString(p.pageWord(ctx, pageTitle)), p.brandHTML(ctx), p.path, p.path, p.RenderHeadHTML(ctx),
 		headEnd, body, p.RenderBodyEndHTML(ctx)))
 }
 

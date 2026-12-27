@@ -107,7 +107,7 @@ func (a *Action) RenderButton(targetURL string) string {
 		if confirmMsg == "" {
 			confirmMsg = "Are you sure you want to proceed?"
 		}
-		clickAttr = fmt.Sprintf(`onclick="return confirm('%s');"`, html.EscapeString(confirmMsg))
+		clickAttr = fmt.Sprintf(`data-text="%s" onclick="return confirm(this.dataset.text)"`, html.EscapeString(confirmMsg))
 	}
 
 	return fmt.Sprintf(`<a href="%s" class="btn %s" %s>%s</a>`,

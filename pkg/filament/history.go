@@ -137,16 +137,16 @@ func (r *BaseResource[T]) historyHTML(ctx *Context, id string) string {
 	}
 	b.WriteString(`<ol style="list-style: none; padding: 0; margin: 0.75rem 0 0;">`)
 	for _, e := range entries {
-		who := e.CauserName
+		who, whose := e.CauserName, ` data-record=""`
 		if who == "" {
-			who = "System"
+			who, whose = "System", ""
 		}
-		fmt.Fprintf(&b, `<li style="padding: 0.625rem 0; border-top: 1px solid var(--gf-line);" data-history-event="%s"><div style="font-size: 0.875rem;"><strong>%s</strong> %s <span style="color: var(--gf-muted);" title="%s">%s</span></div>`,
-			esc(e.Event), esc(who), esc(strings.ToLower(eventVerb(e))), esc(e.At.UTC().Format(time.RFC1123)), esc(e.At.Local().Format("2006-01-02 15:04")))
+		fmt.Fprintf(&b, `<li style="padding: 0.625rem 0; border-top: 1px solid var(--gf-line);" data-history-event="%s"><div style="font-size: 0.875rem;"><strong%s>%s</strong> <span>%s</span> <span style="color: var(--gf-muted);" title="%s">%s</span></div>`,
+			esc(e.Event), whose, esc(who), esc(strings.ToLower(eventVerb(e))), esc(e.At.UTC().Format(time.RFC1123)), esc(e.At.Local().Format("2006-01-02 15:04")))
 		if len(e.Changes) > 0 {
 			b.WriteString(`<table style="font-size: 0.8125rem; margin-top: 0.375rem; border-collapse: collapse;">`)
 			for _, c := range e.Changes {
-				fmt.Fprintf(&b, `<tr><td style="padding: 0.125rem 0.75rem 0.125rem 0; color: var(--gf-muted);">%s</td><td style="padding: 0.125rem 0.5rem; text-decoration: line-through; color: #b91c1c;">%s</td><td style="padding: 0.125rem 0.5rem;">&rarr;</td><td style="padding: 0.125rem 0.5rem; color: #15803d;">%s</td></tr>`,
+				fmt.Fprintf(&b, `<tr><td style="padding: 0.125rem 0.75rem 0.125rem 0; color: var(--gf-muted);">%s</td><td style="padding: 0.125rem 0.5rem; text-decoration: line-through; color: #b91c1c;" data-record="">%s</td><td style="padding: 0.125rem 0.5rem;">&rarr;</td><td style="padding: 0.125rem 0.5rem; color: #15803d;" data-record="">%s</td></tr>`,
 					esc(c.Label), esc(c.Old), esc(c.New))
 			}
 			b.WriteString(`</table>`)

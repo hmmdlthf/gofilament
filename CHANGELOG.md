@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v1.96.0] - 2026-12-27
+
 ### Security
 - **The deprecated `<panel>/api/support/*` routes were open.** Visitors who were not signed in could write to support, and use the app's AI, on every panel; and unless the panel had `SupportStaff`, every one of its users could list, read and answer everyone's conversations, those of the help chat at `<panel>/api/help` included.
   - They now need a signed-in user whom the panel lets in, and everyone reaches only their own tickets.
@@ -17,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Apps on an older version can answer 404 for `<panel>/api/support/`; the help chat doesn't use it.
 
 ### Added
+- **The web engine's pages are in the reader's language**, as the API's answers are: lists, forms, record pages, sign-in, the dashboard and an app's own pages in the panel, with the words of `Panel.Words` and `RegisterWords`. Resources stay as they are. What is in records stays as it was typed, apart from the columns that are wording (`status`, and those of `Panel.WordKeys`). The browser script's messages and the questions before deleting are translated too, and about 250 Arabic words of the web pages were added. German, Spanish and French panels get the buttons the Flutter app has words for. `translate="no"` on an element, or on `<html>`, leaves it alone.
+- `forms.Hint(field, "…")` puts a hint under a select, a date or a radio and keeps the field's type.
 - **Customers buy AI credits in the panel: `aicredits.Config.Buy`.** A screen with the packs for sale, paid with any payment gateway of the app through golaravel's new `pkg/ai/credits/packs`. Apps no longer need gofilament-saas to sell credits. See `DOCUMENTATION.md`, section 21.
 - **A modern help chat, on the web and in the Flutter admin.** It shows what the assistant is doing and writes the answer out as it comes, with a stop button, questions to press, earlier chats and a bigger window, in the panel's colours, font and dark mode (golaravel's new support chat). `Panel.HelpChat` sets its title, greeting and suggested questions. The support screen shows an answer's lists and bold words instead of stars (`infolists.TimelineItem.Formatted`). See `DOCUMENTATION.md`, "Help chat and walkthroughs in the Flutter admin". An app's server must allow answers that take a minute or more.
 - **Devices: `pkg/devices`**, the screens for golaravel's new `pkg/devices`. The printers, scanners and tills a small business sells or lends: what is in stock, which customer has which, repairs, and until when each warranty runs, with the ones that end soon on the dashboard. See `DOCUMENTATION.md`, section 37.
@@ -120,7 +124,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The Flutter admin opens without the server: `Panel.Offline()`.** The browser keeps the app, and the app keeps the panel's description for the signed-in user, so pages that hold their own data on the device go on working, such as a till. A banner says so until the server answers again. App pages get `AdminController.offlineStore` (outlives a sign-out: unsent work), `userStore` (emptied at sign-out: copies of what the user may see), `isOffline` and `reconnect()`. See `DOCUMENTATION.md`.
 
 ### Fixed
-
+- **Web forms: an unticked switch is saved.** A browser doesn't send an unticked box, so a switch could be turned on but never off, and the last tick of a checkbox list could not be taken away.
+- **Web forms: a checkbox list ticks what is saved**, also when the record holds a type of its own or a list read from JSON. It showed every box unticked, and saving then cleared it.
+- **Web forms: the hint and the error show under every field.** Selects, dates, times, radios, checkbox lists and code fields left them out.
+- Web forms: a field shown by a switch (`VisibleWhen("active", "true")`) is saved. Its value was dropped.
+- A question before an action may have an apostrophe in it ("Don't you need it?"). It broke the button.
 - **A record's view page shows its badges and statuses in the reader's language**, as the list does.
 - **Lists on a phone: a row with more than three buttons shows them under its text.** They stood beside the title and squeezed it to one letter a line.
 - Lists show the picture of an optional field (`*string`); the address was the pointer's, and an empty one showed as a broken picture.

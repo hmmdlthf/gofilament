@@ -34,7 +34,7 @@ func TestWorking(t *testing.T) {
 // A formula finds the figures it names by these attributes.
 func TestFiguresHaveNames(t *testing.T) {
 	table := NewTable(Col{Title: "Student"}, Col{Title: "Per day", Key: "per_day", Num: true}).AddRow("Ann", "5").Render()
-	for _, want := range []string{`<td>Ann</td>`, `<td class="rp-num" data-col="per_day">5</td>`} {
+	for _, want := range []string{`<td data-record="">Ann</td>`, `<td class="rp-num" data-col="per_day">5</td>`} {
 		if !strings.Contains(table, want) {
 			t.Errorf("no %s in %s", want, table)
 		}

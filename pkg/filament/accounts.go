@@ -828,7 +828,7 @@ func (p *Panel) userDisplayName(ctx *Context) string {
 func (p *Panel) renderUserMenuHTML(ctx *Context) string {
 	name := p.userDisplayName(ctx)
 	var sb strings.Builder
-	fmt.Fprintf(&sb, `<details class="filament-user-menu"><summary class="filament-avatar" title="%s" aria-label="Account menu, %s">%s</summary><div class="filament-menu"><div class="filament-menu-head">%s</div>`,
+	fmt.Fprintf(&sb, `<details class="filament-user-menu"><summary class="filament-avatar" title="%s" aria-label="Account menu, %s"><span data-record="">%s</span></summary><div class="filament-menu"><div class="filament-menu-head" data-record="">%s</div>`,
 		html.EscapeString(name), html.EscapeString(name), html.EscapeString(firstLetter(name)), html.EscapeString(name))
 	for _, it := range p.userMenu.Items() {
 		href := it.URL

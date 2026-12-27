@@ -241,7 +241,8 @@ var (
 
 // ParseFormData parses URL PostForm values, converting bracket notation
 // (e.g. items[0][name], items[0][price]) into structured []map[string]any slices,
-// and handling array values (e.g. tags[]).
+// and handling array values (e.g. tags[]). Switches and checkbox lists of a
+// rendered form that nobody ticked are false and an empty list.
 func ParseFormData(values map[string][]string) map[string]any {
 	result := make(map[string]any)
 
@@ -294,10 +295,12 @@ func ParseFormData(values map[string][]string) map[string]any {
 
 		items := make([]map[string]any, 0, len(indices))
 		for _, idx := range indices {
+			setUnticked(indexMap[idx])
 			items = append(items, indexMap[idx])
 		}
 		result[parent] = items
 	}
+	setUnticked(result)
 
 	return result
 }

@@ -1971,7 +1971,7 @@ func (r *BaseResource[T]) handleEditView(ctx *Context, basePath, id string) erro
 
 	deleteButton := ""
 	if r.canDelete == nil || r.canDelete(ctx, record) {
-		deleteButton = fmt.Sprintf(`<a href="%s/%s/delete" class="btn btn-danger" onclick="return confirm('Delete this record?');">Delete</a>`, basePath, id)
+		deleteButton = fmt.Sprintf(`<a href="%s/%s/delete" class="btn btn-danger" data-text="Delete this record?" onclick="return confirm(this.dataset.text)">Delete</a>`, basePath, id)
 	}
 
 	content := fmt.Sprintf(`

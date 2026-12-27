@@ -15,7 +15,8 @@ import (
 
 // Panels are written in English: resource names, labels, headings, messages.
 // Their words in other languages are looked up by the English as an answer
-// leaves the panel's API, so nothing in a resource has to change:
+// leaves the panel, from its API or as a page, so nothing in a resource has to
+// change:
 //
 //	//go:embed lang/*.json
 //	var lang embed.FS // lang/ar.json: {"Customers": "العملاء", "Only {n} left": "..."}
@@ -98,6 +99,36 @@ func (p *Panel) allWords() *translation.Phrases {
 		p.mergedWords = all
 	})
 	return p.mergedWords
+}
+
+// pageWords are allWords and, under them, the Flutter app's own words
+// (UITranslations): the web engine has the same buttons.
+func (p *Panel) pageWords() *translation.Phrases {
+	p.pageWordsOnce.Do(func() {
+		all := translation.NewPhrases()
+		for _, loc := range p.locales {
+			ui := map[string]string{}
+			for en, to := range p.GetUITranslations(loc) {
+				if !strings.Contains(en, "{") { // a pattern of the app's is for a place of the app's
+					ui[en] = to
+				}
+			}
+			if len(ui) > 0 {
+				all.Add(loc, ui)
+			}
+		}
+		for _, loc := range p.allWords().Locales() {
+			all.Add(loc, p.allWords().Lines(loc))
+		}
+		p.mergedPageWords = all
+	})
+	return p.mergedPageWords
+}
+
+// pageWord is a text of a page that is put together before it is translated,
+// such as the title in the browser's tab.
+func (p *Panel) pageWord(ctx *Context, english string) string {
+	return p.pageWords().Translate(ctx.Locale(), english)
 }
 
 // Word returns English text in the request's language, for pages and files a
@@ -211,8 +242,9 @@ func set(keys ...string) map[string]bool {
 	return out
 }
 
-// wordMiddleware translates the answers of the panel's API for a request in
-// another language than English.
+// wordMiddleware translates the answers of the panel's API, and the pages of
+// the web engine (words_html.go), for a request in another language than
+// English.
 func (p *Panel) wordMiddleware() gcontext.HandlerFunc {
 	what := wordText
 	if len(p.wordKeys) > 0 {
@@ -229,13 +261,24 @@ func (p *Panel) wordMiddleware() gcontext.HandlerFunc {
 			return nil
 		}
 		path := c.Request.URL.Path
-		if path != api && !strings.HasPrefix(path, api+"/") {
+		inAPI := path == api || strings.HasPrefix(path, api+"/")
+		if !inAPI && (p.IsFlutter() || !p.webPage(path)) {
 			return nil
 		}
 		ctx := &Context{Context: c, panel: p}
 		p.resolveLocale(ctx)
 		locale, words := ctx.Locale(), p.allWords()
+		if !inAPI {
+			words = p.pageWords()
+		}
 		if !words.Has(locale) {
+			return nil
+		}
+		if !inAPI {
+			slug := p.pageSlug(path)
+			c.Response.ResponseWriter = &pageWriter{ResponseWriter: c.Response.ResponseWriter, page: func(b []byte) []byte {
+				return p.translatePage(words, locale, slug, b)
+			}, json: func(b []byte) []byte { return words.TranslateJSON(locale, b, pageAnswers) }}
 			return nil
 		}
 		c.Response.ResponseWriter = &wordWriter{ResponseWriter: c.Response.ResponseWriter, translate: func(b []byte) []byte {

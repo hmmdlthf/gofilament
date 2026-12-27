@@ -109,7 +109,7 @@ func (f *RadioField) Render(ctx context.Context, state map[string]any, errors ma
 </label>`, f.name, html.EscapeString(k), checked, html.EscapeString(label), descHTML))
 	}
 
-	sb.WriteString(`</div></div>`)
+	sb.WriteString(`</div>` + helperNote(f.helperText) + errorNote(errors, f.name) + `</div>`)
 	return sb.String()
 }
 
@@ -183,16 +183,12 @@ func (f *CheckboxListField) Label(l string) *CheckboxListField {
 
 func (f *CheckboxListField) Render(ctx context.Context, state map[string]any, errors map[string]string) string {
 	selectedMap := make(map[string]bool)
-	val, ok := state[f.name]
-	if !ok || val == nil {
-		val, ok = f.resolvedDefault(ctx), true
+	val := state[f.name]
+	if val == nil {
+		val = f.resolvedDefault(ctx)
 	}
-	if ok {
-		if slice, ok := val.([]string); ok {
-			for _, item := range slice {
-				selectedMap[item] = true
-			}
-		}
+	for _, item := range choices(val) {
+		selectedMap[item] = true
 	}
 
 	var sb strings.Builder
@@ -211,7 +207,7 @@ func (f *CheckboxListField) Render(ctx context.Context, state map[string]any, er
 </label>`, f.name, html.EscapeString(k), checked, html.EscapeString(label)))
 	}
 
-	sb.WriteString(`</div></div>`)
+	sb.WriteString(`</div>` + helperNote(f.helperText) + errorNote(errors, f.name) + f.offMarker(f.name+"[]") + `</div>`)
 	return sb.String()
 }
 
@@ -243,7 +239,8 @@ func (f *TimePickerField) Render(ctx context.Context, state map[string]any, erro
 <div class="form-group">
   <label class="form-label" for="%s">%s</label>
   <input type="time" id="%s" name="%s" value="%s" class="form-control" />
-</div>`, f.name, html.EscapeString(f.formatLabel()), f.name, f.name, html.EscapeString(val))
+  %s
+</div>`, f.name, html.EscapeString(f.formatLabel()), f.name, f.name, html.EscapeString(val), helperNote(f.helperText)+errorNote(errors, f.name))
 }
 
 // ----------------------------------------------------
@@ -503,5 +500,6 @@ func (f *CodeEditorField) Render(ctx context.Context, state map[string]any, erro
     <span style="font-size: 0.75rem; font-family: monospace; color: var(--gf-muted);">%s</span>
   </div>
   <textarea id="%s" name="%s" rows="6" class="form-control" style="font-family: monospace; font-size: 0.8125rem; background: #0f172a; color: #f8fafc; border-color: #334155;">%s</textarea>
-</div>`, f.name, html.EscapeString(f.formatLabel()), f.language, f.name, f.name, html.EscapeString(val))
+  %s
+</div>`, f.name, html.EscapeString(f.formatLabel()), f.language, f.name, f.name, html.EscapeString(val), helperNote(f.helperText)+errorNote(errors, f.name))
 }

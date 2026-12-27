@@ -425,26 +425,29 @@ func (p *Panel) savedViewsHTML(ctx *Context, res ResourceInterface, basePath str
 	esc := html.EscapeString
 	csrf := p.csrfHiddenInput(ctx.Context, "")
 	all := "All " + strings.ToLower(res.GetPluralModelName())
+	if p.pageWords().Has(ctx.Locale()) {
+		all = p.pageWord(ctx, "All "+res.GetPluralModelName()) // its translation is listed with a capital
+	}
 	if rep, ok := res.(interface{ isReport() bool }); ok && rep.isReport() {
 		all = "The usual view"
 	}
 	for _, v := range views {
 		if v.ID == current {
-			label = "View: " + v.Name
+			label = `<span>View:</span> <span data-record="">` + esc(v.Name) + `</span>`
 		}
 	}
 	fmt.Fprintf(&b, `<details class="filament-saved-views filament-dropdown"><summary class="filament-views-btn">`+icons.SVG("bookmark_border")+`<span>%s</span>`+icons.SVG("expand_more")+`</summary>
-<div class="filament-menu filament-menu-start" style="min-width: 18rem;">`, esc(label))
+<div class="filament-menu filament-menu-start" style="min-width: 18rem;">`, label)
 	fmt.Fprintf(&b, `<a href="%s" style="display: block; padding: 0.375rem 0.5rem; font-size: 0.875rem;">%s</a>`, basePath, esc(all))
 	for _, v := range views {
 		shared := ""
 		if v.Shared {
 			shared = ` <span style="font-size: 0.75rem; color: var(--gf-muted);">(shared)</span>`
 		}
-		fmt.Fprintf(&b, `<div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;" data-view="%s"><a href="%s?%s" style="padding: 0.375rem 0.5rem; font-size: 0.875rem;">%s%s</a>`,
+		fmt.Fprintf(&b, `<div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;" data-view="%s"><a href="%s?%s" style="padding: 0.375rem 0.5rem; font-size: 0.875rem;"><span data-record="">%s</span>%s</a>`,
 			esc(v.ID), basePath, esc(withView(v.State.Query(), v.ID).Encode()), esc(v.Name), shared)
 		if p.mayDeleteView(ctx, &v) {
-			fmt.Fprintf(&b, `<form method="POST" action="%s/views/%s/delete" style="margin: 0;">%s<button type="submit" class="btn btn-secondary btn-sm" title="Delete view" onclick="return confirm('Delete this view?')">&times;</button></form>`,
+			fmt.Fprintf(&b, `<form method="POST" action="%s/views/%s/delete" style="margin: 0;">%s<button type="submit" class="btn btn-secondary btn-sm" title="Delete view" data-text="Delete this view?" onclick="return confirm(this.dataset.text)">&times;</button></form>`,
 				basePath, esc(v.ID), csrf)
 		}
 		b.WriteString(`</div>`)
