@@ -3582,3 +3582,22 @@ panel.Widgets(s.Widget()) // warranties that end within 30 days; hidden when the
 - **Devices**: *New device* takes several serial numbers at once, one on each line. *Give to a customer* asks sold or lent, and the months of warranty. *Send to repair*, *Back from repair*, *Take back* and *Broken or lost* say where it went, and the device keeps all of it under *What happened*.
 - **How many I have** counts each model: in stock, at customers, lent, in repair.
 - No money is written here. Use `pkg/costs` for what was bought and `pkg/sales` for what was sold.
+
+## 38. Chats with website visitors (`support.NewWebsiteChats`)
+
+golaravel's `support.MountVisitors` puts the AI chat on public pages, for people who are not signed in; the owner of the page pays for the answers. This is the screen where the owner reads those chats.
+
+```go
+chats, err := support.NewWebsiteChats(support.WebsiteChatsConfig{
+    Service: visitors, // golaravel support.NewVisitorService
+    Site:    tenantOf, // whose website, as in VisitorSite.ID; "" shows nothing
+    Show:    mayReadChats, // optional
+    Group:   "Online store",
+})
+panel.Resource(chats) // slug website-chats
+```
+
+- **Waiting for you** lists visitors who left a phone number or email address, and those who wrote back to a person. The menu shows how many.
+- **Reply** takes over from the assistant, which stays silent for that visitor until **Done**.
+- A user reads only the chats of their `Site`; every read and every action asks again.
+- `support.DeleteOldWebsiteChats(ctx, visitors, 365*24*time.Hour)`, run once a day, deletes old conversations.

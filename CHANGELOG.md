@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Chats with visitors of public pages: `support.NewWebsiteChats`.** The screen for golaravel's new AI chat on landing pages and online stores: who wants to be contacted, every conversation of your own website, and a reply that takes over from the assistant. `support.DeleteOldWebsiteChats` deletes old ones. See `DOCUMENTATION.md`, section 38.
+
 ## [v1.96.0] - 2026-12-27
 
 ### Security
