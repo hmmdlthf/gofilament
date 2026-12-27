@@ -27,10 +27,11 @@ func TestInbox(t *testing.T) {
 		}
 		return "partner:" + t.TenantID[:1]
 	})
-	gone := false
+	gone, hidden := false, ""
 	b, err := support.NewInbox(support.InboxConfig{Service: svc, PassTo: "ops", PassName: "Acme",
 		Target:   func(ctx *filament.Context) string { return "partner:" + ctx.User().GetAuthIdentifier() },
 		Allow:    func(_ context.Context, _ string, t *support.Ticket) bool { return !gone || t.TenantID != "1-a" },
+		Sees:     func(_ *filament.Context, t *support.Ticket) bool { return hidden == "" || t.TenantID != hidden },
 		Customer: func(_ context.Context, id string) string { return "Shop " + id }})
 	if err != nil {
 		t.Fatal(err)
@@ -110,4 +111,10 @@ func TestInbox(t *testing.T) {
 	gone = true
 	want("1", "GET", "", nil, true, "Shop 1-c", "!Shop 1-a")
 	want("1", "GET", "/T5", nil, false)
+
+	// and one the signed-in user may not see is gone for them
+	hidden = "1-c"
+	want("1", "GET", "", nil, true, "!Shop 1-c")
+	want("1", "GET", "/T4", nil, false)
+	want("1", "POST", "/T4/actions/reply", map[string]any{"message": "Hi"}, false)
 }

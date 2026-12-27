@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Conversations one user may not see: `support.InboxConfig.Sees`.** An inbox shared by a team can leave out some of its conversations for some of its users, such as someone else's customers.
 - **Formulas in reports: `reports.Formula` and `reports.Working`.** A figure in a report table opens how it was worked out when it is clicked, in words and with the amounts, and the cells and tiles it was worked out from take the colours of the formula's terms while it is open. See `DOCUMENTATION.md`, "Report popovers".
 - **Goals and commission: `pkg/goals`**, the screens for golaravel's new `pkg/goals`. A goal for each month, how far everyone is, and the commission and bonus they earn; employees see their own, also on the dashboard. See `DOCUMENTATION.md`, section 34.
 - **Costs and suppliers: `pkg/costs`**, the screens for golaravel's new `pkg/costs`. What a small business paid, bills to pay with their day, a photo of the receipt, costs that come back every month, suppliers with what is owed to them, and what employees paid themselves and want back. See `DOCUMENTATION.md`, section 33.
