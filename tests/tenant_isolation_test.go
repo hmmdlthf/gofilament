@@ -125,6 +125,7 @@ func newIsoApp(t *testing.T, loader bool) *isoApp {
 	}
 
 	p := filament.NewPanel("admin").Path("/admin").
+		SupportStaff(func(ctx *filament.Context) bool { return ctx.User() != nil }).
 		TokenValidator(func(ctx *filament.Context, token string) (auth.Authenticatable, error) {
 			return &filament.PanelUser{ID: token, Login: token}, nil
 		}).

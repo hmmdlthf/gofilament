@@ -130,6 +130,7 @@ func conversationEntry(service *Service, about func(record any) *Ticket) infolis
 				}
 				items = append(items, infolists.TimelineItem{
 					At: m.CreatedAt, Title: senderTitle(*m), Body: m.Content, Color: senderColors[m.SenderType], State: state,
+					Formatted: m.SenderType == "ai",
 				})
 			}
 			return items

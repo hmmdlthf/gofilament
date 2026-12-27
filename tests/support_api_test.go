@@ -88,20 +88,20 @@ func ticketOf(m map[string]any) map[string]any { t, _ := m["ticket"].(map[string
 func TestSupportTicketsBelongToTheirOwner(t *testing.T) {
 	app := newSupportApp(t)
 
-	// A visitor's identity fields are ignored; the ID is server-made.
-	code, out, _ := supportCall(t, app, "POST", "/support/message", "", map[string]any{
+	// The identity fields of the body are ignored; the ID is server-made.
+	code, out, _ := supportCall(t, app, "POST", "/support/message", "bob", map[string]any{
 		"content": "hello", "user_id": "alice", "user_email": "alice@example.com", "tenant_id": "acme",
 	})
-	guest := ticketOf(out)
-	if code != 200 || guest["user_key"] != "guest" || guest["tenant_id"] != nil && guest["tenant_id"] != "" {
-		t.Fatalf("anonymous ticket must not take the claimed identity: %d %v", code, guest)
+	bobs := ticketOf(out)
+	if code != 200 || bobs["user_key"] != "desk:bob" || bobs["tenant_id"] != nil && bobs["tenant_id"] != "" {
+		t.Fatalf("a ticket must not take the claimed identity: %d %v", code, bobs)
 	}
-	if id, _ := guest["id"].(string); len(id) != len("TKT-")+32 {
+	if id, _ := bobs["id"].(string); len(id) != len("TKT-")+32 {
 		t.Fatalf("ticket IDs must carry 128 bits of randomness: %q", id)
 	}
 
 	// Clients cannot open a ticket under an ID of their choosing.
-	if code, _, _ := supportCall(t, app, "POST", "/support/message", "", map[string]any{"content": "x", "ticket_id": "TKT-deadbeef"}); code != 404 {
+	if code, _, _ := supportCall(t, app, "POST", "/support/message", "bob", map[string]any{"content": "x", "ticket_id": "TKT-deadbeef"}); code != 404 {
 		t.Fatalf("made-up ticket ID: %d", code)
 	}
 
@@ -111,12 +111,12 @@ func TestSupportTicketsBelongToTheirOwner(t *testing.T) {
 	for _, tc := range []struct {
 		who  string
 		want int
-	}{{"bob", 404}, {"", 404}, {"alice", 200}, {"staff", 200}} {
+	}{{"bob", 404}, {"", 401}, {"alice", 200}, {"staff", 200}} {
 		code, out, _ := supportCall(t, app, "POST", "/support/message", tc.who, map[string]any{"content": "ping", "ticket_id": aliceID})
 		if code != tc.want {
 			t.Errorf("%q posting to alice's ticket: %d, want %d", tc.who, code, tc.want)
 		}
-		if tc.want == 404 && ticketOf(out) != nil {
+		if tc.want != 200 && ticketOf(out) != nil {
 			t.Errorf("%q received alice's ticket", tc.who)
 		}
 	}
@@ -134,12 +134,14 @@ func TestSupportTicketsBelongToTheirOwner(t *testing.T) {
 
 	// Listing: customers see only their own tickets.
 	_, out, _ = supportCall(t, app, "GET", "/support/tickets", "bob", nil)
-	if list, _ := out["tickets"].([]any); len(list) != 0 {
-		t.Errorf("bob sees other people's tickets: %v", list)
+	for _, it := range out["tickets"].([]any) {
+		if it.(map[string]any)["user_key"] != "desk:bob" {
+			t.Errorf("bob sees someone else's ticket: %v", it)
+		}
 	}
 	_, out, _ = supportCall(t, app, "GET", "/support/tickets", "alice", nil)
 	for _, it := range out["tickets"].([]any) {
-		if it.(map[string]any)["user_key"] != "alice" {
+		if it.(map[string]any)["user_key"] != "desk:alice" {
 			t.Errorf("alice sees someone else's ticket: %v", it)
 		}
 	}
