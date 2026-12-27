@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -32,7 +33,11 @@ type costsApp struct {
 func newCostsApp(t *testing.T) *costsApp {
 	t.Helper()
 	a := &costsApp{}
-	now := func() time.Time { return time.Date(2026, 12, 28, 9, 0, 0, 0, time.UTC) }
+	// a second later each time: the newest cost comes first
+	var asked atomic.Int64
+	now := func() time.Time {
+		return time.Date(2026, 12, 28, 9, 0, 0, 0, time.UTC).Add(time.Duration(asked.Add(1)) * time.Second)
+	}
 	b := books.New(books.Options{Ledger: ledger.New(ledger.Options{Tenancy: true, Now: now}), Now: now,
 		Defaults: func(context.Context, string) books.Settings { return books.Settings{Base: "LKR"} }})
 	var err error
