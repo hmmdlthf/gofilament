@@ -107,6 +107,30 @@ void main() {
           findsOneWidget);
     });
 
+    testWidgets('card: many row buttons go under the text, few stay beside it',
+        (tester) async {
+      final panel = _panel();
+      await _pump(tester, panel, _phone);
+      await _openItems(tester);
+      Finder buttons(int id) => find.byWidgetPredicate((w) =>
+          w is IconButton &&
+          w.key is ValueKey<String> &&
+          (w.key! as ValueKey<String>).value.startsWith('row-') &&
+          (w.key! as ValueKey<String>).value.endsWith('-$id'));
+      for (final (id, name) in [(1, 'RING'), (2, 'CHAIN')]) {
+        final title = tester.getRect(find.text(name));
+        final first = tester.getRect(buttons(id).first);
+        if (buttons(id).evaluate().length > 3) {
+          expect(first.top, greaterThanOrEqualTo(title.bottom), reason: name);
+        } else {
+          expect(first.left, greaterThanOrEqualTo(title.right), reason: name);
+          expect(first.top, lessThan(title.bottom), reason: name);
+        }
+      }
+      expect(buttons(1).evaluate().length, greaterThan(3));
+      expect(buttons(2).evaluate().length, lessThan(4));
+    });
+
     testWidgets('signing out asks first', (tester) async {
       await _pump(tester, _panel(), _phone);
       await tester.tap(find.byKey(const Key('account-menu')));

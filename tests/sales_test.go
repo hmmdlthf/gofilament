@@ -147,6 +147,9 @@ func TestSalesScreens(t *testing.T) {
 	// a quote with a customer and an item that are chosen, not typed
 	form := do(200, "GET", quotes+"/form", boss, nil)
 	has(form, "Lanka Hardware (Lead)", "Setup and training, LKR 15,000.00", "Pro plan", "2027-01-07")
+	if !strings.Contains(form, "default:[map[quantity:1]]") {
+		t.Fatalf("no open line: %s", form)
+	}
 	if strings.Contains(form, "Add tax") {
 		t.Fatal("asks about tax without any")
 	}

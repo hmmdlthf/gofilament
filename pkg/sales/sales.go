@@ -73,7 +73,8 @@ type Config struct {
 	Offers func(ctx *filament.Context) ([]string, error)
 	// OnTop names it in the form (default "Comes with").
 	OnTop string
-	// Send sends an email to a customer. nil: there is no such action.
+	// Send sends an email to a customer. nil: there is no such action. A
+	// *sales.FieldError with the field "to" or "text" is shown to the user.
 	Send func(ctx context.Context, owner string, m Message) error
 	// OnQuote runs after a quote was sent, answered or billed here, such as
 	// to move a lead on. Answers on the Site go to its own OnAnswer.
@@ -509,6 +510,7 @@ func (s *Screens) paperForm(f *forms.Form, extra ...forms.Component) *forms.Form
 		forms.TextInput("quantity").Label("How many").Numeric().Default(1),
 		forms.TextInput("price").Label("Price of one").Numeric(),
 	)
+	lines.Default([]any{map[string]any{"quantity": 1}}) // one is open already
 	return f.Schema(
 		forms.Section("Customer").Columns(2).Schema(who,
 			forms.TextInput("name").Label("Name").MaxLength(200),
@@ -837,8 +839,12 @@ func sendActions[T any](s *Screens, kind string, id func(T) string, link func(T)
 			if m.To = cmp.Or(text(data["to"]), m.To); m.To == "" {
 				return wrong("to", "Enter an email address.")
 			}
-			if err := s.cfg.Send(ctx, owner, *m); err != nil {
+			var f *sales.FieldError
+			if err := s.cfg.Send(ctx, owner, *m); errors.As(err, &f) {
 				return explain(err, "to", "text")
+			} else if err != nil {
+				slog.ErrorContext(ctx, "sales: email", "paper", id(r), "error", err)
+				return filament.ActionConflict("The email couldn't be sent. Try again in a few minutes, or use WhatsApp.")
 			}
 			if err := s.sent(ctx, owner, kind, id(r)); err != nil {
 				return explain(err)

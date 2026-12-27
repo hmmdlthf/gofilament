@@ -91,6 +91,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The Flutter admin opens without the server: `Panel.Offline()`.** The browser keeps the app, and the app keeps the panel's description for the signed-in user, so pages that hold their own data on the device go on working, such as a till. A banner says so until the server answers again. App pages get `AdminController.offlineStore` (outlives a sign-out: unsent work), `userStore` (emptied at sign-out: copies of what the user may see), `isOffline` and `reconnect()`. See `DOCUMENTATION.md`.
 
 ### Fixed
+- **Lists on a phone: a row with more than three buttons shows them under its text.** They stood beside the title and squeezed it to one letter a line.
 - Lists show the picture of an optional field (`*string`); the address was the pointer's, and an empty one showed as a broken picture.
 - `filament.FromContext` works wherever a form's fields are looked up: in a select's `SearchUsing`, and in `RequiresFeature` for uploads and deletes.
 - `api/version` no longer says `force_reload` to a client that already runs the newest build, and answers installed apps by the rules of `Panel.AppUpdate`, which it ignored.
