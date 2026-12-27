@@ -62,7 +62,7 @@ func (s *Screens) employer() *tables.TableAction[*DueRow] {
 		ModalDescription("The number the fund gave you, such as A/12345. It is written on the lists you download here.").
 		Form(func(f *forms.Form) *forms.Form {
 			return f.Schema(
-				forms.TextInput("zone").Label("Letter").MaxLength(2).Placeholder("A").DefaultUsing(func(ctx context.Context) any { return is(ctx).Zone }),
+				forms.TextInput("zone").Label("Zone letter").MaxLength(2).Placeholder("A").DefaultUsing(func(ctx context.Context) any { return is(ctx).Zone }),
 				forms.TextInput("number").Label("Number").MaxLength(12).Placeholder("12345").DefaultUsing(func(ctx context.Context) any { return is(ctx).Number }),
 			)
 		}).
