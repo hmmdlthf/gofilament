@@ -1345,6 +1345,19 @@ table.HeaderActions(
 ### 📥 Import with preview:
 - Upload **CSV, TSV or Excel (.xlsx)** files (up to 10 MB) on the web (`/admin/{resource}/import`), from the Flutter app (an Import button when the table has `tables.ImportAction`) or through the API.
 - **Preview before saving**: the file's columns are matched to form fields (by name or label; change any of them), and every row is checked against the resource form. The preview shows the first rows with their problems and lists all rows that will be skipped; only then are the valid rows imported.
+- **Files as people have them**: `ImportHeadings(map[string][]string{"phone": {"Mobile", "Tel no"}})` matches other headings, `ImportHelp("...")` shows a text and an empty Excel file before the file is chosen, and a select takes its labels as well as its values. `OnImport` checks each row before the form does, in the preview too, to fill in what is missing or refuse a duplicate:
+
+```go
+res.OnImport(func(ctx *filament.Context) (func(data map[string]any) error, error) {
+    known, err := phones(ctx) // once for the whole file
+    return func(data map[string]any) error {
+        if known[fmt.Sprint(data["phone"])] {
+            return &forms.ValidationError{Errors: map[string]string{"phone": "They are on your list."}}
+        }
+        return nil
+    }, err
+})
+```
 - **Same rules as the create form**: imported rows go through form validation, `CanCreate` and `OnCreate`. Resources without a form keep the old behaviour (headers are normalized to field names).
 - Excel dates in date / datetime fields are converted from Excel day numbers.
 - API: `POST /admin/api/resources/:slug/import` with a `file` (multipart), `csv` or `file_base64` (JSON); add `dry_run=1` for the preview and `mapping` (`{"File header": "field"}`, `""` skips a column). Results list failed rows with field errors (`rows`).

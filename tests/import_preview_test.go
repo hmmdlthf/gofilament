@@ -191,3 +191,67 @@ func TestExportLinksKeepTheListState(t *testing.T) {
 		t.Fatalf("columns=email export:\n%s", csv)
 	}
 }
+
+func TestImportHeadingsHookAndExample(t *testing.T) {
+	type rec struct{ ID, Name, Stage, Phone string }
+	var saved []map[string]any
+	res := filament.NewResource[*rec]("people").PluralModelName("People")
+	res.Form(func(f *forms.Form) *forms.Form {
+		return f.Schema(forms.TextInput("name").Label("Full name").Required(), forms.TextInput("phone").Label("Phone"),
+			forms.Select("stage").Label("Stage").Required().OptionList(forms.Option{Value: "new", Label: "New"}, forms.Option{Value: "talking", Label: "In talks"}))
+	})
+	res.Table(func(tb *tables.Table[*rec]) *tables.Table[*rec] { return tb.HeaderActions(tables.ImportAction[*rec]()) })
+	res.OnCreate(func(_ *filament.Context, data map[string]any) error { saved = append(saved, data); return nil })
+	runs := 0
+	res.ImportHelp("Name and phone").ImportHeadings(map[string][]string{"name": {"Shop name"}, "phone": {"Tel. No"}}).
+		OnImport(func(*filament.Context) (func(map[string]any) error, error) {
+			runs++
+			seen := map[any]bool{}
+			return func(data map[string]any) error {
+				if data["stage"] == nil || data["stage"] == "" {
+					data["stage"] = "new"
+				}
+				if seen[data["phone"]] {
+					return &forms.ValidationError{Errors: map[string]string{"phone": "Twice."}}
+				}
+				seen[data["phone"]] = true
+				return nil
+			}, nil
+		})
+	p := filament.NewPanel("admin").Path("/admin").
+		TokenValidator(func(*filament.Context, string) (auth.Authenticatable, error) {
+			return &filament.PanelUser{ID: "1", Login: "admin"}, nil
+		}).Resource(res)
+	app := golaravel.New()
+	if err := p.Register(app); err != nil {
+		t.Fatal(err)
+	}
+	const file = "Shop name,TEL NO,Stage\nKandy Mart,1,in talks\nGalle Mart,2,\nKandy Mart 2,1,New\n"
+	body, ct := multipartFile("l.csv", []byte(file), map[string]string{"dry_run": "1"})
+	rec1 := send(app, "POST", "/admin/api/resources/people/import", ct, body)
+	var pv filament.ImportPreview
+	_ = json.Unmarshal(rec1.Body.Bytes(), &pv)
+	if pv.Valid != 2 || pv.Invalid != 1 || pv.Problems[0].Errors["phone"] != "Twice." || len(saved) != 0 {
+		t.Fatalf("preview: %d %s", rec1.Code, rec1.Body)
+	}
+	body, ct = multipartFile("l.csv", []byte(file), nil)
+	if out := send(app, "POST", "/admin/api/resources/people/import", ct, body); out.Code != 200 || len(saved) != 2 || runs != 2 {
+		t.Fatalf("import: %d %s", out.Code, out.Body)
+	}
+	if saved[0]["stage"] != "talking" || saved[0]["name"] != "Kandy Mart" || saved[1]["stage"] != "new" {
+		t.Fatalf("saved: %v", saved)
+	}
+	// the empty file has the form's headings, and can be imported as it is
+	ex := send(app, "GET", "/admin/api/resources/people/import/example", "", nil)
+	if ex.Code != 200 || !strings.Contains(ex.Header().Get("Content-Disposition"), "people.xlsx") {
+		t.Fatalf("example: %d %v", ex.Code, ex.Header())
+	}
+	body, ct = multipartFile("e.xlsx", ex.Body.Bytes(), map[string]string{"dry_run": "1"})
+	out := send(app, "POST", "/admin/api/resources/people/import", ct, body)
+	if out.Code != 200 || !strings.Contains(out.Body.String(), `"headers":["Full name","Phone","Stage"]`) {
+		t.Fatalf("the empty file: %d %s", out.Code, out.Body)
+	}
+	if meta := send(app, "GET", "/admin/api/resources/people", "", nil).Body.String() + send(app, "GET", "/admin/api/schema", "", nil).Body.String(); !strings.Contains(meta, "Name and phone") {
+		t.Fatal("no import_help for the client")
+	}
+}

@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **A list of leads from Excel in `pkg/leads`.** *Import* takes a list as people have it: headings such as "Shop name", "Mobile no" and "Remarks" are matched by themselves, names of employees and stages are understood, and whoever is on the owner's list or twice in the file is left out.
+- **Imports for people's own files: `Resource.ImportHeadings`, `OnImport` and `ImportHelp`.** Other headings for a field, a check of each row that also shows in the preview, and a text before the file is chosen with a button for an empty Excel file (`GET /api/resources/:slug/import/example`). A select takes the labels people see, and long numbers from Excel keep all their digits. Problems name the field as the form does.
 - **Taxes and files for the accountant: `pkg/taxes`**, the screens for golaravel's new `pkg/taxes`. VAT for each month or quarter, tax kept back from people the business paid and tax its customers kept back, with the lists behind them and payments; and one spreadsheet for the accountant for each tax year and month. *Paid* on a cost and *They paid* on an invoice ask for the tax that was kept back. See `DOCUMENTATION.md`, section 36.
 - **Salary lists and gratuity in `pkg/payroll`**: spreadsheets of who is in each month's contributions and tax, half-yearly and yearly lists to hand in, and what everyone gets when they leave.
 - **`xlsx.Workbook` and `xlsx.Serve`**: spreadsheets of several sheets. Columns are as wide as what is in them, and phone and identity card numbers keep all their digits.

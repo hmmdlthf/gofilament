@@ -300,6 +300,7 @@ class FakePanel {
 
   /// The button after an import (Resource.AfterImport).
   Map<String, dynamic>? afterImport;
+  String? importHelp;
   final List<String> importRequests = [];
 
   /// Account features sent in boot (auth.accounts); empty = none.
@@ -1302,6 +1303,7 @@ class FakePanel {
             if (editAfterCreate) 'after_create': 'edit',
             if (itemsRefreshPanel) 'refreshes_panel': true,
             if (afterImport != null) 'after_import': afterImport,
+            if (importHelp != null) 'import_help': importHelp,
             if (bulkEdit.isNotEmpty) 'bulk_edit': bulkEdit,
             if (board) 'board': {'field': 'status'},
             'abilities': {

@@ -39,6 +39,44 @@ type ImportField struct {
 	Label    string `json:"label"`
 	Type     string `json:"type,omitempty"`
 	Required bool   `json:"required,omitempty"`
+	options  []forms.Option
+}
+
+// ImportHeadings are other headings people's files have for a field, so its
+// column is matched without asking: {"phone": {"Mobile", "Tel no"}}. The
+// field's own name and label always match.
+func (r *BaseResource[T]) ImportHeadings(headings map[string][]string) *BaseResource[T] {
+	r.importHeadings = headings
+	return r
+}
+
+// ImportHelp shows text before a file is chosen in the Flutter admin, with a
+// button for an empty file that has the right headings.
+func (r *BaseResource[T]) ImportHelp(text string) *BaseResource[T] {
+	r.importHelp = text
+	return r
+}
+
+// OnImport runs at the start of every import and of its preview. What it
+// returns gets each row before the form checks it, and can fill in what a
+// file leaves out or refuse the row, such as one that is there already:
+// return a *forms.ValidationError to name the field. It must not save.
+func (r *BaseResource[T]) OnImport(start func(ctx *Context) (func(data map[string]any) error, error)) *BaseResource[T] {
+	r.onImport = start
+	return r
+}
+
+// ImportExample is an empty Excel file with a heading for every field.
+func (r *BaseResource[T]) ImportExample(ctx *Context) (name string, file []byte, err error) {
+	if r.onCreate == nil || r.canCreate != nil && !r.canCreate(ctx) {
+		return "", nil, ErrForbidden
+	}
+	var headers []string
+	for _, f := range r.importFields(ctx) {
+		headers = append(headers, f.Label)
+	}
+	file, err = buildXLSX(r.pluralModelName, headers, nil)
+	return r.slug + ".xlsx", file, err
 }
 
 // ImportPreviewRow is one row of an import preview.
@@ -229,6 +267,12 @@ func readXLSX(raw []byte) ([][]string, error) {
 				}
 			case "b":
 				v = map[string]string{"1": "true", "0": "false"}[c.V]
+			case "", "n": // 9.4771234567E10 is a phone number
+				if strings.ContainsAny(v, "eE") {
+					if f, err := strconv.ParseFloat(v, 64); err == nil && math.Abs(f) < 1e15 {
+						v = strconv.FormatFloat(f, 'f', -1, 64)
+					}
+				}
 			}
 			for len(cells) <= col {
 				cells = append(cells, "")
@@ -284,7 +328,7 @@ func (r *BaseResource[T]) importFields(ctx *Context) []ImportField {
 				if label == "" {
 					label = n.Name
 				}
-				out = append(out, ImportField{Name: n.Name, Label: label, Type: n.Type, Required: n.Required || n.RequiredOnCreate})
+				out = append(out, ImportField{Name: n.Name, Label: label, Type: n.Type, Required: n.Required || n.RequiredOnCreate, options: n.Options})
 				continue
 			}
 			if n.Kind == "repeater" {
@@ -299,12 +343,18 @@ func (r *BaseResource[T]) importFields(ctx *Context) []ImportField {
 
 // importMapping decides which field each header fills. explicit maps a
 // header (as written, or normalized) to a field; "" skips the column.
-func importMapping(headers []string, fields []ImportField, explicit map[string]string) map[string]string {
+func importMapping(headers []string, fields []ImportField, explicit map[string]string, headings map[string][]string) map[string]string {
 	known := map[string]string{}
+	same := func(h string) string { return strings.ReplaceAll(normalizeHeader(h), "_", "") } // "Tel. no" is "Tel no"
+	for _, f := range fields {
+		for _, h := range headings[f.Name] {
+			known[same(h)] = f.Name
+		}
+	}
 	for _, f := range fields {
 		known[f.Name] = f.Name
-		known[normalizeHeader(f.Name)] = f.Name
-		known[normalizeHeader(f.Label)] = f.Name
+		known[same(f.Name)] = f.Name
+		known[same(f.Label)] = f.Name
 	}
 	out := map[string]string{}
 	for _, h := range headers {
@@ -316,7 +366,7 @@ func importMapping(headers []string, fields []ImportField, explicit map[string]s
 		} else if len(fields) == 0 {
 			out[h] = norm // no form: the header names the field
 		} else {
-			out[h] = known[norm]
+			out[h] = known[same(h)]
 		}
 		if out[h] != "" && len(fields) > 0 && known[out[h]] == "" {
 			out[h] = "" // only form fields can be filled
@@ -326,7 +376,7 @@ func importMapping(headers []string, fields []ImportField, explicit map[string]s
 }
 
 // importRow builds the data of one row.
-func importRow(headers []string, cells []string, mapping map[string]string, types map[string]string, xlsx bool) map[string]any {
+func importRow(headers []string, cells []string, mapping map[string]string, fields map[string]ImportField, xlsx bool) map[string]any {
 	data := map[string]any{}
 	for i, h := range headers {
 		field := mapping[h]
@@ -335,7 +385,7 @@ func importRow(headers []string, cells []string, mapping map[string]string, type
 		}
 		v := strings.TrimSpace(cells[i])
 		if xlsx && v != "" {
-			switch types[field] {
+			switch fields[field].Type {
 			case "date":
 				if d, ok := excelSerialDate(v, false); ok {
 					v = d
@@ -346,13 +396,29 @@ func importRow(headers []string, cells []string, mapping map[string]string, type
 				}
 			}
 		}
-		if prev, ok := data[field]; ok && v == "" {
-			_ = prev
+		if _, ok := data[field]; ok && v == "" {
 			continue
 		}
+		v = optionValue(fields[field].options, v)
 		data[field] = v
 	}
 	return data
+}
+
+// optionValue lets a file have what people read in a select ("In talks")
+// where the form has its value ("talking").
+func optionValue(options []forms.Option, v string) string {
+	for _, o := range options {
+		if o.Value == v {
+			return v
+		}
+	}
+	for _, o := range options {
+		if strings.EqualFold(o.Label, v) || strings.EqualFold(o.Value, v) {
+			return o.Value
+		}
+	}
+	return v
 }
 
 func blankRow(cells []string) bool {
@@ -365,7 +431,7 @@ func blankRow(cells []string) bool {
 }
 
 // runImport previews (dryRun) or imports rows.
-func (r *BaseResource[T]) runImport(ctx *Context, rows [][]string, explicit map[string]string, dryRun bool, xlsx bool) (*ImportPreview, *ImportResult) {
+func (r *BaseResource[T]) runImport(ctx *Context, rows [][]string, explicit map[string]string, dryRun bool, xlsx bool) (*ImportPreview, *ImportResult, error) {
 	headers := rows[0]
 	for i := range headers {
 		headers[i] = strings.TrimSpace(headers[i])
@@ -374,10 +440,17 @@ func (r *BaseResource[T]) runImport(ctx *Context, rows [][]string, explicit map[
 		}
 	}
 	fields := r.importFields(ctx)
-	mapping := importMapping(headers, fields, explicit)
-	types := map[string]string{}
+	mapping := importMapping(headers, fields, explicit, r.importHeadings)
+	byName := map[string]ImportField{}
 	for _, f := range fields {
-		types[f.Name] = f.Type
+		byName[f.Name] = f
+	}
+	var check func(data map[string]any) error
+	if r.onImport != nil {
+		var err error
+		if check, err = r.onImport(ctx); err != nil {
+			return nil, nil, err
+		}
 	}
 	preview := &ImportPreview{Headers: headers, Mapping: mapping, Fields: fields, Rows: []ImportPreviewRow{}}
 	result := &ImportResult{}
@@ -390,11 +463,17 @@ func (r *BaseResource[T]) runImport(ctx *Context, rows [][]string, explicit map[
 			continue
 		}
 		preview.Total++
-		data := importRow(headers, cells, mapping, types, xlsx)
+		data := importRow(headers, cells, mapping, byName, xlsx)
 		var rowErr *ImportRowError
-		clean, err := r.validateInput(ctx, data, true)
-		if err == nil && !dryRun {
-			err = r.onCreate(ctx, clean)
+		var err error
+		if check != nil {
+			err = check(data)
+		}
+		if err == nil {
+			var clean map[string]any
+			if clean, err = r.validateInput(ctx, data, true); err == nil && !dryRun {
+				err = r.onCreate(ctx, clean)
+			}
 		}
 		if err != nil {
 			rowErr = &ImportRowError{Row: rowNum}
@@ -432,7 +511,7 @@ func (r *BaseResource[T]) runImport(ctx *Context, rows [][]string, explicit map[
 			preview.Rows = append(preview.Rows, pr)
 		}
 	}
-	return preview, result
+	return preview, result, nil
 }
 
 func (e ImportRowError) describe() string {
@@ -465,6 +544,6 @@ func (r *BaseResource[T]) PreviewImport(ctx *Context, rdr io.Reader, mapping map
 	if err != nil {
 		return nil, &forms.ValidationError{Errors: map[string]string{"file": err.Error()}}
 	}
-	preview, _ := r.runImport(ctx, rows, mapping, true, bytes.HasPrefix(raw, []byte("PK\x03\x04")))
-	return preview, nil
+	preview, _, err := r.runImport(ctx, rows, mapping, true, bytes.HasPrefix(raw, []byte("PK\x03\x04")))
+	return preview, err
 }

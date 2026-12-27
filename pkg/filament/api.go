@@ -1299,6 +1299,7 @@ func (p *Panel) registerResourceAPI(res ResourceInterface, apiPrefix string, r *
 	p.mountSavedViewAPI(r, res, resPath, corsPreflight)
 	r.OPTIONS(resPath+"/export", corsPreflight)
 	r.OPTIONS(resPath+"/import", corsPreflight)
+	r.OPTIONS(resPath+"/import/example", corsPreflight)
 	r.OPTIONS(resPath+"/bulk", corsPreflight)
 	r.OPTIONS(resPath+"/reorder", corsPreflight)
 
@@ -1463,6 +1464,28 @@ func (p *Panel) registerResourceAPI(res ResourceInterface, apiPrefix string, r *
 		}
 
 		return c.JSON(http.StatusNotImplemented, map[string]string{"error": "Export not implemented"})
+	})
+
+	// GET /admin/api/resources/:slug/import/example - an empty file to fill in
+	r.GET(resPath+"/import/example", func(c *gcontext.Context) error {
+		ctx, err := p.AuthorizeAccess(c)
+		if err != nil {
+			return err
+		}
+		ex, ok := res.(interface {
+			ImportExample(ctx *Context) (string, []byte, error)
+		})
+		if !ok {
+			return c.JSON(http.StatusNotImplemented, map[string]string{"error": "Import not implemented"})
+		}
+		name, file, err := ex.ImportExample(ctx)
+		if err != nil {
+			return p.apiError(c, err)
+		}
+		c.Response.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+		c.Response.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
+		_, err = c.Response.Write(file)
+		return err
 	})
 
 	// POST /admin/api/resources/:slug/import - Batch & CSV Import

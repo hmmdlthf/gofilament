@@ -3350,6 +3350,10 @@ s.Screens(panel) // call before panel.Register
 
 "Open the page" adds `?look=1` to the link, so that the app can leave the owner's own looks out of the count.
 
+**A list of leads from a file**: *Import* on the leads takes Excel and CSV files with the headings people use ("Shop
+name", "Mobile no", "Remarks", "Assigned to"). Whoever is on the owner's list already, or twice in the file, is left out
+and named in the preview. A lead without a stage is new, and nobody gets a message.
+
 **Messages to many leads** are a screen of `pkg/leads`, with `leads.Config.Messages`:
 
 ```go

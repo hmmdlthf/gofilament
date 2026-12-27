@@ -325,12 +325,7 @@ func (s *Screens) rows(ctx *filament.Context, list []*leads.Lead) ([]*Row, error
 // code. "" when it isn't known which country a local number is in.
 func WhatsApp(phone, country string) string {
 	p := strings.TrimSpace(phone)
-	d := strings.Map(func(r rune) rune {
-		if r >= '0' && r <= '9' {
-			return r
-		}
-		return -1
-	}, p)
+	d := onlyDigits(p)
 	switch {
 	case len(d) < 7:
 		return ""
@@ -435,9 +430,11 @@ func (s *Screens) resource() *filament.BaseResource[*Row] {
 			tables.TextColumn[*Row]("business").Label("Business").Toggleable().ToggledHiddenByDefault(),
 			tables.TextColumn[*Row]("source").Label("From").Toggleable().ToggledHiddenByDefault(),
 			tables.TextColumn[*Row]("added").Label("Added").Toggleable().ToggledHiddenByDefault())
-		return t.Columns(cols...).Actions(s.actions()...)
+		return t.Columns(cols...).Actions(s.actions()...).HeaderActions(tables.ImportAction[*Row]())
 	})
 	res.Form(s.form)
+	res.ImportHeadings(headings).OnImport(s.importing).ImportHelp("Choose an Excel or CSV file with a heading above each column, such as Name, Phone and Place. " +
+		"You see every line before anything is added, and who is on your list already is left out. Only bring in people who may expect to hear from you.")
 	res.Infolist(s.infolist(colors))
 	s.board(res)
 
@@ -494,6 +491,7 @@ func (s *Screens) resource() *filament.BaseResource[*Row] {
 		if err := s.fill(ctx, &l, data); err != nil {
 			return err
 		}
+		l.Log = []leads.Entry{{Text: text(data["note"])}}
 		out, err := s.Add(ctx, l)
 		if err != nil {
 			return explain(err, formFields...)
@@ -522,8 +520,13 @@ func (s *Screens) twice(ctx *filament.Context, l leads.Lead) error {
 	if err != nil || old == nil || old.Kind != s.cfg.Kind {
 		return err
 	}
+	return s.known(ctx, old, l.Phone)
+}
+
+// known says that old is who somebody wants to add, with phone or by email.
+func (s *Screens) known(ctx *filament.Context, old *leads.Lead, phone string) error {
 	field := "email"
-	if l.Phone != "" && WhatsApp(l.Phone, "") == WhatsApp(old.Phone, "") {
+	if leads.Match([]*leads.Lead{old}, phone, "") != nil {
 		field = "phone"
 	}
 	msg := "Someone in your team is already talking to them."
@@ -531,6 +534,68 @@ func (s *Screens) twice(ctx *filament.Context, l leads.Lead) error {
 		msg = old.Name + " is on your list with this " + field + "."
 	}
 	return &forms.ValidationError{Errors: map[string]string{field: msg}}
+}
+
+// headings are what people call the columns of their lists.
+var headings = map[string][]string{
+	"name":    {"Name", "Business", "Business name", "Shop", "Shop name", "Company", "Company name", "Customer", "Customer name", "Store"},
+	"contact": {"Contact", "Contact person", "Contact name", "Owner", "Owner name", "Person", "Manager"},
+	"phone": {"Phone no", "Phone number", "Telephone", "Telephone no", "Tel", "Tel no", "Mobile", "Mobile no", "Mobile number",
+		"Contact no", "Contact number", "WhatsApp", "WhatsApp no", "WhatsApp number"},
+	"email":    {"Email address", "E-mail", "E-mail address", "Mail"},
+	"place":    {"Address", "City", "Town", "Area", "Location", "District"},
+	"business": {"Type", "Business type", "Type of business", "Category", "Industry"},
+	"source":   {"Source", "From", "Found by"},
+	"next_at":  {"Follow up", "Follow up date", "Next date"},
+	"note":     {"Note", "Notes", "Remark", "Remarks", "Comment", "Comments"},
+	"user_id":  {"Assigned to", "Salesperson", "Sales person"},
+}
+
+// importing readies a list of leads from a file: it fills in what lists
+// leave out, and refuses who is on the owner's list or in the file already.
+func (s *Screens) importing(ctx *filament.Context) (func(data map[string]any) error, error) {
+	if !s.edits(ctx) {
+		return nil, filament.ErrForbidden
+	}
+	list, err := s.cfg.Leads.List(ctx.GoContext(), s.owner(ctx))
+	if err != nil {
+		return nil, err
+	}
+	list = slices.DeleteFunc(list, func(l *leads.Lead) bool { return l.Kind != s.cfg.Kind })
+	var file []*leads.Lead
+	set := func(data map[string]any, k, v string) {
+		if text(data[k]) == "" && v != "" {
+			data[k] = v
+		}
+	}
+	return func(data map[string]any) error {
+		set(data, "name", text(data["contact"]))
+		set(data, "stage", leads.StageNew)
+		set(data, "source", "From a list")
+		phone, email := text(data["phone"]), text(data["email"])
+		// a spreadsheet takes the 0 off a phone number
+		if d := onlyDigits(phone); d == phone && len(d) == 9 && s.cfg.CountryCode != "" && d[0] != '0' {
+			phone = "0" + d
+			data["phone"] = phone
+		}
+		if old := leads.Match(list, phone, email); old != nil {
+			return s.known(ctx, old, phone)
+		}
+		if leads.Match(file, phone, email) != nil {
+			return &forms.ValidationError{Errors: map[string]string{"": "They are in this file already, further up."}}
+		}
+		file = append(file, &leads.Lead{Phone: phone, Email: email})
+		return nil
+	}, nil
+}
+
+func onlyDigits(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r >= '0' && r <= '9' {
+			return r
+		}
+		return -1
+	}, s)
 }
 
 func (s *Screens) change(ctx *filament.Context, id string, fn func(l *leads.Lead) error, fields ...string) error {
@@ -546,7 +611,7 @@ func (s *Screens) change(ctx *filament.Context, id string, fn func(l *leads.Lead
 	return explain(err, fields...)
 }
 
-var formFields = []string{"name", "contact", "phone", "email", "place", "business", "source", "stage", "reason", "value", "next_at", "next", "user_id"}
+var formFields = []string{"name", "contact", "phone", "email", "place", "business", "source", "stage", "reason", "value", "next_at", "next", "user_id", "note"}
 
 func (s *Screens) fill(ctx *filament.Context, l *leads.Lead, data map[string]any) error {
 	for k, to := range map[string]*string{"name": &l.Name, "contact": &l.Contact, "phone": &l.Phone, "email": &l.Email, "place": &l.Place,
@@ -609,6 +674,9 @@ func (s *Screens) form(f *forms.Form) *forms.Form {
 			forms.TextInput("source").Label("How you found them").MaxLength(100).Placeholder("Visit, Facebook, a friend"),
 		),
 		forms.Section("Follow-up").Columns(2).Schema(follow...),
+		forms.Section("What you know about them").HiddenOnEdit().Schema(
+			forms.Textarea("note").Label("Note").Rows(3),
+		),
 	)
 }
 

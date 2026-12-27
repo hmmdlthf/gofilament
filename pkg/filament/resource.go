@@ -102,6 +102,9 @@ type BaseResource[T any] struct {
 	afterCreate               string
 	refreshesPanel            bool
 	afterImport               *ImportFollowUp
+	importHeadings            map[string][]string
+	importHelp                string
+	onImport                  func(ctx *Context) (func(data map[string]any) error, error)
 	summariesUsing            func(ctx *Context, search string, filters map[string]string) (tables.Summaries, error)
 	facetCounts               FacetCountsFunc
 	versionOf                 func(record T) string
@@ -2545,7 +2548,10 @@ func (r *BaseResource[T]) InvokeImportCSV(ctx *Context, rdr io.Reader, explicitM
 	if err != nil {
 		return nil, &forms.ValidationError{Errors: map[string]string{"file": err.Error()}}
 	}
-	_, result := r.runImport(ctx, rows, explicitMapping, false, bytes.HasPrefix(raw, []byte("PK\x03\x04")))
+	_, result, err := r.runImport(ctx, rows, explicitMapping, false, bytes.HasPrefix(raw, []byte("PK\x03\x04")))
+	if err != nil {
+		return nil, err
+	}
 	r.notifyImport(ctx, result)
 	return result, nil
 }

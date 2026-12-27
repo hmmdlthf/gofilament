@@ -1673,6 +1673,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
               api: api,
               slug: widget.slug,
               title: '${_resource['plural_model_name'] ?? widget.slug}',
+              help: _meta['import_help'] as String?,
               after: after is Map ? '${after['label']}' : null,
               onAfter: after is Map
                   ? () => admin.open('pages/${after['page']}')
