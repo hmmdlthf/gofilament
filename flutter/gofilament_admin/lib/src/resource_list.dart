@@ -2532,7 +2532,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
                   ? label
                   : labels.length <= 2
                   ? '$label: ${labels.join(', ')}'
-                  : '$label: ${labels.length} selected',
+                  : '$label: ${tr('{n} selected', {'n': labels.length})}',
               style: const TextStyle(fontSize: 13),
             ),
           ],
