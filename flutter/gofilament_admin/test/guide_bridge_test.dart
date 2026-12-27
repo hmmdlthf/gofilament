@@ -393,23 +393,21 @@ void main() {
       expect(find.byKey(const Key('help-sheet')), findsOneWidget);
       expect(_helpButton, findsNothing);
       // the sheet's Send is free to tap
-      await tester.tap(find.text('New conversation'));
-      await tester.pumpAndSettle();
       final send = find.descendant(
         of: find.byKey(const Key('help-sheet')),
-        matching: find.widgetWithText(FilledButton, 'Send'),
+        matching: find.byKey(const Key('support-send')),
       );
       for (final at in const [
         Alignment.center,
-        Alignment(-0.9, -0.9),
-        Alignment(0.9, -0.9),
-        Alignment(-0.9, 0.9),
-        Alignment(0.9, 0.9),
+        Alignment(-0.6, -0.6),
+        Alignment(0.6, -0.6),
+        Alignment(-0.6, 0.6),
+        Alignment(0.6, 0.6),
       ]) {
         expect(send.hitTestable(at: at), findsOneWidget, reason: '$at');
       }
 
-      await tester.tap(find.byKey(const Key('help-close')));
+      await tester.tap(find.byTooltip('Close'));
       await tester.pumpAndSettle();
       expect(_helpButton, findsOneWidget);
     });

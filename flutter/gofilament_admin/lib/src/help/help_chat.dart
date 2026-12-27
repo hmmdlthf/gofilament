@@ -44,6 +44,7 @@ class HelpController extends ChangeNotifier {
   Object? _session;
 
   bool _open = false;
+  bool _big = false;
   bool _disposed = false;
 
   /// Talks to the panel's help chat; null when there is no chat to show.
@@ -54,6 +55,9 @@ class HelpController extends ChangeNotifier {
 
   /// Whether the chat window (or, on phones, its sheet) is shown.
   bool get open => _open;
+
+  /// Whether the chat window is at its larger size (wide screens).
+  bool get big => _big;
 
   /// [open] as a listenable value (for `SupportGuide.chatOpen`).
   late final ValueListenable<bool> openState = _OpenState(this);
@@ -74,6 +78,12 @@ class HelpController extends ChangeNotifier {
   void hide() {
     if (!_open) return;
     _open = false;
+    notifyListeners();
+  }
+
+  /// Makes the chat window larger, or small again.
+  void resize() {
+    _big = !_big;
     notifyListeners();
   }
 
@@ -262,8 +272,9 @@ class _HelpHostState extends State<_HelpHost> {
         if (!widget.phone && help.open) ...[
           _HelpWindow(
             help: help,
-            width: math.min(380, math.max(0, media.width - 32)),
-            height: math.min(560, math.max(0, media.height - 120)),
+            width: math.min(help.big ? 680 : 408, math.max(0, media.width - 32)),
+            height:
+                math.min(help.big ? 860 : 640, math.max(0, media.height - 120)),
           ),
           const SizedBox(height: 12),
         ],
@@ -289,55 +300,42 @@ class _HelpHostState extends State<_HelpHost> {
   }
 }
 
-/// The chat's title bar: minimise (wide screens only) and close.
-class _HelpHeader extends StatelessWidget {
-  const _HelpHeader({required this.help, required this.minimise});
-
-  final HelpController help;
-  final bool minimise;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 4, 4),
-      child: Row(children: [
-        Icon(Icons.support_agent, color: theme.colorScheme.primary),
-        const SizedBox(width: 8),
-        Expanded(child: Text(tr('Help'), style: theme.textTheme.titleMedium)),
-        if (minimise)
-          IconButton(
-            key: const Key('help-minimise'),
-            tooltip: tr('Minimise'),
-            icon: const Icon(Icons.minimize),
-            onPressed: help.hide,
-          ),
-        IconButton(
-          key: const Key('help-close'),
-          tooltip: tr('Close'),
-          icon: const Icon(Icons.close),
-          onPressed: () {
-            // Closing leaves the thread; minimising keeps the window's place.
-            help.chat?.closeThread();
-            help.hide();
-          },
-        ),
-      ]),
-    );
-  }
-}
+const _suggestionIcons = <Object?, IconData>{
+  'search': Icons.search,
+  'way': Icons.near_me_outlined,
+  'flag': Icons.flag_outlined,
+  'book': Icons.menu_book_outlined,
+};
 
 /// The chat itself, or nothing while the conversation is being replaced.
-Widget _chatOf(HelpController help) {
+/// What a new chat says is the panel's (schema `support.chat`,
+/// `Panel.HelpChat` in Go). Closing keeps the conversation.
+Widget _chatOf(HelpController help, {bool resizes = false}) {
   final client = help.client, chat = help.chat;
   if (client == null || chat == null) return const SizedBox.shrink();
+  final words = help.admin.helpChatWords;
   return SupportChat(
     key: ObjectKey(chat),
     client: client,
     controller: chat,
     language: help.language,
+    title: _word(words['title']) ?? tr('Help'),
+    hello: _word(words['hello']),
+    intro: _word(words['intro']),
+    suggestions: [
+      if (words['suggestions'] case final List<dynamic> list)
+        for (final s in list.whereType<Map<dynamic, dynamic>>())
+          if (_word(s['text']) case final text?)
+            SupportSuggestion(text,
+                icon: _suggestionIcons[s['icon']] ?? Icons.chat_bubble_outline),
+    ],
+    big: help.big,
+    onResize: resizes ? help.resize : null,
+    onClose: help.hide,
   );
 }
+
+String? _word(Object? v) => v is String && v.isNotEmpty ? v : null;
 
 /// Wide screens: the chat in a window anchored above the button.
 class _HelpWindow extends StatelessWidget {
@@ -352,17 +350,13 @@ class _HelpWindow extends StatelessWidget {
   Widget build(BuildContext context) => Material(
         key: const Key('help-window'),
         elevation: 8,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(20),
         clipBehavior: Clip.antiAlias,
         color: Theme.of(context).colorScheme.surface,
         child: SizedBox(
           width: width,
           height: height,
-          child: Column(children: [
-            _HelpHeader(help: help, minimise: true),
-            const Divider(height: 1),
-            Expanded(child: _chatOf(help)),
-          ]),
+          child: _chatOf(help, resizes: true),
         ),
       );
 }
@@ -379,11 +373,7 @@ class _HelpSheet extends StatelessWidget {
         height: double.infinity,
         child: ListenableBuilder(
           listenable: help,
-          builder: (context, _) => Column(children: [
-            _HelpHeader(help: help, minimise: false),
-            const Divider(height: 1),
-            Expanded(child: _chatOf(help)),
-          ]),
+          builder: (context, _) => _chatOf(help),
         ),
       );
 }

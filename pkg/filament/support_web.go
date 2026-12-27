@@ -84,14 +84,15 @@ func (p *Panel) helpHeadHTML(ctx *Context) string {
 }
 
 // helpWidgetHTML is GoLaravel's chat widget (a floating button and its panel),
-// in the page's language, with the guide's endpoint when the panel has one.
+// in the page's language and the panel's colours (filament.css), with the guide's endpoint when the panel has one.
 func (p *Panel) helpWidgetHTML(ctx *Context) string {
 	if !p.helpWidgetOn(ctx) {
 		return ""
 	}
 	var buf bytes.Buffer
-	w := gosupport.Widget(gosupport.WidgetProps{Endpoint: p.helpWebURL, Lang: ctx.Locale(), Guide: p.helpWebGuideURL})
-	if err := w.Render(ctx.GoContext(), &buf); err != nil {
+	props := p.helpChatFor(ctx.Locale()).widgetProps()
+	props.Endpoint, props.Lang, props.Guide = p.helpWebURL, ctx.Locale(), p.helpWebGuideURL
+	if err := gosupport.Widget(props).Render(ctx.GoContext(), &buf); err != nil {
 		return ""
 	}
 	return buf.String()

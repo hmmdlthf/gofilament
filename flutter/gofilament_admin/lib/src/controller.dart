@@ -286,6 +286,14 @@ class AdminController extends ChangeNotifier {
   /// resolved against the server; null when walkthroughs are off.
   Uri? get helpGuideUrl => _supportUrl('guide_url');
 
+  /// What a new help chat says (schema `support.chat`): `title`, `hello`,
+  /// `intro` and `suggestions`, each only when the panel sets it.
+  Map<String, dynamic> get helpChatWords {
+    final s = schema['support'];
+    final chat = s is Map ? s['chat'] : null;
+    return chat is Map ? chat.cast<String, dynamic>() : const {};
+  }
+
   Uri? _supportUrl(String key) {
     final s = schema['support'];
     final v = s is Map ? s[key] : null;

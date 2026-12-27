@@ -19,6 +19,9 @@ type TimelineItem struct {
 	// State draws WhatsApp-style ticks after the time: "sent" (one),
 	// "delivered" (two) or "read" (two blue ones). Empty draws none.
 	State string
+	// Formatted shows Body's lists and **bold** words as such, for text an
+	// assistant wrote. Otherwise Body is shown as it is.
+	Formatted bool
 }
 
 // timelineTicks are the ticks of each TimelineItem.State.
@@ -116,7 +119,9 @@ func (e *TimelineEntryDef) Render(record any) string {
 			fmt.Fprintf(&sb, ` <span class="filament-timeline-tick filament-timeline-tick-%s" role="img" title="%s" aria-label="%s">%s</span>`,
 				it.State, t.label, t.label, t.marks)
 		}
-		if it.Body != "" {
+		if it.Body != "" && it.Formatted {
+			fmt.Fprintf(&sb, `<div class="filament-timeline-body filament-formatted" dir="auto">%s</div>`, formattedHTML(it.Body))
+		} else if it.Body != "" {
 			fmt.Fprintf(&sb, `<div class="filament-timeline-body" style="margin-top: 0.125rem; font-size: 0.8125rem; white-space: pre-line;">%s</div>`, html.EscapeString(it.Body))
 		}
 		sb.WriteString(`</li>`)

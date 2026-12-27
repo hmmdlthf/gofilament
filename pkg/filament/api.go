@@ -564,6 +564,7 @@ func (p *Panel) RegisterAPIRoutes(r *router.Router) {
 		}
 		if p.helpChatURL != "" {
 			schema["support"].(map[string]any)["chat_url"] = p.helpChatURL
+			schema["support"].(map[string]any)["chat"] = p.helpChatFor(ctx.Locale()).schema()
 		}
 		if p.helpGuideURL != "" {
 			schema["support"].(map[string]any)["guide_url"] = p.helpGuideURL

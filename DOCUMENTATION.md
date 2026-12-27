@@ -1854,7 +1854,7 @@ The assistant hands a chat to a person, records a bug or records a feature reque
 
 ### Conversation and replies
 
-A ticket's view page shows its **Conversation**: every message with its sender (Customer, Assistant, Agent or System) and time, newest first. It is an infolist timeline, so the Flutter admin's view page shows it too. An open ticket refreshes every 5 seconds and the ticket list every 10.
+A ticket's view page shows its **Conversation**: every message with its sender (Customer, Assistant, Agent or System) and time, newest first. It is an infolist timeline, so the Flutter admin's view page shows it too. The assistant's answers show their lists and bold words, as in the customer's chat (`infolists.TimelineItem.Formatted`). An open ticket refreshes every 5 seconds and the ticket list every 10.
 
 **Ticks.** Staff replies show one tick (sent), two (delivered to the customer's chat) or two blue ones (seen), and the customer's chat shows the same for their messages once a person has the conversation: delivered when the ticket list loads them, seen when someone opens the ticket. Opening a conversation that only the assistant has leaves no ticks. This needs a store with `MarkReceipt` (GoLaravel's `ReceiptStore`): the memory store, `SQLStore` and `sqlstore` have it (`sqlstore` keeps it in the ticket's document, so there is nothing to migrate). With another store no ticks are shown.
 
@@ -2061,7 +2061,7 @@ Build it with `flutter build windows -t lib/main_desktop.dart`, with `trayspool_
 
 ### Help chat and walkthroughs in the Flutter admin
 
-A Flutter panel with support turned on shows a floating help button on every screen. It opens GoLaravel's support chat (a window anchored to the corner on wide screens, a full-height sheet on phones). The assistant answers "where is it / how do I" questions with a walkthrough that opens screens and highlights the admin's controls; anything else is handed one panel up.
+A Flutter panel with support turned on shows a floating help button on every screen. It opens GoLaravel's support chat (a window anchored to the corner on wide screens, which can be made bigger, and a full-height sheet on phones). The chat shows the assistant's steps and its answer as it is written. Closing it keeps the conversation. The assistant answers "where is it / how do I" questions with a walkthrough that opens screens and highlights the admin's controls; anything else is handed one panel up.
 
 **Setup**
 
@@ -2093,7 +2093,22 @@ shop.SupportGuide(g)
 - **Mounts.** Each support-enabled panel mounts GoLaravel's chat at `<panel>/api/help`. `Panel.SupportGuide(g)` mounts the guide at `<panel>/api/help/guide`, and only when the chat mounts.
 - **Bearer only.** Both mounts accept the panel's bearer token, never a session cookie (the panel ignores cookies under `<panel>/api`, so a browser session cannot reach them). They send the same CORS headers and answer the same `OPTIONS` preflight as the rest of the panel API. Every refusal (signed out, or a panel access refusal) answers `401`.
 - **Identity.** The chat user's key is `<panelID>:<user identifier>`, so one person's tickets in two panels stay apart; a ticket opened through one panel's `/help` is not listed or opened through another's. The tenant is the panel's active tenant and the panel is the panel ID.
-- **Schema.** `GET /api/schema` carries `support.chat_url` (`<panel path>/api/help`) and `support.guide_url` (`<panel path>/api/help/guide`). Each key is absent when its mount is off.
+- **Schema.** `GET /api/schema` carries `support.chat_url` (`<panel path>/api/help`) and `support.guide_url` (`<panel path>/api/help/guide`). Each key is absent when its mount is off. `support.chat` has the words of a new chat (below).
+
+**The words of a new chat.** `Panel.HelpChat` sets the title, the greeting and the questions to press, for the web panel and the Flutter admin alike:
+
+```go
+panel.HelpChat(filament.HelpChat{
+    Intro: "I can explain a figure, find a screen, or show you the way.",
+    Suggestions: []filament.HelpSuggestion{
+        {Text: "Which customers still owe money?", Icon: "search"},
+        {Text: "Show me how to close a month", Icon: "way"},
+        {Text: "Something looks wrong", Icon: "flag"},
+    },
+})
+```
+
+`Title` and `Hello` can be set too. The icons are `search`, `way`, `flag`, `book` and `chat` (the default). Write the texts in English and give other languages with `Panel.Words`. Without `Suggestions` a few general ones are shown, with an empty list none. The chat's colours and font are the panel's own, in light and dark; there is nothing to set.
 
 **Escalation**
 
@@ -2183,6 +2198,8 @@ The generated client scaffold creates no native folders, so add these yourself:
 **Requirements and checks.** The Flutter admin now needs Flutter 3.38 or later and Dart 3.10 or later (`file_picker` moved to ^12, which GoLaravel's `flutter_secure_storage` forces). The Linux desktop build needs the gstreamer development packages (`audioplayers_linux`). The Android build was not checked in this slice. See `examples/desk` for a working two-panel setup (`admin` and `shop`, with Cara's token `tok-cara`).
 
 ### Help chat and walkthroughs in the web panel
+
+An answer can take a minute or more, and is streamed to the page. Give the server a `WriteTimeout` that long, or extend the deadline for `<panel>/help/` and `<panel>/api/help/` (`http.ResponseController`).
 
 A web-engine panel with support turned on shows the same help chat on every signed-in page: GoLaravel's chat widget, a floating button in the corner, in the page's language and text direction. With `SupportGuide(g)` the assistant's walkthroughs run on the web pages too. The setup is the one above; nothing else is needed.
 
