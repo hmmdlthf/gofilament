@@ -3485,3 +3485,22 @@ mux.Handle("GET /tax-files", s)  // the spreadsheets
 - Give the books `taxes.Accounts()` of golaravel's `pkg/taxes`. Then *Paid* on a cost and *They paid* on an invoice ask for the part that was kept back as tax. `costs.Config.KeptHelp` and `sales.Config.HeldHelp` say when the law asks for it.
 - Links to files are signed, work for an hour (`LinkTTL`) and need no sign-in, so treat them like the file itself.
 - `xlsx.Workbook` writes any spreadsheet of several sheets, `xlsx.Serve` sends one to download.
+
+## 37. Devices (`pkg/devices`)
+
+`pkg/devices` is the screens for golaravel's `pkg/devices`: the printers, scanners and tills a small business sells or lends.
+
+```go
+s, err := devices.New(devices.Config{
+    Devices: engine, // golaravel devices.New
+    Owner:   tenantOf, CanSee: isStaff, CanEdit: isBoss,
+    Customers: customers, // who can be chosen; a name can always be typed. Optional
+    Shows:     onlyTheirs, // leaves devices out for some users. Optional
+})
+s.Screens(panel)          // slugs devices, device-models
+panel.Widgets(s.Widget()) // warranties that end within 30 days; hidden when there are none
+```
+
+- **Devices**: *New device* takes several serial numbers at once, one on each line. *Give to a customer* asks sold or lent, and the months of warranty. *Send to repair*, *Back from repair*, *Take back* and *Broken or lost* say where it went, and the device keeps all of it under *What happened*.
+- **How many I have** counts each model: in stock, at customers, lent, in repair.
+- No money is written here. Use `pkg/costs` for what was bought and `pkg/sales` for what was sold.
