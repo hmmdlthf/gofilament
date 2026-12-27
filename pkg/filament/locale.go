@@ -3,6 +3,7 @@ package filament
 import (
 	"fmt"
 	"html"
+	"log/slog"
 	"strings"
 
 	"github.com/hmmdlthf/golaravel/pkg/translation"
@@ -838,6 +839,25 @@ func (p *Panel) Locales(locales ...string) *Panel {
 	return p
 }
 
+// OnLocale runs fn when a signed-in person picks a language in the panel, for
+// apps that keep it with the person: to write to them in it, say. An error is
+// logged; the panel changes its language all the same.
+func (p *Panel) OnLocale(fn func(ctx *Context, locale string) error) *Panel {
+	p.onLocale = fn
+	return p
+}
+
+// tellLocale calls the OnLocale hook for the person signed in, if any. Who
+// works in someone's account with an access link changes nothing for them.
+func (p *Panel) tellLocale(ctx *Context, locale string) {
+	if p.onLocale == nil || ctx == nil || ctx.User() == nil || DelegationOf(ctx) != nil {
+		return
+	}
+	if err := p.onLocale(ctx, locale); err != nil {
+		slog.Error("filament: keeping a person's language", "panel", p.id, "error", err)
+	}
+}
+
 // DefaultLocale sets the fallback language code for the panel.
 func (p *Panel) DefaultLocale(loc string) *Panel {
 	p.defaultLocale = loc
@@ -1172,6 +1192,12 @@ func (p *Panel) renderLocaleSwitcherHTML(ctx *Context) string {
 
 // matchAcceptLanguage returns the first language of an Accept-Language
 // header that is supported ("ar-SA" matches "ar"), or "".
+// MatchLanguage picks the first language of an Accept-Language header that is
+// supported, or "".
+func MatchLanguage(header string, supported []string) string {
+	return matchAcceptLanguage(header, supported)
+}
+
 func matchAcceptLanguage(header string, supported []string) string {
 	for _, part := range strings.Split(header, ",") {
 		tag := strings.ToLower(strings.TrimSpace(strings.SplitN(part, ";", 2)[0]))

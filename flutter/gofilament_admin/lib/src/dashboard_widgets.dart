@@ -332,15 +332,15 @@ class DashboardTable extends StatelessWidget {
     TextAlign align(Map c) {
       final a = '${c['align'] ?? ''}';
       if (a == 'center') return TextAlign.center;
-      if (a == 'right') return TextAlign.right;
-      if (a == 'left') return TextAlign.left;
+      if (a == 'right') return TextAlign.end;
+      if (a == 'left') return TextAlign.start;
       return const {'number', 'money', 'percent'}
               .contains('${c['format'] ?? ''}')
-          ? TextAlign.right
-          : TextAlign.left;
+          ? TextAlign.end
+          : TextAlign.start;
     }
 
-    int flex(Map c) => align(c) == TextAlign.left ? 3 : 2;
+    int flex(Map c) => align(c) == TextAlign.start ? 3 : 2;
     Widget cells(List<Widget> children) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Row(children: children));
@@ -468,7 +468,7 @@ class DashboardBreakdown extends StatelessWidget {
                       width: 52,
                       child: Text(
                           '${formatNumber(pct(items[i]), decimals: 1)}%',
-                          textAlign: TextAlign.right,
+                          textAlign: TextAlign.end,
                           style: theme.textTheme.bodySmall?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant)),
                     ),

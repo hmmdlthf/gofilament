@@ -567,7 +567,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
     return Container(
       key: const Key('column-pick-bar'),
       color: scheme.primary.withValues(alpha: 0.08),
-      padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 6, 8, 6),
       child: Row(
         children: [
           Icon(Icons.my_location, size: 18, color: scheme.primary),
@@ -1192,7 +1192,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
           : null,
     );
     if (saved == true) {
-      _toast(id == null ? 'Created' : 'Saved');
+      _toast(id == null ? tr('Created') : tr('Saved'));
       _load();
       if (created != null &&
           mounted &&
@@ -1445,7 +1445,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
           ? await saveFile(
               '$name.xlsx',
               export.toXlsx(
-                sheetName: '${_resource['plural_model_name'] ?? 'Export'}',
+                sheetName: '${_resource['plural_model_name'] ?? tr('Export')}',
               ),
               'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             )
@@ -1617,7 +1617,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
       if (_hasBoard)
         _ToolAction(
           id: 'board',
-          label: _showBoard ? 'Table' : 'Board',
+          label: _showBoard ? tr('Table') : tr('Board'),
           icon: Icon(
             _showBoard ? Icons.table_rows_outlined : Icons.view_kanban_outlined,
           ),
@@ -1679,7 +1679,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
         _ToolAction(
           id: 'reorder',
           label: _canReorderNow
-              ? 'Reorder'
+              ? tr('Reorder')
               : tr('Clear search, filters, sorting and grouping to reorder'),
           icon: const Icon(Icons.swap_vert),
           enabled: _canReorderNow && _rows.length > 1,
@@ -2428,16 +2428,19 @@ class _ResourceListPageState extends State<ResourceListPage> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           child: Align(
-                            alignment: Alignment.centerLeft,
+                            alignment: AlignmentDirectional.centerStart,
                             child: _cell(context, c, row),
                           ),
                         ),
                       ),
                     const Spacer(),
                     Align(
-                      alignment: Alignment.centerRight,
+                      alignment: AlignmentDirectional.centerEnd,
                       child: Padding(
-                        padding: const EdgeInsets.only(right: 4, bottom: 2),
+                        padding: const EdgeInsetsDirectional.only(
+                          end: 4,
+                          bottom: 2,
+                        ),
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
                           child: _rowActions(context, row),
@@ -2738,14 +2741,18 @@ class _ResourceListPageState extends State<ResourceListPage> {
         out.add(
           _TableRow(
             label:
-                '${_columnLabel(_group)}: ${k.isEmpty ? '(none)' : k} (${members.length})',
+                '${_columnLabel(_group)}: ${k.isEmpty ? tr('(none)') : _shownText(members.first, _group)} (${members.length})',
             kind: 'group',
           ),
         );
         out.addAll(members.map((r) => _TableRow(row: r)));
         if (summarized.isNotEmpty && !_totalsOnly) {
           out.add(
-            _TableRow(label: 'Subtotal', kind: 'subtotal', sums: sums(members)),
+            _TableRow(
+              label: tr('Subtotal'),
+              kind: 'subtotal',
+              sums: sums(members),
+            ),
           );
         }
       }
@@ -2859,7 +2866,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
               children: [
                 if (imageColumn != null)
                   Padding(
-                    padding: const EdgeInsets.only(right: 12, top: 2),
+                    padding: const EdgeInsetsDirectional.only(end: 12, top: 2),
                     child: cardPicture(context, imageColumn, row),
                   ),
                 Expanded(
@@ -3118,7 +3125,12 @@ class _ResourceListPageState extends State<ResourceListPage> {
   /// one, else its value; the id without columns.
   String _title(Map<String, dynamic> row, List<Map<String, dynamic>> columns) {
     if (columns.isEmpty) return recordId(row);
-    final name = '${columns.first['name']}';
+    return _shownText(row, '${columns.first['name']}');
+  }
+
+  /// A column's text in a row: the server's (`row_meta[id].display`), else
+  /// its value.
+  String _shownText(Map<String, dynamic> row, String name) {
     final display = _rowMeta[recordId(row)]?['display'];
     if (display is Map && display[name] != null) return '${display[name]}';
     return displayValue(valueAt(row, name));

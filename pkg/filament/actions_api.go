@@ -244,7 +244,7 @@ func (r *BaseResource[T]) RowMeta(ctx *Context, records any) map[string]map[stri
 			}
 		}
 		if tbl != nil {
-			if display := tbl.DisplayValues(ctx.GoContext(), rec); len(display) > 0 {
+			if display := columnWords(ctx, r.Slug(), tbl, rec, tbl.DisplayValues(ctx.GoContext(), rec)); len(display) > 0 {
 				meta["display"] = display
 			}
 			// recordings are fetched on demand: send the link, never the data

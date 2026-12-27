@@ -145,3 +145,9 @@ func (c *ColorColumnDef[T]) describeColumn(dto *ColumnDTO) {
 	c.BaseColumn.describeColumn(dto)
 	dto.Type = "color"
 }
+
+// ValueLabels are the labels a badge shows for its values.
+func (c *BadgeColumnDef[T]) ValueLabels() map[string]string { return c.labels }
+
+// ValueLabels are the labels of the column's choices.
+func (c *SelectColumnDef[T]) ValueLabels() map[string]string { return c.options }

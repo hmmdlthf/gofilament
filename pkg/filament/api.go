@@ -669,6 +669,7 @@ func (p *Panel) RegisterAPIRoutes(r *router.Router) {
 		}
 
 		c.SetCookie("locale", targetLocale, 86400*365, "/", "", false, false)
+		p.tellLocale(p.resolveUser(c), targetLocale)
 		ctx.SetLocale(targetLocale)
 
 		return c.JSON(http.StatusOK, map[string]any{

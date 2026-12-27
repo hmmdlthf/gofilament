@@ -475,8 +475,8 @@ Future<String?> showRangeFilterDialog(
     builder: (context) => AdaptiveDialog(
       title: Text(label),
       content: Wrap(spacing: 12, runSpacing: 12, children: [
-        field('range-from', dates ? 'From' : 'Min', from),
-        field('range-to', dates ? 'To' : 'Max', to),
+        field('range-from', dates ? tr('From') : tr('Min'), from),
+        field('range-to', dates ? tr('To') : tr('Max'), to),
       ]),
       actions: [
         TextButton(

@@ -449,7 +449,6 @@ class _NavCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final rtl = Directionality.of(context) == TextDirection.rtl;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Card(
@@ -471,7 +470,7 @@ class _NavCard extends StatelessWidget {
           subtitle: Text(subtitle,
               style: theme.textTheme.bodySmall
                   ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-          trailing: Icon(rtl ? Icons.chevron_left : Icons.chevron_right,
+          trailing: Icon(Icons.chevron_right,
               color: theme.colorScheme.onSurfaceVariant),
           onTap: onTap,
         ),

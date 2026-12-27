@@ -508,6 +508,24 @@ adminPanel.
 - Live locale switching: `POST /admin/api/locale/switch?lang=ar`.
 - Translation dictionary endpoint: `GET /admin/api/translations?locale=ar`.
 
+**Your app's own words.** Write labels and messages in English, and add a file per language with the English text as its key:
+
+```go
+//go:embed lang/*.json
+var words embed.FS
+
+panel.Locales("en", "ar").
+    Words(words, "lang").                      // lang/ar.json: {"Only {n} left": "بقي {n} فقط"}
+    WordKeys("data.rules", "steps.name").      // more fields of the API that hold wording
+    OnLocale(func(ctx *filament.Context, locale string) error {
+        return saveLanguage(ctx.User(), locale) // write to people in the language they picked
+    })
+```
+
+gofilament brings Arabic for its own screens, and plugins bring theirs (`filament.RegisterWords`). The API answers in the
+request's language: labels, helps, messages and options are translated, records are not. `ctx.Word("…")` translates a text
+for a file or page you make yourself.
+
 ---
 
 ## 5. Resource System (`Resource[T]` & `BaseResource[T]`)

@@ -219,7 +219,7 @@ class _ImportDialogState extends State<_ImportDialog> {
                 ),
               ]),
             Align(
-              alignment: Alignment.centerLeft,
+              alignment: AlignmentDirectional.centerStart,
               child: TextButton(
                   key: const Key('import-recheck'),
                   onPressed: _busy ? null : _check,

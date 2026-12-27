@@ -30,6 +30,7 @@ import (
 	"github.com/hmmdlthf/golaravel/pkg/guide"
 	"github.com/hmmdlthf/golaravel/pkg/router"
 	"github.com/hmmdlthf/golaravel/pkg/session"
+	"github.com/hmmdlthf/golaravel/pkg/translation"
 )
 
 type ContentWidth string
@@ -158,6 +159,10 @@ type Panel struct {
 	crossOrigin                     *http.CrossOriginProtection
 	crossOriginOnce                 sync.Once
 	uiTranslations                  map[string]map[string]string
+	words                           *translation.Phrases
+	mergedWords                     *translation.Phrases
+	wordsOnce                       sync.Once
+	wordKeys                        []string
 	roles                           *rolesState
 	impersonation                   *Impersonation
 	delegation                      *DelegatedAccess
@@ -192,6 +197,7 @@ type Panel struct {
 	widgets                         []WidgetInterface
 	dashboardRenderFunc             func(ctx *Context) error
 	locales                         []string
+	onLocale                        func(ctx *Context, locale string) error
 	defaultLocale                   string
 	localeLabels                    map[string]string
 	localeFlags                     map[string]string
@@ -955,6 +961,9 @@ func (p *Panel) middlewareApplies(method, reqPath string) bool {
 // installMiddleware attaches the panel middleware to the router so every
 // route registered afterwards runs it for requests inside this panel.
 func (p *Panel) installMiddleware(r *router.Router) {
+	if len(p.locales) > 1 {
+		r.Use(p.wordMiddleware())
+	}
 	if p.sessionManager != nil {
 		r.Use(p.sessionMiddleware())
 	}
@@ -1475,6 +1484,7 @@ func (p *Panel) Mount(r *router.Router) {
 
 			c.SetCookie("locale", targetLang, 86400*365, "/", "", false, false)
 			c.SetLocale(targetLang)
+			p.tellLocale(p.resolveUser(c), targetLang)
 		}
 
 		return c.Redirect(http.StatusSeeOther, p.safeBackURL(c, p.path))

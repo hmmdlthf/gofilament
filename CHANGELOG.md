@@ -10,6 +10,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Panels in Arabic.** Every screen, message and setting of gofilament has Arabic words, and the Flutter admin lays itself
+  out from right to left with an Arabic font (Tajawal, included). `Panel.Locales("en", "ar")` switches it on; people pick the
+  language on their account, or get their browser's.
+- **Your own words**: `Panel.Words(fsys, dir)`, or `filament.RegisterWords` for a plugin, adds `<locale>.json` files with the
+  English text as the key. The panel's API answers in the language of the request; records are left alone. `WordKeys` names
+  more fields with wording, `Context.Word` translates a text, and `RegisterAppWords` is for `tr('…')` in a Flutter app.
+- `Panel.OnLocale` runs when a signed-in person picks a language, to keep it with them.
+- `PrintRoll` prints from right to left (`rtl`).
 - **Formulas in reports: `reports.Formula` and `reports.Working`.** A figure in a report table opens how it was worked out when it is clicked, in words and with the amounts, and the cells and tiles it was worked out from take the colours of the formula's terms while it is open. See `DOCUMENTATION.md`, "Report popovers".
 - **Campaigns: `pkg/campaigns`**, a link and QR code for each post, ad or leaflet, how often it was opened, and how many leads and customers it brought, with a screen for the owner's own page (golaravel's new `pkg/campaigns`). See `DOCUMENTATION.md`, section 31.
 - **Messages to many leads: `leads.Config.Messages`.** One message to all leads in a stage: by email, or with one tap in WhatsApp for each. See `DOCUMENTATION.md`, section 31.

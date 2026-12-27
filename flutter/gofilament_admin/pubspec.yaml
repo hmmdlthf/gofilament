@@ -10,6 +10,9 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  # the words of Flutter's own parts (calendars, menus) in other languages
+  flutter_localizations:
+    sdk: flutter
   http: ^1.2.0
   shared_preferences: ^2.3.0
   archive: ^4.0.0
@@ -32,3 +35,13 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  # Arabic letters in any theme's font, also without the internet
+  # (fonts/OFL.txt)
+  fonts:
+    - family: Tajawal
+      fonts:
+        - asset: fonts/Tajawal-Regular.ttf
+        - asset: fonts/Tajawal-Medium.ttf
+          weight: 500
+        - asset: fonts/Tajawal-Bold.ttf
+          weight: 700

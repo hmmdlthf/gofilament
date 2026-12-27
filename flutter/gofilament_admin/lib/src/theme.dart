@@ -362,6 +362,10 @@ ThemeData _barTheme(ThemeData page, Color color, Color text) {
   );
 }
 
+/// The font for letters a theme's own font lacks: Arabic, shipped with this
+/// package so that it also shows without the internet.
+const List<String> adminFontFallback = ['packages/gofilament_admin/Tajawal'];
+
 /// Builds the Material theme from the panel palettes, sized for
 /// [formFactor] (see [AdminSizes]). [style] applies the brand's shape and
 /// surface tokens (dark mode uses the dark_ colours when the brand has them).
@@ -372,7 +376,11 @@ ThemeData buildAdminTheme(AdminPalette palette, Brightness brightness,
   final sizes = AdminSizes.forFormFactor(formFactor);
   final font = (fontFamily == null || fontFamily.isEmpty) ? null : fontFamily;
   var baseText = _sizedText(
-      ThemeData(useMaterial3: true, brightness: brightness, fontFamily: font)
+      ThemeData(
+              useMaterial3: true,
+              brightness: brightness,
+              fontFamily: font,
+              fontFamilyFallback: adminFontFallback)
           .textTheme,
       formFactor);
   final heading = style.headingFont;
@@ -468,6 +476,7 @@ ThemeData buildAdminTheme(AdminPalette palette, Brightness brightness,
     brightness: brightness,
     colorScheme: scheme,
     fontFamily: font,
+    fontFamilyFallback: adminFontFallback,
     textTheme: baseText,
     visualDensity:
         style.compact ? VisualDensity.compact : VisualDensity.standard,

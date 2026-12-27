@@ -37,10 +37,15 @@ class RollStyle {
 /// ```
 class PrintRoll {
   /// Paper [widthMM] wide: 58, or 80 for anything else.
-  PrintRoll(int widthMM, {this.title = ''}) : widthMM = widthMM == 58 ? 58 : 80;
+  /// In a language written from right to left ([rtl]) the labels go on the
+  /// right and the amounts on the left.
+  PrintRoll(int widthMM, {this.title = '', this.locale = '', this.rtl = false})
+    : widthMM = widthMM == 58 ? 58 : 80;
 
   final int widthMM;
   final String title;
+  final String locale;
+  final bool rtl;
   final List<List<Map<String, dynamic>>> _sheets = [[]];
 
   void _add(Map<String, dynamic> b, [RollStyle s = const RollStyle()]) =>
@@ -91,21 +96,40 @@ class PrintRoll {
               'version': '1',
               'rollMM': widthMM,
               'blocks': [
-                ...s,
+                for (final b in s) rtl ? _mirrored(b) : b,
                 {'type': 'cut'},
               ],
             },
       ];
 
+  static Map<String, dynamic> _mirrored(Map<String, dynamic> b) {
+    String turn(Object? align) => switch (align) {
+      'right' => 'left',
+      'center' => 'center',
+      _ => 'right',
+    };
+    return switch (b['type']) {
+      'text' => {...b, 'align': turn(b['align'])},
+      'row' => {
+        ...b,
+        'columns': [
+          for (final c in (b['columns'] as List).reversed)
+            {...c as Map<String, dynamic>, 'align': turn(c['align'])},
+        ],
+      },
+      _ => b,
+    };
+  }
+
   /// The page for the browser's print dialog.
   String get html {
     final narrow = widthMM == 58;
     final out = StringBuffer(
-        '<!doctype html><html><head><meta charset="utf-8"><title>${_esc(title)}</title><style>\n'
+        '<!doctype html><html${locale.isEmpty ? '' : ' lang="${_esc(locale)}"'}${rtl ? ' dir="rtl"' : ''}><head><meta charset="utf-8"><title>${_esc(title)}</title><style>\n'
         '@page { size: ${widthMM}mm 297mm; margin: 0 }\n'
         'body { margin: 0; color: #000; font: ${narrow ? 11 : 12}px/1.35 ui-monospace, Menlo, Consolas, monospace }\n'
         '.sheet { width: ${narrow ? 48 : 72}mm; margin: 0 4mm; padding: 4mm 0; break-after: page; page-break-after: always }\n'
-        '$_css</style></head><body>');
+        '$_css${rtl ? _rtlCss : ''}</style></head><body>');
     for (final s in _sheets) {
       if (s.isEmpty) continue;
       out.write('<div class="sheet" data-roll>');
@@ -163,6 +187,9 @@ class PrintRoll {
       'table { width: 100%; border-collapse: collapse; table-layout: fixed } '
       'td { vertical-align: top; padding: 1px 0; overflow-wrap: anywhere; white-space: pre-wrap }\n'
       'hr { border: 0; border-top: 1px dashed #000; margin: 6px 0 }\n';
+
+  static const _rtlCss =
+      '.text, td { unicode-bidi: plaintext; text-align: right } .center { text-align: center } .right { text-align: left }\n';
 
   // The page's length is the content's, which only the browser knows: the same
   // as RollScript in golaravel's pkg/printing, which says why.
