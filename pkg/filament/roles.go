@@ -272,14 +272,25 @@ func (p *Panel) UserCan(ctx *Context, perm string) bool {
 
 // AllPermissions lists the permissions roles can have (name -> label),
 // grouped by their prefix.
-func (p *Panel) AllPermissions() map[string]string {
+func (p *Panel) AllPermissions() map[string]string { return p.permissions(strings.ToLower) }
+
+// permissionLabels are AllPermissions for a page: in another language than
+// English the names keep their capital, as their translations are listed.
+func (p *Panel) permissionLabels(ctx *Context) map[string]string {
+	if !p.pageWords().Has(ctx.Locale()) {
+		return p.AllPermissions()
+	}
+	return p.permissions(func(name string) string { return name })
+}
+
+func (p *Panel) permissions(inSentence func(string) string) map[string]string {
 	out := map[string]string{PermManageRoles: "Manage roles"}
 	for _, res := range p.resources {
-		name := res.GetPluralModelName()
+		name := inSentence(res.GetPluralModelName())
 		for _, a := range []struct{ key, label string }{
 			{"viewAny", "List"}, {"view", "View"}, {"create", "Create"}, {"update", "Edit"}, {"delete", "Delete"},
 		} {
-			out[res.Slug()+"."+a.key] = a.label + " " + strings.ToLower(name)
+			out[res.Slug()+"."+a.key] = a.label + " " + name
 		}
 	}
 	p.featurePermissions(out)

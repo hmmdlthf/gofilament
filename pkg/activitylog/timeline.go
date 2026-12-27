@@ -328,7 +328,7 @@ func (tc *TimelineComponent) renderActivityItem(a *Activity, isLast bool) string
 		causerHTML = fmt.Sprintf(`
 <div style="display: inline-flex; align-items: center; gap: 0.375rem; margin-right: 0.5rem;">
   %s
-  <span style="font-weight: 600; color: var(--gf-text); font-size: 0.8125rem;">%s</span>
+  <span style="font-weight: 600; color: var(--gf-text); font-size: 0.8125rem;" data-record="">%s</span>
   %s
 </div>`, avatarElem, html.EscapeString(displayName), causerTypeBadge)
 	}
@@ -361,8 +361,8 @@ func (tc *TimelineComponent) renderActivityItem(a *Activity, isLast bool) string
 			diffRows.WriteString(fmt.Sprintf(`
 <tr style="border-bottom: 1px solid var(--gf-line);">
   <td style="padding: 0.375rem 0.625rem; font-weight: 600; color: var(--gf-text); font-family: monospace; font-size: 0.75rem;">%s</td>
-  <td style="padding: 0.375rem 0.625rem; color: #991b1b; background-color: #fef2f2; font-family: monospace; font-size: 0.75rem;"><span style="text-decoration: line-through;">%s</span></td>
-  <td style="padding: 0.375rem 0.625rem; color: #065f46; background-color: #ecfdf5; font-family: monospace; font-size: 0.75rem; font-weight: 600;">%s</td>
+  <td style="padding: 0.375rem 0.625rem; color: #991b1b; background-color: #fef2f2; font-family: monospace; font-size: 0.75rem;"><span style="text-decoration: line-through;" data-record="">%s</span></td>
+  <td style="padding: 0.375rem 0.625rem; color: #065f46; background-color: #ecfdf5; font-family: monospace; font-size: 0.75rem; font-weight: 600;" data-record="">%s</td>
 </tr>`, html.EscapeString(d.Field), html.EscapeString(oldStr), html.EscapeString(newStr)))
 		}
 
@@ -405,7 +405,7 @@ func (tc *TimelineComponent) renderActivityItem(a *Activity, isLast bool) string
 		for k, v := range a.Properties {
 			propPills.WriteString(fmt.Sprintf(`
 <span style="font-size: 0.6875rem; background-color: var(--gf-wash-2); border: 1px solid var(--gf-line); padding: 0.125rem 0.375rem; border-radius: 0.25rem; color: var(--gf-muted); font-family: monospace;">
-  <strong>%s:</strong> %s
+  <strong>%s:</strong> <span data-record="">%s</span>
 </span> `, html.EscapeString(k), html.EscapeString(FormatValue(v))))
 		}
 		propsHTML = fmt.Sprintf(`<div style="margin-top: 0.375rem; display: flex; gap: 0.25rem; flex-wrap: wrap;">%s</div>`, propPills.String())

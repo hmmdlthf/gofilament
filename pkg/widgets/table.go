@@ -133,7 +133,7 @@ func (w *TableWidget) Render(ctx *filament.Context) string {
 			sb.WriteString(`<tr>`)
 			for _, col := range w.columns {
 				val := fmt.Sprintf("%v", row[col.Name])
-				sb.WriteString(fmt.Sprintf(`<td>%s</td>`, html.EscapeString(val)))
+				sb.WriteString(fmt.Sprintf(`<td data-record="%s">%s</td>`, html.EscapeString(col.Name), html.EscapeString(val)))
 			}
 			sb.WriteString(`</tr>`)
 		}

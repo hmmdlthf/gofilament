@@ -944,7 +944,7 @@ func (f *FileUploadField) Render(ctx context.Context, state map[string]any, erro
 		if strings.HasPrefix(link, "/") || strings.HasPrefix(link, "https://") || strings.HasPrefix(link, "http://") {
 			name = fmt.Sprintf(`<a href="%s" target="_blank" rel="noopener">%s</a>`, html.EscapeString(link), name)
 		}
-		fmt.Fprintf(&list, `<li class="gf-file" data-upload-kept>%s<span class="gf-file-name">%s</span><button type="button" class="gf-row-btn" data-upload-remove title="Remove" aria-label="Remove">%s</button><input type="hidden" name="%s" value="%s" /></li>`,
+		fmt.Fprintf(&list, `<li class="gf-file" data-upload-kept>%s<span class="gf-file-name" data-record="">%s</span><button type="button" class="gf-row-btn" data-upload-remove title="Remove" aria-label="Remove">%s</button><input type="hidden" name="%s" value="%s" /></li>`,
 			preview, name, icons.SVG("close"), keptName, html.EscapeString(v))
 	}
 	return fmt.Sprintf(`
@@ -1058,7 +1058,7 @@ func (f *TagsInputField) Render(ctx context.Context, state map[string]any, error
 
 	var chips, sugg strings.Builder
 	for _, t := range initialTags {
-		fmt.Fprintf(&chips, `<span class="gf-tag" data-tag="%s"><span>%s</span><button type="button" data-tag-remove aria-label="Remove">&times;</button></span>`,
+		fmt.Fprintf(&chips, `<span class="gf-tag" data-tag="%s"><span data-record="">%s</span><button type="button" data-tag-remove aria-label="Remove">&times;</button></span>`,
 			html.EscapeString(t), html.EscapeString(t))
 	}
 	if len(f.suggestions) > 0 {

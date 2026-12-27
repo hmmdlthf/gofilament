@@ -1176,7 +1176,7 @@ func (p *Panel) renderLocaleSwitcherHTML(ctx *Context) string {
       <a href="%s/locale/switch?lang=%s" style="justify-content: space-between; background: %s;">
         <div style="display: flex; align-items: center; gap: 0.5rem;">
           <span style="font-size: 1rem; line-height: 1;">%s</span>
-          <span style="font-weight: %s;">%s</span>
+          <span style="font-weight: %s;" data-record="">%s</span>
         </div>
         %s
       </a>`, p.path, loc, bg, flag, fontWeight, html.EscapeString(label), checkMark))

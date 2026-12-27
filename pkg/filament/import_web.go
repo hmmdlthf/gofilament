@@ -173,7 +173,7 @@ func (r *BaseResource[T]) renderImportPreview(ctx *Context, basePath, token stri
 <h3 style="font-weight: 700; margin-bottom: 0.75rem;">Columns</h3>
 <table class="filament-table"><thead><tr><th>Column in the file</th><th>Imports into</th></tr></thead><tbody>`, basePath, csrf, esc(token))
 	for _, h := range pv.Headers {
-		fmt.Fprintf(&b, `<tr><td>%s</td><td><select name="mapping[%s]" class="form-control"><option value="">Do not import</option>`, esc(h), esc(h))
+		fmt.Fprintf(&b, `<tr><td data-record="">%s</td><td><select name="mapping[%s]" class="form-control"><option value="">Do not import</option>`, esc(h), esc(h))
 		if len(pv.Fields) == 0 {
 			fmt.Fprintf(&b, `<option value="%s" selected>%s</option>`, esc(pv.Mapping[h]), esc(pv.Mapping[h]))
 		}
@@ -221,7 +221,7 @@ func (r *BaseResource[T]) renderImportPreview(ctx *Context, basePath, token stri
 		}
 		fmt.Fprintf(&b, `<tr%s><td>%d</td>`, style, row.Row)
 		for _, c := range cols {
-			fmt.Fprintf(&b, `<td>%s</td>`, esc(row.Values[c]))
+			fmt.Fprintf(&b, `<td data-record="">%s</td>`, esc(row.Values[c]))
 		}
 		fmt.Fprintf(&b, `<td style="color: #b91c1c;">%s</td></tr>`, esc(ImportRowError{Errors: row.Errors}.describe()))
 	}

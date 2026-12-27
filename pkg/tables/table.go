@@ -1024,8 +1024,8 @@ func (t *Table[T]) Render(basePath string) string {
 					if label == "" {
 						label = "(none)"
 					}
-					sb.WriteString(fmt.Sprintf(`<tr class="group-row"><td colspan="%d" class="filament-group-cell">%s: %s <span style="color: var(--gf-muted); font-weight: 400;">(%d)</span></td></tr>`,
-						width, html.EscapeString(t.columnLabel(t.activeGroup)), html.EscapeString(label), n))
+					sb.WriteString(fmt.Sprintf(`<tr class="group-row"><td colspan="%d" class="filament-group-cell">%s: <span%s>%s</span> <span style="color: var(--gf-muted); font-weight: 400;">(%d)</span></td></tr>`,
+						width, html.EscapeString(t.columnLabel(t.activeGroup)), t.groupMark(k), html.EscapeString(label), n))
 					curGroup, inGroup, groupRecs = k, true, nil
 				}
 				groupRecs = append(groupRecs, rec)
@@ -1101,7 +1101,7 @@ func (t *Table[T]) Render(basePath string) string {
 				if i == 0 && href != "" {
 					cellHTML = fmt.Sprintf(`<a href="%s" class="gf-row-link">%s</a>`, html.EscapeString(href), cellHTML)
 				}
-				sb.WriteString(fmt.Sprintf(`<td data-col="%s" data-label="%s"%s%s><span class="table-cell-value">%s</span></td>`, col.GetName(), html.EscapeString(col.FormatLabel()), t.cellAttrs(col), t.rawAttr(col, rec, raw), cellHTML))
+				sb.WriteString(fmt.Sprintf(`<td data-col="%s" data-label="%s"%s%s><span class="table-cell-value"%s>%s</span></td>`, col.GetName(), html.EscapeString(col.FormatLabel()), t.cellAttrs(col), t.rawAttr(col, rec, raw), recordMark(col, raw), cellHTML))
 			}
 
 			if len(t.actions) > 0 || isRecTrashed {

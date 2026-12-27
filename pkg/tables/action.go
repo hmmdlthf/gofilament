@@ -239,13 +239,13 @@ func (a *TableAction[T]) render(record T, recordID, basePath, query string) stri
 
 	confirmAttr := ""
 	if a.requiresConfirmation && !runnable {
-		confirmAttr = fmt.Sprintf(`onclick="return confirm('%s');"`, html.EscapeString(a.modalDescription))
+		confirmAttr = fmt.Sprintf(`data-text="%s" onclick="return confirm(this.dataset.text)"`, html.EscapeString(a.modalDescription))
 	}
 	if a.refreshOnReturn && a.urlFunc != nil {
 		// New tab; reload this page once the user comes back to it.
 		reload := `window.addEventListener('focus',function(){location.reload()},{once:true});`
 		if a.requiresConfirmation {
-			confirmAttr = fmt.Sprintf(`target="_blank" rel="noopener" onclick="if(!confirm('%s'))return false;%s"`, html.EscapeString(a.modalDescription), reload)
+			confirmAttr = fmt.Sprintf(`target="_blank" rel="noopener" data-text="%s" onclick="if(!confirm(this.dataset.text))return false;%s"`, html.EscapeString(a.modalDescription), reload)
 		} else {
 			confirmAttr = `target="_blank" rel="noopener" onclick="` + reload + `"`
 		}
@@ -402,7 +402,7 @@ func (b *BulkActionDef) Render() string {
 		confirmAttr = `formtarget="_blank"`
 	}
 	if b.requiresConfirmation {
-		confirmAttr = `onclick="return confirm('Are you sure you want to perform this action on selected records?');"`
+		confirmAttr = `data-text="Are you sure you want to perform this action on selected records?" onclick="return confirm(this.dataset.text)"`
 	}
 	icon := ""
 	if b.icon != "" && icons.Has(b.icon) {

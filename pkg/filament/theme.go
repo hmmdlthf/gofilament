@@ -325,6 +325,8 @@ func (p *Panel) RenderHeadHTML(ctx *Context) string {
 		sb.WriteString(fmt.Sprintf("  <meta name=\"filament-boost\" content=\"%s\">\n", html.EscapeString(boostBase)))
 	}
 
+	sb.WriteString(p.scriptWordsHTML(ctx))
+
 	// 3. Google Fonts
 	if fontLink := p.renderFontLinkHTML(); fontLink != "" {
 		sb.WriteString(fontLink)

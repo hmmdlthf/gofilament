@@ -214,8 +214,12 @@ func (e *TextEntryDef) Render(record any) string {
 		style = "font-weight: 700;"
 	}
 
-	copyAttr := ""
+	// a record's own text, for pages in other languages (see the words of a
+	// panel)
+	mark, text := fmt.Sprintf(`data-record="%s"`, html.EscapeString(e.name)), html.EscapeString(val)
+	copyAttr := mark
 	if e.copyable && val != "" {
+		text = `<span ` + mark + `>` + text + `</span>`
 		copyAttr = fmt.Sprintf(`onclick="navigator.clipboard.writeText('%s'); Filament.notify({type:'info', title:'Copied'});" style="cursor: pointer;" title="Click to copy"`, html.EscapeString(val))
 	}
 
@@ -224,7 +228,7 @@ func (e *TextEntryDef) Render(record any) string {
   <div style="font-size: 0.75rem; font-weight: 600; color: var(--gf-muted);">%s</div>
   <div class="filament-entry-value" style="margin-top: 0.25rem; font-size: 0.9375rem; %s" %s>%s</div>
 </div>`,
-		html.EscapeString(e.FormatLabel()), style, copyAttr, html.EscapeString(val),
+		html.EscapeString(e.FormatLabel()), style, copyAttr, text,
 	)
 }
 

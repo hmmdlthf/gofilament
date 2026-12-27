@@ -154,7 +154,7 @@ func TestSavedViewsWeb(t *testing.T) {
 		t.Fatalf("save: %d %s %s", rec.Code, rec.Header().Get("Location"), rec.Body.String())
 	}
 	page = get(rec.Header().Get("Location")).Body.String()
-	if !strings.Contains(page, "View: Bo actives") || viewLinkRe.FindString(page) == "" {
+	if !strings.Contains(page, `View:</span> <span data-record="">Bo actives`) || viewLinkRe.FindString(page) == "" {
 		t.Fatalf("saved view not listed:\n%s", page)
 	}
 }

@@ -267,7 +267,7 @@ func (p *Panel) renderRolesList(ctx *Context, status int, errMsg string) error {
 				perms = "Everything"
 			}
 		}
-		fmt.Fprintf(&b, `<tr data-role="%s"><td><a href="%s/roles/%s"><strong>%s</strong></a> <span style="color: var(--gf-muted);">%s</span></td><td>%s</td><td>%d</td><td style="text-align: end;"><form method="POST" action="%s/roles/%s/delete" style="margin: 0;">%s<button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('Delete this role?')">Delete</button></form></td></tr>`,
+		fmt.Fprintf(&b, `<tr data-role="%s"><td><a href="%s/roles/%s"><strong>%s</strong></a> <span style="color: var(--gf-muted);">%s</span></td><td>%s</td><td>%d</td><td style="text-align: end;"><form method="POST" action="%s/roles/%s/delete" style="margin: 0;">%s<button type="submit" class="btn btn-danger btn-sm" data-text="Delete this role?" onclick="return confirm(this.dataset.text)">Delete</button></form></td></tr>`,
 			esc(r.Name), p.path, esc(r.Name), esc(r.Label), esc(r.Name), perms, len(users), p.path, esc(r.Name), csrf)
 	}
 	if len(roles) == 0 {
@@ -283,7 +283,7 @@ func (p *Panel) renderRoleForm(ctx *Context, status int, original string, r Role
 	for _, x := range r.Permissions {
 		has[x] = true
 	}
-	labels := p.AllPermissions()
+	labels := p.permissionLabels(ctx)
 	groups, byGroup := p.permissionGroups()
 	action := p.path + "/roles/new"
 	title := "New role"

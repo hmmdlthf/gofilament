@@ -314,7 +314,7 @@ func (p *Panel) renderTenantSwitcherHTML(ctx *Context) string {
     <div style="width: 1.5rem; height: 1.5rem; border-radius: 0.375rem; background-color: var(--primary-600); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
       %s
     </div>
-    <span style="max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem;">%s</span>
+    <span style="max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem;" data-record="">%s</span>
     <svg style="width: 0.875rem; height: 0.875rem; color: var(--gf-muted); flex-shrink: 0;" fill="none" viewBox="0 0 24 24" stroke="currentColor">
       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
     </svg>
@@ -346,7 +346,7 @@ func (p *Panel) renderTenantSwitcherHTML(ctx *Context) string {
           <div style="width: 1.375rem; height: 1.375rem; border-radius: 0.25rem; background-color: var(--gf-wash-2); display: flex; align-items: center; justify-content: center; font-size: 0.625rem; font-weight: 700; flex-shrink: 0;">
             %s
           </div>
-          <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">%s</span>
+          <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" data-record="">%s</span>
         </div>
         %s
       </a>`, switchURL, activeBg, isActive, isActive, tInitials, t.GetTenantName(), checkIcon))

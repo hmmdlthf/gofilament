@@ -163,6 +163,8 @@ type Panel struct {
 	words                           *translation.Phrases
 	mergedWords                     *translation.Phrases
 	wordsOnce                       sync.Once
+	mergedPageWords                 *translation.Phrases
+	pageWordsOnce                   sync.Once
 	wordKeys                        []string
 	roles                           *rolesState
 	impersonation                   *Impersonation
@@ -1890,13 +1892,13 @@ func (p *Panel) renderNotificationsDrawerHTML(ctx *Context) string {
 
 			bodyHTML := ""
 			if it.BodyText != "" {
-				bodyHTML = fmt.Sprintf(`<div style="font-size: 0.8125rem; color: var(--gf-muted); margin-top: 0.25rem;">%s</div>`, html.EscapeString(it.BodyText))
+				bodyHTML = fmt.Sprintf(`<div style="font-size: 0.8125rem; color: var(--gf-muted); margin-top: 0.25rem;" data-record="">%s</div>`, html.EscapeString(it.BodyText))
 			}
 
 			listHTML.WriteString(fmt.Sprintf(`
 <div id="notif-item-%s" class="notification-item %s">
   <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem;">
-    <div style="font-weight: 600; font-size: 0.875rem;">%s</div>
+    <div style="font-weight: 600; font-size: 0.875rem;" data-record="">%s</div>
     <span style="font-size: 0.6875rem; color: var(--gf-muted);">%s</span>
   </div>
   %s

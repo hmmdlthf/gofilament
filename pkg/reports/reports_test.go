@@ -146,7 +146,7 @@ func TestTableExport(t *testing.T) {
 func TestTableWrapColumn(t *testing.T) {
 	out := NewTable(Col{Title: "Receipt"}, Col{Title: "Note", Wrap: true}, Col{Title: "Amount", Num: true}).Compact().
 		AddRow("R-1", "a long note", "100").Render()
-	if !strings.Contains(out, `<td class="rp-wrap">a long note</td>`) || !strings.Contains(out, `<td class="rp-num">100</td>`) {
+	if !strings.Contains(out, `<td class="rp-wrap" data-record="">a long note</td>`) || !strings.Contains(out, `<td class="rp-num">100</td>`) {
 		t.Fatalf("wrap column not marked: %s", out)
 	}
 }

@@ -3,7 +3,26 @@
  * Plain script for the panel's pages; nothing else to load.
  */
 (function() {
+  // The panel's language: a page in another language than English brings the
+  // words in <meta name="filament-words">. The Go side finds the texts to
+  // send by the calls of word and phrase in this file, so write each as one
+  // plain string, with {name} for what goes in it.
+  var wordsFrom = null, wordsNow = {};
+  function word(english, put) {
+    var meta = document.querySelector('meta[name="filament-words"]'), json = meta ? meta.getAttribute('content') : '';
+    if (json !== wordsFrom) {
+      wordsFrom = json;
+      try { wordsNow = JSON.parse(json || '{}'); } catch (e) { wordsNow = {}; }
+    }
+    var text = Object.prototype.hasOwnProperty.call(wordsNow, english) ? wordsNow[english] : english;
+    return put ? text.replace(/\{(\w+)\}/g, function(all, name) { return name in put ? put[name] : all; }) : text;
+  }
+  // A text that goes through word() later.
+  function phrase(english) { return english; }
+
   window.Filament = {
+    word: word,
+
     // Theme Switcher
     theme: {
       get: function() {
@@ -102,8 +121,8 @@
       toast.innerHTML = `
         <div style="width: 0.5rem; height: 100%; border-radius: 9999px; background-color: ${color};"></div>
         <div style="flex: 1;">
-          <div style="font-weight: 600; font-size: 0.875rem;">${options.title || 'Notification'}</div>
-          ${options.body ? `<div style="font-size: 0.75rem; color: #64748b; margin-top: 0.25rem;">${options.body}</div>` : ''}
+          <div style="font-weight: 600; font-size: 0.875rem;">${options.title ? word(options.title) : word('Notification')}</div>
+          ${options.body ? `<div style="font-size: 0.75rem; color: #64748b; margin-top: 0.25rem;">${word(options.body)}</div>` : ''}
         </div>
         <button onclick="this.parentElement.remove()" style="background: none; border: none; cursor: pointer; color: #94a3b8;">&times;</button>
       `;
@@ -185,7 +204,7 @@
           element.classList.add('cell-saved');
           setTimeout(() => element.classList.remove('cell-saved'), 1000);
         }
-        this.notify({ type: 'success', title: 'Saved', body: 'Field value updated', duration: 2500 });
+        this.notify({ type: 'success', title: phrase('Saved'), body: phrase('Field value updated'), duration: 2500 });
       })
       .catch(err => {
         if (element) {
@@ -194,10 +213,10 @@
           setTimeout(() => element.style.borderColor = '', 2000);
         }
         if (err.conflict) {
-          this.notify({ type: 'warning', title: 'Not saved', body: 'This record was changed by someone else. Reload the page to see their changes.', duration: 8000 });
+          this.notify({ type: 'warning', title: phrase('Not saved'), body: phrase('This record was changed by someone else. Reload the page to see their changes.'), duration: 8000 });
           return;
         }
-        this.notify({ type: 'danger', title: 'Error', body: 'Failed to update field', duration: 4000 });
+        this.notify({ type: 'danger', title: phrase('Error'), body: phrase('Failed to update field'), duration: 4000 });
         console.error('Cell update failed:', err);
       });
     },
@@ -221,10 +240,10 @@
         return r.json().catch(() => ({ success: true }));
       })
       .then(() => {
-        this.notify({ type: 'success', title: 'Reordered', body: 'New row order saved', duration: 2500 });
+        this.notify({ type: 'success', title: phrase('Reordered'), body: phrase('New row order saved'), duration: 2500 });
       })
       .catch(err => {
-        this.notify({ type: 'danger', title: 'Error', body: 'Failed to save row order', duration: 4000 });
+        this.notify({ type: 'danger', title: phrase('Error'), body: phrase('Failed to save row order'), duration: 4000 });
         console.error('Row reorder failed:', err);
       });
     },
@@ -273,18 +292,18 @@
         const badge = document.getElementById('notif-unread-badge');
         if (badge) badge.style.display = 'none';
         const count = document.getElementById('drawer-unread-count');
-        if (count) count.textContent = '0 unread';
+        if (count) count.textContent = word('{num} unread', { num: 0 });
       }).catch(err => console.error('mark all read error:', err));
     },
 
     clearAllNotifications: function(url) {
       fetch(url, { method: 'POST' }).then(() => {
         const list = document.getElementById('notifications-drawer-list');
-        if (list) list.innerHTML = '<div style="text-align: center; color: var(--gray-400); padding: 2rem;">No notifications.</div>';
+        if (list) list.innerHTML = '<div style="text-align: center; color: var(--gray-400); padding: 2rem;">' + word('No notifications.') + '</div>';
         const badge = document.getElementById('notif-unread-badge');
         if (badge) badge.style.display = 'none';
         const count = document.getElementById('drawer-unread-count');
-        if (count) count.textContent = '0 unread';
+        if (count) count.textContent = word('{num} unread', { num: 0 });
       }).catch(err => console.error('clear notifications error:', err));
     },
 
@@ -321,8 +340,8 @@
       }
       const count = document.getElementById('drawer-unread-count');
       if (count) {
-        let n = parseInt(count.textContent || '0', 10) + 1;
-        count.textContent = n + ' unread';
+        let n = parseInt((/\d+/.exec(count.textContent) || ['0'])[0], 10) + 1;
+        count.textContent = word('{num} unread', { num: n });
       }
     },
 
@@ -338,8 +357,8 @@
       }
       const count = document.getElementById('drawer-unread-count');
       if (count) {
-        let n = Math.max(0, parseInt(count.textContent || '1', 10) - 1);
-        count.textContent = n + ' unread';
+        let n = Math.max(0, parseInt((/\d+/.exec(count.textContent) || ['1'])[0], 10) - 1);
+        count.textContent = word('{num} unread', { num: n });
       }
     },
 
@@ -353,7 +372,7 @@
       item.id = 'notif-item-' + data.id;
       item.className = 'notification-item unread';
       item.innerHTML = `
-        <div style="font-weight: 600; font-size: 0.875rem;">${data.title || 'Notification'}</div>
+        <div style="font-weight: 600; font-size: 0.875rem;">${data.title || word('Notification')}</div>
         ${data.body ? `<div style="font-size: 0.8125rem; color: #64748b; margin-top: 0.25rem;">${data.body}</div>` : ''}
         <div style="font-size: 0.75rem; color: #94a3b8; margin-top: 0.5rem;">Just now</div>
       `;
@@ -554,7 +573,7 @@
         if (fig) {
           var on = fig.classList.toggle('rp-show-table');
           t.setAttribute('aria-pressed', on ? 'true' : 'false');
-          t.textContent = on ? 'Chart' : 'Table';
+          t.textContent = on ? word('Chart') : word('Table');
         }
         return;
       }
@@ -605,8 +624,8 @@
     }
     function fail(t, p, body) {
       body.textContent = '';
-      var msg = document.createElement('p'); msg.className = 'rp-pop-error'; msg.textContent = "Couldn't load this. ";
-      var again = document.createElement('button'); again.type = 'button'; again.className = 'rp-pop-retry'; again.textContent = 'Try again';
+      var msg = document.createElement('p'); msg.className = 'rp-pop-error'; msg.textContent = word('Could not load this.') + ' ';
+      var again = document.createElement('button'); again.type = 'button'; again.className = 'rp-pop-retry'; again.textContent = word('Try again');
       again.addEventListener('click', function(e) { e.stopPropagation(); t.removeAttribute('data-rp-pop-loaded'); load(t, p); });
       msg.appendChild(again); body.appendChild(msg);
       place(t, p);
@@ -616,7 +635,7 @@
       if (!src || t.hasAttribute('data-rp-pop-loaded')) return;
       t.setAttribute('data-rp-pop-loaded', '');
       var body = p.querySelector('.rp-pop-body');
-      body.textContent = 'Loading…';
+      body.textContent = word('Loading…');
       var url;
       try { url = new URL(src, window.location.href); } catch (e) { fail(t, p, body); return; }
       if (url.origin !== window.location.origin) { fail(t, p, body); return; }
@@ -773,7 +792,7 @@
     function hard(url, post) {
       progress(false);
       // a POST was already sent (or never arrived): never re-send it blindly
-      if (post) { Filament.notify({ type: 'danger', title: 'Request failed', body: 'Check your connection and try again.' }); return; }
+      if (post) { Filament.notify({ type: 'danger', title: phrase('Request failed'), body: phrase('Check your connection and try again.') }); return; }
       location.assign(url);
     }
     function saveScroll() {
@@ -1012,7 +1031,7 @@
     if (!box) return;
     var q = box.value.trim().toLowerCase();
     box.closest('.refined-pop, .gf-colf-pop').querySelectorAll('.refined-option').forEach(function(o) {
-      o.style.display = !q || (o.getAttribute('data-label') || '').indexOf(q) >= 0 ? '' : 'none';
+      o.style.display = !q || ((o.getAttribute('data-label') || '') + ' ' + o.textContent.toLowerCase()).indexOf(q) >= 0 ? '' : 'none';
     });
   });
   document.addEventListener('click', function(e) {
@@ -1047,10 +1066,11 @@
     var cells = pickCells(), bar = document.createElement('div'), words = document.createElement('span'), stop = document.createElement('button');
     bar.className = 'gf-pick-bar';
     words.setAttribute('role', 'status');
-    words.textContent = cells.length ? 'Click a value in ' + colf.pop.querySelector('.gf-colf-head b').textContent + (search ? ' to search for it' : ' for ' + label.firstElementChild.textContent) : 'No values here to choose from';
+    words.textContent = cells.length ? (search ? word('Click a value in {column} to search for it', { column: colf.pop.querySelector('.gf-colf-head b').textContent })
+      : word('Click a value in {column} for {field}', { column: colf.pop.querySelector('.gf-colf-head b').textContent, field: label.firstElementChild.textContent })) : word('No values here to choose from');
     stop.type = 'button';
     stop.className = 'btn btn-secondary btn-sm';
-    stop.textContent = 'Cancel';
+    stop.textContent = word('Cancel');
     bar.appendChild(words);
     bar.appendChild(stop);
     document.body.appendChild(bar);
@@ -1141,21 +1161,21 @@
     var note = document.createElement('div');
     note.className = 'gf-colf-note';
     note.setAttribute('role', 'status');
-    note.textContent = 'Loading\u2026';
+    note.textContent = word('Loading…');
     list.appendChild(note);
     fetch(list.getAttribute('data-colf-values'), { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } }).then(function(res) {
       if (!res.ok || res.redirected) throw new Error('HTTP ' + res.status);
       return res.text();
     }).then(function(text) {
       list.innerHTML = text;
-      if (!list.children.length) { note.textContent = 'No values'; list.appendChild(note); }
+      if (!list.children.length) { note.textContent = word('No values'); list.appendChild(note); }
       var box = list.parentNode.querySelector('.refined-search');
       if (box) box.hidden = list.children.length <= 8;
       if ((!box || box.hidden) && document.activeElement === document.body) { var c = list.querySelector('input'); if (c) c.focus({ preventScroll: true }); }
       placeColumnFilter();
     }).catch(function() {
       list.__loaded = false; // opening it again tries again
-      note.textContent = 'The values could not be loaded. Close this and try again.';
+      note.textContent = word('The values could not be loaded. Close this and try again.');
     });
   }
   document.addEventListener('click', function(e) {
@@ -1293,7 +1313,7 @@
         cell.textContent = !sums ? '' : (shown < 0 ? '\u2212' : '') + Math.abs(shown).toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec }) + (pct ? '%' : '');
       });
       var first = foot.cells[0];
-      if (first && /^total/i.test(first.textContent.trim())) first.textContent = 'Total shown';
+      if (first && (/^total/i.test(first.textContent.trim()) || first.textContent.trim() === word('Total'))) first.textContent = word('Total shown');
     });
   }
   function tfApply(table) {
@@ -1329,24 +1349,25 @@
       wrap.after(note);
     }
     note.hidden = !by.length;
-    note.textContent = by.length ? n + ' of ' + st.rows.length + ' rows, by ' + by.map(function(h) { return h.title; }).join(', ') + '. ' : '';
+    note.textContent = by.length ? word('{num} of {num_all} rows, by {columns}.', { num: n, num_all: st.rows.length, columns: by.map(function(h) { return h.title; }).join(', ') }) + ' ' : '';
     if (by.length) {
       var all = document.createElement('button');
       all.type = 'button';
       all.className = 'rp-tf-all';
-      all.textContent = 'Show all';
+      all.textContent = word('Show all');
       all.addEventListener('click', function() { st.on = {}; tfApply(table); });
       note.appendChild(all);
     }
     if (bar && bar.classList.contains('rp-tf-bar')) bar.firstElementChild.classList.toggle('gf-on', by.length > 0);
   }
-  var TF_SORT = { num: ['Smallest first', 'Largest first'], date: ['Oldest first', 'Newest first'], text: ['A to Z', 'Z to A'] };
+  var TF_SORT = { num: [phrase('Smallest first'), phrase('Largest first')], date: [phrase('Oldest first'), phrase('Newest first')], text: [phrase('A to Z'), phrase('Z to A')] };
   function tfPop(btn, title, sheet) {
     var pop = document.createElement('div');
     pop.className = 'gf-colf-pop' + (sheet ? ' gf-sheet' : '');
     pop.setAttribute('role', 'dialog');
     pop.setAttribute('aria-label', title);
     pop.innerHTML = '<div class="gf-colf-head"><b></b><button type="button" class="filament-icon-btn" data-colf-close aria-label="Close">\u00d7</button></div>';
+    pop.querySelector('[data-colf-close]').setAttribute('aria-label', word('Close'));
     pop.querySelector('b').textContent = title;
     document.body.appendChild(pop);
     colf = { pop: pop, btn: btn, sheet: sheet, made: true };
@@ -1355,7 +1376,7 @@
   }
   // On cards one button lists the columns, and each opens its window.
   function openTableMenu(btn) {
-    var table = tfTable(btn), st = tfState(table), pop = tfPop(btn, 'Sort and filter', true), list = document.createElement('div');
+    var table = tfTable(btn), st = tfState(table), pop = tfPop(btn, word('Sort and filter'), true), list = document.createElement('div');
     list.className = 'gf-colf-cols';
     tfHeads(table).forEach(function(h) {
       var b = document.createElement('button');
@@ -1387,7 +1408,7 @@
     TF_SORT[kind].forEach(function(words, desc) {
       var b = add('', sorts, 'button');
       b.type = 'button';
-      b.textContent = (desc ? '\u2193 ' : '\u2191 ') + words;
+      b.textContent = (desc ? '\u2193 ' : '\u2191 ') + word(words);
       if (st.sort && st.sort.i === h.i && +st.sort.desc === desc) b.setAttribute('aria-current', 'true');
       b.addEventListener('click', function() {
         var same = b.hasAttribute('aria-current'); // again: back to the order it came in
@@ -1401,7 +1422,7 @@
       var is = add('gf-colf-is');
       is.setAttribute('role', 'radiogroup');
       is.setAttribute('aria-label', h.title);
-      [['', 'All'], ['filled', 'Has a value'], ['empty', 'Empty or 0']].forEach(function(o) {
+      [['', word('All')], ['filled', word('Has a value')], ['empty', word('Empty or 0')]].forEach(function(o) {
         var text = add('', add('refined-option', is, 'label'), 'span'), dot = add('', text, 'input');
         dot.type = 'radio'; dot.name = 'gf-colf-is'; dot.value = o[0]; dot.checked = (on.is || '') === o[0];
         text.appendChild(document.createTextNode(' ' + o[1]));
@@ -1425,12 +1446,12 @@
       // the rows this column's own filter hides can be chosen from too
       colf.before = function() { st.rows.forEach(function(tr) { tr.hidden = !tfMatches(table, tr, h.i); }); };
       colf.after = function() { tfApply(table); };
-      [['from', 'From'], ['to', 'To']].forEach(function(f) {
+      [['from', word('From')], ['to', word('To')]].forEach(function(f) {
         var label = add('', range, 'label');
         add('', label, 'span').textContent = f[1];
         var box = add('gf-colf-in', label, 'span'), input = add('form-control', box, 'input'), pick = add('', box, 'button');
         pick.type = 'button'; pick.innerHTML = PICK_ICON;
-        pick.title = 'Click a value of the column for ' + f[1];
+        pick.title = word('Click a value of the column for {field}', { field: f[1] });
         pick.setAttribute('aria-label', pick.title);
         pick.setAttribute('data-colf-pick', '');
         input.type = 'number'; input.step = 'any'; input.inputMode = 'decimal';
@@ -1447,8 +1468,8 @@
       names = names.filter(function(v) { return counts[v] || on.values.indexOf(v) >= 0; }).sort(tfCompare(kind));
       if (names.length > 8) {
         var find = add('form-control refined-search', null, 'input');
-        find.type = 'search'; find.placeholder = 'Search these'; find.autocomplete = 'off';
-        find.setAttribute('aria-label', 'Search the values of ' + h.title);
+        find.type = 'search'; find.placeholder = word('Search these'); find.autocomplete = 'off';
+        find.setAttribute('aria-label', word('Search the values of {column}', { column: h.title }));
         find.setAttribute('data-refined-search', '');
       }
       list = add('refined-options-list');
@@ -1456,7 +1477,7 @@
         var label = add('refined-option', list, 'label'), text = add('', label, 'span'), box = add('', text, 'input');
         label.setAttribute('data-label', v.toLowerCase());
         box.type = 'checkbox'; box.value = v; box.checked = on.values.indexOf(v) >= 0;
-        text.appendChild(document.createTextNode(' ' + (v || '(Empty)')));
+        text.appendChild(document.createTextNode(' ' + (v || word('(Empty)'))));
         add('badge refined-count', label, 'span').textContent = counts[v].toLocaleString('en-US');
       });
       list.addEventListener('change', function() {
@@ -1467,7 +1488,7 @@
     }
     var foot = add('refined-actions'), done = add('btn btn-primary btn-sm', foot, 'button'), clear = add('btn btn-secondary btn-sm', foot, 'button');
     done.type = clear.type = 'button';
-    done.textContent = 'Done'; clear.textContent = 'Show all';
+    done.textContent = word('Done'); clear.textContent = word('Show all');
     done.addEventListener('click', function() { closeColumnFilter(true); });
     clear.addEventListener('click', function() { delete st.on[h.i]; tfApply(table); closeColumnFilter(true); });
     placeColumnFilter();
@@ -1600,7 +1621,7 @@
     if (!out) return;
     var all = form.querySelectorAll('.row-select-checkbox'), n = 0;
     all.forEach(function(c) { if (c.checked) n++; });
-    out.textContent = n + (n === 1 ? ' row selected' : ' rows selected');
+    out.textContent = n === 1 ? word('1 row selected') : word('{num} rows selected', { num: n });
     var head = form.querySelector('thead input[type=checkbox]');
     if (head) { head.checked = n > 0 && n === all.length; head.indeterminate = n > 0 && n < all.length; }
   }
@@ -1619,7 +1640,7 @@
       var show = input.type === 'password';
       input.type = show ? 'text' : 'password';
       eye.setAttribute('aria-pressed', show ? 'true' : 'false');
-      eye.title = show ? 'Hide password' : 'Show password';
+      eye.title = show ? word('Hide password') : word('Show password');
       eye.setAttribute('aria-label', eye.title);
     }
   });
@@ -1945,7 +1966,7 @@
       if (cell) return;
       cell = document.createElement('td');
       cell.className = 'gf-more-cell';
-      cell.innerHTML = '<button type="button" class="gf-more-btn" aria-expanded="false">More</button>';
+      cell.innerHTML = '<button type="button" class="gf-more-btn" aria-expanded="false">' + word('More') + '</button>';
       tr.appendChild(cell);
     });
   }
@@ -1954,7 +1975,7 @@
     if (btn) {
       var open = btn.closest('tr').classList.toggle('gf-open');
       btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-      btn.textContent = open ? 'Less' : 'More';
+      btn.textContent = open ? word('Less') : word('More');
       return;
     }
     var reset = e.target.closest && e.target.closest('[data-cols-reset]');
@@ -1969,10 +1990,10 @@
   // Refined search: rules on any column. The panel is built from the columns
   // in data-adv-fields and sends them as advanced_search.
   var ADV_OPS = {
-    text: [['contains', 'contains'], ['not_contains', 'does not contain'], ['equals', 'is'], ['not_equals', 'is not'], ['starts_with', 'starts with'], ['ends_with', 'ends with'], ['is_empty', 'is empty'], ['is_not_empty', 'is not empty']],
-    choice: [['equals', 'is'], ['not_equals', 'is not'], ['is_empty', 'is empty'], ['is_not_empty', 'is not empty']],
-    number: [['equals', '='], ['not_equals', '\u2260'], ['greater_than', '>'], ['greater_or_equal', '\u2265'], ['less_than', '<'], ['less_or_equal', '\u2264'], ['between', 'between'], ['is_empty', 'is empty'], ['is_not_empty', 'is not empty']],
-    date: [['equals', 'is'], ['less_than', 'is before'], ['greater_than', 'is after'], ['less_or_equal', 'is on or before'], ['greater_or_equal', 'is on or after'], ['between', 'is between'], ['is_empty', 'is empty'], ['is_not_empty', 'is not empty']]
+    text: [['contains', phrase('contains')], ['not_contains', phrase('does not contain')], ['equals', phrase('is')], ['not_equals', phrase('is not')], ['starts_with', phrase('starts with')], ['ends_with', phrase('ends with')], ['is_empty', phrase('is empty')], ['is_not_empty', phrase('is not empty')]],
+    choice: [['equals', phrase('is')], ['not_equals', phrase('is not')], ['is_empty', phrase('is empty')], ['is_not_empty', phrase('is not empty')]],
+    number: [['equals', '='], ['not_equals', '\u2260'], ['greater_than', '>'], ['greater_or_equal', '\u2265'], ['less_than', '<'], ['less_or_equal', '\u2264'], ['between', phrase('between')], ['is_empty', phrase('is empty')], ['is_not_empty', phrase('is not empty')]],
+    date: [['equals', phrase('is')], ['less_than', phrase('is before')], ['greater_than', phrase('is after')], ['less_or_equal', phrase('is on or before')], ['greater_or_equal', phrase('is on or after')], ['between', phrase('is between')], ['is_empty', phrase('is empty')], ['is_not_empty', phrase('is not empty')]]
   };
   function wireRefined(box) {
     if (box.__wired) return;
@@ -1994,44 +2015,44 @@
       var s = el('select', 'form-control');
       s.setAttribute('aria-label', label);
       if (value !== '' && !options.some(function(o) { return o[0] === value; })) options = options.concat([[value, value.replace(/_/g, ' ')]]);
-      options.forEach(function(o) { var x = el('option', '', o[1]); x.value = o[0]; x.selected = o[0] === value; s.appendChild(x); });
+      options.forEach(function(o) { var x = el('option', '', word(o[1])); x.value = o[0]; x.selected = o[0] === value; s.appendChild(x); });
       s.addEventListener('change', function() { change(s.value); });
       return s;
     }
     function draw() {
       pop.textContent = '';
-      var head = el('div', 'gf-adv-head', 'Refined search');
-      if (rules.length > 1) head.appendChild(select([['AND', 'Match every rule'], ['OR', 'Match any rule']], any ? 'OR' : 'AND', 'How the rules join', function(v) { any = v === 'OR'; }));
+      var head = el('div', 'gf-adv-head', word('Refined search'));
+      if (rules.length > 1) head.appendChild(select([['AND', phrase('Match every rule')], ['OR', phrase('Match any rule')]], any ? 'OR' : 'AND', word('How the rules join'), function(v) { any = v === 'OR'; }));
       pop.appendChild(head);
       rules.forEach(function(r, i) {
         var f = byName[r.field] || { name: r.field, label: r.field, kind: 'text' }, row = el('div', 'gf-adv-rule');
-        row.appendChild(select(fields.map(function(x) { return [x.name, x.label]; }), r.field, 'Column', function(v) {
+        row.appendChild(select(fields.map(function(x) { return [x.name, x.label]; }), r.field, word('Column'), function(v) {
           r.field = v; r.operator = opsOf(byName[v])[0][0]; r.values = ['']; draw();
         }));
-        row.appendChild(select(opsOf(f), r.operator, 'Comparison', function(v) { r.operator = v; draw(); }));
+        row.appendChild(select(opsOf(f), r.operator, word('Comparison'), function(v) { r.operator = v; draw(); }));
         var vals = el('div', 'gf-adv-vals'), n = /^is_/.test(r.operator) ? 0 : r.operator === 'between' ? 2 : 1;
         for (var k = 0; k < n; k++) (function(k) {
           if (f.options && f.options.length && (r.operator === 'equals' || r.operator === 'not_equals')) {
-            vals.appendChild(select([['', 'Choose\u2026']].concat(f.options.map(function(o) { return [o.value, o.label]; })), r.values[k] || '', 'Value', function(v) { r.values[k] = v; }));
+            vals.appendChild(select([['', phrase('Choose…')]].concat(f.options.map(function(o) { return [o.value, o.label]; })), r.values[k] || '', word('Value'), function(v) { r.values[k] = v; }));
             return;
           }
           var inp = el('input', 'form-control');
           inp.type = f.kind === 'date' ? 'date' : 'text';
           if (f.kind === 'number') inp.inputMode = 'decimal';
           inp.value = r.values[k] || '';
-          inp.placeholder = n === 2 ? (k ? 'to' : 'from') : 'value';
-          inp.setAttribute('aria-label', n === 2 ? (k ? 'To' : 'From') : 'Value');
+          inp.placeholder = n === 2 ? (k ? word('to') : word('from')) : word('value');
+          inp.setAttribute('aria-label', n === 2 ? (k ? word('To') : word('From')) : word('Value'));
           inp.addEventListener('input', function() { r.values[k] = inp.value; });
           vals.appendChild(inp);
         })(k);
         row.appendChild(vals);
         var del = el('button', 'filament-icon-btn gf-adv-del', '\u00d7');
-        del.type = 'button'; del.setAttribute('aria-label', 'Remove this rule');
+        del.type = 'button'; del.setAttribute('aria-label', word('Remove this rule'));
         del.addEventListener('click', function() { rules.splice(i, 1); if (!rules.length) rules.push(blank()); draw(); });
         row.appendChild(del);
         pop.appendChild(row);
       });
-      var foot = el('div', 'gf-adv-foot'), add = el('button', 'btn btn-secondary btn-sm', 'Add a rule'), clear = el('button', 'btn btn-secondary btn-sm', 'Clear'), go = el('button', 'btn btn-primary btn-sm', 'Search');
+      var foot = el('div', 'gf-adv-foot'), add = el('button', 'btn btn-secondary btn-sm', word('Add a rule')), clear = el('button', 'btn btn-secondary btn-sm', word('Clear')), go = el('button', 'btn btn-primary btn-sm', word('Search'));
       add.type = clear.type = go.type = 'button';
       add.addEventListener('click', function() { rules.push(blank()); draw(); });
       clear.addEventListener('click', function() { rules = []; send(); });
@@ -2229,12 +2250,12 @@
       var chip = document.createElement('span'), label = document.createElement('span'), x = document.createElement('button');
       chip.className = 'gf-tag'; chip.setAttribute('data-tag', t);
       label.textContent = t;
-      x.type = 'button'; x.setAttribute('data-tag-remove', ''); x.setAttribute('aria-label', 'Remove'); x.textContent = '\u00d7';
+      x.type = 'button'; x.setAttribute('data-tag-remove', ''); x.setAttribute('aria-label', word('Remove')); x.textContent = '\u00d7';
       chip.appendChild(label); chip.appendChild(x);
       input.parentNode.insertBefore(chip, input);
     });
     input.value = left.join(sep || ' ');
-    input.setCustomValidity(left.length ? 'At most ' + max + ' tags.' : '');
+    input.setCustomValidity(left.length ? word('At most {num} tags.', { num: max }) : '');
     if (left.length) input.reportValidity();
     syncTags(root);
   }
@@ -2276,7 +2297,7 @@
       if (inside && area.contains(inside) && inside !== area && tag === 'blockquote') document.execCommand('outdent');
       else document.execCommand('formatBlock', false, '<' + (inside && area.contains(inside) && inside !== area ? 'p' : tag) + '>');
     } else {
-      var range = sel.getRangeAt(0).cloneRange(), url = (window.prompt('Link address:', 'https://') || '').trim();
+      var range = sel.getRangeAt(0).cloneRange(), url = (window.prompt(word('Link address:'), 'https://') || '').trim();
       if (!url || url === 'https://') return;
       if (!/^[a-z][a-z0-9+.-]*:|^[\/#]/i.test(url)) url = 'https://' + url;
       if (!safeURL(url)) return;
@@ -2331,7 +2352,7 @@
     });
     if (code !== null) out.push('<pre>' + esc(code.join('\n')) + '</pre>');
     block('');
-    return out.join('') || '<p class="gf-hint">Nothing to preview</p>';
+    return out.join('') || '<p class="gf-hint">' + word('Nothing to preview') + '</p>';
   }
 
   // Uploads: what was picked shows at once; it is sent when the form is saved
@@ -2555,7 +2576,7 @@
       btn = root.querySelector('[data-width-toggle]');
       if (btn) {
         btn.setAttribute('aria-pressed', narrow ? 'true' : 'false');
-        btn.title = narrow ? 'Full-width columns' : 'Narrow columns';
+        btn.title = narrow ? word('Full-width columns') : word('Narrow columns');
       }
       var table = root.querySelector('table.filament-table');
       if (!table || table.__resizable) return;

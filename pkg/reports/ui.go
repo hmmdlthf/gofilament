@@ -5,6 +5,7 @@ import (
 	"math"
 	"net/url"
 	"strings"
+	"unicode"
 
 	"github.com/golaravel/gofilament/pkg/icons"
 )
@@ -489,7 +490,7 @@ func (t *Table) Render() string {
 	if len(t.rows) == 0 {
 		fmt.Fprintf(&b, `<tr><td colspan="%d" class="rp-empty">%s</td></tr>`, t.visibleCount(), esc(t.empty))
 	}
-	writeRow := func(r Row, tag string) {
+	writeRow := func(r Row, tag string, foot bool) {
 		var cl []string
 		if r.Strong {
 			cl = append(cl, "rp-strong")
@@ -528,17 +529,24 @@ func (t *Table) Render() string {
 			if i < len(t.cols) && t.cols[i].Key != "" {
 				num += fmt.Sprintf(` data-col="%s"`, esc(t.cols[i].Key)) // for Term.Ref
 			}
+			if text, ok := c.(string); ok && !foot && strings.ContainsFunc(text, unicode.IsLetter) {
+				key := "" // a name or a note somebody typed: not translated
+				if i < len(t.cols) {
+					key = t.cols[i].Key
+				}
+				num += fmt.Sprintf(` data-record="%s"`, esc(key))
+			}
 			fmt.Fprintf(&b, `<%s%s>%s</%s>`, tag, num, content, tag)
 		}
 		b.WriteString(`</tr>`)
 	}
 	for _, r := range t.rows {
-		writeRow(r, "td")
+		writeRow(r, "td", false)
 	}
 	b.WriteString(`</tbody>`)
 	if t.foot != nil {
 		b.WriteString(`<tfoot>`)
-		writeRow(*t.foot, "td")
+		writeRow(*t.foot, "td", true)
 		b.WriteString(`</tfoot>`)
 	}
 	b.WriteString(`</table></div>`)
