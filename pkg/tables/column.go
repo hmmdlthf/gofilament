@@ -223,6 +223,13 @@ func (c *BaseColumn[T]) HasComputedValue() bool {
 // HasContextValue reports whether the column uses a context-aware value hook.
 func (c *BaseColumn[T]) HasContextValue() bool { return c.valueCtxFunc != nil }
 
+func (c *BaseColumn[T]) computed(record T) (any, bool) {
+	if c.valueFunc == nil {
+		return nil, false
+	}
+	return c.valueFunc(record), true
+}
+
 // EvalContextValue evaluates the context-aware value hook when present.
 func (c *BaseColumn[T]) EvalContextValue(ctx context.Context, record T) (any, bool) {
 	if c.valueCtxFunc == nil {

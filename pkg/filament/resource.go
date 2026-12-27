@@ -1924,7 +1924,7 @@ func (r *BaseResource[T]) handleView(ctx *Context, basePath, id string) error {
 		r.renderRelations(ctx, basePath, id), r.historyHTML(ctx, id),
 	)
 
-	return r.renderPage(ctx, fmt.Sprintf("%s #%s", r.modelName, id), content)
+	return r.renderPage(ctx, fmt.Sprintf("%s #%s", ctx.pageWord(r.modelName), id), content)
 }
 
 // pollingInfolist renders the infolist, inside an element that refreshes

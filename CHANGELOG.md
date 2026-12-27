@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v1.96.1] - 2026-12-27
+
+### Fixed
+- Web pages in another language: the text of a column with only a `Value` function stays as it was typed. It could be translated, such as a branch called "Settings". `Panel.WordKeys` still marks a column as wording.
+- Web pages in Arabic: a menu with an entry such as "Form #" is translated entry by entry. The entries before it stayed in English.
+
 ## [v1.96.0] - 2026-12-27
 
 ### Security
