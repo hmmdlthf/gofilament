@@ -105,10 +105,61 @@
   // presenter view
   var startAt = Date.now();
   function pad(n) { return (n < 10 ? "0" : "") + n; }
+  // Links in notes: https://… and pages of this site, such as /app/students
+  // (two parts or more, so "/month" stays text). Each opens in a new tab and
+  // has a button that copies its full address.
+  var linkRe = /(^|[\s(])(https?:\/\/[^\s<>"]+|\/[A-Za-z][\w.~-]*\/[^\s<>"]+)/g;
+  function showNotes(box, text) {
+    box.textContent = "";
+    var at = 0, m;
+    linkRe.lastIndex = 0;
+    while ((m = linkRe.exec(text))) {
+      var link = m[2].replace(/[.,;:!?)\]]+$/, ""), start = m.index + m[1].length, url;
+      try { url = new URL(link, location.origin).href; } catch (e) { continue; }
+      box.appendChild(document.createTextNode(text.slice(at, start)));
+      box.appendChild(noteLink(link, url));
+      at = start + link.length;
+    }
+    box.appendChild(document.createTextNode(text.slice(at)));
+  }
+  function noteLink(label, url) {
+    var row = document.createElement("span"), a = document.createElement("a"), b = document.createElement("button");
+    row.className = "pr-link";
+    a.href = url; a.target = "_blank"; a.rel = "noopener"; a.textContent = label; a.title = "Open " + url;
+    b.type = "button"; b.textContent = "Copy link"; b.setAttribute("aria-live", "polite");
+    var timer = 0;
+    b.addEventListener("click", function () {
+      copyText(url, function (ok) {
+        b.textContent = ok ? "Copied" : "Could not copy";
+        b.classList.toggle("done", ok);
+        clearTimeout(timer);
+        timer = setTimeout(function () { b.textContent = "Copy link"; b.classList.remove("done"); }, 2000);
+      });
+    });
+    row.appendChild(a);
+    row.appendChild(b);
+    return row;
+  }
+  function copyText(text, done) {
+    // The clipboard API is only there on https and localhost.
+    function old() {
+      var t = document.createElement("textarea"), had = document.activeElement, ok = false;
+      t.value = text;
+      t.style.cssText = "position:fixed;top:0;opacity:0";
+      body.appendChild(t);
+      t.select();
+      try { ok = document.execCommand("copy"); } catch (e) {}
+      body.removeChild(t);
+      if (had && had.focus) had.focus();
+      done(ok);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { done(true); }, old);
+    else old();
+  }
   function updatePresenter() {
     if (!body.classList.contains("presenting")) return;
     var n = slides[cur].querySelector(".notes");
-    document.getElementById("pr-notes").textContent = n ? n.textContent : "No notes for this slide.";
+    showNotes(document.getElementById("pr-notes"), n ? n.textContent : "No notes for this slide.");
     var nx = slides[cur + 1];
     document.getElementById("pr-next").textContent = nx ? (cur + 2) + ". " + nx.dataset.title : "End of the presentation";
   }

@@ -152,6 +152,19 @@ func TestRenderDrawsEverySlideAndEscapes(t *testing.T) {
 	}
 }
 
+func TestNotesLinksCanBeCopied(t *testing.T) {
+	page, err := Render(&Deck{Slug: "x", Title: "x", Slides: []Slide{{Type: "title", Title: "x", Notes: "Live: /app/students/view?id=1"}}}, RenderOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// deck.js turns the link into a row with a button in the presenter view.
+	for _, want := range []string{`class="notes">Live: /app/students/view?id=1`, "Copy link", ".pr-link{", "navigator.clipboard"} {
+		if !strings.Contains(string(page), want) {
+			t.Errorf("page is missing %q", want)
+		}
+	}
+}
+
 func TestRenderEverySlideType(t *testing.T) {
 	d, _ := loadTestdata(t).Deck("every-slide")
 	page, err := Render(d, RenderOptions{})

@@ -2855,7 +2855,7 @@ presentations.Mount(app.Router, "/p", lib, presentations.Options{})
 ```
 
 - Slide types: `title`, `statement`, `problem`, `before_after`, `stats`, `steps`, `features`, `screenshot`, `quote`, `pricing`, `cta`.
-- One self-contained page per deck: keyboard, swipe and click navigation, presenter view (`P`), overview (`O`), print-to-PDF (`?print`), phone layout.
+- One self-contained page per deck: keyboard, swipe and click navigation, presenter view (`P`, links in the notes have a Copy link button), overview (`O`), print-to-PDF (`?print`), phone layout.
 - `?ref=CODE` puts an affiliate's code into the deck's buttons; `Options.Brand` returns a per-viewer `Branding` (name, logo, colours, contact).
 - `Library.Links(base, prefix)` lists every deck's address for a sales kit.
 - Preview and validate with `go run github.com/golaravel/gofilament/cmd/present -dir presentations` (`-check` for CI).

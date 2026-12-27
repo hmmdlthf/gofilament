@@ -6,7 +6,7 @@ Each deck is one self-contained HTML page (styles and script inside it, nothing 
 
 - **Navigation:** arrow keys, Space, Page Up/Down, Home/End, click (right three-quarters forward, left quarter back), swipe on touch screens, the trackpad, and the buttons. `#5` or `#slide-id` in the address opens a slide.
 - **Motion:** slides slide in, their parts appear one after another, numbers count up, timelines draw. All of it is off for people who ask their system for reduced motion.
-- **Presenter view:** `P` opens a second window with the notes, the next slide, a timer and the clock. The two windows move together.
+- **Presenter view:** `P` opens a second window with the notes, the next slide, a timer and the clock. The two windows move together. A link in the notes, `https://…` or a page of the same site such as `/app/students`, opens in a new tab and has a **Copy link** button that copies its full address.
 - **Overview:** `O` shows every slide; pick one to go to it.
 - **Print / PDF:** print the page (or open `?print`) for one slide per page, everything shown.
 - **Fit:** on wide screens a slide that is too full shrinks to fit; on phones it scrolls.
