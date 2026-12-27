@@ -94,8 +94,7 @@ void main() {
     expect(find.descendant(of: window, matching: find.byType(SupportChat)),
         findsOneWidget);
     final size = tester.getSize(window);
-    expect(size.width, lessThanOrEqualTo(400));
-    expect(size.height, lessThanOrEqualTo(600));
+    expect(size, const Size(408, 640));
     // the shell stays visible beside the window
     expect(find.byType(AdminShell), findsOneWidget);
     expect(find.byKey(const Key('sidebar-expanded')), findsOneWidget);
@@ -106,12 +105,54 @@ void main() {
         panel.requests.where((r) => r.url.path == '/app/api/help/config');
     expect(config, isNotEmpty);
     expect(config.last.headers['Authorization'], 'Bearer token-1');
-    expect(find.text('No conversations yet.'), findsOneWidget);
+    // a new chat, in the words the chat has itself
+    expect(find.text('Help'), findsOneWidget);
+    expect(find.text('What are you looking for?'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('help-minimise')));
+    await tester.tap(find.byKey(const Key('help-button')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('help-window')), findsNothing);
     expect(find.byKey(const Key('help-button')), findsOneWidget);
+  });
+
+  testWidgets('the chat window grows and stays that size', (tester) async {
+    await pumpSignedIn(tester, helpPanel(), size: const Size(1280, 1000));
+    await openHelp(tester);
+    final window = find.byKey(const Key('help-window'));
+    await tester.tap(find.byTooltip('Make bigger'));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(window), const Size(680, 860));
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+    await openHelp(tester);
+    expect(tester.getSize(window), const Size(680, 860));
+  });
+
+  testWidgets('a new chat says what the panel wrote', (tester) async {
+    final panel = helpPanel();
+    panel.support = {
+      ...panel.support!,
+      'chat': {
+        'title': 'Ask us',
+        'hello': 'Good morning',
+        'intro': 'I know every screen.',
+        'suggestions': [
+          {'text': 'Who owes money?', 'icon': 'search'},
+          {'text': 'Something else', 'icon': 'unheard of'},
+        ],
+      },
+    };
+    await pumpSignedIn(tester, panel);
+    await openHelp(tester);
+    for (final text in [
+      'Ask us',
+      'Good morning',
+      'I know every screen.',
+      'Who owes money?',
+      'Something else',
+    ]) {
+      expect(find.text(text), findsOneWidget, reason: text);
+    }
   });
 
   testWidgets('helpOpensSheetOnPhone', (tester) async {
@@ -131,7 +172,7 @@ void main() {
     expect(tester.getBottomLeft(sheet).dy,
         812 - view.padding.bottom / view.devicePixelRatio);
 
-    await tester.tap(find.byKey(const Key('help-close')));
+    await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('help-sheet')), findsNothing);
   });
@@ -144,7 +185,7 @@ void main() {
     final chat = help.chat;
     expect(chat, isNotNull);
 
-    await tester.tap(find.byKey(const Key('help-close')));
+    await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
     expect(help.open, isFalse);
     expect(find.byType(SupportChat), findsNothing);

@@ -211,6 +211,9 @@ func (e *TimelineEntryDef) APIData(_ APIContext, record any) (map[string]any, bo
 		if _, ok := timelineTicks[it.State]; ok {
 			item["state"] = it.State
 		}
+		if it.Formatted {
+			item["formatted"] = true
+		}
 		out = append(out, item)
 	}
 	m := e.base("timeline")

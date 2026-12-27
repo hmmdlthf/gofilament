@@ -254,7 +254,11 @@ Widget _timeline(BuildContext context, Map<String, dynamic> entry) {
               if ('${item['body'] ?? ''}'.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 2),
-                  child: Text('${item['body']}'),
+                  // an assistant's answer has lists and bold words
+                  child: item['formatted'] == true
+                      ? SupportAnswerText('${item['body']}',
+                          style: theme.textTheme.bodyMedium)
+                      : Text('${item['body']}'),
                 ),
             ]),
           ),

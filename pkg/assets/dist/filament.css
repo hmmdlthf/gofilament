@@ -161,6 +161,13 @@ html:not(.dark) .filament-only-dark, .dark .filament-only-light { display: none 
 .filament-entry-value,
 .filament-timeline-title { color: var(--gf-text); }
 .filament-timeline-body { color: var(--gf-muted); }
+.filament-formatted { margin-top: 0.125rem; font-size: 0.8125rem; line-height: 1.55; overflow-wrap: anywhere; }
+.filament-formatted p, .filament-formatted ul, .filament-formatted ol { margin: 0; }
+.filament-formatted > :not(:first-child) { margin-top: 0.5rem; }
+.filament-formatted ul { list-style: disc; padding-inline-start: 1.25rem; }
+.filament-formatted ol { list-style: decimal; padding-inline-start: 1.5rem; }
+.filament-formatted li + li { margin-top: 0.25rem; }
+.filament-formatted strong { font-weight: 600; color: var(--gf-text); }
 .filament-timeline-tick { margin-inline-start: 0.25rem; font-size: 0.75rem; letter-spacing: -0.3em; padding-inline-end: 0.3em; color: var(--gf-muted); }
 .filament-timeline-tick-read { color: #0277bd; }
 .dark .filament-entry-value,
@@ -2023,3 +2030,23 @@ a.rp-bar-row:hover, a.rp-funnel-row:hover { background: var(--rp-wash); }
 .gf-kv-row .form-control { flex: 1; min-width: 0; }
 .gf-diff-hide, [aria-expanded="true"] > .gf-diff-show { display: none; }
 [aria-expanded="true"] > .gf-diff-hide { display: inline; }
+
+/* The help chat (GoLaravel's widget) in the panel's colours and font. Its
+   own style sheet comes later in the page, so "body" makes these win. */
+body #gl-support {
+  --gl-support-accent: var(--primary-600);
+  --gl-support-accent-text: #ffffff;
+  --gl-support-link: var(--primary-700);
+  --gl-support-bg: var(--gf-surface);
+  --gl-support-fg: var(--gf-text);
+  --gl-support-muted: var(--gf-muted);
+  --gl-support-border: var(--gf-line);
+  --gl-support-field-border: var(--gf-switch);
+  --gl-support-wash: color-mix(in srgb, var(--gray-500) 10%, var(--gf-surface));
+  --gl-support-user-bg: color-mix(in srgb, var(--primary-500) 14%, var(--gf-surface));
+  --gl-support-font: var(--font-sans);
+}
+.dark body #gl-support {
+  --gl-support-link: var(--primary-300);
+  --gl-support-user-bg: color-mix(in srgb, var(--primary-500) 28%, var(--gf-surface));
+}
