@@ -1099,15 +1099,21 @@ class _ResourceFormState extends State<ResourceForm> {
           children: [
             for (final a in actions.whereType<Map>())
               Tooltip(
-                message: '${a['tooltip'] ?? ''}',
+                message: '${a['lock']?['hint'] ?? a['tooltip'] ?? ''}',
                 child: OutlinedButton.icon(
                   key: Key('field-action-$name-${a['name']}'),
                   style: OutlinedButton.styleFrom(
                     visualDensity: VisualDensity.compact,
+                    // grey, but it still says why when pressed: phones have
+                    // nothing to point with
+                    foregroundColor:
+                        a['lock'] is Map ? theme.disabledColor : null,
                   ),
                   onPressed: _runningAction != null || _saving
                       ? null
-                      : () => _runFieldAction(
+                      : a['lock'] is Map
+                          ? () => _openLock(name, a)
+                          : () => _runFieldAction(
                             name,
                             '${a['name']}',
                             '${a['confirm'] ?? ''}',
@@ -1119,10 +1125,12 @@ class _ResourceFormState extends State<ResourceForm> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : Icon(
-                          adminIcon(
-                            '${a['icon'] ?? ''}',
-                            fallback: Icons.bolt_outlined,
-                          ),
+                          a['lock'] is Map
+                              ? Icons.lock_outline
+                              : adminIcon(
+                                  '${a['icon'] ?? ''}',
+                                  fallback: Icons.bolt_outlined,
+                                ),
                           size: 18,
                         ),
                   label: Text('${a['label'] ?? humanize('${a['name']}')}'),
@@ -1162,11 +1170,45 @@ class _ResourceFormState extends State<ResourceForm> {
     );
   }
 
-  Future<void> _runFieldAction(
+  /// Says why button [a] of [field] is locked (forms.ActionLock), with what
+  /// the user can do about it.
+  Future<void> _openLock(String field, Map a) async {
+    final lock = a['lock'] as Map;
+    final button = '${lock['button'] ?? ''}';
+    final help = '${lock['help'] ?? ''}';
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('${a['label'] ?? humanize('${a['name']}')}'),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Text(help.isEmpty ? '${lock['hint'] ?? ''}' : help),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(tr(button.isEmpty ? 'Close' : 'Cancel')),
+          ),
+          if (button.isNotEmpty)
+            FilledButton(
+              key: const Key('field-action-unlock'),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(button),
+            ),
+        ],
+      ),
+    );
+    if (go != true || !mounted) return;
+    final out = await _runFieldAction(field, '${a['name']}', '', unlock: true);
+    if (out?.lock != null && mounted) setState(() => a['lock'] = out!.lock);
+  }
+
+  Future<FieldActionResult?> _runFieldAction(
     String field,
     String action,
-    String confirm,
-  ) async {
+    String confirm, {
+    bool unlock = false,
+  }) async {
     if (confirm.isNotEmpty) {
       final go = await showDialog<bool>(
         context: context,
@@ -1185,7 +1227,7 @@ class _ResourceFormState extends State<ResourceForm> {
           ],
         ),
       );
-      if (go != true || !mounted) return;
+      if (go != true || !mounted) return null;
     }
     setState(() {
       _runningAction = '$field.$action';
@@ -1208,8 +1250,9 @@ class _ResourceFormState extends State<ResourceForm> {
         action,
         _collect(),
         id: _id,
+        unlock: unlock,
       );
-      if (!mounted) return;
+      if (!mounted) return null;
       setState(() => _runningAction = null);
       _madeFiles.addAll(out.files);
       final before = _fill(out.set);
@@ -1227,6 +1270,7 @@ class _ResourceFormState extends State<ResourceForm> {
           builder: (_) => CopyTextsDialog(texts: out.copy!),
         );
       }
+      return out;
     } on ApiException catch (e) {
       say(e.message, error: true);
     } catch (_) {
@@ -1234,6 +1278,7 @@ class _ResourceFormState extends State<ResourceForm> {
     } finally {
       if (mounted) setState(() => _runningAction = null);
     }
+    return null;
   }
 
   /// Puts [values] into the form's fields and returns what they replaced.
