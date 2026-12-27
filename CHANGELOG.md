@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **Formulas in reports: `reports.Formula` and `reports.Working`.** A figure in a report table opens how it was worked out when it is clicked, in words and with the amounts, and the cells and tiles it was worked out from take the colours of the formula's terms while it is open. See `DOCUMENTATION.md`, "Report popovers".
+- **Quotes and invoices: `pkg/sales`**, the screens for golaravel's new `pkg/sales`. Quotes the customer answers on a page of their own, invoices with payments and credit notes, invoices that come back every month or year, a price list, sending by WhatsApp or email, and who still has to pay on the dashboard. See `DOCUMENTATION.md`, section 32.
 - **Campaigns: `pkg/campaigns`**, a link and QR code for each post, ad or leaflet, how often it was opened, and how many leads and customers it brought, with a screen for the owner's own page (golaravel's new `pkg/campaigns`). See `DOCUMENTATION.md`, section 31.
 - **Messages to many leads: `leads.Config.Messages`.** One message to all leads in a stage: by email, or with one tap in WhatsApp for each. See `DOCUMENTATION.md`, section 31.
 - **An inbox for partners: `support.NewInbox`**, a small screen for someone who answers their customers' help chat before the platform does: the conversations handed to them, a reply, *Solved*, and a button that passes one on with a note. `support.WaitingSince` says since when a customer waits. The full support screen shows why a conversation was handed over, and `sqlstore` now keeps to `TicketFilter.TargetPanel`. See `DOCUMENTATION.md`.
@@ -90,6 +91,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The Flutter admin opens without the server: `Panel.Offline()`.** The browser keeps the app, and the app keeps the panel's description for the signed-in user, so pages that hold their own data on the device go on working, such as a till. A banner says so until the server answers again. App pages get `AdminController.offlineStore` (outlives a sign-out: unsent work), `userStore` (emptied at sign-out: copies of what the user may see), `isOffline` and `reconnect()`. See `DOCUMENTATION.md`.
 
 ### Fixed
+- **Lists on a phone: a row with more than three buttons shows them under its text.** They stood beside the title and squeezed it to one letter a line.
 - Lists show the picture of an optional field (`*string`); the address was the pointer's, and an empty one showed as a broken picture.
 - `filament.FromContext` works wherever a form's fields are looked up: in a select's `SearchUsing`, and in `RequiresFeature` for uploads and deletes.
 - `api/version` no longer says `force_reload` to a client that already runs the newest build, and answers installed apps by the rules of `Panel.AppUpdate`, which it ignored.
