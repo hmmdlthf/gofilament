@@ -228,7 +228,7 @@ class _AccountScreenState extends State<AccountScreen> {
                       if (_features['update_profile'] == true) ...[
                         gap,
                         Align(
-                          alignment: Alignment.centerLeft,
+                          alignment: AlignmentDirectional.centerStart,
                           child: FilledButton(
                               key: const Key('account-save'),
                               onPressed: _busy ? null : _saveProfile,
@@ -266,7 +266,7 @@ class _AccountScreenState extends State<AccountScreen> {
                           ),
                           gap,
                           Align(
-                            alignment: Alignment.centerLeft,
+                            alignment: AlignmentDirectional.centerStart,
                             child: FilledButton(
                                 key: const Key('account-change-password'),
                                 onPressed: _busy ? null : _changePassword,
@@ -382,7 +382,7 @@ class _AccountScreenState extends State<AccountScreen> {
                                 'Ask for a code from an authenticator app when you sign in.')),
                             gap,
                             Align(
-                              alignment: Alignment.centerLeft,
+                              alignment: AlignmentDirectional.centerStart,
                               child: FilledButton(
                                   key: const Key('two-factor-setup'),
                                   onPressed: _busy ? null : _startTwoFactor,

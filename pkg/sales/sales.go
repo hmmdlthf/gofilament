@@ -136,6 +136,7 @@ func New(cfg Config) (*Screens, error) {
 // Screens adds the screens to a panel. Call it before p.Register.
 func (s *Screens) Screens(p *filament.Panel) {
 	p.Resources(s.quotes(), s.invoices(), s.repeats(), s.items())
+	p.WordKeys(SlugInvoices + ".number") // "No number yet"
 }
 
 func (s *Screens) owner(ctx *filament.Context) string {

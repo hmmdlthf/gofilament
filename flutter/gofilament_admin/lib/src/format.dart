@@ -1,6 +1,8 @@
 /// Formatting helpers shared by lists, forms and exports.
 library;
 
+import 'i18n.dart';
+
 /// "created_at" -> "Created At".
 String humanize(String name) {
   final words = name.replaceAll('-', '_').split('_').where((w) => w.isNotEmpty);
@@ -44,7 +46,7 @@ String formatDate(DateTime d) => '${d.year}-${_two(d.month)}-${_two(d.day)}';
 /// Display text of any cell value.
 String displayValue(dynamic value) {
   if (value == null) return '';
-  if (value is bool) return value ? 'Yes' : 'No';
+  if (value is bool) return value ? tr('Yes') : tr('No');
   if (value is double && value == value.roundToDouble()) {
     return value.toInt().toString();
   }

@@ -368,7 +368,7 @@ class AdminApi {
     }
     if (res.statusCode >= 200 && res.statusCode < 300) return body;
 
-    var message = 'Request failed (${res.statusCode})';
+    var message = tr('Request failed ({code})', {'code': res.statusCode});
     if (body is Map && body['error'] is String) {
       message = body['error'] as String;
     } else if (body is Map && body['message'] is String) {
@@ -395,6 +395,11 @@ class AdminApi {
           [Map<String, String>? query, Map<String, String>? headers]) async =>
       _decode(await _http
           .get(_uri(path, query), headers: {..._headers, ...?headers}));
+
+  /// Tells the panel which language the signed-in person chose; it may keep it
+  /// with them (`Panel.OnLocale`).
+  Future<void> switchLocale(String code) =>
+      _send('POST', '/locale/switch', {'locale': code});
 
   Future<dynamic> _send(String method, String path, [Object? body]) async {
     final req = http.Request(method, _uri(path))..headers.addAll(_headers);
@@ -602,7 +607,7 @@ class AdminApi {
   Future<String> forgotPassword(String email) async {
     final data =
         _map(await _send('POST', '/forgot-password', {'email': email}));
-    return '${data['message'] ?? 'Check your email.'}';
+    return '${data['message'] ?? tr('Check your email.')}';
   }
 
   /// Restores a stored session. Returns false when there is none or it
@@ -643,7 +648,7 @@ class AdminApi {
           ? Map<String, dynamic>.from(data['delegation'] as Map)
           : null;
       if (this.delegation == null) {
-        throw ApiException(401, 'This access link is no longer valid.');
+        throw ApiException(401, tr('This access link is no longer valid.'));
       }
       if (keep) await _store.write('$_key:delegation', delegation);
     } catch (_) {
@@ -839,7 +844,10 @@ class AdminApi {
     final res = await http.Response.fromStream(await _http.send(req));
     if (res.statusCode < 200 || res.statusCode >= 300) {
       _decode(res); // throws the ApiException (and handles a 401)
-      throw ApiException(res.statusCode, 'Request failed (${res.statusCode})');
+      throw ApiException(
+        res.statusCode,
+        tr('Request failed ({code})', {'code': res.statusCode}),
+      );
     }
     final type = res.headers['content-type'] ?? 'application/octet-stream';
     if (type.split(';').first.trim().toLowerCase() == 'application/json') {
@@ -847,7 +855,7 @@ class AdminApi {
       final link = body is Map ? body['url'] : null;
       final scheme = link is String ? Uri.tryParse(link)?.scheme : null;
       if (scheme != 'http' && scheme != 'https') {
-        throw ApiException(res.statusCode, 'Not a recording');
+        throw ApiException(res.statusCode, tr('Not a recording'));
       }
       return AudioBytes.link(link as String);
     }
@@ -1361,7 +1369,7 @@ class AdminApi {
       [Map<String, dynamic> data = const {}]) async {
     final out = _map(await _send('POST', _actionPath(slug, id, action), data));
     onWrite?.call(slug);
-    return '${out['message'] ?? 'Done'}';
+    return '${out['message'] ?? tr('Done')}';
   }
 
   // ---------------------------------------------------------------- relations
@@ -1461,7 +1469,7 @@ class AdminApi {
       String slug, String id, String relation, String action) async {
     final out = _map(await _send('POST',
         '/resources/$slug/$id/relations/$relation/actions/$action', {}));
-    return '${out['message'] ?? 'Done'}';
+    return '${out['message'] ?? tr('Done')}';
   }
 
   /// The input form of a relation row action.
@@ -1490,7 +1498,7 @@ class AdminApi {
         'POST',
         '/resources/$slug/$parentId/relations/$relation/$childId/actions/$action',
         data));
-    return '${out['message'] ?? 'Done'}';
+    return '${out['message'] ?? tr('Done')}';
   }
 
   Future<void> relationDelete(
@@ -1522,7 +1530,7 @@ class AdminApi {
     } catch (e) {
       if (!unreachable(e)) rethrow;
       throw ApiException(
-          0, "Can't reach the server. Check the internet connection.");
+          0, tr("Can't reach the server. Check the internet connection."));
     }
   }
 

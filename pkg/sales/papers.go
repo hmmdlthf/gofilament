@@ -689,7 +689,7 @@ var often = []forms.Option{{Value: "1", Label: "Every month"}, {Value: "2", Labe
 const (
 	repeatOn   = "Running"
 	repeatOff  = "Stopped"
-	repeatOver = "Over"
+	repeatOver = "Ended"
 )
 
 func repeatRow(x *sales.Repeat) *RepeatRow {

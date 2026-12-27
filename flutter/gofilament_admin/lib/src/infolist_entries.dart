@@ -226,7 +226,7 @@ Widget _timeline(BuildContext context, Map<String, dynamic> entry) {
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Padding(
-            padding: const EdgeInsets.only(top: 5, right: 10),
+            padding: const EdgeInsetsDirectional.only(top: 5, end: 10),
             child: Icon(Icons.circle,
                 size: 10,
                 color: palette.color('${item['color'] ?? 'gray'}', 500)),

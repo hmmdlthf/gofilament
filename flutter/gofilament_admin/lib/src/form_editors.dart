@@ -327,7 +327,7 @@ class _RepeaterEditorState extends State<RepeaterEditor> {
               Container(
                 key: ValueKey('$_name-item-${_ids[i]}'),
                 margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsets.fromLTRB(12, 4, 4, 12),
+                padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 4, 12),
                 decoration: BoxDecoration(
                   border: Border.all(
                     color: _rowHasError(i)
@@ -426,7 +426,7 @@ class _RepeaterEditorState extends State<RepeaterEditor> {
                 _isBuilder &&
                 _blocks.any(_canAdd))
               Align(
-                alignment: Alignment.centerLeft,
+                alignment: AlignmentDirectional.centerStart,
                 child: PopupMenuButton<Map<String, dynamic>>(
                   key: Key('$_name-add'),
                   tooltip: tr('Add block'),
@@ -475,7 +475,7 @@ class _RepeaterEditorState extends State<RepeaterEditor> {
                 !_isBuilder &&
                 (_max == 0 || _items.length < _max))
               Align(
-                alignment: Alignment.centerLeft,
+                alignment: AlignmentDirectional.centerStart,
                 child: TextButton.icon(
                   key: Key('$_name-add'),
                   onPressed: () {
@@ -640,8 +640,8 @@ class _KeyValueEditorState extends State<KeyValueEditor> {
   Widget build(BuildContext context) {
     final name = '${widget.node['name']}';
     final label = '${widget.node['label'] ?? humanize(name)}';
-    final keyLabel = '${widget.node['key_label'] ?? 'Key'}';
-    final valueLabel = '${widget.node['value_label'] ?? 'Value'}';
+    final keyLabel = '${widget.node['key_label'] ?? tr('Key')}';
+    final valueLabel = '${widget.node['value_label'] ?? tr('Value')}';
     return InputDecorator(
       key: Key('field-$name'),
       decoration: InputDecoration(labelText: label, enabled: widget.enabled),
@@ -689,7 +689,7 @@ class _KeyValueEditorState extends State<KeyValueEditor> {
             ),
           if (widget.enabled)
             Align(
-              alignment: Alignment.centerLeft,
+              alignment: AlignmentDirectional.centerStart,
               child: TextButton.icon(
                 key: Key('$name-add'),
                 onPressed: () => setState(
@@ -743,7 +743,7 @@ class _FormStepsState extends State<FormSteps> {
             children: [
               for (var i = 0; i < widget.labels.length; i++)
                 Padding(
-                  padding: const EdgeInsets.only(right: 8),
+                  padding: const EdgeInsetsDirectional.only(end: 8),
                   child: ChoiceChip(
                     key: Key('step-$i'),
                     label: Text(
