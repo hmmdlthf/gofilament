@@ -3390,3 +3390,25 @@ mux.Handle("GET /papers-whatsapp", s)   // writes down that it was sent, and ope
 - `OnQuote` tells the app when a quote was sent, answered or billed here. Answers on the customer's page go to the Site's `OnAnswer`.
 - Call `engine.Run` every hour, so that repeating invoices are written.
 - The WhatsApp links are signed and work for 12 hours (`LinkTTL`).
+
+## 33. Costs and suppliers (`pkg/costs`)
+
+`pkg/costs` is the screens for golaravel's `pkg/costs`: what a small business spends. It is made for many owners in one app.
+
+```go
+s, err := costs.New(costs.Config{
+    Costs: engine, // golaravel costs.New
+    Owner: tenantOf, CanSee: isStaff, CanEdit: isStaff,
+    CanClaim: isEmployee,    // who hands in what they paid themselves; optional
+    Disk:     "private",     // photos of receipts; optional
+    OnClaim:  tellThem,      // optional
+})
+s.Screens(panel)          // slugs costs, cost-repeats, suppliers, my-costs
+panel.Widgets(s.Widget()) // what must be paid, the most urgent first
+```
+
+- **One form for all costs.** "Paid from" says the bank, cash or the owner's own money, or "Not paid yet" for a bill, which then shows on the dashboard until it is paid. A bill can be paid in parts.
+- **Employees** see only *Costs I paid*, with their own. Someone with `CanEdit` says yes or no under *Costs*, on the tab *From your team*. A yes makes it a cost, and a debt to the employee.
+- **Receipts** are photos or PDFs of up to 10 MB, in a folder for each owner. Use a private disk: the links are signed and work for 30 minutes. A deleted cost takes its receipt along.
+- Call `engine.Run` every hour, so that repeating costs are written.
+- `OnClaim` runs when an employee hands a cost in, and when it is decided on: look at `Cost.Decision`.

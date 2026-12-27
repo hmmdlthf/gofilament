@@ -228,7 +228,7 @@ func TestSalesScreens(t *testing.T) {
 	refused("DELETE", i, boss, nil)
 	has(do(200, "GET", i, boss, nil), "To be paid", "due:2026-12-31", "owed:LKR 15,501.50")
 	a.now = a.now.AddDate(0, 0, 8)
-	has(do(200, "GET", invoices+"?show=late", boss, nil), "total:1", "Late")
+	has(do(200, "GET", invoices+"?filter_show=late", boss, nil), "total:1", "Late")
 	w = open(wa.FindString(do(200, "GET", invoices, boss, nil)))
 	to, _ = url.Parse(w.Header().Get("Location"))
 	has(to.Query().Get("text"), "a friendly reminder: LKR 15,501.50", "was due on 31 December 2026")
