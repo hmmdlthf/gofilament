@@ -303,12 +303,16 @@ func readInput(in payroll.Input, data map[string]any, currency string) (payroll.
 }
 
 func (s *Screens) payslipForm(f *forms.Form) *forms.Form {
+	unpaid := "Each takes off one day of this month's salary"
+	if s.cfg.CountsLeave {
+		unpaid = "Only what isn't in Leave: approved unpaid leave is off already"
+	}
 	return f.Schema(
 		forms.Hidden("per"),
 		forms.Section("This month").Columns(2).Schema(
 			forms.TextInput("days").Label("Days worked").Numeric().VisibleWhen("per", string(payroll.PerDay)),
 			forms.TextInput("unpaid_days").Label("Days of unpaid leave").Numeric().VisibleWhen("per", string(payroll.PerMonth)).
-				HelperText("Each takes off one day of this month's salary"),
+				HelperText(unpaid),
 			forms.TextInput("hours").Label("Hours of overtime").Numeric(),
 		),
 		forms.Section("Only this month").Description("Commission, a bonus, expenses you pay back, or something to take off.").

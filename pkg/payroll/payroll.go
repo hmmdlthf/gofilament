@@ -71,6 +71,9 @@ type Config struct {
 	Currency func(ctx *filament.Context) string
 	// Business is what a payslip says about the employer.
 	Business func(ctx context.Context, owner string) (brandkit.Business, error)
+	// CountsLeave says golaravel's payroll.Options.Unpaid is set, so that
+	// approved leave is off the salary by itself.
+	CountsLeave bool
 	// Key signs the links to payslips, which work for LinkTTL (an hour when
 	// 0). FilesURL is where the app serves the Screens as an http.Handler.
 	Key      []byte

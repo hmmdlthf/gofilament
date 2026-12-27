@@ -352,7 +352,7 @@ func (r *BaseResource[T]) Meta(ctx *Context) ResourceMeta {
 		SoftDeletes: r.IsSoftDeletesEnabled(),
 		Table:       tables.TableMeta{Actions: []tables.ActionDTO{}, BulkActions: []tables.ActionDTO{}, HeaderActions: []tables.ActionDTO{}},
 		BulkEdit:    r.BulkEditFields(),
-		Board:       r.boardMeta(),
+		Board:       r.boardMeta(ctx),
 		AfterCreate: r.afterCreate,
 
 		RefreshesPanel: r.refreshesPanel,

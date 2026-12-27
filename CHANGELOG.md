@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Day plan and leave: `pkg/planner`**, the screens for golaravel's new `pkg/planner`. Everyone's tasks, visits and calls with what other screens want done (such as leads to get back to), as a list and as a board with the next seven days; the signed-in user's day on the dashboard; asking for leave, saying yes or no, and the days that are left. See `DOCUMENTATION.md`, section 35.
+- **Boards whose columns change: `KanbanConfig.ColumnsUsing` and `Move`.** Columns can be made on every request, such as the next seven days, and moving a card can do something else than an edit.
+- **`payroll.Config.CountsLeave`** says on the payslip that approved unpaid leave is off already.
 - **Conversations one user may not see: `support.InboxConfig.Sees`.** An inbox shared by a team can leave out some of its conversations for some of its users, such as someone else's customers.
 - **Formulas in reports: `reports.Formula` and `reports.Working`.** A figure in a report table opens how it was worked out when it is clicked, in words and with the amounts, and the cells and tiles it was worked out from take the colours of the formula's terms while it is open. See `DOCUMENTATION.md`, "Report popovers".
 - **Goals and commission: `pkg/goals`**, the screens for golaravel's new `pkg/goals`. A goal for each month, how far everyone is, and the commission and bonus they earn; employees see their own, also on the dashboard. See `DOCUMENTATION.md`, section 34.

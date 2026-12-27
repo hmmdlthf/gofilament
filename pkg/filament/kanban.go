@@ -30,6 +30,12 @@ type KanbanConfig[T any] struct {
 	// as a filter (filters[Field] = column value).
 	Field   string
 	Columns []KanbanColumn
+	// ColumnsUsing makes the columns on every request instead, such as the
+	// next seven days.
+	ColumnsUsing func(ctx *Context) []KanbanColumn
+	// Move replaces the edit when a card moves to the column value. It has to
+	// check who may move the card itself.
+	Move func(ctx *Context, id, value string) error
 	// Title and Description are the card's text.
 	Title       func(record T) string
 	Description func(record T) string
@@ -40,8 +46,17 @@ type KanbanConfig[T any] struct {
 type kanbanBoard struct {
 	field     string
 	columns   []KanbanColumn
+	using     func(ctx *Context) []KanbanColumn
+	move      func(ctx *Context, id, value string) error
 	perColumn int
 	card      func(rec any) (title, description string, ok bool)
+}
+
+func (b *kanbanBoard) cols(ctx *Context) []KanbanColumn {
+	if b.using != nil && ctx != nil {
+		return b.using(ctx)
+	}
+	return b.columns
 }
 
 // KanbanCard is a card of a board.
@@ -65,7 +80,7 @@ func (r *BaseResource[T]) Kanban(cfg KanbanConfig[T]) *BaseResource[T] {
 		cfg.PerColumn = 50
 	}
 	r.kanban = &kanbanBoard{
-		field: cfg.Field, columns: cfg.Columns, perColumn: cfg.PerColumn,
+		field: cfg.Field, columns: cfg.Columns, using: cfg.ColumnsUsing, move: cfg.Move, perColumn: cfg.PerColumn,
 		card: func(rec any) (string, string, bool) {
 			x, ok := rec.(T)
 			if !ok {
@@ -96,7 +111,7 @@ func (r *BaseResource[T]) KanbanBoard(ctx *Context, search string) ([]KanbanColu
 		return nil, ErrForbidden
 	}
 	var out []KanbanColumnData
-	for _, col := range r.kanban.columns {
+	for _, col := range r.kanban.cols(ctx) {
 		recs, total, err := r.onList(ctx, search, "", "asc", 1, r.kanban.perColumn, map[string]string{r.kanban.field: col.Value})
 		if err != nil {
 			return nil, err
@@ -127,11 +142,14 @@ func (r *BaseResource[T]) KanbanMove(ctx *Context, id, value, version string) er
 		return ErrNoBoard
 	}
 	known := false
-	for _, c := range r.kanban.columns {
+	for _, c := range r.kanban.cols(ctx) {
 		known = known || c.Value == value
 	}
 	if !known {
 		return &forms.ValidationError{Errors: map[string]string{r.kanban.field: "Unknown column."}}
+	}
+	if r.kanban.move != nil {
+		return r.kanban.move(ctx, id, value)
 	}
 	if r.onUpdate == nil {
 		return ErrColumnNotEditable
@@ -272,11 +290,11 @@ func (r *BaseResource[T]) boardLink(basePath string) string {
 	return fmt.Sprintf(`<a href="%s/board" class="btn btn-secondary" data-board-link>Board</a>`, basePath)
 }
 
-func (r *BaseResource[T]) boardMeta() map[string]any {
+func (r *BaseResource[T]) boardMeta(ctx *Context) map[string]any {
 	if r.kanban == nil {
 		return nil
 	}
-	return map[string]any{"field": r.kanban.field, "columns": r.kanban.columns}
+	return map[string]any{"field": r.kanban.field, "columns": r.kanban.cols(ctx)}
 }
 
 // ErrNoBoard is returned (404) for a resource without a board.

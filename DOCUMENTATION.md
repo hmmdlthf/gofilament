@@ -3433,3 +3433,29 @@ panel.Widgets(s.Widget()) // everyone's own goal; who has none doesn't see it
 - Opening someone shows the sales behind the commission, and how each is known (`Sale.Proof`): look at it before paying.
 - **My goal** and the dashboard show employees their own.
 - Give golaravel's payroll `Earned: engine.Earned`, and the commission is on the payslips by itself.
+
+## 35. Day plan and leave (`pkg/planner`)
+
+`pkg/planner` is the screens for golaravel's `pkg/planner`: what everyone in a small team does today and in the days after, and their leave.
+
+```go
+s, err := planner.New(planner.Config{
+    Planner: engine, // golaravel planner.New
+    Owner:   tenantOf,
+    SeesAll: isBoss, // sees everyone's plan and gives tasks; everyone else sees their own
+    Users:   team,
+    Customers: customers,                       // who a task can be about; optional
+    Others:    map[string]planner.Other{"lead": followUps}, // how lines of a planner.Source are finished and moved
+    CanAsk:    isEmployee,                      // who asks for leave
+    SeesLeave: isBoss, CanDecide: isBoss,       // who says yes to it
+    OnLeave:   tellThem, OnGiven: tellThem,     // optional
+})
+s.Screens(panel)          // slugs day-plan, my-leave, leave
+panel.Widgets(s.Widget()) // the signed-in user's own day; who has nothing to do doesn't see it
+```
+
+- **Day plan** opens with what is for today and what is late. *Board* shows the next seven days as columns; dragging a card moves it to that day. *Done* asks what came of it.
+- Lines of a `planner.Source`, such as leads to get back to, are written down and moved with your `Others`, by what their key starts with. They can't be edited or deleted here.
+- **My leave** says how many days of each kind are left. Employees can take leave back until it starts.
+- **Leave** is for whoever decides: approve, refuse with a reason, or write down leave they agreed on already. *Days a year* sets how many days there are and when nobody works.
+- Give golaravel's payroll `Unpaid: engine.UnpaidDays` and set `payroll.Config.CountsLeave`, and unpaid leave is off the salary by itself.
