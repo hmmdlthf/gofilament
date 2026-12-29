@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v1.97.0] - 2026-12-29
+
 ### Added
 - **Looks and own pages in `pkg/campaigns`.** *My page* can have looks to choose from pictures (`Config.Themes`), parts to switch on and order, photos, points and questions of the owner's own, a language, and a place at the front of its own domain (`Config.Front`). With `Config.Own` there is a new screen, *Pages from my AI*: copy a prompt, paste the page back, see what has to change, look at it on a phone and a computer, publish it, and go back with one press. `campaigns.Review` is the staff's list of these pages, to take one down. See `DOCUMENTATION.md`, section 31.
 - **Links in presenter notes (`pkg/presentations`)** open with a click and have a Copy link button. It copies the full address, also of a page written as `/app/students`.
