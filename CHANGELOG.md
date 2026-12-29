@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Browser-style tabs: `Panel.BrowserTabs()`.** The pages people open stay open in tabs, on the web and in the Flutter admin: a row of tabs on desktops and tablets, and a button with the number of tabs that opens them as cards on phones. Tabs keep what was typed and where the page was, can be pinned, dragged, duplicated and reopened, and are there again the next time. Off unless a panel turns it on. See `DOCUMENTATION.md`, section 4, "Browser tabs".
+
 ## [v1.97.0] - 2026-12-29
 
 ### Added

@@ -167,6 +167,26 @@ The Panel Builder is the foundational orchestrator. A single GoLaravel applicati
 
 The web panel moves between pages like an app: same-panel links and form submits are fetched in the background and only the page is swapped (no full reload, back/forward and scroll handled). Sign-in/sign-out, `target=_blank`, modifier-clicks, `download` links, exports (`?export=`), non-HTML responses and pages outside the panel stay normal loads, as does anything inside an element with `data-no-boost`. Inline `<script>`s in a page run again after each swap, so avoid top-level `window.addEventListener` without cleanup; `document.addEventListener('filament:navigate', ...)` fires after every swap. Turn it off with `Panel.DisableBoost()`. Try it with `go run ./examples/boost` and `node examples/boost/check.mjs`.
 
+### Browser tabs
+
+A panel can keep the pages people open in tabs, as a browser does. It is off until a panel asks for it, and works with both engines:
+
+```go
+panel.BrowserTabs()                               // up to 20 tabs
+panel.BrowserTabs(filament.BrowserTabs{Max: 12})
+```
+
+- **Desktops and tablets** have a row of tabs over the top bar. Tabs get narrower as more are open, then the row scrolls. **Phones** have a button with the number of tabs in the top bar, which opens all of them as cards; a swipe over the top bar goes to the tab beside it.
+- A screen chosen in the menu goes to its tab, or opens one. On the web, links inside a page stay in the page's tab. In the Flutter admin a record's view page opens inside its tab (edit forms stay dialogs over the panel, so they are saved or cancelled before changing tabs), and a link to another screen from there gets a tab of its own. `+` opens the home screen in a tab that takes the next screen chosen.
+- Ctrl or Cmd opens a menu screen in a tab behind (on the web any link, and the middle button too). Tabs can be dragged into another order. A right-click offers reload, duplicate, pin, close, close others, close the tabs after it, and reopen the last closed one. A middle click closes a tab. With the keyboard: the arrow keys move between tabs and Delete closes one (web).
+- A tab that is left keeps what was typed, its filters and where it was scrolled to. After a save in one tab, lists in the others load again when they are opened. On the web a dot marks a tab with a form that is not saved.
+- Above `Max`, the tab that was not looked at for the longest time closes; pinned tabs and tabs with unsaved forms (web) stay.
+- Tabs are remembered on the device, for each user and tenant: only which screens they were, not what was typed. On the web, signing out forgets them.
+
+The storefront layout has no tabs. These are not the status tabs over a list: see `Panel.Tabs`.
+
+On the web, a page's scripts can use `Filament.tabs.open(url)`. When a tab with a page that is still there comes back, `filament:navigate` fires with `detail.restored` set to `true`: the page's own scripts do not run again then. With `DisableBoost()` tabs work too, but each change of tab loads the page. In Flutter, `AdminTabScope.isActive(context)` tells a page of your own whether its tab is on screen, and the mixin `RefreshOnReturn` loads it again after changes elsewhere. Try it with `TABS=1 go run ./examples/boost` and `node examples/boost/tabs.mjs`.
+
 ### Panel Initialization & Core Configuration
 
 ```go
@@ -2204,7 +2224,7 @@ The admin marks its own controls so a walk can point at them. The names are stab
 
 Only navigation, search, filters, tabs and cancel are marked safe. Save, row actions, header actions and view actions are not, so a walk stops at "Press it" before them. Password and obscured fields are marked private. Header actions that sit in the overflow menu (always the case on phones) carry no marks, and neither do workflow-map entries or the form's close button.
 
-**Locations the admin reports** (after the panel path): `/`, `/resources/<slug>`, `/pages/<id>`, `/maps/<id>`, and for screens pushed above the shell `/resources/<slug>/new`, `/resources/<slug>/<id>` and `/resources/<slug>/<id>/edit`. The browser hash stays list-level.
+**Locations the admin reports** (after the panel path): `/`, `/resources/<slug>`, `/pages/<id>`, `/maps/<id>`, and for screens pushed above the shell `/resources/<slug>/new`, `/resources/<slug>/<id>` and `/resources/<slug>/<id>/edit`. The browser hash stays list-level, except in a panel with `BrowserTabs`, where a record belongs to its tab and the hash names it.
 
 **Microphone permission (voice messages)**
 

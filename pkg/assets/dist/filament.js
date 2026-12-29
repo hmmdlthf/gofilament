@@ -199,6 +199,7 @@
       })
       .then(data => {
         if (row && data && data.version) row.dataset.version = data.version;
+        Filament.tabs.changed();
         if (element) {
           element.style.opacity = '1';
           element.classList.add('cell-saved');
@@ -736,6 +737,624 @@
     }, true);
   })();
 
+  // Pages of the panel that the background navigation and the tabs may show.
+  var NOT_PAGES = /\/(login|logout|register|assets|api|email|two-factor|password|oauth|mcp)(\/|$)/;
+  function isPanelPage(url, base) {
+    if (url.origin !== location.origin) return false;
+    var path = url.pathname;
+    if (base && path !== base && path.indexOf(base + '/') !== 0) return false;
+    if (NOT_PAGES.test(path.slice(base.length) || '/')) return false;
+    return !(url.searchParams.has('export') || url.searchParams.has('download') || url.searchParams.has('print'));
+  }
+
+  // Browser tabs (Panel.BrowserTabs): the pages people open stay open, each
+  // in a tab. A tab that is left keeps its page as it is, out of the
+  // document, with what was typed and how far it was scrolled; coming back
+  // puts it in place again without a request, and then refreshes it if
+  // something was saved elsewhere meanwhile. The list of tabs is kept in
+  // sessionStorage (this window) and localStorage (the next one).
+  Filament.tabs = (function() {
+    var tabs = [], closed = [];   // { id, url, title, nav, pin, fresh, scroll, used, dirty, seen, dom … }
+    var active = '', shown = '';  // the chosen tab, and the one whose page is in the document
+    var key = null, home = '/', max = 20;
+    var writes = 0, clock = 0, stripLeft = 0, lastActive = '', pressed = null, ready = false, lang = null;
+    var PARKED = 10; // pages kept out of the document
+    // names pages put on window after this script, see globalsNow
+    var before = {};
+    Object.keys(window).forEach(function(k) { before[k] = true; });
+
+    function strip() { return document.getElementById('filament-tabs'); }
+    function on() { return key !== null && !!strip(); }
+    function find(id) { return tabs.concat(closed).filter(function(t) { return t.id === id; })[0]; }
+    function open(id) { return tabs.filter(function(t) { return t.id === id; })[0]; }
+    function here() { return location.pathname + location.search + location.hash; }
+    function base() { return home.replace(/\/+$/, ''); }
+    function boosted() { return Filament.boost.enabled && !Filament.boost.walking(); }
+    function make(url, title, nav) {
+      return { id: Math.random().toString(36).slice(2, 10), url: url, title: title || '', nav: nav || '', pin: false, fresh: false, scroll: [0, 0], used: ++clock, dirty: false, seen: 0 };
+    }
+
+    // ---- remembering
+    function storageKey() { return 'filament_tabs:' + key; }
+    function read(store) {
+      try {
+        var s = JSON.parse(store.getItem(storageKey()) || 'null');
+        if (!s || !Array.isArray(s.tabs)) return null;
+        ['tabs', 'closed'].forEach(function(list) {
+          s[list] = (s[list] || []).filter(function(t) { return t && typeof t.id === 'string' && typeof t.url === 'string' && isPanelPage(new URL(t.url, location.href), base()); })
+            .map(function(t) { var n = make(t.url, String(t.title || ''), String(t.nav || '')); n.id = t.id; n.at = Number(t.at) || 0; n.pin = !!t.pin; n.fresh = !!t.fresh; n.scroll = Array.isArray(t.scroll) ? t.scroll : [0, 0]; return n; });
+        });
+        return s.tabs.length ? s : null;
+      } catch (e) { return null; }
+    }
+    function save() {
+      function plain(t) { return { id: t.id, url: t.url, title: t.title, nav: t.nav, at: t.at, pin: t.pin, fresh: t.fresh, scroll: t.scroll }; }
+      var s = JSON.stringify({ active: active, tabs: tabs.map(plain), closed: closed.map(plain) });
+      try { sessionStorage.setItem(storageKey(), s); } catch (e) {}
+      try { localStorage.setItem(storageKey(), s); } catch (e) {}
+    }
+    // Signing out leaves no names of records behind on the computer.
+    function forget() {
+      [localStorage, sessionStorage].forEach(function(store) {
+        try { Object.keys(store).forEach(function(k) { if (k.indexOf('filament_tabs:') === 0) store.removeItem(k); }); } catch (e) {}
+      });
+      key = null; tabs = []; closed = [];
+    }
+    function mark() { // which tab this entry of the browser's history belongs to
+      try { history.replaceState(Object.assign({}, history.state, { tab: active }), ''); } catch (e) {}
+    }
+
+    // ---- starting: called by the page right after the empty row, so the
+    // tabs are there when it is first painted, and again after every swap
+    function init() {
+      var el = strip();
+      if (!el) return;
+      if (el.getAttribute('data-key') !== key) { // the first page, or another user or tenant
+        key = el.getAttribute('data-key');
+        home = el.getAttribute('data-home') || '/';
+        max = Number(el.getAttribute('data-max')) || 20;
+        var mine = read(sessionStorage), was = mine || read(localStorage), at = (history.state || {}).tab, now = here();
+        tabs = was ? was.tabs : [];
+        closed = mine ? mine.closed : [];
+        if (mine) active = open(at) ? at : mine.active;
+        else active = (tabs.filter(function(t) { return t.url === now; })[0] || {}).id;
+        if (!open(active)) {
+          var t = make(now, document.title.split(' - ')[0]);
+          tabs.push(t);
+          active = t.id;
+        }
+        open(active).url = now;
+        shown = active;
+        ready = false;
+      }
+      draw();
+    }
+    // The page in the document is now the active tab's.
+    function arrive(url, post, failed) {
+      if (!on()) return;
+      var t = open(active);
+      if (!t) return;
+      if (post && !failed) writes++;
+      if (lang !== document.documentElement.lang) { // the kept pages are in the old language
+        if (lang !== null) tabs.concat(closed).forEach(function(x) { if (!x.dirty) x.dom = null; });
+        lang = document.documentElement.lang;
+      }
+      var bar = document.querySelector('.filament-topbar-title'), nav = document.querySelector('#filament-sidebar .nav-link.active[href]');
+      t.url = url.pathname + url.search + url.hash;
+      t.title = (bar && bar.textContent.trim()) || document.title;
+      t.nav = nav ? nav.getAttribute('href') : '';
+      if (url.pathname.replace(/\/+$/, '') !== base()) t.fresh = false;
+      t.dirty = !!failed; // the form came back with what was typed
+      t.seen = writes;
+      t.used = ++clock;
+      shown = active;
+      ready = true;
+      trim();
+      save();
+      draw();
+    }
+
+    // ---- pages out of the document
+    function pageNodes() {
+      return Array.prototype.filter.call(document.body.children, function(n) {
+        return n.id !== 'filament-notifications' && n.id !== 'gl-support' && n.id !== 'filament-boost-bar';
+      });
+    }
+    // Pages share one window: a function that a page's script made is put
+    // back with the page, as another page may have one of the same name.
+    function globalsNow() {
+      var out = {};
+      Object.keys(window).forEach(function(k) { if (!before[k]) { try { out[k] = window[k]; } catch (e) {} } });
+      return out;
+    }
+    var SCROLLERS = '.filament-table-wrapper, .rp-table-wrap, .filament-kanban';
+    function rememberScroll() {
+      var t = find(shown);
+      if (t) t.scroll = [window.scrollX, window.scrollY];
+    }
+    // Takes the page in the document out of it, and keeps it when its tab is
+    // not the one that gets the next page.
+    function park() {
+      var t = find(shown), frag = document.createDocumentFragment();
+      if (t && on() && shown !== active) {
+        t.scroll = [window.scrollX, window.scrollY];
+        t.inner = Array.prototype.filter.call(document.querySelectorAll(SCROLLERS), function(el) { return el.scrollLeft || el.scrollTop; })
+          .map(function(el) { return [el, el.scrollLeft, el.scrollTop]; });
+        t.docTitle = document.title;
+        t.bodyClass = document.body.className;
+        t.globals = globalsNow();
+        t.dom = frag;
+      }
+      if (pop) closeMenu();
+      pageNodes().forEach(function(n) { frag.appendChild(n); });
+      shown = active;
+      var kept = tabs.concat(closed).filter(function(x) { return x.dom && !x.dirty; }).sort(function(a, b) { return b.used - a.used; });
+      kept.slice(PARKED).forEach(function(x) { x.dom = null; });
+    }
+    function holds(el) { // el is in a page that waits in a tab
+      var root = el.getRootNode();
+      return tabs.concat(closed).some(function(t) { return t.dom && t.dom === root; });
+    }
+    function putBack(t, push) {
+      // what is the same on every page goes along as it is now
+      var side = document.getElementById('filament-sidebar'), sideNav = side && side.querySelector('.filament-sidebar-nav'), sideTop = sideNav ? sideNav.scrollTop : 0;
+      var dom = t.dom, badge = document.getElementById('notif-unread-badge'), shell = dom.querySelector('.filament-shell');
+      ['notif-unread-badge', 'drawer-unread-count', 'notifications-drawer-list'].forEach(function(id) {
+        var from = document.getElementById(id), to = dom.querySelector('#' + id);
+        if (from && to) { to.innerHTML = from.innerHTML; if (from === badge) to.style.display = from.style.display; }
+      });
+      if (side) side.remove();
+      park();
+      t.dom = null;
+      var keep = document.getElementById('filament-notifications');
+      if (side && shell) {
+        var old = shell.querySelector('#filament-sidebar');
+        if (old) old.replaceWith(side); else shell.prepend(side);
+      }
+      Object.keys(t.globals || {}).forEach(function(k) { try { if (window[k] !== t.globals[k]) window[k] = t.globals[k]; } catch (e) {} });
+      document.body.insertBefore(dom, keep && keep.parentNode === document.body ? keep : null);
+      document.title = t.docTitle;
+      document.body.className = t.bodyClass;
+      document.body.classList.remove('sidebar-mobile-open');
+      document.querySelectorAll('.filament-topbar details[open]').forEach(function(d) { d.open = false; });
+      if (side) {
+        side.querySelectorAll('.nav-link[href]').forEach(function(a) { a.classList.toggle('active', !!t.nav && a.getAttribute('href') === t.nav); });
+        var now = side.querySelector('.nav-link.active');
+        for (var d = now && now.closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
+        if (sideNav) sideNav.scrollTop = sideTop;
+      }
+      if (push) history.pushState({ fb: 1, tab: t.id }, '', t.url); else mark();
+      Filament.sidebar.close();
+      t.used = ++clock;
+      save();
+      draw();
+      window.scrollTo(t.scroll[0], t.scroll[1]);
+      (t.inner || []).forEach(function(x) { x[0].scrollLeft = x[1]; x[0].scrollTop = x[2]; });
+      document.dispatchEvent(new CustomEvent('filament:navigate', { detail: { url: location.href, restored: true } }));
+      if (t.seen !== writes && !t.dirty) refresh(t);
+    }
+    // Loads the page of the tab again behind what it shows.
+    function refresh(t) {
+      t.seen = writes;
+      Filament.boost.visit(new URL(t.url, location.href), { push: false, quiet: function() {
+        var at = document.activeElement;
+        return active === t.id && shown === t.id && !t.dirty && !(at && at.closest && at.closest('.filament-content, dialog') && /^(INPUT|SELECT|TEXTAREA)$/.test(at.tagName));
+      } });
+    }
+
+    // ---- what people do
+    function activate(id, opts) {
+      opts = opts || {};
+      var t = open(id);
+      if (!t || (id === active && id === shown)) return;
+      if (!boosted()) {
+        active = id;
+        save();
+        if (t.url === here()) mark(); // a load of the same address keeps the history entry
+        location.assign(t.url);
+        return;
+      }
+      Filament.boost.leave();
+      active = id;
+      t.used = ++clock;
+      if (shown === id) { // back before the other tab's page came
+        if (opts.push !== false) history.pushState({ fb: 1, tab: id }, '', t.url);
+        save();
+        draw();
+        return;
+      }
+      if (t.dom) { putBack(t, opts.push !== false); return; }
+      save();
+      draw();
+      Filament.boost.visit(new URL(t.url, location.href), { push: opts.push, scroll: t.scroll });
+    }
+    function add(url, opts) {
+      opts = opts || {};
+      var t = make(url, opts.title, opts.nav), at = tabs.indexOf(open(active));
+      t.fresh = !!opts.fresh;
+      if (opts.beside && at >= 0) {
+        at++;
+        while (tabs[at] && tabs[at].pin) at++;
+        tabs.splice(at, 0, t);
+      } else tabs.push(t);
+      if (opts.background) { trim(); save(); draw(); } else activate(t.id);
+      return t;
+    }
+    function fresh() { add(home, { title: word('New tab'), nav: home, fresh: true }); }
+    function trim() {
+      while (tabs.length > max) {
+        var out = tabs.filter(function(t) { return !t.pin && !t.dirty && t.id !== active && t.id !== shown; }).sort(function(a, b) { return a.used - b.used; })[0];
+        if (!out) return;
+        drop(out);
+      }
+    }
+    function drop(t) {
+      t.at = tabs.indexOf(t);
+      tabs.splice(t.at, 1);
+      closed.push(t);
+      if (closed.length > 10) closed.shift();
+    }
+    function close(id) {
+      var t = open(id);
+      if (!t) return;
+      var focus = strip() && strip().contains(document.activeElement);
+      drop(t);
+      if (id === active) {
+        var next = tabs[t.at] || tabs[t.at - 1];
+        if (next) activate(next.id); else fresh();
+      } else { save(); draw(); }
+      if (focus) focusTab(active);
+    }
+    function closeMany(which) {
+      tabs.filter(function(t) { return !t.pin && which(t); }).forEach(drop);
+      if (!open(active)) { if (tabs.length) activate(tabs[tabs.length - 1].id); else fresh(); }
+      else { save(); draw(); }
+    }
+    function reopen() {
+      var t = closed.pop();
+      if (!t) return;
+      tabs.splice(Math.min(t.at, tabs.length), 0, t);
+      activate(t.id);
+    }
+    function pin(t) {
+      t.pin = !t.pin;
+      tabs = tabs.filter(function(x) { return x.pin; }).concat(tabs.filter(function(x) { return !x.pin; }));
+      save();
+      draw();
+    }
+    function reload(t) {
+      t.dom = null;
+      if (t.id !== active) { activate(t.id); return; }
+      if (!boosted()) { location.reload(); return; }
+      Filament.boost.visit(new URL(t.url, location.href), { push: false, scroll: [window.scrollX, window.scrollY] });
+    }
+    function step(by) {
+      var i = tabs.indexOf(open(active)) + by;
+      if (tabs[i]) activate(tabs[i].id);
+    }
+    // The browser's back and forward: to the tab the entry was made in.
+    // False leaves it to the navigation.
+    function back(state) {
+      if (!on() || !state.tab || state.tab === active || !open(state.tab)) return false;
+      var t = open(state.tab);
+      if (t.url !== here()) { t.url = here(); t.dom = null; t.dirty = false; t.scroll = state.fbScroll || [0, 0]; }
+      activate(t.id, { push: false });
+      return true;
+    }
+
+    // ---- drawing
+    function el(tag, cls, attrs) {
+      var n = document.createElement(tag);
+      if (cls) n.className = cls;
+      Object.keys(attrs || {}).forEach(function(k) { n.setAttribute(k, attrs[k]); });
+      return n;
+    }
+    function builtIn(name) {
+      var box = document.getElementById('filament-tab-icons'), svg = box && box.content.querySelector('.gf-ti-' + name);
+      return svg ? svg.cloneNode(true) : el('span');
+    }
+    function iconOf(t) {
+      var svg = null;
+      if (t.nav) document.querySelectorAll('#filament-sidebar a.nav-link[href]').forEach(function(a) { if (!svg && a.getAttribute('href') === t.nav) svg = a.querySelector('svg'); });
+      return svg ? svg.cloneNode(true) : builtIn('page');
+    }
+    function closeButton(t) {
+      var b = el('button', 'gf-btab-close', { type: 'button', 'aria-label': word('Close tab') + ': ' + t.title, title: word('Close tab') });
+      b.appendChild(builtIn('close'));
+      return b;
+    }
+    // The only tab, on the home page: closing it would open the same again.
+    function lastOne(t) { return tabs.length === 1 && new URL(t.url, location.href).pathname.replace(/\/+$/, '') === base(); }
+    function draw() {
+      var bar = strip();
+      if (!bar || key === null || (pressed && pressed.moved)) return;
+      var focused = bar.contains(document.activeElement) && document.activeElement.closest('[data-tab]');
+      var list = el('ul', 'gf-btab-list');
+      tabs.forEach(function(t) {
+        var now = t.id === active;
+        var li = el('li', 'gf-btab' + (now ? ' gf-btab-active' : '') + (t.pin ? ' gf-btab-pinned' : '') + (t.dirty ? ' gf-btab-dirty' : '') + (now && shown !== active ? ' gf-btab-busy' : ''), { 'data-tab': t.id });
+        var a = el('a', '', { href: t.url, title: t.title + (t.dirty ? ' (' + word('Not saved yet') + ')' : ''), draggable: 'false', 'data-no-boost': '' });
+        if (now) a.setAttribute('aria-current', 'page');
+        var name = el('span', 'gf-btab-name');
+        name.textContent = t.title;
+        a.appendChild(iconOf(t));
+        a.appendChild(name);
+        li.appendChild(a);
+        if (!t.pin && !lastOne(t)) li.appendChild(closeButton(t));
+        list.appendChild(li);
+      });
+      var plus = el('button', 'gf-btab-new', { type: 'button', title: word('New tab'), 'aria-label': word('New tab') });
+      plus.appendChild(builtIn('add'));
+      bar.replaceChildren(list, plus);
+      // as wide as its tabs would like to be; they shrink together from there
+      list.style.flexBasis = tabs.reduce(function(sum, t) { return sum + (t.pin ? 44 : 232); }, 20) + 'px';
+      list.addEventListener('scroll', function() { stripLeft = list.scrollLeft; }, { passive: true });
+      list.scrollLeft = stripLeft;
+      if (lastActive !== active) { lastActive = active; showTab(list); }
+      if (focused) focusTab(focused.getAttribute('data-tab'));
+      document.querySelectorAll('.filament-tabs-count span').forEach(function(n) { n.textContent = tabs.length > 99 ? '99+' : tabs.length; });
+      var cards = document.getElementById('filament-tabs-overview');
+      if (cards && cards.open) fillOverview(cards);
+    }
+    function showTab(list) {
+      var li = list.querySelector('.gf-btab-active');
+      if (!li) return;
+      var a = li.getBoundingClientRect(), b = list.getBoundingClientRect();
+      if (a.left < b.left) list.scrollLeft -= b.left - a.left; else if (a.right > b.right) list.scrollLeft += a.right - b.right;
+    }
+    function focusTab(id) {
+      var a = strip() && strip().querySelector('[data-tab="' + id + '"] a');
+      if (a) a.focus({ preventScroll: false });
+    }
+
+    // ---- the menu of a tab
+    var pop = null;
+    function closeMenu(refocus) {
+      if (!pop) return;
+      var id = pop.id;
+      pop.box.remove();
+      pop = null;
+      if (refocus) focusTab(id);
+    }
+    function openMenu(t, x, y) {
+      closeMenu();
+      var at = tabs.indexOf(t), box = el('div', 'filament-menu gf-btab-menu', { role: 'menu', 'aria-label': t.title });
+      function item(text, run, off) {
+        var b = el('button', '', { type: 'button', role: 'menuitem' });
+        b.textContent = text;
+        b.disabled = !!off;
+        b.addEventListener('click', function() { closeMenu(true); run(); });
+        box.appendChild(b);
+      }
+      item(word('Reload tab'), function() { reload(t); });
+      item(word('Duplicate tab'), function() { add(t.url, { title: t.title, nav: t.nav, beside: true }); });
+      item(t.pin ? word('Unpin tab') : word('Pin tab'), function() { pin(t); });
+      box.appendChild(el('hr'));
+      item(word('Close tab'), function() { close(t.id); }, lastOne(t));
+      item(word('Close other tabs'), function() { closeMany(function(x) { return x !== t; }); }, !tabs.some(function(x) { return x !== t && !x.pin; }));
+      item(word('Close the tabs after it'), function() { closeMany(function(x) { return tabs.indexOf(x) > tabs.indexOf(t); }); }, !tabs.some(function(x, i) { return i > at && !x.pin; }));
+      item(word('Reopen closed tab'), reopen, !closed.length);
+      document.body.appendChild(box);
+      var r = box.getBoundingClientRect();
+      box.style.left = Math.max(8, Math.min(x, window.innerWidth - r.width - 8)) + 'px';
+      box.style.top = Math.max(8, Math.min(y, window.innerHeight - r.height - 8)) + 'px';
+      pop = { box: box, id: t.id };
+      box.querySelector('button').focus();
+    }
+
+    // ---- phones: every tab as a card
+    function overview() {
+      if (!on()) return;
+      var d = document.getElementById('filament-tabs-overview');
+      if (!d) {
+        d = el('dialog', 'gf-btabs-overview', { id: 'filament-tabs-overview', 'aria-label': word('Open tabs') });
+        document.body.appendChild(d);
+      }
+      fillOverview(d);
+      if (!d.open) d.showModal();
+      var now = d.querySelector('.gf-btab-active');
+      if (now) { now.scrollIntoView({ block: 'nearest' }); now.querySelector('a').focus(); }
+    }
+    function fillOverview(d) {
+      var head = el('header'), title = el('h2'), done = el('button', 'filament-icon-btn', { type: 'button', 'aria-label': word('Close'), 'data-done': '' });
+      title.textContent = word('{count} open tabs', { count: tabs.length });
+      done.appendChild(builtIn('close'));
+      head.appendChild(title);
+      head.appendChild(done);
+      var list = el('ul');
+      tabs.forEach(function(t) {
+        var li = el('li', 'gf-btab-card' + (t.id === active ? ' gf-btab-active' : '') + (t.dirty ? ' gf-btab-dirty' : ''), { 'data-tab': t.id });
+        var a = el('a', '', { href: t.url, 'data-no-boost': '' }), top = el('span', 'gf-btab-card-top'), name = el('span', 'gf-btab-name'), big = el('span', 'gf-btab-card-page');
+        if (t.id === active) a.setAttribute('aria-current', 'page');
+        name.textContent = t.title;
+        top.appendChild(iconOf(t));
+        top.appendChild(name);
+        big.appendChild(iconOf(t));
+        a.appendChild(top);
+        a.appendChild(big);
+        li.appendChild(a);
+        if (!lastOne(t)) li.appendChild(closeButton(t));
+        list.appendChild(li);
+      });
+      var foot = el('footer'), plus = el('button', 'btn btn-primary gf-btab-new', { type: 'button' });
+      plus.appendChild(builtIn('add'));
+      plus.appendChild(document.createTextNode(word('New tab')));
+      foot.appendChild(plus);
+      var top0 = d.querySelector('ul') ? d.querySelector('ul').scrollTop : 0;
+      d.replaceChildren(head, list, foot);
+      list.scrollTop = top0;
+    }
+    function closeOverview() {
+      var d = document.getElementById('filament-tabs-overview');
+      if (d) d.remove();
+    }
+
+    // ---- listening
+    function tabAt(e) {
+      var li = e.target.closest && e.target.closest('.gf-btab[data-tab], .gf-btab-card[data-tab]');
+      return li ? open(li.getAttribute('data-tab')) : null;
+    }
+    function panelLink(e) {
+      var a = e.target.closest && e.target.closest('a[href]');
+      if (!a || a.closest('[data-no-boost]') || a.hasAttribute('download') || !on()) return null;
+      var target = a.getAttribute('target'), raw = a.getAttribute('href');
+      if ((target && target !== '_self') || !raw || raw.charAt(0) === '#' || /^(mailto|tel|javascript):/i.test(raw)) return null;
+      return isPanelPage(new URL(a.href, location.href), base()) ? a : null;
+    }
+    function aside(a, e) { // a link for a tab of its own, without going there
+      e.preventDefault();
+      var url = new URL(a.href, location.href), nav = a.classList.contains('nav-link') ? a.getAttribute('href') : (open(active) || {}).nav;
+      var name = a.querySelector(':scope > span:not(.nav-badge)');
+      add(url.pathname + url.search + url.hash, { title: (name || a).textContent.trim().slice(0, 80) || a.title || url.pathname, nav: nav, background: true, beside: true });
+    }
+    document.addEventListener('click', function(e) {
+      if (e.defaultPrevented || !e.target.closest) return;
+      if (pop && !pop.box.contains(e.target)) closeMenu();
+      if (e.target.closest('[data-done]')) { closeOverview(); return; }
+      var inTabs = e.target.closest('#filament-tabs, #filament-tabs-overview');
+      if (inTabs) {
+        var t = tabAt(e);
+        if (e.target.closest('.gf-btab-new')) { closeOverview(); fresh(); }
+        else if (t && e.target.closest('.gf-btab-close')) close(t.id);
+        else if (t && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) {
+          e.preventDefault();
+          closeOverview();
+          if (!pressed || !pressed.moved) activate(t.id);
+        }
+        return;
+      }
+      var out = e.target.closest('a[href]');
+      if (out && /\/logout$/.test(out.pathname)) { forget(); return; }
+      if (e.button !== 0 || e.shiftKey || e.altKey) return;
+      var a = panelLink(e);
+      if (!a) return;
+      if (e.metaKey || e.ctrlKey) { aside(a, e); return; }
+      if (!a.classList.contains('nav-link') || !a.closest('#filament-sidebar') || (Filament.boost.enabled && Filament.boost.walking())) return;
+      // the menu: to the screen's tab, or a new one
+      var nav = a.getAttribute('href'), cur = open(active), has = tabs.filter(function(t) { return t.nav === nav; });
+      if (cur && (cur.nav === nav || cur.fresh)) return; // goes there in this tab
+      e.preventDefault();
+      Filament.sidebar.close();
+      if (has.length) activate(has.sort(function(x, y) { return y.used - x.used; })[0].id);
+      else add(nav, { title: a.querySelector(':scope > span').textContent.trim(), nav: nav });
+    });
+    document.addEventListener('auxclick', function(e) {
+      if (e.button !== 1 || e.defaultPrevented) return;
+      var t = tabAt(e);
+      if (t) { e.preventDefault(); if (!t.pin && !lastOne(t)) close(t.id); return; }
+      var a = panelLink(e);
+      if (a) aside(a, e);
+    });
+    document.addEventListener('contextmenu', function(e) {
+      var t = e.target.closest && e.target.closest('#filament-tabs') ? tabAt(e) : null;
+      if (!t) return;
+      e.preventDefault();
+      var r = e.target.getBoundingClientRect(), byKey = !e.clientX && !e.clientY;
+      openMenu(t, byKey ? r.left : e.clientX, byKey ? r.bottom : e.clientY);
+    });
+    document.addEventListener('keydown', function(e) {
+      if (pop) {
+        var all = Array.prototype.slice.call(pop.box.querySelectorAll('button:not(:disabled)')), i = all.indexOf(document.activeElement);
+        if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); closeMenu(true); }
+        else if (e.key === 'ArrowDown') { e.preventDefault(); all[(i + 1) % all.length].focus(); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); all[(i - 1 + all.length) % all.length].focus(); }
+        return;
+      }
+      var t = e.target.closest && e.target.closest('#filament-tabs') && !e.ctrlKey && !e.metaKey && !e.altKey ? tabAt(e) : null;
+      if (!t) return;
+      var at = tabs.indexOf(t), by = document.documentElement.dir === 'rtl' ? -1 : 1, to = null;
+      if (e.key === 'ArrowRight') to = tabs[(at + by + tabs.length) % tabs.length];
+      else if (e.key === 'ArrowLeft') to = tabs[(at - by + tabs.length) % tabs.length];
+      else if (e.key === 'Home') to = tabs[0];
+      else if (e.key === 'End') to = tabs[tabs.length - 1];
+      else if (e.key === 'Delete' && !t.pin && !lastOne(t)) { e.preventDefault(); close(t.id); return; }
+      if (to) { e.preventDefault(); focusTab(to.id); }
+    });
+    // Dragging puts a tab elsewhere in the row.
+    document.addEventListener('pointerdown', function(e) {
+      if (pressed) pressed = null;
+      if (e.button !== 0 || e.pointerType === 'touch' || !e.target.closest || !e.target.closest('#filament-tabs .gf-btab > a')) return;
+      pressed = { li: e.target.closest('.gf-btab'), x: e.clientX, moved: false };
+    });
+    document.addEventListener('pointermove', function(e) {
+      if (!pressed || !e.buttons || !pressed.li.isConnected) return;
+      if (!pressed.moved && Math.abs(e.clientX - pressed.x) < 6) return;
+      pressed.moved = true;
+      var li = pressed.li;
+      li.classList.add('gf-btab-dragged');
+      Array.prototype.some.call(li.parentNode.children, function(other) {
+        if (other === li || other.classList.contains('gf-btab-pinned') !== li.classList.contains('gf-btab-pinned')) return false;
+        var r = other.getBoundingClientRect(), mine = li.getBoundingClientRect();
+        if (e.clientX < r.left || e.clientX > r.right) return false;
+        // past its middle, seen from where the tab is
+        if (mine.left < r.left ? e.clientX < r.left + r.width / 2 : e.clientX > r.left + r.width / 2) return true;
+        if (li.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING) other.after(li); else other.before(li);
+        return true;
+      });
+    });
+    document.addEventListener('pointerup', function() {
+      if (!pressed || !pressed.moved) return;
+      var order = Array.prototype.map.call(pressed.li.parentNode.children, function(li) { return li.getAttribute('data-tab'); });
+      tabs.sort(function(a, b) { return order.indexOf(a.id) - order.indexOf(b.id); });
+      var was = pressed;
+      setTimeout(function() { if (pressed === was) pressed = null; save(); draw(); }, 0); // after the click that ends the drag
+    });
+    // The wheel moves a row that is wider than the window.
+    document.addEventListener('wheel', function(e) {
+      var list = e.target.closest && e.target.closest('.gf-btab-list');
+      if (!list || list.scrollWidth <= list.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      e.preventDefault();
+      list.scrollLeft += document.documentElement.dir === 'rtl' ? -e.deltaY : e.deltaY;
+    }, { passive: false });
+    // Phones: a swipe over the top bar goes to the tab beside this one.
+    var touch = null;
+    document.addEventListener('touchstart', function(e) {
+      touch = on() && window.innerWidth <= 640 && e.touches.length === 1 && e.target.closest && e.target.closest('.filament-topbar') && !e.target.closest('.filament-menu')
+        ? [e.touches[0].clientX, e.touches[0].clientY] : null;
+    }, { passive: true });
+    document.addEventListener('touchend', function(e) {
+      if (!touch) return;
+      var dx = e.changedTouches[0].clientX - touch[0], dy = e.changedTouches[0].clientY - touch[1];
+      touch = null;
+      if (Math.abs(dx) < 60 || Math.abs(dy) > 40) return;
+      step((dx < 0 ? 1 : -1) * (document.documentElement.dir === 'rtl' ? -1 : 1));
+    }, { passive: true });
+    // A form that people typed in, and did not send yet.
+    function typed(e) {
+      var t = on() && shown === active && e.isTrusted ? open(active) : null, f = e.target && e.target.form;
+      if (!t || t.dirty || !f || (f.getAttribute('method') || '').toLowerCase() !== 'post' || !f.closest('.filament-content') || e.target.closest('.filament-table-root')) return;
+      t.dirty = true;
+      draw();
+    }
+    document.addEventListener('input', typed);
+    document.addEventListener('change', typed);
+    // Signing out, from the confirmation or (in the click above) the menu.
+    document.addEventListener('submit', function(e) {
+      if (/\/logout$/.test((e.target.getAttribute && e.target.getAttribute('action')) || '')) forget();
+    });
+    document.addEventListener('DOMContentLoaded', function() {
+      init();
+      if (on() && !ready) { mark(); arrive(new URL(location.href)); }
+    });
+    window.addEventListener('pagehide', function() { if (on()) { rememberScroll(); save(); } });
+
+    return {
+      init: init, overview: overview,
+      // Opens a page of the panel in a tab of its own.
+      open: function(url, opts) {
+        var u = new URL(url, location.href);
+        if (!on() || !isPanelPage(u, base())) { location.assign(u.href); return; }
+        opts = opts || {};
+        add(u.pathname + u.search + u.hash, { title: opts.title || u.pathname, nav: opts.nav, background: !!opts.background, beside: true });
+      },
+      // Records were changed without a page load: the other tabs refresh
+      // when they are opened next.
+      changed: function() { writes++; var t = open(active); if (t) t.seen = writes; },
+      holds: holds,
+      _on: on, _park: park, _arrive: arrive, _back: back, _active: function() { return active; }
+    };
+  })();
+
   // Boosted navigation: after the first page load, same-panel links and
   // forms are fetched in the background and only the page is swapped
   // (sidebar, content, title, notifications), like Turbo or htmx boost.
@@ -746,18 +1365,9 @@
     var meta = document.querySelector('meta[name="filament-boost"]');
     if (!meta || !window.fetch || !window.DOMParser || !window.history || !history.pushState) return;
     var base = (meta.getAttribute('content') || '/').replace(/\/+$/, '');
-    var NEVER = /\/(login|logout|register|assets|api|email|two-factor|password|oauth|mcp)(\/|$)/;
     var bar = null, barTimer = null, inflight = null, seq = 0;
 
-    function inPanel(url) {
-      if (url.origin !== location.origin) return false;
-      var path = url.pathname;
-      if (base && path !== base && path.indexOf(base + '/') !== 0) return false;
-      var rest = path.slice(base.length);
-      if (NEVER.test(rest || '/')) return false;
-      if (url.searchParams.has('export') || url.searchParams.has('download') || url.searchParams.has('print')) return false;
-      return true;
-    }
+    function inPanel(url) { return isPanelPage(url, base); }
     function optedOut(el) { return !!(el.closest && el.closest('[data-no-boost]')); }
     // The help chat's guide (GoLaravel's guide.js) picks a walk up only on a
     // page load, so while a walk runs (its state is in sessionStorage under
@@ -842,7 +1452,7 @@
       var side = document.getElementById('filament-sidebar');
       var sideTop = side ? side.scrollTop : 0;
 
-      document.title = doc.title;
+      var newTitle = doc.title, newClass = doc.body.className;
       // head: add what the new page needs and the current one lacks
       var seen = {};
       Array.prototype.forEach.call(document.head.children, function(n) { seen[n.outerHTML] = true; });
@@ -859,16 +1469,15 @@
       });
       document.documentElement.lang = doc.documentElement.lang || document.documentElement.lang;
       document.documentElement.dir = doc.documentElement.dir || document.documentElement.dir;
-      document.body.className = doc.body.className;
 
       // body: everything except notifications created at runtime and the
       // help chat, whose widget.js binds its element once (kept, the chat
       // stays open and connected across pages)
       var keep = document.getElementById('filament-notifications');
       var chat = document.getElementById('gl-support');
-      Array.prototype.slice.call(document.body.children).forEach(function(n) {
-        if (n !== keep && n !== chat && n.id !== 'filament-boost-bar') n.remove();
-      });
+      Filament.tabs._park(); // takes the page out, and keeps it for its tab
+      document.title = newTitle;
+      document.body.className = newClass;
       var scripts = [];
       Array.prototype.slice.call(doc.body.childNodes).forEach(function(n) {
         if (n.nodeType === 1 && n.id === 'filament-notifications' && keep) return;
@@ -894,14 +1503,17 @@
       window.scrollTo(0, 0);
     }
 
-    // visit(url, opts): opts.method, opts.body, opts.contentType, opts.push, opts.scroll
+    // visit(url, opts): opts.method, opts.body, opts.contentType, opts.push,
+    // opts.scroll, and opts.quiet for a refresh nobody asked for: a function
+    // that says whether the answer may still be shown. It shows no progress,
+    // moves nothing, and a failure changes nothing.
     function visit(url, opts) {
       opts = opts || {};
       var post = opts.method && opts.method !== 'GET';
       var my = ++seq;
       if (inflight) inflight.abort();
       inflight = window.AbortController ? new AbortController() : null;
-      progress(true);
+      if (!opts.quiet) progress(true);
       var headers = { 'X-Filament-Boost': '1', 'Accept': 'text/html,application/xhtml+xml' };
       if (opts.contentType) headers['Content-Type'] = opts.contentType;
       return fetch(url.href, {
@@ -913,6 +1525,7 @@
         if (!final.hash) final.hash = url.hash; // fetch drops the fragment
         var type = (res.headers.get('Content-Type') || '').toLowerCase();
         var disp = res.headers.get('Content-Disposition') || '';
+        if (opts.quiet && (!res.ok || res.redirected || type.indexOf('text/html') < 0)) return;
         if (/attachment/i.test(disp) || type.indexOf('text/html') < 0) {
           if (post && res.ok) { // a POST that answers with a file: save it, stay here
             return res.blob().then(function(b) {
@@ -929,19 +1542,21 @@
         }
         if (!inPanel(final)) return hard(final.href, post);
         return res.text().then(function(text) {
-          if (my !== seq) return;
+          if (my !== seq || (opts.quiet && !opts.quiet())) return;
+          var at = opts.quiet ? [window.scrollX, window.scrollY] : opts.scroll;
           var doc = new DOMParser().parseFromString(text, 'text/html');
           if (!swap(doc)) {
             if (post) { document.open(); document.write(text); document.close(); return; }
             return hard(final.href, false);
           }
-          if (opts.push !== false) history.pushState({ fb: 1 }, '', final.pathname + final.search + final.hash);
-          if (opts.scroll) window.scrollTo(opts.scroll[0], opts.scroll[1]); else scrollTo(final);
+          if (opts.push !== false) history.pushState(Filament.tabs._on() ? { fb: 1, tab: Filament.tabs._active() } : { fb: 1 }, '', final.pathname + final.search + final.hash);
+          Filament.tabs._arrive(final, post, post && !res.ok);
+          if (at) window.scrollTo(at[0], at[1]); else scrollTo(final);
           progress(false);
           document.dispatchEvent(new CustomEvent('filament:navigate', { detail: { url: final.href } }));
         });
       }).catch(function(err) {
-        if (err && err.name === 'AbortError') return;
+        if ((err && err.name === 'AbortError') || opts.quiet) return;
         hard(url.href, post);
       });
     }
@@ -1016,10 +1631,14 @@
       var st = e.state || {};
       if (!st.fb) return; // not one of ours (hash change)
       if (walking()) { location.reload(); return; }
+      if (Filament.tabs._back(st)) return;
       visit(new URL(location.href), { push: false, scroll: st.fbScroll || [0, 0] });
     });
 
-    Filament.boost = { enabled: true, visit: visit };
+    // Another tab is chosen: what was on its way is not wanted any more.
+    function leave() { saveScroll(); seq++; if (inflight) inflight.abort(); progress(false); }
+
+    Filament.boost = { enabled: true, visit: visit, walking: walking, leave: leave };
   }
   // the panel's head (and its boost tag) comes after this script
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startBoost);
@@ -2737,7 +3356,7 @@
       el.__polling = true;
       var busy = false;
       var timer = setInterval(function() {
-        if (!el.isConnected) { clearInterval(timer); return; }
+        if (!el.isConnected) { if (!Filament.tabs.holds(el)) clearInterval(timer); return; }
         if (busy || document.hidden || el.contains(document.activeElement) || el.querySelector('input[type=checkbox]:checked') || playing(el)) return;
         busy = true;
         fetch(el.getAttribute('hx-get'), { headers: { 'Accept': 'text/html', 'X-Filament-Poll': '1' }, credentials: 'same-origin' })

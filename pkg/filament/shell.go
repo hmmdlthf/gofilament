@@ -47,9 +47,9 @@ func (p *Panel) renderShell(ctx *Context, status int, titleHTML, content string)
 </head>
 <body class="filament-body">
   <div class="filament-shell">
-    %s
+    %s%s
     <div class="filament-main">
-      %s
+      %s%s
       <main class="filament-content %s">
         %s
       </main>
@@ -62,8 +62,8 @@ func (p *Panel) renderShell(ctx *Context, status int, titleHTML, content string)
 		html.EscapeString(p.pageWord(ctx, html.UnescapeString(titleHTML))), p.brandHTML(ctx),
 		p.path, p.path,
 		p.RenderHeadHTML(ctx),
-		p.renderSidebarHTML(ctx),
-		p.renderTopbarHTML(ctx, barTitle),
+		p.renderSidebarHTML(ctx), p.tabIconsHTML(),
+		p.renderBrowserTabsHTML(ctx), p.renderTopbarHTML(ctx, barTitle),
 		p.maxContentWidth,
 		p.takeNoticeHTML(ctx)+content,
 		p.RenderBodyEndHTML(ctx),
@@ -193,6 +193,7 @@ func (p *Panel) renderTopbarHTML(ctx *Context, titleHTML string) string {
 	if p.tenantConfig != nil && p.tenantConfig.Enabled {
 		sb.WriteString(p.renderTenantSwitcherHTML(ctx))
 	}
+	sb.WriteString(p.renderTabCountHTML())
 	sb.WriteString(p.renderMeterHTML(ctx))
 	if p.hasNotifications {
 		user := "all"

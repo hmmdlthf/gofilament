@@ -29,6 +29,7 @@ export 'src/api.dart';
 export 'src/audio_player.dart';
 export 'src/delegation.dart' show DelegationBanner;
 export 'src/board.dart';
+export 'src/browser_tabs.dart' show AdminTabScope, RefreshOnReturn;
 export 'src/cells.dart';
 export 'src/color_input.dart';
 export 'src/components.dart';

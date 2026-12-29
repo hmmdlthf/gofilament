@@ -448,7 +448,8 @@ func (w *ChartWidget) Render(ctx *filament.Context) string {
         if (ms > 0) {
           var timer = setInterval(function() {
             // the page was swapped away (boosted navigation): stop polling
-            if (!document.getElementById(canvasId)) { clearInterval(timer); return; }
+            // or waits in a tab of the panel (Panel.BrowserTabs): not now
+            if (!document.getElementById(canvasId)) { if (!(window.Filament && Filament.tabs && Filament.tabs.holds(canvas))) clearInterval(timer); return; }
             var sel = document.getElementById(chartId + '_filter');
             var filter = sel ? sel.value : '';
             window.FilamentCharts.update(chartId, filter);

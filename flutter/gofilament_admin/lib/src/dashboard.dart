@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'i18n.dart';
 
 import 'api.dart';
+import 'browser_tabs.dart';
 import 'chart.dart';
 import 'components.dart';
 import 'controller.dart';
@@ -22,7 +23,14 @@ class DashboardPage extends StatefulWidget {
   State<DashboardPage> createState() => _DashboardPageState();
 }
 
-class _DashboardPageState extends State<DashboardPage> {
+class _DashboardPageState extends State<DashboardPage>
+    with RefreshOnReturn<DashboardPage> {
+  @override
+  AdminController get tabAdmin => widget.admin;
+
+  @override
+  void refreshOnReturn() => _load();
+
   List<Map<String, dynamic>>? _widgets;
   String? _error;
 

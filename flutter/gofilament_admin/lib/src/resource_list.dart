@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:golaravel/golaravel.dart';
 
 import 'api.dart';
+import 'browser_tabs.dart';
 import 'board.dart';
 import 'bulk_edit.dart';
 import 'cells.dart';
@@ -94,7 +95,14 @@ class ResourceListPage extends StatefulWidget {
   State<ResourceListPage> createState() => _ResourceListPageState();
 }
 
-class _ResourceListPageState extends State<ResourceListPage> {
+class _ResourceListPageState extends State<ResourceListPage>
+    with RefreshOnReturn<ResourceListPage> {
+  @override
+  AdminController get tabAdmin => widget.admin;
+
+  @override
+  void refreshOnReturn() => _reload();
+
   final _search = TextEditingController();
   // the table scrolls sideways when its columns are wider than the screen;
   // the horizontal scrollbar stays pinned to the bottom of the view
@@ -1137,7 +1145,7 @@ class _ResourceListPageState extends State<ResourceListPage> {
   /// silent: the next round tries again.
   Future<void> _pollRound() async {
     if (!mounted || _loading || _polling || _selected.isNotEmpty) return;
-    if (ModalRoute.of(context)?.isCurrent == false) return;
+    if (!screenInFront(context)) return;
     final life = WidgetsBinding.instance.lifecycleState;
     if (life != null && life != AppLifecycleState.resumed) return;
     final generation = _requestId;

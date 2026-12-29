@@ -50,6 +50,7 @@ ok(await page.evaluate(() => window.scrollY) === 0, 'scroll reset on a new page'
 await page.goBack();
 await page.goForward();
 await page.waitForURL(base + '/app/two');
+await page.waitForFunction(() => document.getElementById('body')?.textContent === 'Body two'); // the address changes first
 ok(await same(m), 'forward swaps without a reload');
 
 // sidebar active state follows the page
