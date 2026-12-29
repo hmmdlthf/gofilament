@@ -1004,28 +1004,32 @@ func (t *Table[T]) Render(basePath string) string {
 		hasSummaries := len(t.SummarizedColumns()) > 0
 		var groupRecs []T
 		curGroup, inGroup := "", false
+		// once for each row: a column's value can be costly to find
+		var groups []rowGroup
+		inGroups := map[string]int{}
+		if t.activeGroup != "" {
+			for _, rec := range t.records {
+				g := t.groupOf(rec)
+				groups = append(groups, g)
+				inGroups[g.text]++
+			}
+		}
 		closeGroup := func() {
 			if inGroup && hasSummaries && !t.totalsOnly {
 				sb.WriteString(t.summaryRowHTML("Subtotal", t.summarize(groupRecs), lead, trail, "group-summary-row"))
 			}
 		}
 		markedRow := false // walkthrough marks go on the first row's actions only
-		for _, rec := range t.records {
+		for row, rec := range t.records {
 			if t.activeGroup != "" {
-				if k := groupKey(t.groupValue(rec)); !inGroup || k != curGroup {
+				if k := groups[row].text; !inGroup || k != curGroup {
 					closeGroup()
-					n := 0
-					for _, r := range t.records {
-						if groupKey(t.groupValue(r)) == k {
-							n++
-						}
-					}
 					label := k
 					if label == "" {
 						label = "(none)"
 					}
-					sb.WriteString(fmt.Sprintf(`<tr class="group-row"><td colspan="%d" class="filament-group-cell">%s: <span%s>%s</span> <span style="color: var(--gf-muted); font-weight: 400;">(%d)</span></td></tr>`,
-						width, html.EscapeString(t.columnLabel(t.activeGroup)), t.groupMark(k), html.EscapeString(label), n))
+					sb.WriteString(fmt.Sprintf(`<tr class="group-row"><td colspan="%d" class="filament-group-cell"><span>%s</span>: <span%s>%s</span> <span style="color: var(--gf-muted); font-weight: 400;">(%d)</span></td></tr>`,
+						width, html.EscapeString(t.columnLabel(t.activeGroup)), t.groupMark(groups[row]), html.EscapeString(label), inGroups[k]))
 					curGroup, inGroup, groupRecs = k, true, nil
 				}
 				groupRecs = append(groupRecs, rec)

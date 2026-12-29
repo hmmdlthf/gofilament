@@ -35,7 +35,7 @@ func TestGroupedTableWithSummaries(t *testing.T) {
 	out := tbl.Render("/admin/orders")
 
 	for _, want := range []string{
-		`Status: <span data-record="Status">open</span>`, "(2)", `Status: <span data-record="Status">paid</span>`, "(1)",
+		`<span>Status</span>: <span data-record="Status">open</span>`, "(2)", `<span>Status</span>: <span data-record="Status">paid</span>`, "(1)",
 		"<strong>15</strong>",  // open subtotal
 		"<strong>115</strong>", // page sum
 		"This page", "All results", "<strong>999</strong>",
