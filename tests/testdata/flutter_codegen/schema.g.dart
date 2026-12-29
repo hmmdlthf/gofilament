@@ -18,6 +18,7 @@ const Map<String, dynamic> panelSchema = <String, dynamic>{
     'name': 'GoFilament',
   },
   'brand_name': 'GoFilament',
+  'browser_tabs': null,
   'client_pages': <dynamic>[
     <String, dynamic>{
       'fullscreen': true,

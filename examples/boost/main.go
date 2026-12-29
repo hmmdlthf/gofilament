@@ -4,6 +4,8 @@
 //
 //	go run ./examples/boost            # http://localhost:8099/app  (admin@example.com / secret)
 //	PORT=8099 node examples/boost/check.mjs
+//	TABS=1 go run ./examples/boost     # the same with Panel.BrowserTabs
+//	PORT=8099 node examples/boost/tabs.mjs
 package main
 
 import (
@@ -74,6 +76,9 @@ func main() {
 		}).Pages(pages...)
 	if os.Getenv("NOBOOST") != "" {
 		p.DisableBoost()
+	}
+	if os.Getenv("TABS") != "" {
+		p.BrowserTabs(filament.BrowserTabs{Max: 6})
 	}
 	if err := p.Register(app); err != nil {
 		log.Fatal(err)

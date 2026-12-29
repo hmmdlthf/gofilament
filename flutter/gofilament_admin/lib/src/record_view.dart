@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:golaravel/golaravel.dart';
 
 import 'api.dart';
+import 'browser_tabs.dart';
 import 'controller.dart';
 import 'i18n.dart';
 import 'icons.dart';
@@ -45,7 +46,14 @@ class RecordView extends StatefulWidget {
   State<RecordView> createState() => _RecordViewState();
 }
 
-class _RecordViewState extends State<RecordView> {
+class _RecordViewState extends State<RecordView>
+    with RefreshOnReturn<RecordView> {
+  @override
+  AdminController get tabAdmin => widget.admin;
+
+  @override
+  void refreshOnReturn() => _load();
+
   RecordAnswer? _record;
   String? _error;
   bool _changed = false;
@@ -86,7 +94,7 @@ class _RecordViewState extends State<RecordView> {
   /// failure is silent: the next round tries again.
   Future<void> _pollRound() async {
     if (!mounted || _polling) return;
-    if (ModalRoute.of(context)?.isCurrent == false) return;
+    if (!screenInFront(context)) return;
     final life = WidgetsBinding.instance.lifecycleState;
     if (life != null && life != AppLifecycleState.resumed) return;
     final generation = _generation;

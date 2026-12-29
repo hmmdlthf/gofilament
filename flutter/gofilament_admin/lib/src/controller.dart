@@ -203,7 +203,32 @@ class AdminController extends ChangeNotifier {
   /// (`Shop`, `Shop/Themes`).
   Set<String> navOpen = {};
 
+  /// How often a record was changed through this app. A screen in a tab that
+  /// was left compares it when it is opened again, to know that it is old.
+  int writes = 0;
+
+  /// The open tabs this device kept (Go: Panel.BrowserTabs), as the shell
+  /// wrote them.
+  String? savedTabs;
+
+  /// Used by the shell: keeps the open tabs on this device.
+  void saveTabs(String tabs) {
+    if (tabs == savedTabs) return;
+    savedTabs = tabs;
+    api.writePreference('browser_tabs', tabs).catchError((_) {});
+  }
+
   // ------------------------------------------------------------ derived
+
+  /// Whether open pages stay open in tabs (Go: Panel.BrowserTabs), and how
+  /// many at most.
+  bool get hasBrowserTabs =>
+      schema['browser_tabs'] is Map && layout != 'storefront';
+  int get maxBrowserTabs {
+    final t = schema['browser_tabs'];
+    final max = t is Map ? t['max'] : null;
+    return max is num && max > 0 ? max.toInt() : 20;
+  }
 
   Map<String, dynamic> get brand {
     final b = (schema['brand'] ?? boot['brand'] ?? initialSchema?['brand']);
@@ -533,6 +558,7 @@ class AdminController extends ChangeNotifier {
       final savedSidebar = await api.readPreference('sidebar_mode');
       if (sidebarModes.contains(savedSidebar)) sidebarChoice = savedSidebar;
       navOpen = _savedNavOpen(await api.readPreference('nav_open'));
+      savedTabs = await api.readPreference('browser_tabs');
       final savedTenant = await api.readPreference('tenant');
       if (savedTenant != null && savedTenant.isNotEmpty) {
         api.tenant = savedTenant;
@@ -946,6 +972,7 @@ class AdminController extends ChangeNotifier {
   /// After a change to a resource that can change the panel around it
   /// (Resource.RefreshesPanel), such as its theme.
   void _written(String slug) {
+    writes++;
     if (resourceMeta(slug)['refreshes_panel'] == true) unawaited(_reload());
   }
 

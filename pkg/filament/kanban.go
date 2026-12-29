@@ -218,6 +218,7 @@ Filament.kanbanDrop = function (event, column) {
     .then(function (res) {
       if (!res.ok) { from.appendChild(card); alert(res.body.error || Filament.word('The card could not be moved.')); return; }
       if (res.body.version) card.dataset.version = res.body.version;
+      if (Filament.tabs) Filament.tabs.changed();
     })
     .catch(function () { from.appendChild(card); });
 };

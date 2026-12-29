@@ -174,10 +174,10 @@ class FakePanel {
     'danger': {'600': '#e11d48'},
   };
 
-  AdminApi api() => AdminApi(
+  AdminApi api({SessionStore? store}) => AdminApi(
       baseUrl: 'http://acme.test/app',
       client: MockClient(_handle),
-      store: MemorySessionStore());
+      store: store ?? MemorySessionStore());
 
   /// Extra items form fields, item columns and dashboard widgets (custom
   /// component tests).
@@ -353,6 +353,9 @@ class FakePanel {
 
   /// Panel.Offline.
   bool offline = false;
+
+  /// Panel.BrowserTabs: the most tabs that stay open (null: no tabs).
+  int? browserTabs;
 
   /// Pages the server lists in `client_pages`.
   List<String> clientPages = const [];
@@ -1168,6 +1171,7 @@ class FakePanel {
       ];
 
   Map<String, dynamic> _schema() => {
+        if (browserTabs != null) 'browser_tabs': {'max': browserTabs},
         'path': panelPath,
         'global_search': {'enabled': globalSearch},
         if (sidebar != null) 'sidebar': sidebar,

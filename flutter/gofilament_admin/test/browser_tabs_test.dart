@@ -1,0 +1,300 @@
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gofilament_admin/gofilament_admin.dart';
+import 'package:gofilament_admin/src/browser_tabs.dart';
+
+import 'admin_test.dart' show signIn;
+import 'fake_panel.dart';
+
+const _desktop = Size(1400, 900);
+const _phone = Size(390, 800);
+
+FakePanel _panel({int max = 20}) => FakePanel()
+  ..withTickets = true
+  ..browserTabs = max;
+
+Future<void> _pump(WidgetTester tester, FakePanel panel,
+    {Size size = _desktop, SessionStore? store, bool signedIn = false}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(GoFilamentAdmin(
+      key: UniqueKey(), api: panel.api(store: store ?? MemorySessionStore())));
+  await tester.pumpAndSettle();
+  if (!signedIn) await signIn(tester);
+}
+
+List<BrowserTab> _tabs(WidgetTester tester) =>
+    tester.widget<BrowserTabStrip>(find.byType(BrowserTabStrip)).tabs;
+List<String> _titles(WidgetTester tester) =>
+    [for (final t in _tabs(tester)) t.title];
+String _active(WidgetTester tester) =>
+    _tabs(tester).singleWhere((t) => t.active).title;
+int _id(WidgetTester tester, String title) =>
+    _tabs(tester).firstWhere((t) => t.title == title).id;
+
+Future<void> _tap(WidgetTester tester, Finder at) async {
+  await tester.tap(at);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _nav(WidgetTester tester, String id) =>
+    _tap(tester, find.byKey(Key('nav-$id')));
+Future<void> _tab(WidgetTester tester, String title) =>
+    _tap(tester, find.byKey(Key('tab-${_id(tester, title)}')));
+
+Future<void> _menu(WidgetTester tester, String title, String item) async {
+  await tester.tap(find.byKey(Key('tab-${_id(tester, title)}')),
+      buttons: kSecondaryMouseButton);
+  await tester.pumpAndSettle();
+  await _tap(tester, find.text(item));
+}
+
+/// The screen on show, not one waiting in another tab.
+Finder _shown(Type type) => find.byType(type);
+
+void main() {
+  testWidgets('a panel without them has no tabs', (tester) async {
+    await _pump(tester, FakePanel()..withTickets = true);
+    expect(find.byType(BrowserTabStrip), findsNothing);
+    await _nav(tester, 'resource:tickets');
+    expect(find.byType(ResourceListPage, skipOffstage: false), findsOneWidget);
+  });
+
+  testWidgets('the menu opens a tab for each screen, once', (tester) async {
+    await _pump(tester, _panel());
+    expect(_titles(tester), ['Dashboard']);
+    expect(_tabs(tester).single.closable, isFalse);
+
+    await _nav(tester, 'resource:tickets');
+    await _nav(tester, 'resource:items');
+    expect(_titles(tester), ['Dashboard', 'Tickets', 'Items']);
+    await _nav(tester, 'resource:tickets');
+    expect(_titles(tester), ['Dashboard', 'Tickets', 'Items']);
+    expect(_active(tester), 'Tickets');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a tab keeps its screen while another is shown', (tester) async {
+    await _pump(tester, _panel());
+    await _nav(tester, 'resource:items');
+    final list = tester.state(_shown(ResourceListPage));
+    await tester.enterText(
+        find.descendant(
+            of: _shown(ResourceListPage), matching: find.byType(TextField)),
+        'va');
+    await tester.pumpAndSettle();
+    await _nav(tester, 'resource:tickets');
+    await _tab(tester, 'Items');
+    expect(tester.state(_shown(ResourceListPage)), same(list));
+    expect(find.text('va'), findsOneWidget);
+  });
+
+  testWidgets('a record opens in its tab, with the tabs in reach',
+      (tester) async {
+    await _pump(tester, _panel());
+    final admin =
+        tester.widget<AdminShell>(find.byType(AdminShell)).admin;
+    await _nav(tester, 'resource:tickets');
+    admin.openLocation('/resources/tickets/1');
+    await tester.pumpAndSettle();
+    expect(_shown(RecordView), findsOneWidget);
+    expect(find.byType(BrowserTabStrip), findsOneWidget);
+    expect(_active(tester), 'Ticket 1');
+    expect(admin.location.value, '/resources/tickets/1');
+
+    await _tab(tester, 'Dashboard');
+    expect(_shown(RecordView), findsNothing);
+    expect(admin.location.value, '/');
+    await _tab(tester, 'Ticket 1');
+    expect(_shown(RecordView), findsOneWidget);
+
+    // the back button closes the record first
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(_shown(RecordView), findsNothing);
+    expect(_active(tester), 'Tickets');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a link on a record gets a tab of its own', (tester) async {
+    await _pump(tester, _panel());
+    final admin =
+        tester.widget<AdminShell>(find.byType(AdminShell)).admin;
+    await _nav(tester, 'resource:tickets');
+    admin.openLocation('/resources/tickets/1');
+    await tester.pumpAndSettle();
+    admin.open('/resources/items');
+    await tester.pumpAndSettle();
+    expect(_titles(tester), ['Dashboard', 'Ticket 1', 'Items']);
+    expect(_active(tester), 'Items');
+  });
+
+  testWidgets('closing, reopening, pinning and the other menu items',
+      (tester) async {
+    await _pump(tester, _panel());
+    await _nav(tester, 'resource:tickets');
+    await _nav(tester, 'resource:items');
+    await _tap(tester, find.byKey(Key('close-tab-${_id(tester, 'Items')}')));
+    expect(_titles(tester), ['Dashboard', 'Tickets']);
+    expect(_active(tester), 'Tickets');
+    await _menu(tester, 'Tickets', 'Reopen closed tab');
+    expect(_titles(tester), ['Dashboard', 'Tickets', 'Items']);
+    await _menu(tester, 'Items', 'Pin tab');
+    expect(_titles(tester), ['Items', 'Dashboard', 'Tickets']);
+    await _menu(tester, 'Tickets', 'Duplicate tab');
+    expect(_titles(tester), ['Items', 'Dashboard', 'Tickets', 'Tickets']);
+    await _menu(tester, 'Dashboard', 'Close the tabs after it');
+    expect(_titles(tester), ['Items', 'Dashboard']);
+    await _nav(tester, 'resource:tickets');
+    await _menu(tester, 'Tickets', 'Close other tabs');
+    expect(_titles(tester), ['Items', 'Tickets']);
+    await tester.tap(find.byKey(Key('tab-${_id(tester, 'Tickets')}')),
+        buttons: kMiddleMouseButton);
+    await tester.pumpAndSettle();
+    expect(_titles(tester), ['Items']);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('reloading a tab makes its screen anew', (tester) async {
+    await _pump(tester, _panel());
+    await _nav(tester, 'resource:items');
+    final list = tester.state(_shown(ResourceListPage));
+    await _menu(tester, 'Items', 'Reload tab');
+    expect(tester.state(_shown(ResourceListPage)), isNot(same(list)));
+  });
+
+  testWidgets('a new tab takes the next screen', (tester) async {
+    await _pump(tester, _panel());
+    await _nav(tester, 'resource:tickets');
+    await _tap(tester, find.byKey(const Key('new-tab')));
+    expect(_active(tester), 'Dashboard');
+    await _nav(tester, 'resource:tickets');
+    expect(_titles(tester), ['Dashboard', 'Tickets', 'Tickets']);
+  });
+
+  testWidgets('Ctrl opens a screen behind', (tester) async {
+    await _pump(tester, _panel());
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await _nav(tester, 'resource:tickets');
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    expect(_titles(tester), ['Dashboard', 'Tickets']);
+    expect(_active(tester), 'Dashboard');
+  });
+
+  testWidgets('dragging moves a tab', (tester) async {
+    await _pump(tester, _panel());
+    await _nav(tester, 'resource:tickets');
+    await _nav(tester, 'resource:items');
+    final from = tester.getCenter(find.byKey(Key('tab-${_id(tester, 'Items')}')));
+    final drag = await tester.startGesture(from, kind: PointerDeviceKind.mouse);
+    for (var i = 0; i < 12; i++) {
+      await drag.moveBy(const Offset(-42, 0));
+      await tester.pump(const Duration(milliseconds: 30));
+    }
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect(_titles(tester), ['Items', 'Dashboard', 'Tickets']);
+  });
+
+  testWidgets('the limit closes the tab unused the longest', (tester) async {
+    await _pump(tester, _panel(max: 3));
+    await _nav(tester, 'resource:tickets');
+    await _nav(tester, 'resource:items');
+    await _tab(tester, 'Dashboard');
+    await _tap(tester, find.byKey(const Key('new-tab')));
+    expect(_titles(tester), ['Dashboard', 'Items', 'Dashboard']);
+  });
+
+  testWidgets('the tabs are there the next time, for the same user',
+      (tester) async {
+    final panel = _panel(), store = MemorySessionStore();
+    await _pump(tester, panel, store: store);
+    final admin =
+        tester.widget<AdminShell>(find.byType(AdminShell)).admin;
+    await _nav(tester, 'resource:tickets');
+    admin.openLocation('/resources/tickets/1');
+    await tester.pumpAndSettle();
+    await _nav(tester, 'resource:items');
+    await _menu(tester, 'Items', 'Pin tab');
+    await _tab(tester, 'Ticket 1');
+
+    await _pump(tester, panel, store: store, signedIn: true);
+    expect(_titles(tester), ['Items', 'Dashboard', 'Ticket 1']);
+    expect(_tabs(tester).first.pinned, isTrue);
+    expect(_active(tester), 'Ticket 1');
+    expect(_shown(RecordView), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a list loads again after a change in another tab',
+      (tester) async {
+    final panel = _panel();
+    await _pump(tester, panel);
+    final admin =
+        tester.widget<AdminShell>(find.byType(AdminShell)).admin;
+    await _nav(tester, 'resource:items');
+    await _nav(tester, 'resource:tickets');
+    int loads() => panel.requests
+        .where((r) => r.method == 'GET' && r.url.path.endsWith('/items'))
+        .length;
+    final before = loads();
+    await _tab(tester, 'Items');
+    expect(loads(), before, reason: 'nothing changed');
+    await _tab(tester, 'Tickets');
+    admin.writes++; // as a save does
+    await _tab(tester, 'Items');
+    expect(loads(), greaterThan(before));
+  });
+
+  testWidgets('phones have a count that opens the tabs as cards',
+      (tester) async {
+    await _pump(tester, _panel(), size: _phone);
+    expect(find.byType(BrowserTabStrip), findsNothing);
+    for (final id in ['resource:tickets', 'resource:items']) {
+      await _tap(tester, find.byIcon(Icons.menu));
+      await _nav(tester, id);
+    }
+    expect(
+        find.descendant(
+            of: find.byKey(const Key('tab-count')), matching: find.text('3')),
+        findsOneWidget);
+    String title() =>
+        tester.widget<Text>(find.byKey(const Key('topbar-title'))).data!;
+    expect(title(), 'Items');
+
+    // a swipe over the bar goes to the tab beside it
+    await tester.fling(
+        find.byKey(const Key('topbar-title')), const Offset(120, 0), 900);
+    await tester.pumpAndSettle();
+    expect(title(), 'Tickets');
+
+    await _tap(tester, find.byKey(const Key('tab-count')));
+    final cards = find.byType(BrowserTabOverview);
+    expect(find.descendant(of: cards, matching: find.text('Items')),
+        findsOneWidget);
+    await tester.drag(find.descendant(of: cards, matching: find.text('Tickets')),
+        const Offset(300, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('2 open tabs'), findsOneWidget);
+    await _tap(
+        tester, find.descendant(of: cards, matching: find.text('Dashboard')));
+    expect(cards, findsNothing);
+    expect(title(), 'Dashboard');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('on a phone a record has the whole screen', (tester) async {
+    await _pump(tester, _panel(), size: _phone);
+    final admin =
+        tester.widget<AdminShell>(find.byType(AdminShell)).admin;
+    admin.openLocation('/resources/tickets/1');
+    await tester.pumpAndSettle();
+    expect(_shown(RecordView), findsOneWidget);
+    expect(find.byKey(const Key('topbar-title')), findsNothing);
+    await _tap(tester, find.byType(BackButton));
+    expect(find.byKey(const Key('topbar-title')), findsOneWidget);
+  });
+}

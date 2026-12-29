@@ -540,6 +540,7 @@ func (p *Panel) RegisterAPIRoutes(r *router.Router) {
 			"remember_me_duration":               int(p.GetRememberMeDuration().Seconds()),
 			"tabs_enabled":                       p.IsTabsEnabled(),
 			"sidebar":                            p.sidebarDTO(),
+			"browser_tabs":                       p.browserTabsDTO(),
 			"default_list_mode":                  string(p.GetDefaultListMode()),
 			"default_per_page":                   p.GetDefaultPerPage(),
 			"default_per_page_options":           p.GetDefaultPerPageOptions(),

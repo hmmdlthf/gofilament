@@ -1,9 +1,12 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'i18n.dart';
 
 import 'account_hub.dart';
+import 'browser_tabs.dart';
 import 'controller.dart';
 import 'global_search.dart';
 import 'help/guide_bridge.dart';
@@ -81,9 +84,133 @@ class AdminShell extends StatefulWidget {
   State<AdminShell> createState() => _AdminShellState();
 }
 
-class _AdminShellState extends State<AdminShell> {
+/// A tab of the shell: a screen of the menu and what is open above it. A
+/// panel without Panel.BrowserTabs has one, and shows no tabs.
+class _ShellTab {
+  _ShellTab(this.current) : id = ++_ids;
+
+  static int _ids = 0;
+  final int id;
+
+  /// The screen, as the menu names it (`dashboard`, `resource:<slug>`,
+  /// `page:<id>`, `map:<id>`).
+  String current;
+
+  /// Record to open once after a deep link such as `#/resources/products/12`
+  /// ("new" opens the create form).
+  String? pendingRecord;
+
+  /// [pendingRecord] came from a `<slug>/<id>/edit` link: open its form.
+  bool pendingEdit = false;
+
+  /// Filters and search a link carried (`?filter_status=open&search=x`),
+  /// applied once to the list it opens.
+  Map<String, String> pendingQuery = const {};
+
+  /// Key of the list a link opened (a fresh list per link, kept across
+  /// rebuilds); null for the plain list of the current resource.
+  String? listKey;
+
+  bool pinned = false;
+
+  /// Opened with the + button and still on the home screen: the next screen
+  /// opens in it.
+  bool fresh = false;
+
+  /// When it was last on screen, to find the one unused the longest.
+  int used = 0;
+
+  /// Its screens exist. A tab from the last visit gets them when opened.
+  bool built = false;
+
+  /// Raised to make its screens anew.
+  int generation = 0;
+
+  NavigatorState? get navigatorState => routes.navigator;
+  _TabRoutes routes = _TabRoutes();
+  late List<NavigatorObserver> observers = [routes];
+
+  /// The location of the record open above the list (null: none).
+  String? get above => built ? routes.location : null;
+
+  /// The id of that record, or of the one still to be opened.
+  String? get record {
+    final at = above;
+    if (at != null && at.startsWith('/resources/')) {
+      final parts = at.split('/');
+      return parts.length > 3 ? parts[3] : null;
+    }
+    return built || pendingRecord == 'new' ? null : pendingRecord;
+  }
+
+  void popToFirst() => navigatorState?.popUntil((r) => r.isFirst);
+
+  /// Gives up its screens; it opens them again when it is shown. The new
+  /// navigator needs an observer of its own.
+  void sleep() {
+    pendingRecord = record;
+    built = false;
+    generation++;
+    routes.onChange = null;
+    routes = _TabRoutes();
+    observers = [routes];
+  }
+}
+
+/// The pages open in one tab.
+class _TabRoutes extends NavigatorObserver {
+  final _routes = <Route<dynamic>>[];
+  VoidCallback? onChange;
+
+  /// How many pages are above the tab's screen.
+  int get depth => _routes.isEmpty ? 0 : _routes.length - 1;
+
+  String? get location {
+    for (final r in _routes.reversed) {
+      final at = r.settings.arguments;
+      if (at is AdminRouteLocation) return at.path;
+    }
+    return null;
+  }
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    _routes.add(route);
+    onChange?.call();
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      didRemove(route, previousRoute);
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    _routes.remove(route);
+    onChange?.call();
+  }
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    final i = oldRoute == null ? -1 : _routes.indexOf(oldRoute);
+    if (i >= 0) _routes.removeAt(i);
+    if (newRoute != null) _routes.insert(i < 0 ? _routes.length : i, newRoute);
+    onChange?.call();
+  }
+}
+
+class _AdminShellState extends State<AdminShell> implements BrowserTabActions {
   static const _dashboard = 'dashboard';
-  String _current = _dashboard;
+
+  /// The open tabs, pinned ones first, and the one on screen.
+  List<_ShellTab> _tabs = [_ShellTab(_dashboard)];
+  late _ShellTab _tab = _tabs.first;
+
+  String get _current => _tab.current;
+  set _current(String v) => _tab.current = v;
+  set _pendingRecord(String? v) => _tab.pendingRecord = v;
+  set _pendingEdit(bool v) => _tab.pendingEdit = v;
+  set _pendingQuery(Map<String, String> v) => _tab.pendingQuery = v;
+  set _listKey(String? v) => _tab.listKey = v;
 
   /// What the panel opens on: its start page when it has one the user may
   /// open, else the dashboard.
@@ -92,21 +219,7 @@ class _AdminShellState extends State<AdminShell> {
     return page == null ? _dashboard : 'page:${page.id}';
   }
 
-  /// Record to open once after a deep link such as `#/resources/products/12`
-  /// ("new" opens the create form).
-  String? _pendingRecord;
-
-  /// Filters and search a link carried (`?filter_status=open&search=x`),
-  /// applied once to the list it opens.
-  Map<String, String> _pendingQuery = const {};
   int _listGeneration = 0;
-
-  /// [_pendingRecord] came from a `<slug>/<id>/edit` link: open its form.
-  bool _pendingEdit = false;
-
-  /// Key of the list a link opened (a fresh list per link, kept across
-  /// rebuilds); null for the plain list of the current resource.
-  String? _listKey;
 
   /// Navigation badges the lists reported (nav id -> badge), newer than the
   /// schema's; '' hides one.
@@ -115,6 +228,7 @@ class _AdminShellState extends State<AdminShell> {
   @override
   void initState() {
     super.initState();
+    _linked = !const ['', '/'].contains(admin.initialLocation);
     _restoreFromLocation();
     _showLocation();
     admin.attachOpener(openUrl);
@@ -126,6 +240,7 @@ class _AdminShellState extends State<AdminShell> {
     admin.attachOpener(null);
     admin.attachLocationOpener(null);
     _badges.dispose();
+    _tabsChanged.dispose();
     super.dispose();
   }
 
@@ -217,6 +332,15 @@ class _AdminShellState extends State<AdminShell> {
       return;
     }
     Navigator.of(context).popUntil((route) => route.isFirst);
+    if (admin.hasBrowserTabs) {
+      final path = _withoutPanelPath(Uri.tryParse(location)?.path ?? location);
+      final has = _tabs.where((t) => _locationOf(t) == path);
+      if (has.isNotEmpty) {
+        select(has.first.id);
+        return;
+      }
+      _tab.popToFirst();
+    }
     open();
   }
 
@@ -245,7 +369,12 @@ class _AdminShellState extends State<AdminShell> {
     }
     if (admin.resource(parts[0]) != null) {
       return () {
+        // a link on a record: the record stays, the link gets its own tab
+        if (admin.hasBrowserTabs && _tab.routes.depth > 0) {
+          _add('resource:${parts[0]}');
+        }
         setState(() {
+          _tab.fresh = false;
           _current = 'resource:${parts[0]}';
           _pendingRecord = parts.length < 2
               ? null
@@ -272,14 +401,23 @@ class _AdminShellState extends State<AdminShell> {
   }
 
   /// The shown screen's list-level location: `/`, `/resources/<slug>`,
-  /// `/maps/<id>` or `/pages/<id>`.
-  String get _location => _current == _dashboard || _current == _home
-      ? '/'
-      : (_current.startsWith('resource:')
-          ? '/resources/${_current.substring(9)}'
-          : (_current.startsWith('map:')
-              ? '/maps/${_current.substring(4)}'
-              : '/pages/${_current.substring(5)}'));
+  /// `/maps/<id>` or `/pages/<id>`; with tabs also the record open in the
+  /// tab, `/resources/<slug>/<id>`.
+  String get _location => _locationOf(_tab);
+
+  String _locationOf(_ShellTab tab) {
+    final current = tab.current, record = tab.record;
+    if (admin.hasBrowserTabs && record != null) {
+      return tab.above ?? '/resources/${current.substring(9)}/$record';
+    }
+    return current == _dashboard || current == _home
+        ? '/'
+        : (current.startsWith('resource:')
+            ? '/resources/${current.substring(9)}'
+            : (current.startsWith('map:')
+                ? '/maps/${current.substring(4)}'
+                : '/pages/${current.substring(5)}'));
+  }
 
   /// Tells the controller ([AdminController.location]) which screen shows.
   void _showLocation() => admin.showLocation(_location);
@@ -289,6 +427,321 @@ class _AdminShellState extends State<AdminShell> {
     _showLocation();
     SystemNavigator.routeInformationUpdated(
         uri: Uri.parse(_location), replace: true);
+    _keepTabs();
+  }
+
+  // ------------------------------------------------------------ tabs
+
+  /// Notifies the tabs shown as cards.
+  final _tabsChanged = ValueNotifier<int>(0);
+  final _closed = <({String current, String? record, int at})>[];
+  int _clock = 0;
+
+  /// The user and tenant the tabs are of; null before they were restored.
+  String? _tabsOf;
+
+  /// The app was opened with a link to a screen.
+  bool _linked = false;
+
+  /// Tabs whose screens stay alive. The one unused the longest gives its
+  /// screens up, and opens them again when it is chosen.
+  static const _alive = 10;
+
+  _ShellTab? _find(int id) {
+    for (final t in _tabs) {
+      if (t.id == id) return t;
+    }
+    return null;
+  }
+
+  bool _exists(String current) {
+    if (current == _dashboard) return true;
+    if (current.startsWith('resource:')) {
+      return admin.resource(current.substring(9)) != null;
+    }
+    if (current.startsWith('map:')) {
+      return admin.workflowMap(current.substring(4)) != null;
+    }
+    return admin.pages.any((p) =>
+        'page:${p.id}' == current && !p.fullscreen && admin.canOpenPage(p));
+  }
+
+  /// Brings back the tabs this device kept, once the live schema says which
+  /// screens there are. A link the app was opened with goes to its tab, or
+  /// gets one. After a change of tenant only the screen on show stays.
+  void _restoreTabs() {
+    final of = '${admin.user['id'] ?? ''}|${admin.currentTenant}';
+    if (_tabsOf == of) return;
+    final first = _tabsOf == null;
+    _tabsOf = of;
+    if (!first) {
+      _closed.clear();
+      _tabs = [_tab = _ShellTab(_exists(_current) ? _current : _home)];
+      return;
+    }
+    try {
+      final saved = jsonDecode(admin.savedTabs ?? 'null');
+      if (saved is! Map || saved['of'] != of || saved['tabs'] is! List) return;
+      final tabs = <_ShellTab>[];
+      _ShellTab? active;
+      for (final (i, t) in (saved['tabs'] as List).indexed) {
+        if (t is! Map || !_exists('${t['screen']}')) continue;
+        final tab = _ShellTab('${t['screen']}')
+          ..pinned = t['pinned'] == true
+          ..fresh = t['fresh'] == true;
+        if (t['record'] is String && tab.current.startsWith('resource:')) {
+          tab.pendingRecord = t['record'] as String;
+        }
+        tabs.add(tab);
+        if (i == saved['active']) active = tab;
+      }
+      if (tabs.isEmpty) return;
+      final mine = _tab;
+      if (_linked) {
+        final at = _locationOf(mine);
+        final same = tabs.indexWhere((t) => _locationOf(t) == at);
+        if (same < 0) {
+          tabs.add(mine);
+        } else {
+          mine.pinned = tabs[same].pinned;
+          tabs[same] = mine;
+        }
+      } else {
+        _tab = active ?? tabs.last;
+      }
+      _tabs = tabs;
+    } on FormatException {
+      return;
+    }
+  }
+
+  void _keepTabs() {
+    if (!admin.hasBrowserTabs || _tabsOf == null) return;
+    admin.saveTabs(jsonEncode({
+      'of': _tabsOf,
+      'active': _tabs.indexOf(_tab),
+      'tabs': [
+        for (final t in _tabs)
+          {
+            'screen': t.current,
+            if (t.record != null) 'record': t.record,
+            if (t.pinned) 'pinned': true,
+            if (t.fresh) 'fresh': true,
+          }
+      ],
+    }));
+  }
+
+  /// After any change to the tabs.
+  void _tabsMoved() {
+    setState(() {});
+    _publishLocation();
+    _tabsChanged.value++;
+  }
+
+  /// A page opened or closed in a tab. That happens while the app builds.
+  void _routesMoved() => WidgetsBinding.instance
+    ..addPostFrameCallback((_) {
+      if (mounted) _tabsMoved();
+    })
+    ..ensureVisualUpdate();
+
+  /// Opens a tab and, unless [behind], shows it.
+  _ShellTab _add(String current, {bool behind = false, int? at}) {
+    final tab = _ShellTab(current)..used = ++_clock;
+    _tabs.insert(at ?? _tabs.length, tab);
+    if (!behind) _tab = tab;
+    while (_tabs.length > admin.maxBrowserTabs) {
+      final spare = _tabs.where((t) => !t.pinned && t != _tab && t != tab);
+      if (spare.isEmpty) break;
+      _drop(spare.reduce((a, b) => a.used <= b.used ? a : b));
+    }
+    return tab;
+  }
+
+  void _drop(_ShellTab tab) {
+    _closed.add(
+        (current: tab.current, record: tab.record, at: _tabs.indexOf(tab)));
+    if (_closed.length > 10) _closed.removeAt(0);
+    _tabs.remove(tab);
+  }
+
+  @override
+  void select(int id) {
+    final tab = _find(id);
+    if (tab == null) return;
+    _tab = tab;
+    _tabsMoved();
+  }
+
+  @override
+  void openNew() {
+    _add(_home).fresh = true;
+    _tabsMoved();
+  }
+
+  @override
+  void close(int id) {
+    final tab = _find(id);
+    if (tab == null) return;
+    final at = _tabs.indexOf(tab);
+    _drop(tab);
+    if (_tabs.isEmpty) {
+      _add(_home).fresh = true;
+    } else if (tab == _tab) {
+      _tab = _tabs[at < _tabs.length ? at : at - 1];
+    }
+    _tabsMoved();
+  }
+
+  void _closeMany(bool Function(_ShellTab) which) {
+    _tabs.where((t) => !t.pinned && which(t)).toList().forEach(_drop);
+    if (!_tabs.contains(_tab)) _tab = _tabs.last;
+    _tabsMoved();
+  }
+
+  @override
+  void closeOthers(int id) => _closeMany((t) => t.id != id);
+
+  @override
+  void closeAfter(int id) {
+    final at = _tabs.indexWhere((t) => t.id == id);
+    final after = _tabs.skip(at + 1).toSet();
+    _closeMany(after.contains);
+  }
+
+  @override
+  void duplicate(int id) {
+    final tab = _find(id);
+    if (tab == null) return;
+    final pinned = _tabs.where((t) => t.pinned).length;
+    final at = _tabs.indexOf(tab) + 1;
+    _add(tab.current, at: at < pinned ? pinned : at).pendingRecord = tab.record;
+    _tabsMoved();
+  }
+
+  @override
+  void reload(int id) {
+    final tab = _find(id);
+    if (tab == null) return;
+    tab.sleep();
+    _tab = tab;
+    _tabsMoved();
+  }
+
+  @override
+  void togglePin(int id) {
+    final tab = _find(id);
+    if (tab == null) return;
+    tab.pinned = !tab.pinned;
+    _tabs = [..._tabs.where((t) => t.pinned), ..._tabs.where((t) => !t.pinned)];
+    _tabsMoved();
+  }
+
+  @override
+  void move(int id, int to) {
+    final tab = _find(id);
+    if (tab == null) return;
+    _tabs.remove(tab);
+    final pinned = _tabs.where((t) => t.pinned).length;
+    _tabs.insert(
+        tab.pinned ? to.clamp(0, pinned) : to.clamp(pinned, _tabs.length), tab);
+    _tabsMoved();
+  }
+
+  @override
+  bool get canReopen => _closed.isNotEmpty;
+
+  @override
+  void reopen() {
+    if (_closed.isEmpty) return;
+    final was = _closed.removeLast();
+    final pinned = _tabs.where((t) => t.pinned).length;
+    _add(_exists(was.current) ? was.current : _home,
+            at: was.at.clamp(pinned, _tabs.length))
+        .pendingRecord = was.record;
+    _tabsMoved();
+  }
+
+  /// To the tab beside this one (phones: a swipe over the top bar).
+  void _step(int by) {
+    final to = _tabs.indexOf(_tab) + by;
+    if (to >= 0 && to < _tabs.length) select(_tabs[to].id);
+  }
+
+  List<BrowserTab> _tabList() {
+    final icons = {
+      _dashboard: Icons.space_dashboard_outlined,
+      for (final g in _groups())
+        for (final e in g.entries) e.id: e.icon,
+    };
+    return [
+      for (final t in _tabs)
+        BrowserTab(
+          id: t.id,
+          title: _tabTitle(t),
+          icon: icons[t.current] ?? Icons.description_outlined,
+          pinned: t.pinned,
+          active: t == _tab,
+          closable:
+              _tabs.length > 1 || t.current != _home || t.record != null,
+        )
+    ];
+  }
+
+  String _tabTitle(_ShellTab tab) {
+    final record = tab.record;
+    if (record != null) {
+      final r = admin.resource(tab.current.substring(9));
+      final name = '${r?['model_name'] ?? r?['plural_model_name'] ?? ''}';
+      // a short id tells two records apart, a long one only fills the tab
+      return record.length > 8 ? name : '$name $record';
+    }
+    final title = _titleOf(tab.current);
+    return title.isEmpty ? tr('Dashboard') : title;
+  }
+
+  void _showTabs() => Navigator.of(context).push(MaterialPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (_) => BrowserTabOverview(
+          tabs: _tabList, changes: _tabsChanged, actions: this)));
+
+  /// The screens of the open tabs, each with a navigator of its own, so a
+  /// record opens in its tab. Only the active tab's are on screen.
+  Widget _tabViews() {
+    _tab
+      ..built = true
+      ..used = ++_clock;
+    final alive = _tabs.where((t) => t.built).toList()
+      ..sort((a, b) => b.used.compareTo(a.used));
+    alive.skip(_alive).forEach((t) => t.sleep());
+    return Stack(fit: StackFit.expand, children: [
+      for (final t in _tabs)
+        if (t.built)
+          Offstage(
+            key: ValueKey('${t.id}-${t.generation}'),
+            offstage: t != _tab,
+            child: TickerMode(
+              enabled: t == _tab,
+              child: ExcludeFocus(
+                excluding: t != _tab,
+                child: AdminTabScope(
+                  active: t == _tab,
+                  child: Navigator(
+                    key: ValueKey('tab-view-${t.id}'),
+                    observers: (t..routes.onChange = _routesMoved).observers,
+                    pages: [
+                      MaterialPage<void>(
+                          key: const ValueKey('screen'),
+                          child: _bodyOf(t)),
+                    ],
+                    onDidRemovePage: (_) {},
+                  ),
+                ),
+              ),
+            ),
+          ),
+    ]);
   }
 
   AdminController get admin => widget.admin;
@@ -390,6 +843,20 @@ class _AdminShellState extends State<AdminShell> {
     admin.setNavOpen(key, !open);
   }
 
+  /// The menu: with tabs, Ctrl or Cmd opens the screen in a tab behind.
+  void _select(String id, {bool closeDrawer = false}) {
+    final keys = HardwareKeyboard.instance;
+    if (admin.hasBrowserTabs &&
+        _exists(id) &&
+        (keys.isControlPressed || keys.isMetaPressed)) {
+      if (closeDrawer) Navigator.of(context).pop();
+      _add(id, behind: true);
+      _tabsMoved();
+      return;
+    }
+    _go(id, closeDrawer: closeDrawer);
+  }
+
   void _go(String id, {bool closeDrawer = false}) {
     if (closeDrawer) Navigator.of(context).pop();
     if (id.startsWith('page:')) {
@@ -405,6 +872,23 @@ class _AdminShellState extends State<AdminShell> {
         return;
       }
     }
+    if (admin.hasBrowserTabs) {
+      if (_current == id) {
+        _tab.popToFirst();
+      } else if (!_tab.fresh) {
+        // to the screen's tab, or a new one
+        final has = _tabs.where((t) => t.current == id);
+        if (has.isEmpty) {
+          _add(id);
+        } else {
+          _tab = has.reduce((a, b) => a.used >= b.used ? a : b);
+        }
+        _tabsMoved();
+        return;
+      }
+      _tab.fresh = false;
+      _tabsChanged.value++;
+    }
     setState(() {
       _current = id;
       _pendingRecord = null;
@@ -414,31 +898,36 @@ class _AdminShellState extends State<AdminShell> {
     _publishLocation();
   }
 
-  String _title() {
-    if (_current == _dashboard) return tr('Dashboard');
-    if (_current.startsWith('map:')) {
-      return '${admin.workflowMap(_current.substring(4))?['label'] ?? ''}';
+  String _title() => _titleOf(_current);
+
+  String _titleOf(String current) {
+    if (current == _dashboard) return tr('Dashboard');
+    if (current.startsWith('map:')) {
+      return '${admin.workflowMap(current.substring(4))?['label'] ?? ''}';
     }
-    if (_current.startsWith('resource:')) {
-      final r = admin.resource(_current.substring(9));
+    if (current.startsWith('resource:')) {
+      final r = admin.resource(current.substring(9));
       return '${r?['plural_model_name'] ?? r?['model_name'] ?? ''}';
     }
-    final page = admin.pages.where((p) => 'page:${p.id}' == _current);
+    final page = admin.pages.where((p) => 'page:${p.id}' == current);
     return page.isEmpty ? '' : admin.pageLabel(page.first);
   }
 
-  Widget _body() {
-    if (_current.startsWith('resource:')) {
-      final slug = _current.substring(9);
+  Widget _body() => admin.hasBrowserTabs ? _tabViews() : _bodyOf(_tab);
+
+  Widget _bodyOf(_ShellTab tab) {
+    final current = tab.current;
+    if (current.startsWith('resource:')) {
+      final slug = current.substring(9);
       if (admin.resource(slug) != null) {
-        final open = _pendingRecord;
-        _pendingRecord = null;
-        final edit = _pendingEdit;
-        _pendingEdit = false;
-        final query = _pendingQuery;
-        _pendingQuery = const {};
+        final open = tab.pendingRecord;
+        tab.pendingRecord = null;
+        final edit = tab.pendingEdit;
+        tab.pendingEdit = false;
+        final query = tab.pendingQuery;
+        tab.pendingQuery = const {};
         return ResourceListPage(
-            key: ValueKey(_listKey ?? slug),
+            key: ValueKey(tab.listKey ?? slug),
             admin: admin,
             slug: slug,
             openRecord: open,
@@ -450,13 +939,13 @@ class _AdminShellState extends State<AdminShell> {
             onOpenUrl: openUrl);
       }
     }
-    if (_current.startsWith('page:')) {
+    if (current.startsWith('page:')) {
       final page = admin.pages
-          .where((p) => 'page:${p.id}' == _current && admin.canOpenPage(p));
+          .where((p) => 'page:${p.id}' == current && admin.canOpenPage(p));
       if (page.isNotEmpty) return page.first.builder(context, admin);
     }
-    if (_current.startsWith('map:')) {
-      final id = _current.substring(4);
+    if (current.startsWith('map:')) {
+      final id = current.substring(4);
       if (admin.workflowMap(id) != null) {
         return WorkflowMapPage(
             key: ValueKey('map-$id'), admin: admin, id: id, onOpen: openUrl);
@@ -474,13 +963,17 @@ class _AdminShellState extends State<AdminShell> {
         setState(_restoreFromLocation);
         _showLocation();
       });
+    } else if (admin.hasBrowserTabs && admin.schemaIsLive) {
+      _restoreTabs();
     }
     final wide = AdminFormFactor.of(context) == AdminFormFactor.desktop;
     final mode = wide ? admin.sidebarMode : 'expanded';
     final modes = admin.sidebarOptions;
     final next = modes[(modes.indexOf(mode) + 1) % modes.length];
     // a panel with a start page has no dashboard
-    if (_current == _dashboard) _current = _home;
+    for (final t in _tabs) {
+      if (t.current == _dashboard) t.current = _home;
+    }
     final groups = _groups();
     _openCurrent(groups);
     _Sidebar sidebarFor({required bool compact}) => _Sidebar(
@@ -491,7 +984,7 @@ class _AdminShellState extends State<AdminShell> {
           current: _current,
           badges: _badges,
           compact: compact,
-          onSelect: (id) => _go(id, closeDrawer: !wide),
+          onSelect: (id) => _select(id, closeDrawer: !wide),
         );
     final sidebar = sidebarFor(compact: false);
     if (admin.layout == 'storefront') {
@@ -521,7 +1014,12 @@ class _AdminShellState extends State<AdminShell> {
                 scene: _current,
                 child: child)
             : child;
-    return Scaffold(
+    final phone = AdminFormFactor.of(context) == AdminFormFactor.phone;
+    final tabs = admin.hasBrowserTabs;
+    final above = tabs ? _tab.routes.depth : 0;
+    // on a phone a record has the whole screen, with a bar of its own
+    final bar = !phone || above == 0;
+    final shell = Scaffold(
       drawer: wide
           ? null
           : Drawer(
@@ -558,18 +1056,36 @@ class _AdminShellState extends State<AdminShell> {
                 DelegationBanner(admin: admin),
                 VerifyEmailBanner(admin: admin),
                 if (admin.hasSeasons) SeasonNotice(admin: admin),
-                AdminBarTheme.topbar(
-                  child: _TopBar(
-                      admin: admin,
-                      title: _title(),
-                      showMenu: !wide,
-                      sidebarMode: mode,
-                      nextSidebarMode: next,
-                      onToggleSidebar:
-                          wide && modes.length > 1 ? _cycleSidebar : null,
-                      onSearch: _searchEnabled ? _openSearch : null),
-                ),
-                if (admin.hasSeasons)
+                if (bar)
+                  AdminBarTheme.topbar(
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      if (tabs && !phone)
+                        BrowserTabStrip(tabs: _tabList(), actions: this),
+                      GestureDetector(
+                        // phones: to the tab beside this one
+                        onHorizontalDragEnd: tabs && phone
+                            ? (d) {
+                                final v = d.primaryVelocity ?? 0;
+                                if (v.abs() < 200) return;
+                                _step((v < 0 ? 1 : -1) * (admin.isRtl ? -1 : 1));
+                              }
+                            : null,
+                        child: _TopBar(
+                            admin: admin,
+                            title: _title(),
+                            showMenu: !wide,
+                            sidebarMode: mode,
+                            nextSidebarMode: next,
+                            tabCount: tabs && phone ? _tabs.length : null,
+                            onTabs: _showTabs,
+                            onToggleSidebar: wide && modes.length > 1
+                                ? _cycleSidebar
+                                : null,
+                            onSearch: _searchEnabled ? _openSearch : null),
+                      ),
+                    ]),
+                  ),
+                if (admin.hasSeasons && bar)
                   SeasonTrim(season: admin.season, scene: _current),
                 Expanded(child: dressed(_body())),
               ]),
@@ -577,6 +1093,15 @@ class _AdminShellState extends State<AdminShell> {
           ],
         ),
       ),
+    );
+    if (!tabs) return shell;
+    return PopScope(
+      // the device's back button closes the record in the tab first
+      canPop: above == 0,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) _tab.navigatorState?.maybePop();
+      },
+      child: shell,
     );
   }
 }
@@ -986,7 +1511,9 @@ class _TopBar extends StatelessWidget {
       this.sidebarMode = 'expanded',
       this.nextSidebarMode = 'expanded',
       this.onToggleSidebar,
-      this.onSearch});
+      this.onSearch,
+      this.tabCount,
+      this.onTabs});
 
   final AdminController admin;
   final String title;
@@ -997,6 +1524,10 @@ class _TopBar extends StatelessWidget {
   /// Switches the desktop sidebar to [nextSidebarMode] (null: no button).
   final VoidCallback? onToggleSidebar;
   final VoidCallback? onSearch;
+
+  /// Phones: how many tabs are open (null: no tabs), and what shows them.
+  final int? tabCount;
+  final VoidCallback? onTabs;
 
   @override
   Widget build(BuildContext context) {
@@ -1051,6 +1582,8 @@ class _TopBar extends StatelessWidget {
         ),
         if (admin.hasTenancy && !sizes.isPhone)
           TenantSwitcher(admin: admin, compact: sizes.isTablet),
+        if (tabCount != null)
+          BrowserTabCount(count: tabCount!, onTap: () => onTabs?.call()),
         if (admin.schema['topbar_meter'] == true)
           TopbarMeter(
               key: ValueKey('meter-${admin.currentTenant}'),
