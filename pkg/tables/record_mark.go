@@ -32,14 +32,9 @@ func shownValue[T any](col ColumnRenderer[T], rec T, raw any) any {
 }
 
 // groupMark is recordMark for the heading of a group of rows.
-func (t *Table[T]) groupMark(value string) string {
-	if value == "" {
+func (t *Table[T]) groupMark(g rowGroup) string {
+	if g.text == "" || g.ours {
 		return ""
-	}
-	for _, col := range t.columns {
-		if col.GetName() == t.activeGroup && labelled(col, value) {
-			return ""
-		}
 	}
 	return fmt.Sprintf(` data-record="%s"`, html.EscapeString(t.activeGroup))
 }

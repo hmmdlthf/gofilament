@@ -1,14 +1,17 @@
 package tables
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"html"
 	neturl "net/url"
+	"reflect"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/golaravel/gofilament/pkg/icons"
 )
@@ -339,15 +342,64 @@ func (t *Table[T]) cellAttrs(c ColumnRenderer[T]) string {
 	return out
 }
 
-// groupValue is what the record is grouped by: the text a ReportColumn
-// exports, else the record's field.
-func (t *Table[T]) groupValue(rec T) any {
-	for _, c := range t.columns {
-		if rc, ok := c.(*ReportColumnDef[T]); ok && c.GetName() == t.activeGroup {
-			if v, ok := rc.ExportCell(rec); ok {
-				return v
-			}
+// rowGroup is the group a row is in: what its heading says, and whether those
+// words are the panel's and not the record's (see recordMark).
+type rowGroup struct {
+	text string
+	ours bool
+}
+
+// groupOf is the group of a record: what the column shows for it, as text.
+func (t *Table[T]) groupOf(rec T) rowGroup {
+	raw := t.extractFieldValue(rec, t.activeGroup)
+	i := slices.IndexFunc(t.columns, func(c ColumnRenderer[T]) bool { return c.GetName() == t.activeGroup })
+	if i < 0 {
+		return rowGroup{text: groupKey(plain(raw))}
+	}
+	col := t.columns[i]
+	if rc, ok := col.(*ReportColumnDef[T]); ok {
+		if v, ok := rc.ExportCell(rec); ok {
+			return rowGroup{text: v}
 		}
 	}
-	return t.extractFieldValue(rec, t.activeGroup)
+	if ec, ok := col.(interface {
+		EvalContextValue(context.Context, T) (any, bool)
+	}); ok {
+		if v, ok := ec.EvalContextValue(t.ctxOrBg(), rec); ok {
+			raw = v
+		}
+	}
+	raw = plain(shownValue(col, rec, raw))
+	if o, ok := col.(interface{ ValueLabels() map[string]string }); ok {
+		if l := o.ValueLabels()[groupKey(raw)]; l != "" {
+			return rowGroup{l, true}
+		}
+	}
+	switch v := raw.(type) {
+	case bool:
+		if v {
+			return rowGroup{"Yes", true}
+		}
+		return rowGroup{"No", true}
+	case time.Time:
+		if tc, ok := col.(*TextColumnDef[T]); ok && tc.isDateTime {
+			return rowGroup{v.Format(tc.dateTimeFmt), true}
+		}
+	}
+	return rowGroup{groupKey(raw), !typed(raw)}
+}
+
+// plain is what a pointer points to, and nil for a nil pointer.
+func plain(raw any) any {
+	v := reflect.ValueOf(raw)
+	for v.Kind() == reflect.Pointer {
+		if v.IsNil() {
+			return nil
+		}
+		v = v.Elem()
+	}
+	if !v.IsValid() {
+		return nil
+	}
+	return v.Interface()
 }
