@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Signing in with something other than an email address: `LoginPage.IdentifierLabel`.** `filament.LoginPage{IdentifierLabel: "Student number"}` renames the field on the web sign-in page and lets it take any text. A `RememberLabel` of `"-"` leaves the "Remember me" box out.
+
 ## [v1.98.0] - 2026-12-29
 
 ### Added

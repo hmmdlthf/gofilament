@@ -1968,13 +1968,16 @@ func (p *Panel) renderLoginScreen(ctx *Context, status int, errMsg, identifier s
 	if p.canResetPassword() {
 		forgot = fmt.Sprintf(`<a href="%s/forgot-password">Forgot password?</a>`, p.path)
 	}
+	row := p.loginPage.rememberHTML() + forgot
+	if row != "" {
+		row = `<div class="filament-auth-row">` + row + `</div>`
+	}
 	body := fmt.Sprintf(`%s
     %s
     <form method="POST" action="%s/login">
       %s%s
       <div class="form-group form-group-icon">
-        <label class="form-label" for="email">Email address</label>
-        <input type="email" id="email" name="email" required placeholder="admin@example.com" value="%s" class="form-control" autocomplete="username" />
+        %s
         %s
       </div>
       <div class="form-group form-group-icon">
@@ -1983,15 +1986,12 @@ func (p *Panel) renderLoginScreen(ctx *Context, status int, errMsg, identifier s
         %s
         <button type="button" class="filament-icon-btn" data-reveal="password" title="Show password" aria-label="Show password" aria-pressed="false">%s%s</button>
       </div>
-      <div class="filament-auth-row">
-        <label><input type="checkbox" name="remember" value="1" /> %s</label>
-        %s
-      </div>
+      %s
       <button type="submit" class="btn btn-primary btn-block">%s</button>
     </form>
-    %s`, errHTML, p.socialButtonsHTML(ctx), p.path, p.csrfHiddenInput(ctx.Context, ""), returnToInput(ctx.Context), html.EscapeString(identifier),
+    %s`, errHTML, p.socialButtonsHTML(ctx), p.path, p.csrfHiddenInput(ctx.Context, ""), returnToInput(ctx.Context), p.loginPage.identifierHTML(identifier),
 		icons.SVG("person"), icons.SVG("lock"), icons.SVG("visibility", "gf-eye"), icons.SVG("visibility_off", "gf-eye-off"),
-		html.EscapeString(orDefault(p.loginPage.RememberLabel, "Remember me")), forgot, html.EscapeString(orDefault(p.loginPage.SubmitLabel, "Sign In")), register)
+		row, html.EscapeString(orDefault(p.loginPage.SubmitLabel, "Sign In")), register)
 	return p.renderAuthPage(ctx, status, "Sign In", orDefault(p.loginPage.Title, "Sign in"), orDefault(p.loginPage.Subtitle, "Enter your details to continue."), body, false)
 }
 
