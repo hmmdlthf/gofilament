@@ -405,8 +405,8 @@ class _ChartPainter extends CustomPainter {
     final step = plot.width / math.max(n, 1);
     final every = (n / 8).ceil().clamp(1, n);
     for (var i = 0; i < n; i += every) {
-      _text(canvas, labels[i], Offset(plot.left + step * i, plot.bottom + 4),
-          step * every, TextAlign.center);
+      _below(canvas, labels[i], plot.left + step * (i + 0.5), plot,
+          step * every);
     }
 
     if (selected != null && selected! < n) {
@@ -474,6 +474,20 @@ class _ChartPainter extends CustomPainter {
       ellipsis: '…',
     )..layout(minWidth: width, maxWidth: width);
     tp.paint(canvas, at);
+  }
+
+  /// A label under the middle of its bar or point, within the chart.
+  void _below(Canvas canvas, String s, double middle, Rect plot, double width) {
+    final tp = TextPainter(
+      text: TextSpan(text: s, style: textStyle.copyWith(fontSize: 10)),
+      textDirection: RegExp(r'[\u0590-\u08FF]').hasMatch(s)
+          ? TextDirection.rtl
+          : TextDirection.ltr,
+      maxLines: 1,
+      ellipsis: '…',
+    )..layout(maxWidth: width);
+    final x = math.min(middle - tp.width / 2, plot.right - tp.width);
+    tp.paint(canvas, Offset(math.max(0, x), plot.bottom + 4));
   }
 
   @override

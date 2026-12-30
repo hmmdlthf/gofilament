@@ -1630,7 +1630,7 @@ adminPanel.Widgets(
 
 - **Stats**: `Change(percent, caption)` or `ChangeBetween(current, previous, caption)` (left out when the previous figure is zero), `LowerIsBetter()`, `ChartValues([]float64)` (or `Chart([]int)`), `URL(...)`.
 - **Charts**: `Money(currency)` / `ValueFormat(...)`, `FilterOrder(...)`, `Description(...)`, and per-dataset `Type: "bar"` or `"line"`. In the Flutter admin, hovering or tapping shows the values at that point, or a slice's value and share.
-- **Tables**: column `Format` and `Align`, `Description`, `EmptyText`. A row with `widgets.RowURL` opens it. `Wrap: true` shows a long text on several lines, and `Colors: map[string]string{"Rejected": "danger"}` colours values by what they are.
+- **Tables**: column `Format` and `Align`, `Description`, `EmptyText`. A row with `widgets.RowURL` opens it. `Wrap: true` shows a long text on several lines, and `Colors: map[string]string{"Rejected": "danger"}` colours values by what they are. In the Flutter admin, `Share` sets how much of the width a column gets, and `HideOnPhone` leaves it out on phones.
 - **Breakdowns**: an item with a `URL` opens it.
 - **Links** (stat `URL`, table rows, quick actions, banner actions) are panel URLs such as `/app/resources/orders?filter_status=paid&search=rice` or `orders/42`. The Flutter admin opens the resource with those filters (`filter_<name>=` or `filters[<name>]=`) and the search.
 - **Every widget** has `Span`, `Order` and `Visible(fn)`, and most have `Key(id)`. In the Flutter admin, tables, breakdowns, progress meters, quick actions and banners are drawn as well as stats and charts. A dismissible banner can be closed for the visit.

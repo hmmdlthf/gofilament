@@ -63,10 +63,11 @@ Map<String, dynamic> _answer(Map<String, String> query) {
             'wrap': true,
             'colors': {'Rejected': 'danger'}
           },
-          {'name': 'other', 'label': 'Other'},
+          {'name': 'other', 'label': 'Other', 'share': 1},
+          {'name': 'more', 'label': 'More', 'hide_on_phone': true},
         ],
         'rows': [
-          {'what': 'Rejected', 'other': 'x'}
+          {'what': 'Rejected', 'other': 'x', 'more': 'y'}
         ],
       },
     ],
@@ -111,6 +112,8 @@ void main() {
         (tester) async {
       final panel = await _open(tester, size);
       expect(find.text('default/all/live'), findsOneWidget);
+      expect(
+          find.text('More'), size.width < 600 ? findsNothing : findsOneWidget);
 
       await tester.tap(find.text('Test'));
       await tester.pumpAndSettle();
@@ -144,6 +147,12 @@ void main() {
     expect(rejected.style!.fontWeight, FontWeight.w600);
     expect(rejected.maxLines, isNull);
     expect(tester.widget<Text>(find.text('x')).maxLines, 1);
+    // a share of 1 of 7, where the others have 3
+    expect(
+        tester.getTopLeft(find.text('y')).dx -
+            tester.getTopLeft(find.text('x')).dx,
+        lessThan(tester.getTopLeft(find.text('x')).dx -
+            tester.getTopLeft(find.text('Rejected')).dx));
 
     await tester.tap(find.byKey(const Key('widget-states-item-0')));
     await tester.pumpAndSettle();

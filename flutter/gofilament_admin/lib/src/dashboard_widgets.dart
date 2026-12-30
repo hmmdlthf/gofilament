@@ -268,9 +268,12 @@ class DashboardStatCard extends StatelessWidget {
                 ? Icons.trending_flat
                 : (up ? Icons.trending_up : Icons.trending_down),
             size: 16,
+            // up is up in right-to-left languages too
+            textDirection: TextDirection.ltr,
             color: c),
         const SizedBox(width: 4),
         Text('${change > 0 ? '+' : ''}${formatNumber(change, decimals: 1)}%',
+            textDirection: TextDirection.ltr,
             style: theme.textTheme.bodySmall
                 ?.copyWith(color: c, fontWeight: FontWeight.w600)),
         if (caption.isNotEmpty) ...[
@@ -402,8 +405,10 @@ class DashboardTable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final phone = MediaQuery.sizeOf(context).width < 600;
     final cols = (dto['columns'] is List ? dto['columns'] as List : const [])
         .whereType<Map>()
+        .where((c) => !phone || c['hide_on_phone'] != true)
         .toList();
     final rows = (dto['rows'] is List ? dto['rows'] as List : const [])
         .whereType<Map>()
@@ -441,7 +446,9 @@ class DashboardTable extends StatelessWidget {
       );
     }
 
-    int flex(Map c) => align(c) == TextAlign.start ? 3 : 2;
+    int flex(Map c) => c['share'] is num && c['share'] as num > 0
+        ? (c['share'] as num).toInt()
+        : (align(c) == TextAlign.start ? 3 : 2);
     Widget cells(List<Widget> children) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Row(children: children));

@@ -20,6 +20,11 @@ type TableWidgetColumn struct {
 	Wrap bool
 	// Colors gives values a colour, as a badge column does: {"Paid": "success"}.
 	Colors map[string]string
+	// Share is how much of the width the column gets in the Flutter admin,
+	// beside the others: 3 for text and 2 for numbers when it is zero.
+	Share int
+	// HideOnPhone leaves the column out in the Flutter admin on phones.
+	HideOnPhone bool
 }
 
 // RowURL is the row key that makes a row open a panel URL when tapped.
@@ -114,6 +119,12 @@ func (w *TableWidget) ToWidgetDTO(ctx *filament.Context) map[string]any {
 		}
 		if len(c.Colors) > 0 {
 			col["colors"] = c.Colors
+		}
+		if c.Share > 0 {
+			col["share"] = c.Share
+		}
+		if c.HideOnPhone {
+			col["hide_on_phone"] = true
 		}
 		cols = append(cols, col)
 	}
