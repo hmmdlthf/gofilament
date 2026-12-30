@@ -403,7 +403,8 @@ class _ChartPainter extends CustomPainter {
 
     final n = labels.length;
     final step = plot.width / math.max(n, 1);
-    final every = (n / 8).ceil().clamp(1, n);
+    // eight labels at most, and fewer where a phone has no room for them
+    final every = math.max(1, math.max((n / 8).ceil(), (56 / step).ceil()));
     for (var i = 0; i < n; i += every) {
       _below(canvas, labels[i], plot.left + step * (i + 0.5), plot,
           step * every);
