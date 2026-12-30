@@ -92,6 +92,7 @@ Future<ColumnFilterResult?> showColumnFilter(
   if (anchor == null) {
     return showModalBottomSheet<ColumnFilterResult>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,

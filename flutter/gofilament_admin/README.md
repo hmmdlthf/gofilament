@@ -26,6 +26,7 @@ Scaffold an app that uses it with `flutterclient.GenerateAdminApp`.
 | Export to CSV and Excel, built in the client | list pages, capped by `export.max_rows` |
 | Dashboard | `GET /api/widgets` (stats) |
 | Browser-style tabs (`Panel.BrowserTabs()`) | `GET /api/schema` (`browser_tabs`) |
+| Record pages beside the menu (`Panel.PagesInLayout()`) | `GET /api/schema` (`pages_in_layout`) |
 
 One web build serves every panel and every host: the panel path is read from the page URL.
 Column names may be dotted paths (`edges.category.name`) to show fields of eager-loaded related records.

@@ -234,7 +234,10 @@ class _RecordViewState extends State<RecordView>
 
   bool _openInApp(String url) {
     if (!widget.onOpenUrl!(url)) return false;
-    if (mounted) Navigator.of(context).pop(_changed);
+    // in the layout, opening a screen may have closed this page already
+    if (mounted && ModalRoute.of(context)?.isActive != false) {
+      Navigator.of(context).pop(_changed);
+    }
     return true;
   }
 

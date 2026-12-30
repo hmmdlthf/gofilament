@@ -1025,6 +1025,7 @@ class _ResourceListPageState extends State<ResourceListPage>
   /// Opens record [id]'s view page as a route above the list (so polls
   /// pause while it is open); the list reloads when it reports a change.
   Future<void> _openView(String id) async {
+    final writes = admin.writes;
     final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         settings: RouteSettings(
@@ -1045,7 +1046,8 @@ class _ResourceListPageState extends State<ResourceListPage>
         ),
       ),
     );
-    if (changed == true && mounted) _reload();
+    // closed from the menu it reports nothing
+    if ((changed == true || writes != admin.writes) && mounted) _reload();
   }
 
   /// Cancels the reload a refresh-on-return link action waits for.
