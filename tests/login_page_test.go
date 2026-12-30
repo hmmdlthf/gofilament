@@ -72,6 +72,25 @@ func TestLoginPageSplit(t *testing.T) {
 	}
 }
 
+// A panel whose people sign in with something other than an email address.
+func TestLoginPageIdentifier(t *testing.T) {
+	w := loginPageClient(t, func(p *filament.Panel) {
+		p.LoginPage(filament.LoginPage{Layout: filament.LoginSplit, IdentifierLabel: "Student <number>", RememberLabel: "-"})
+	})
+	body := w.do("GET", "/admin/login", nil).Body.String()
+	wantAll(t, body, `for="email">Student &lt;number&gt;</label>`, `<input type="text"`)
+	for _, bad := range []string{`type="email"`, "admin@example.com", `name="remember"`, "filament-auth-row"} {
+		if strings.Contains(body, bad) {
+			t.Errorf("found %q", bad)
+		}
+	}
+	rec := w.do("POST", "/admin/login", url.Values{"_token": {w.csrfFrom(body)}, "email": {`NS"1`}})
+	if rec.Code != 422 {
+		t.Errorf("no password answered %d", rec.Code)
+	}
+	wantAll(t, rec.Body.String(), "Student &lt;number&gt; and password are required.", `value="NS&#34;1"`)
+}
+
 func TestLoginPageCoverShowsTheBrand(t *testing.T) {
 	w := loginPageClient(t, func(p *filament.Panel) {
 		p.LoginPage(filament.LoginPage{Layout: filament.LoginCover, ImageURL: `/a.jpg"x`})

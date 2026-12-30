@@ -709,6 +709,8 @@ panel.LoginPage(filament.LoginPage{
 })
 ```
 
+`IdentifierLabel` renames the email field for people who sign in with something else, such as a student number, and lets it take any text; a `RememberLabel` of `"-"` leaves the "Remember me" box out.
+
 `Background` and `TextColor` (hex) colour the artwork, the panel's primary colour with white text by default. `Font` with `FontURL` loads a font file for these pages only. What `Artwork` returns is written as it is, on a page anyone can open: escape what comes from users, and leave out what only signed-in people may see.
 
 ---

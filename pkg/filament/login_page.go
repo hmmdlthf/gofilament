@@ -55,7 +55,12 @@ type LoginPage struct {
 	// continue."; a Subtitle of "-" leaves the line out.
 	Title    string
 	Subtitle string
-	// SubmitLabel and RememberLabel replace "Sign In" and "Remember me".
+	// IdentifierLabel names what people sign in with when it is not an email
+	// address: "Student number". The field then takes any text, and the
+	// AuthValidator gets it as it was typed.
+	IdentifierLabel string
+	// SubmitLabel and RememberLabel replace "Sign In" and "Remember me"; a
+	// RememberLabel of "-" leaves the box out.
 	SubmitLabel   string
 	RememberLabel string
 	Links         []LoginLink
@@ -71,6 +76,24 @@ type LoginPage struct {
 func (p *Panel) LoginPage(page LoginPage) *Panel {
 	p.loginPage = page
 	return p
+}
+
+// identifierHTML is the label and box for what people sign in with.
+func (l LoginPage) identifierHTML(value string) string {
+	label, attrs := "Email address", `type="email" placeholder="admin@example.com"`
+	if l.IdentifierLabel != "" {
+		label, attrs = l.IdentifierLabel, `type="text" autocapitalize="none" spellcheck="false"`
+	}
+	return fmt.Sprintf(`<label class="form-label" for="email">%s</label>
+        <input %s id="email" name="email" required value="%s" class="form-control" autocomplete="username" />`,
+		html.EscapeString(label), attrs, html.EscapeString(value))
+}
+
+func (l LoginPage) rememberHTML() string {
+	if l.RememberLabel == "-" {
+		return ""
+	}
+	return fmt.Sprintf(`<label><input type="checkbox" name="remember" value="1" /> %s</label>`, html.EscapeString(orDefault(l.RememberLabel, "Remember me")))
 }
 
 func (l LoginPage) linksHTML() string {

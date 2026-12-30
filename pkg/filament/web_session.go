@@ -274,7 +274,7 @@ func (p *Panel) handleWebLogin(c *gcontext.Context) error {
 	}
 	password := c.FormValue("password")
 	if identifier == "" || password == "" {
-		return p.renderLoginScreen(ctx, http.StatusUnprocessableEntity, "Email and password are required.", identifier)
+		return p.renderLoginScreen(ctx, http.StatusUnprocessableEntity, orDefault(p.loginPage.IdentifierLabel, "Email")+" and password are required.", identifier)
 	}
 	if p.authValidator == nil {
 		return p.renderLoginScreen(ctx, http.StatusNotImplemented, "Sign-in is not configured for this panel.", identifier)
