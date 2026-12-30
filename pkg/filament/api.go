@@ -534,6 +534,7 @@ func (p *Panel) RegisterAPIRoutes(r *router.Router) {
 			"resources":                          resourceDTOs,
 			"widgets_count":                      len(p.widgets),
 			"widgets":                            p.EvaluateWidgetDTOs(ctx),
+			"dashboard_filters":                  p.dashboardFiltersDTO(ctx),
 			"account_nav_placement":              string(p.GetAccountNavPlacement()),
 			"requires_auth":                      p.requiresAuth,
 			"session_duration":                   int(p.GetSessionDuration().Seconds()),
@@ -772,6 +773,7 @@ func (p *Panel) RegisterAPIRoutes(r *router.Router) {
 		widgetData := p.EvaluateWidgetDTOs(ctx)
 		return c.JSON(http.StatusOK, map[string]any{
 			"widgets": widgetData,
+			"filters": p.dashboardFiltersDTO(ctx),
 		})
 	})
 

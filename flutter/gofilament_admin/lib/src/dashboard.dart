@@ -32,27 +32,39 @@ class _DashboardPageState extends State<DashboardPage>
   void refreshOnReturn() => _load();
 
   List<Map<String, dynamic>>? _widgets;
+  List<Map<String, dynamic>> _filters = const [];
   String? _error;
+  bool _choosing = false;
+  int _asked = 0;
+
+  static List<Map<String, dynamic>> _maps(dynamic v) => (v is List ? v : [])
+      .whereType<Map>()
+      .map((m) => Map<String, dynamic>.from(m))
+      .toList();
 
   @override
   void initState() {
     super.initState();
     final initial = widget.admin.schema['widgets'];
-    if (initial is List) {
-      _widgets = initial
-          .whereType<Map>()
-          .map((m) => Map<String, dynamic>.from(m))
-          .toList();
+    // The schema's widgets are for the choices that the server starts with.
+    if (initial is List && widget.admin.dashboardChoices.isEmpty) {
+      _widgets = _maps(initial);
+      _filters = _maps(widget.admin.schema['dashboard_filters']);
     }
     _load();
   }
 
   Future<void> _load() async {
+    final asked = ++_asked;
     try {
-      final w = await widget.admin.api.widgets();
-      if (mounted) {
+      final d = await widget.admin.api.dashboard(
+        Map.of(widget.admin.dashboardChoices),
+      );
+      // only the answer to the latest choice counts
+      if (mounted && asked == _asked) {
         setState(() {
-          _widgets = w;
+          _widgets = d.widgets;
+          _filters = d.filters;
           _error = null;
         });
       }
@@ -62,7 +74,20 @@ class _DashboardPageState extends State<DashboardPage>
       if (mounted && _widgets == null) {
         setState(() => _error = tr('Could not load the dashboard.'));
       }
+    } finally {
+      if (mounted && asked == _asked) setState(() => _choosing = false);
     }
+  }
+
+  void _choose(String name, String value) {
+    widget.admin.dashboardChoices[name] = value;
+    setState(() {
+      _choosing = true;
+      for (final f in _filters) {
+        if (f['name'] == name) f['value'] = value;
+      }
+    });
+    _load();
   }
 
   /// Widgets in their `sort` order (stable for equal values).
@@ -88,7 +113,7 @@ class _DashboardPageState extends State<DashboardPage>
       case 'table':
         return DashboardTable(dto: w, onOpen: open);
       case 'breakdown':
-        return DashboardBreakdown(dto: w);
+        return DashboardBreakdown(dto: w, onOpen: open);
       case 'progress':
         return DashboardProgress(dto: w);
       case 'quick_actions':
@@ -136,6 +161,11 @@ class _DashboardPageState extends State<DashboardPage>
               style: theme.textTheme.bodyMedium
                   ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
           const SizedBox(height: 20),
+          if (_filters.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: DashboardFilters(filters: _filters, onChoose: _choose),
+            ),
           for (final m in widget.admin.workflowMaps)
             if (m['on_dashboard'] == true && widget.onOpen != null)
               Padding(
@@ -147,9 +177,15 @@ class _DashboardPageState extends State<DashboardPage>
                     onOpen: widget.onOpen!,
                     card: true),
               ),
-          DashboardGrid(
-            widgets: _sorted(_widgets!),
-            builder: (w) => _widget(w),
+          // Figures of the last choice must not pass for those of the new one.
+          AnimatedOpacity(
+            key: const Key('dashboard-widgets'),
+            opacity: _choosing ? 0.4 : 1,
+            duration: const Duration(milliseconds: 150),
+            child: DashboardGrid(
+              widgets: _sorted(_widgets!),
+              builder: (w) => _widget(w),
+            ),
           ),
           if (_widgets!.isEmpty &&
               !widget.admin.workflowMaps.any((m) => m['on_dashboard'] == true))

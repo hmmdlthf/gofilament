@@ -94,7 +94,7 @@ func TestTableColumnsFormatsAndEmptyRows(t *testing.T) {
 		Rows(func(ctx *filament.Context) []map[string]any { return nil }).
 		Span(1).Key("top")
 	dto := w.ToWidgetDTO(nil)
-	cols := dto["columns"].([]map[string]string)
+	cols := dto["columns"].([]map[string]any)
 	if cols[1]["format"] != "money" || dto["empty_text"] != "No sales yet" || dto["description"] != "By revenue this month" {
 		t.Fatalf("table dto: %v", dto)
 	}

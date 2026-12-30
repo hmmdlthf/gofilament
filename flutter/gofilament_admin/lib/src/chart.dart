@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'i18n.dart';
 
+import 'api.dart';
 import 'controller.dart';
 import 'dashboard_widgets.dart' show formatWidgetValue;
 import 'theme.dart';
@@ -33,15 +34,37 @@ class _AdminChartCardState extends State<AdminChartCard> {
   static Map<String, dynamic> _asMap(dynamic v) =>
       v is Map ? Map<String, dynamic>.from(v) : const {};
 
+  /// The dashboard has loaded again, maybe for another choice above it. Its
+  /// data is for the default period, so another one is asked for again.
+  @override
+  void didUpdateWidget(AdminChartCard old) {
+    super.didUpdateWidget(old);
+    if (identical(old.dto, widget.dto)) return;
+    if (_filter == '${widget.dto['default_filter'] ?? ''}') {
+      _asked++;
+      _data = _asMap(widget.dto['data']);
+      _selected = null;
+      _loading = false;
+    } else {
+      _select(_filter);
+    }
+  }
+
+  int _asked = 0;
+
   Future<void> _select(String filter) async {
+    final asked = ++_asked;
     setState(() {
       _filter = filter;
       _loading = true;
     });
     try {
-      final d = await widget.admin.api
-          .get('/widgets/${widget.dto['id']}/data', {'filter': filter});
-      if (mounted) {
+      final d =
+          await widget.admin.api.get('/widgets/${widget.dto['id']}/data', {
+        ...AdminApi.dashboardQuery(widget.admin.dashboardChoices),
+        'filter': filter,
+      });
+      if (mounted && asked == _asked) {
         setState(() {
           _data = _asMap(d);
           _selected = null;
@@ -50,7 +73,7 @@ class _AdminChartCardState extends State<AdminChartCard> {
     } catch (_) {
       // keep the previous data
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && asked == _asked) setState(() => _loading = false);
     }
   }
 

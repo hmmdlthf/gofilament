@@ -16,6 +16,8 @@ type BreakdownItem struct {
 	Percentage float64 `json:"percentage"`
 	Color      string  `json:"color"` // hex or color token
 	Icon       string  `json:"icon,omitempty"`
+	// URL is a panel URL that the item opens, such as a filtered list.
+	URL string `json:"url,omitempty"`
 }
 
 // BreakdownWidget displays a segmented distribution bar and category list.
@@ -108,6 +110,10 @@ func (w *BreakdownWidget) Render(ctx *filament.Context) string {
 	// Category items list
 	sb.WriteString(`<div style="display: flex; flex-direction: column; gap: 0.75rem;">`)
 	for _, it := range items {
+		label := html.EscapeString(it.Label)
+		if it.URL != "" {
+			label = fmt.Sprintf(`<a href="%s">%s</a>`, html.EscapeString(it.URL), label)
+		}
 		sb.WriteString(fmt.Sprintf(`
   <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.875rem;">
     <div style="display: flex; align-items: center; gap: 0.5rem;">
@@ -120,7 +126,7 @@ func (w *BreakdownWidget) Render(ctx *filament.Context) string {
     </div>
   </div>`,
 			it.Color,
-			html.EscapeString(it.Label),
+			label,
 			html.EscapeString(it.Formatted),
 			it.Percentage,
 		))

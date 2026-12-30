@@ -105,6 +105,10 @@ class AdminController extends ChangeNotifier {
   /// can be created, edited or run, and the live schema replaces it.
   final Map<String, dynamic>? initialSchema;
 
+  /// What is chosen above the dashboard, by the filter's name. It stays while
+  /// people go to another screen and come back.
+  final Map<String, String> dashboardChoices = {};
+
   /// False while the shell is drawn from [initialSchema].
   bool get schemaIsLive => schema.isNotEmpty && schema['snapshot'] != true;
 

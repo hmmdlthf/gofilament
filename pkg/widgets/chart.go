@@ -326,6 +326,14 @@ func (w *ChartWidget) Render(ctx *filament.Context) string {
 
     window.FilamentCharts = window.FilamentCharts || {
       instances: {},
+      // the choices above the dashboard (Panel.DashboardFilters)
+      chosen: function() {
+        var out = '';
+        new URLSearchParams(location.search).forEach(function(value, name) {
+          if (name.indexOf('filter_') === 0) out += '&' + encodeURIComponent(name) + '=' + encodeURIComponent(value);
+        });
+        return out;
+      },
       // slices without a colour of their own take one each
       paint: function(type, sets) {
         var brand = getComputedStyle(document.documentElement).getPropertyValue('--primary-600').trim() || '#d97706';
@@ -346,7 +354,7 @@ func (w *ChartWidget) Render(ctx *filament.Context) string {
       update: function(id, filter) {
         var inst = this.instances[id];
         if (!inst || !inst.endpoint) return;
-        fetch(inst.endpoint + '?filter=' + encodeURIComponent(filter))
+        fetch(inst.endpoint + '?filter=' + encodeURIComponent(filter) + window.FilamentCharts.chosen())
           .then(function(r) { return r.json(); })
           .then((d) => {
             inst.chart.data.labels = d.labels || [];
@@ -362,7 +370,7 @@ func (w *ChartWidget) Render(ctx *filament.Context) string {
         var until = untilEl ? untilEl.value : '';
         var inst = this.instances[id];
         if (!inst || !inst.endpoint) return;
-        fetch(inst.endpoint + '?from=' + encodeURIComponent(from) + '&until=' + encodeURIComponent(until))
+        fetch(inst.endpoint + '?from=' + encodeURIComponent(from) + '&until=' + encodeURIComponent(until) + window.FilamentCharts.chosen())
           .then(function(r) { return r.json(); })
           .then((d) => {
             inst.chart.data.labels = d.labels || [];
