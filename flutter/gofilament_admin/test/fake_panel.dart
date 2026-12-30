@@ -357,6 +357,9 @@ class FakePanel {
   /// Panel.BrowserTabs: the most tabs that stay open (null: no tabs).
   int? browserTabs;
 
+  /// Panel.PagesInLayout.
+  bool pagesInLayout = false;
+
   /// Pages the server lists in `client_pages`.
   List<String> clientPages = const [];
 
@@ -1172,6 +1175,7 @@ class FakePanel {
 
   Map<String, dynamic> _schema() => {
         if (browserTabs != null) 'browser_tabs': {'max': browserTabs},
+        'pages_in_layout': pagesInLayout,
         'path': panelPath,
         'global_search': {'enabled': globalSearch},
         if (sidebar != null) 'sidebar': sidebar,

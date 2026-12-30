@@ -109,6 +109,7 @@ const Map<String, dynamic> panelSchema = <String, dynamic>{
     },
   ],
   'notifications': false,
+  'pages_in_layout': false,
   'path': '/admin',
   'remember_me_duration': 2592000,
   'requires_auth': true,

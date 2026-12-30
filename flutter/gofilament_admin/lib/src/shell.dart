@@ -162,8 +162,11 @@ class _TabRoutes extends NavigatorObserver {
   final _routes = <Route<dynamic>>[];
   VoidCallback? onChange;
 
-  /// How many pages are above the tab's screen.
+  /// How much is open above the tab's screen: pages, menus and sheets.
   int get depth => _routes.isEmpty ? 0 : _routes.length - 1;
+
+  /// Whether a page is above the tab's screen, not only a menu or a sheet.
+  bool get hasPage => _routes.skip(1).any((r) => r is PageRoute);
 
   String? get location {
     for (final r in _routes.reversed) {
@@ -339,8 +342,8 @@ class _AdminShellState extends State<AdminShell> implements BrowserTabActions {
         select(has.first.id);
         return;
       }
-      _tab.popToFirst();
     }
+    _tab.popToFirst();
     open();
   }
 
@@ -372,6 +375,8 @@ class _AdminShellState extends State<AdminShell> implements BrowserTabActions {
         // a link on a record: the record stays, the link gets its own tab
         if (admin.hasBrowserTabs && _tab.routes.depth > 0) {
           _add('resource:${parts[0]}');
+        } else {
+          _tab.popToFirst();
         }
         setState(() {
           _tab.fresh = false;
@@ -401,13 +406,13 @@ class _AdminShellState extends State<AdminShell> implements BrowserTabActions {
   }
 
   /// The shown screen's list-level location: `/`, `/resources/<slug>`,
-  /// `/maps/<id>` or `/pages/<id>`; with tabs also the record open in the
-  /// tab, `/resources/<slug>/<id>`.
+  /// `/maps/<id>` or `/pages/<id>`; with tabs or pages in the layout also the
+  /// open record, `/resources/<slug>/<id>`.
   String get _location => _locationOf(_tab);
 
   String _locationOf(_ShellTab tab) {
     final current = tab.current, record = tab.record;
-    if (admin.hasBrowserTabs && record != null) {
+    if (admin.pagesInLayout && record != null) {
       return tab.above ?? '/resources/${current.substring(9)}/$record';
     }
     return current == _dashboard || current == _home
@@ -542,7 +547,9 @@ class _AdminShellState extends State<AdminShell> implements BrowserTabActions {
   /// A page opened or closed in a tab. That happens while the app builds.
   void _routesMoved() => WidgetsBinding.instance
     ..addPostFrameCallback((_) {
-      if (mounted) _tabsMoved();
+      if (!mounted) return;
+      // a link that waits for the live schema stays (see build)
+      admin.initialLocation.isEmpty ? _tabsMoved() : setState(() {});
     })
     ..ensureVisualUpdate();
 
@@ -707,7 +714,8 @@ class _AdminShellState extends State<AdminShell> implements BrowserTabActions {
           tabs: _tabList, changes: _tabsChanged, actions: this)));
 
   /// The screens of the open tabs, each with a navigator of its own, so a
-  /// record opens in its tab. Only the active tab's are on screen.
+  /// record opens in its tab, beside the menu. Only the active tab's are on
+  /// screen. Without tabs there is one.
   Widget _tabViews() {
     _tab
       ..built = true
@@ -888,6 +896,8 @@ class _AdminShellState extends State<AdminShell> implements BrowserTabActions {
       }
       _tab.fresh = false;
       _tabsChanged.value++;
+    } else {
+      _tab.popToFirst();
     }
     setState(() {
       _current = id;
@@ -913,7 +923,7 @@ class _AdminShellState extends State<AdminShell> implements BrowserTabActions {
     return page.isEmpty ? '' : admin.pageLabel(page.first);
   }
 
-  Widget _body() => admin.hasBrowserTabs ? _tabViews() : _bodyOf(_tab);
+  Widget _body() => admin.pagesInLayout ? _tabViews() : _bodyOf(_tab);
 
   Widget _bodyOf(_ShellTab tab) {
     final current = tab.current;
@@ -1016,10 +1026,14 @@ class _AdminShellState extends State<AdminShell> implements BrowserTabActions {
             : child;
     final phone = AdminFormFactor.of(context) == AdminFormFactor.phone;
     final tabs = admin.hasBrowserTabs;
-    final above = tabs ? _tab.routes.depth : 0;
-    // on a phone a record has the whole screen, with a bar of its own
-    final bar = !phone || above == 0;
+    final nested = admin.pagesInLayout;
+    final above = nested ? _tab.routes.depth : 0;
+    // on a phone, and without tabs on a tablet, a record has the whole
+    // screen, with a bar of its own
+    final bar =
+        wide || (tabs && !phone) || !nested || !_tab.routes.hasPage;
     final shell = Scaffold(
+      drawerEnableOpenDragGesture: bar,
       drawer: wide
           ? null
           : Drawer(
@@ -1094,9 +1108,9 @@ class _AdminShellState extends State<AdminShell> implements BrowserTabActions {
         ),
       ),
     );
-    if (!tabs) return shell;
+    if (!nested) return shell;
     return PopScope(
-      // the device's back button closes the record in the tab first
+      // the device's back button closes the record beside the menu first
       canPop: above == 0,
       onPopInvokedWithResult: (popped, _) {
         if (!popped) _tab.navigatorState?.maybePop();

@@ -98,6 +98,7 @@ type Panel struct {
 	sidebarDefault                  SidebarMode
 	topNavigation                   bool
 	browserTabs                     *BrowserTabs // nil: off
+	pagesInLayout                   bool
 	maxContentWidth                 ContentWidth
 	navigationGroups                []string
 	navigationLayout                []*NavigationGroupDef

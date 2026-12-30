@@ -187,6 +187,21 @@ The storefront layout has no tabs. These are not the status tabs over a list: se
 
 On the web, a page's scripts can use `Filament.tabs.open(url)`. When a tab with a page that is still there comes back, `filament:navigate` fires with `detail.restored` set to `true`: the page's own scripts do not run again then. With `DisableBoost()` tabs work too, but each change of tab loads the page. In Flutter, `AdminTabScope.isActive(context)` tells a page of your own whether its tab is on screen, and the mixin `RefreshOnReturn` loads it again after changes elsewhere. Try it with `TABS=1 go run ./examples/boost` and `node examples/boost/tabs.mjs`.
 
+### Pages beside the menu
+
+In the Flutter admin a record's page opens over the whole window. That suits phones, but on a desktop the menu is gone while it is open. A panel can keep it:
+
+```go
+panel.PagesInLayout()
+```
+
+- **Desktops** (1024 pixels and wider) open the page in the content area, beside the sidebar and under the top bar. So do pages that an app's own screens push with `Navigator.of(context)`. Choosing a screen in the menu closes the page.
+- **Tablets and phones** keep the whole screen for it.
+- The address names the open record, so a reload or a shared link opens it again.
+- Forms stay dialogs over the panel, so what was typed is saved or cancelled before anything else is opened. A page with `fullscreen: true`, such as a till, keeps the whole window.
+
+It is off until a panel asks for it. `BrowserTabs` includes it: there a record opens in its tab, on tablets too. The web panel always works like this, and the storefront layout never.
+
 ### Panel Initialization & Core Configuration
 
 ```go
@@ -2224,7 +2239,7 @@ The admin marks its own controls so a walk can point at them. The names are stab
 
 Only navigation, search, filters, tabs and cancel are marked safe. Save, row actions, header actions and view actions are not, so a walk stops at "Press it" before them. Password and obscured fields are marked private. Header actions that sit in the overflow menu (always the case on phones) carry no marks, and neither do workflow-map entries or the form's close button.
 
-**Locations the admin reports** (after the panel path): `/`, `/resources/<slug>`, `/pages/<id>`, `/maps/<id>`, and for screens pushed above the shell `/resources/<slug>/new`, `/resources/<slug>/<id>` and `/resources/<slug>/<id>/edit`. The browser hash stays list-level, except in a panel with `BrowserTabs`, where a record belongs to its tab and the hash names it.
+**Locations the admin reports** (after the panel path): `/`, `/resources/<slug>`, `/pages/<id>`, `/maps/<id>`, and for screens pushed above the shell `/resources/<slug>/new`, `/resources/<slug>/<id>` and `/resources/<slug>/<id>/edit`. The browser hash stays list-level, except in a panel with `BrowserTabs` or `PagesInLayout`, where the hash names the open record.
 
 **Microphone permission (voice messages)**
 

@@ -170,6 +170,8 @@ Future<T?> showAdaptiveSheet<T>(
   if (AdminFormFactor.of(context) == AdminFormFactor.phone) {
     return showModalBottomSheet<T>(
       context: context,
+      // over the whole app, as the dialog is, also from a page in the layout
+      useRootNavigator: true,
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,

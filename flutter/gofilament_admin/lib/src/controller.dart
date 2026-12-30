@@ -224,6 +224,13 @@ class AdminController extends ChangeNotifier {
   /// many at most.
   bool get hasBrowserTabs =>
       schema['browser_tabs'] is Map && layout != 'storefront';
+
+  /// Whether record pages open beside the menu on desktops (Go:
+  /// Panel.PagesInLayout), as they do in a panel with tabs.
+  bool get pagesInLayout =>
+      hasBrowserTabs ||
+      (schema['pages_in_layout'] == true && layout != 'storefront');
+
   int get maxBrowserTabs {
     final t = schema['browser_tabs'];
     final max = t is Map ? t['max'] : null;
