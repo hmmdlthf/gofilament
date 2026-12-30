@@ -49,7 +49,7 @@ func (p *Panel) renderShell(ctx *Context, status int, titleHTML, content string)
   <div class="filament-shell">
     %s%s
     <div class="filament-main">
-      %s%s
+      %s
       <main class="filament-content %s">
         %s
       </main>
@@ -63,7 +63,7 @@ func (p *Panel) renderShell(ctx *Context, status int, titleHTML, content string)
 		p.path, p.path,
 		p.RenderHeadHTML(ctx),
 		p.renderSidebarHTML(ctx), p.tabIconsHTML(),
-		p.renderBrowserTabsHTML(ctx), p.renderTopbarHTML(ctx, barTitle),
+		p.renderTopbarHTML(ctx, barTitle),
 		p.maxContentWidth,
 		p.takeNoticeHTML(ctx)+content,
 		p.RenderBodyEndHTML(ctx),
@@ -184,6 +184,8 @@ func (p *Panel) renderTopbarHTML(ctx *Context, titleHTML string) string {
 	}
 	fmt.Fprintf(&sb, `<button type="button" class="%s" onclick="Filament.sidebar.toggle()" title="Toggle Navigation Menu" aria-label="Toggle Navigation" aria-controls="filament-sidebar">%s%s</button>`,
 		class, icons.SVG("menu_open", "gf-menu-open"), icons.SVG("menu", "gf-menu-closed"))
+	// from tablets up the tabs take the title's place
+	sb.WriteString(p.renderBrowserTabsHTML(ctx))
 	if titleHTML != "" {
 		// the page's own h1 says it to screen readers
 		fmt.Fprintf(&sb, `<div class="filament-topbar-title" aria-hidden="true">%s</div>`, titleHTML)

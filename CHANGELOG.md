@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Record pages beside the menu: `Panel.PagesInLayout()`.** On desktops the Flutter admin opens a record's page in the content area, with the sidebar and the top bar still there, instead of over the whole window. The address names the record. Tablets and phones keep the whole screen for it. Off unless a panel turns it on; `BrowserTabs` includes it. See `DOCUMENTATION.md`, section 4, "Pages beside the menu".
 - **Signing in with something other than an email address: `LoginPage.IdentifierLabel`.** `filament.LoginPage{IdentifierLabel: "Student number"}` renames the field on the web sign-in page and lets it take any text. A `RememberLabel` of `"-"` leaves the "Remember me" box out.
 
+### Changed
+- **Browser tabs and the top bar are one line** on desktops and tablets, on the web and in the Flutter admin: the menu button, the tabs, then the bar's other buttons. The page's title is gone there, as the open tab has it. Phones and panels without `BrowserTabs` look as before. A `TopbarColor` colours the line, and the open tab has the page's colours.
+
 ### Fixed
 - **Browser tabs in the Flutter admin.** On phones the top bar went away while a menu or a sheet of a list was open. A list showed old rows when a record that was changed was closed with the menu.
 

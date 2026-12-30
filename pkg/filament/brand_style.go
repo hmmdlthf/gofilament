@@ -59,8 +59,11 @@ func brandStyleCSS(b Brand) string {
 			fmt.Sprintf("font-family: '%s', var(--font-sans);", cssSafe(b.HeadingFont)))
 	}
 	rule("html:root body", color("background-color", b.BackgroundColor), color("color", b.TextColor))
+	// the open tab is part of the page (Panel.BrowserTabs)
+	rule("html:root body", color("--gf-ground", b.BackgroundColor), color("--gf-ground-text", b.TextColor))
 	rule("html:root .filament-card, html:root .filament-table-wrapper", color("background-color", b.SurfaceColor))
 	rule("html:root.dark body", color("background-color", b.DarkBackgroundColor), color("color", b.DarkTextColor))
+	rule("html:root.dark body", color("--gf-ground", b.DarkBackgroundColor), color("--gf-ground-text", b.DarkTextColor))
 	rule("html:root.dark .filament-card, html:root.dark .filament-table-wrapper", color("background-color", b.DarkSurfaceColor))
 	// a bar with its own colour gets text, lines and hovers mixed from the
 	// colour of its text, so any pair works
