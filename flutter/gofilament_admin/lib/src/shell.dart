@@ -1072,32 +1072,40 @@ class _AdminShellState extends State<AdminShell> implements BrowserTabActions {
                 if (admin.hasSeasons) SeasonNotice(admin: admin),
                 if (bar)
                   AdminBarTheme.topbar(
-                    child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      if (tabs && !phone)
-                        BrowserTabStrip(tabs: _tabList(), actions: this),
-                      GestureDetector(
-                        // phones: to the tab beside this one
-                        onHorizontalDragEnd: tabs && phone
-                            ? (d) {
-                                final v = d.primaryVelocity ?? 0;
-                                if (v.abs() < 200) return;
-                                _step((v < 0 ? 1 : -1) * (admin.isRtl ? -1 : 1));
-                              }
-                            : null,
-                        child: _TopBar(
-                            admin: admin,
-                            title: _title(),
-                            showMenu: !wide,
-                            sidebarMode: mode,
-                            nextSidebarMode: next,
-                            tabCount: tabs && phone ? _tabs.length : null,
-                            onTabs: _showTabs,
-                            onToggleSidebar: wide && modes.length > 1
-                                ? _cycleSidebar
-                                : null,
-                            onSearch: _searchEnabled ? _openSearch : null),
-                      ),
-                    ]),
+                    child: GestureDetector(
+                      // phones: to the tab beside this one
+                      onHorizontalDragEnd: tabs && phone
+                          ? (d) {
+                              final v = d.primaryVelocity ?? 0;
+                              if (v.abs() < 200) return;
+                              _step((v < 0 ? 1 : -1) * (admin.isRtl ? -1 : 1));
+                            }
+                          : null,
+                      child: _TopBar(
+                          admin: admin,
+                          title: _title(),
+                          // from tablets up the tabs are in the bar, where
+                          // the open one says what is on screen
+                          tabs: tabs && !phone
+                              ? BrowserTabStrip(
+                                  tabs: _tabList(),
+                                  actions: this,
+                                  // a record's page starts with a bar
+                                  ground: _tab.routes.hasPage
+                                      ? Theme.of(context).colorScheme.surface
+                                      : Theme.of(context)
+                                          .scaffoldBackgroundColor)
+                              : null,
+                          showMenu: !wide,
+                          sidebarMode: mode,
+                          nextSidebarMode: next,
+                          tabCount: tabs && phone ? _tabs.length : null,
+                          onTabs: _showTabs,
+                          onToggleSidebar: wide && modes.length > 1
+                              ? _cycleSidebar
+                              : null,
+                          onSearch: _searchEnabled ? _openSearch : null),
+                    ),
                   ),
                 if (admin.hasSeasons && bar)
                   SeasonTrim(season: admin.season, scene: _current),
@@ -1526,6 +1534,7 @@ class _TopBar extends StatelessWidget {
       this.nextSidebarMode = 'expanded',
       this.onToggleSidebar,
       this.onSearch,
+      this.tabs,
       this.tabCount,
       this.onTabs});
 
@@ -1538,6 +1547,9 @@ class _TopBar extends StatelessWidget {
   /// Switches the desktop sidebar to [nextSidebarMode] (null: no button).
   final VoidCallback? onToggleSidebar;
   final VoidCallback? onSearch;
+
+  /// The open tabs, in place of the title (null: none, or on a phone).
+  final Widget? tabs;
 
   /// Phones: how many tabs are open (null: no tabs), and what shows them.
   final int? tabCount;
@@ -1554,22 +1566,35 @@ class _TopBar extends StatelessWidget {
         admin.brand['theme_mode'] != 'dark' &&
         admin.brand['theme_mode'] != 'light';
 
+    final tabs = this.tabs;
+    // the buttons leave the tabs most of a narrow bar
+    final tight = tabs != null && MediaQuery.sizeOf(context).width < 1280;
+
+    // beside tabs, the buttons are level with the tabs' names
+    Widget button(Widget child) => tabs == null
+        ? child
+        : Padding(
+            padding: const EdgeInsets.only(top: BrowserTabStrip.topGap - 2),
+            child: child);
+
     return Container(
-      height: sizes.topBarHeight,
+      height: tabs == null ? sizes.topBarHeight : BrowserTabStrip.height,
       padding: EdgeInsets.symmetric(horizontal: sizes.isPhone ? 4 : 12),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        border: Border(bottom: BorderSide(color: theme.dividerColor)),
-      ),
+      decoration: tabs == null
+          ? BoxDecoration(
+              color: theme.colorScheme.surface,
+              border: Border(bottom: BorderSide(color: theme.dividerColor)),
+            )
+          : BoxDecoration(color: BrowserTabStrip.barColor(theme.colorScheme)),
       child: Row(children: [
         if (showMenu)
-          IconButton(
+          button(IconButton(
             tooltip: tr('Menu'),
             icon: const Icon(Icons.menu),
             onPressed: () => Scaffold.of(context).openDrawer(),
-          ),
+          )),
         if (onToggleSidebar != null)
-          IconButton(
+          button(IconButton(
             key: const Key('sidebar-toggle'),
             tooltip: switch (nextSidebarMode) {
               'icons' => tr('Collapse to icons'),
@@ -1582,10 +1607,10 @@ class _TopBar extends StatelessWidget {
               _ => Icons.menu,
             }),
             onPressed: onToggleSidebar,
-          ),
-        SizedBox(width: sizes.isPhone ? 4 : 8),
+          )),
+        if (tabs == null) SizedBox(width: sizes.isPhone ? 4 : 8),
         Expanded(
-          child: Text(title,
+          child: tabs ?? Text(title,
               key: const Key('topbar-title'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -1595,26 +1620,27 @@ class _TopBar extends StatelessWidget {
                   ?.copyWith(fontWeight: FontWeight.w600)),
         ),
         if (admin.hasTenancy && !sizes.isPhone)
-          TenantSwitcher(admin: admin, compact: sizes.isTablet),
+          button(TenantSwitcher(
+              admin: admin, compact: sizes.isTablet || tight)),
         if (tabCount != null)
           BrowserTabCount(count: tabCount!, onTap: () => onTabs?.call()),
         if (admin.schema['topbar_meter'] == true)
-          TopbarMeter(
+          button(TopbarMeter(
               key: ValueKey('meter-${admin.currentTenant}'),
               api: admin.api,
               onOpen: admin.open,
-              compact: sizes.isPhone),
+              compact: sizes.isPhone || tight)),
         if (admin.schema['notifications'] == true)
-          NotificationBell(api: admin.api),
+          button(NotificationBell(api: admin.api)),
         if (onSearch != null)
-          IconButton(
+          button(IconButton(
             key: const Key('global-search'),
             tooltip: tr('Search'),
             icon: const Icon(Icons.search),
             onPressed: onSearch,
-          ),
+          )),
         if (showThemeToggle)
-          IconButton(
+          button(IconButton(
             tooltip: theme.brightness == Brightness.dark
                 ? tr('Light mode')
                 : tr('Dark mode'),
@@ -1622,9 +1648,9 @@ class _TopBar extends StatelessWidget {
                 ? Icons.light_mode_outlined
                 : Icons.dark_mode_outlined),
             onPressed: () => admin.toggleTheme(theme.brightness),
-          ),
+          )),
         const SizedBox(width: 4),
-        Tooltip(
+        button(Tooltip(
           message: name.isEmpty ? tr('Account') : name,
           child: InkResponse(
             key: const Key('account-menu'),
@@ -1635,7 +1661,7 @@ class _TopBar extends StatelessWidget {
               child: UserAvatar(admin: admin, radius: sizes.isPhone ? 16 : 17),
             ),
           ),
-        ),
+        )),
         SizedBox(width: sizes.isPhone ? 4 : 0),
       ]),
     );

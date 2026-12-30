@@ -100,16 +100,29 @@ mixin RefreshOnReturn<T extends StatefulWidget> on State<T> {
   }
 }
 
-/// The row of tabs over the top bar on tablets and desktops, as in a
-/// browser: the active tab is joined to the bar, tabs get narrower as more
-/// are open, and then the row scrolls.
+/// The tabs in the top bar of tablets and desktops, as in a browser: the
+/// active tab is joined to the page below, tabs get narrower as more are
+/// open, and then the row scrolls.
 class BrowserTabStrip extends StatefulWidget {
-  const BrowserTabStrip({super.key, required this.tabs, required this.actions});
+  const BrowserTabStrip(
+      {super.key,
+      required this.tabs,
+      required this.actions,
+      required this.ground});
 
   final List<BrowserTab> tabs;
   final BrowserTabActions actions;
 
-  static const double height = 42;
+  /// The colour of the top of the page, which the active tab is part of.
+  final Color ground;
+
+  /// The height of the bar, and the space over the tabs in it.
+  static const double height = 48;
+  static const double topGap = 8;
+
+  /// The bar behind the tabs.
+  static Color barColor(ColorScheme scheme) => Color.alphaBlend(
+      scheme.onSurfaceVariant.withValues(alpha: 0.14), scheme.surface);
 
   @override
   State<BrowserTabStrip> createState() => _BrowserTabStripState();
@@ -183,15 +196,11 @@ class _BrowserTabStripState extends State<BrowserTabStrip> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final sizes = AdminSizes.of(context);
     final minWidth = sizes.isDesktop ? 104.0 : 132.0;
-    return Container(
+    return SizedBox(
       key: const Key('browser-tabs'),
       height: BrowserTabStrip.height,
-      color: Color.alphaBlend(
-          scheme.onSurfaceVariant.withValues(alpha: 0.14), scheme.surface),
       child: LayoutBuilder(builder: (context, box) {
         const plus = 44.0;
         final pinned = _tabs.where((t) => t.pinned).length;
@@ -203,7 +212,7 @@ class _BrowserTabStripState extends State<BrowserTabStrip> {
         final all = 2 * _side + pinned * _pinnedWidth + wide * _width;
         return Row(children: [
           SizedBox(
-            width: math.min(all, box.maxWidth - plus),
+            width: math.max(0, math.min(all, box.maxWidth - plus)),
             child: Listener(
               onPointerSignal: _wheel,
               // Not a ReorderableListView: its global keys move a tab's
@@ -228,6 +237,7 @@ class _BrowserTabStripState extends State<BrowserTabStrip> {
                       last: i == _tabs.length - 1,
                       // a line between two tabs at rest
                       line: i > 0 && !t.active && !_tabs[i - 1].active,
+                      ground: widget.ground,
                     ),
                   );
                   // a finger scrolls the row, and drags a tab after a hold
@@ -242,12 +252,15 @@ class _BrowserTabStripState extends State<BrowserTabStrip> {
           ),
           SizedBox(
             width: plus,
-            child: IconButton(
-              key: const Key('new-tab'),
-              tooltip: tr('New tab'),
-              visualDensity: VisualDensity.compact,
-              icon: const Icon(Icons.add, size: 20),
-              onPressed: widget.actions.openNew,
+            child: Padding(
+              padding: const EdgeInsets.only(top: BrowserTabStrip.topGap - 2),
+              child: IconButton(
+                key: const Key('new-tab'),
+                tooltip: tr('New tab'),
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.add, size: 20),
+                onPressed: widget.actions.openNew,
+              ),
             ),
           ),
         ]);
@@ -262,13 +275,15 @@ class _Tab extends StatefulWidget {
       required this.actions,
       required this.only,
       required this.last,
-      required this.line});
+      required this.line,
+      required this.ground});
 
   final BrowserTab tab;
   final BrowserTabActions actions;
   final bool only;
   final bool last;
   final bool line;
+  final Color ground;
 
   @override
   State<_Tab> createState() => _TabState();
@@ -313,7 +328,10 @@ class _TabState extends State<_Tab> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    // the active tab is part of the page, also under a bar with its own colours
+    final theme = tab.active
+        ? AdminBarTheme.pageTheme(context)
+        : Theme.of(context);
     final scheme = theme.colorScheme;
     final touch = !AdminSizes.of(context).isDesktop;
     final color = tab.active
@@ -343,7 +361,7 @@ class _TabState extends State<_Tab> {
             child: CustomPaint(
               painter: _TabPainter(
                 fill: tab.active
-                    ? scheme.surface
+                    ? widget.ground
                     : (_hover ? scheme.surface.withValues(alpha: 0.55) : null),
                 joined: tab.active,
                 line: widget.line && !_hover
@@ -352,7 +370,7 @@ class _TabState extends State<_Tab> {
                 rtl: Directionality.of(context) == TextDirection.rtl,
               ),
               child: Padding(
-                padding: const EdgeInsets.only(top: 8),
+                padding: const EdgeInsets.only(top: BrowserTabStrip.topGap),
                 child: Tooltip(
                   message: tab.title,
                   waitDuration: const Duration(milliseconds: 600),
@@ -384,7 +402,8 @@ class _TabState extends State<_Tab> {
                               _CloseButton(
                                   tab: tab,
                                   actions: widget.actions,
-                                  size: touch ? 30 : 20),
+                                  size: touch ? 30 : 20,
+                                  color: scheme.onSurfaceVariant),
                             SizedBox(width: touch ? 2 : 7),
                           ]),
                   ),
@@ -400,11 +419,15 @@ class _TabState extends State<_Tab> {
 
 class _CloseButton extends StatelessWidget {
   const _CloseButton(
-      {required this.tab, required this.actions, required this.size});
+      {required this.tab,
+      required this.actions,
+      required this.size,
+      required this.color});
 
   final BrowserTab tab;
   final BrowserTabActions actions;
   final double size;
+  final Color color;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -419,14 +442,14 @@ class _CloseButton extends StatelessWidget {
             height: size,
             child: Icon(Icons.close,
                 size: size > 32 ? 18 : 14,
-                color: Theme.of(context).colorScheme.onSurfaceVariant),
+                color: color),
           ),
         ),
       );
 }
 
 /// A tab's shape: round at the top and, for the active one, curving out into
-/// the bar below it.
+/// the page below it.
 class _TabPainter extends CustomPainter {
   const _TabPainter(
       {required this.fill,
@@ -441,11 +464,11 @@ class _TabPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const top = 8.0, r = 10.0;
+    const top = BrowserTabStrip.topGap, r = 10.0;
     final w = size.width, h = size.height;
     if (line != null) {
       canvas.drawRect(
-          Rect.fromLTWH(rtl ? w - 1 : 0, top + 9, 1, 16), Paint()..color = line!);
+          Rect.fromLTWH(rtl ? w - 1 : 0, top + 12, 1, 16), Paint()..color = line!);
     }
     if (fill == null) return;
     final out = joined ? r : 0.0;
@@ -598,7 +621,11 @@ class BrowserTabOverview extends StatelessWidget {
                           fontSize: 13, fontWeight: FontWeight.w600)),
                 ),
                 if (t.closable)
-                  _CloseButton(tab: t, actions: actions, size: 40),
+                  _CloseButton(
+                      tab: t,
+                      actions: actions,
+                      size: 40,
+                      color: scheme.onSurfaceVariant),
               ]),
             ),
             Expanded(

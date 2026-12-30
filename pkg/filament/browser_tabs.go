@@ -22,7 +22,8 @@ type BrowserTabs struct {
 //	p.BrowserTabs()
 //	p.BrowserTabs(filament.BrowserTabs{Max: 12})
 //
-// Desktops and tablets have a row of tabs over the top bar. Phones have a
+// Desktops and tablets have the tabs in the top bar, in place of the page's
+// title: the menu button, the tabs, then the bar's other buttons. Phones have a
 // button with the number of tabs, which opens all of them as cards. A screen
 // chosen in the menu goes to its tab, or opens one; links inside a page stay
 // in the page's tab. The storefront layout has no tabs.
