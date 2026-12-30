@@ -38,9 +38,14 @@ func TestBrowserTabsAreOffUnlessAskedFor(t *testing.T) {
 func TestBrowserTabsOnTheWeb(t *testing.T) {
 	p := filament.NewPanel("admin").BrowserTabs(filament.BrowserTabs{Max: 7})
 	body := browserTabsGet(t, p, "/admin")
-	bar := strings.Index(body, `<nav class="filament-tabs"`)
-	if bar < 0 || bar > strings.Index(body, `<header class="filament-topbar"`) {
-		t.Error("no row of tabs over the top bar")
+	// one line: the menu button, the tabs, the other buttons
+	at := 0
+	for _, part := range []string{`<header class="filament-topbar"`, `filament-mobile-menu-btn`, `<nav class="filament-tabs"`, `<div class="filament-topbar-end"`, `</header>`} {
+		i := strings.Index(body[at:], part)
+		if i < 0 {
+			t.Fatalf("%s is missing or not in its place in the top bar", part)
+		}
+		at += i
 	}
 	for _, want := range []string{`data-home="/admin"`, `data-max="7"`, `filament-tabs-count`, `id="filament-tab-icons"`} {
 		if !strings.Contains(body, want) {

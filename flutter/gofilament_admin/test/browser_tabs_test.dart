@@ -249,6 +249,61 @@ void main() {
     expect(loads(), greaterThan(before));
   });
 
+  for (final (name, size, rtl) in [
+    ('desktops', _desktop, false),
+    ('small desktops', const Size(1024, 768), false),
+    ('small tablets', const Size(600, 900), false),
+    ('desktops in Arabic', _desktop, true),
+  ]) {
+    testWidgets('one line with the menu button and the others: $name',
+        (tester) async {
+      final panel = _panel()
+        ..sidebar = {
+          'modes': ['expanded', 'icons'],
+          'default': 'expanded'
+        }
+        ..bilingual = rtl
+        ..globalSearch = true
+        ..notificationsOn = true
+        ..topbarMeter = true
+        ..tenants = [
+          {'key': '1', 'name': 'A tenant with a rather long name of its own'},
+          {'key': '2', 'name': 'Bee'},
+        ];
+      await _pump(tester, panel, size: size);
+      final admin = tester.widget<AdminShell>(find.byType(AdminShell)).admin;
+      if (rtl) {
+        await admin.setLanguage('ar');
+        await tester.pumpAndSettle();
+      }
+      for (var i = 0; i < 12; i++) {
+        await _tap(tester, find.byKey(const Key('new-tab')));
+      }
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('topbar-title')), findsNothing);
+      final line = [
+        size.width < 1024
+            ? find.byIcon(Icons.menu)
+            : find.byKey(const Key('sidebar-toggle')),
+        find.byType(ReorderableList),
+        find.byKey(const Key('new-tab')),
+        find.byKey(const Key('tenant-menu')),
+        find.byKey(const Key('global-search')),
+        find.byKey(const Key('account-menu')),
+      ].map(tester.getRect).toList();
+      for (var i = 1; i < line.length; i++) {
+        final (a, b) = rtl ? (line[i], line[i - 1]) : (line[i - 1], line[i]);
+        expect(a.right, lessThanOrEqualTo(b.left + 0.1), reason: 'part $i');
+      }
+      final bar = tester.getRect(find.byKey(const Key('browser-tabs')));
+      for (final r in line) {
+        expect(r.top, greaterThanOrEqualTo(bar.top));
+        expect(r.bottom, lessThanOrEqualTo(bar.bottom));
+      }
+      expect(line[1].width, greaterThan(120), reason: 'room for a tab');
+    });
+  }
+
   testWidgets('phones have a count that opens the tabs as cards',
       (tester) async {
     await _pump(tester, _panel(), size: _phone);

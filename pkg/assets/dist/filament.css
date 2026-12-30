@@ -358,49 +358,57 @@ body.sidebar-mobile-open { overflow: hidden; }
   gap: 8px;
   padding: 0 12px;
   position: sticky;
-  top: var(--gf-btabs, 0px);
+  top: 0;
   z-index: 20;
 }
 .filament-topbar-start { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
 .filament-topbar-end { display: flex; align-items: center; gap: 4px; flex: none; }
 .filament-topbar-title { font-size: 1.125rem; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.filament-menu-phone-only + .filament-topbar-title { padding-inline-start: 8px; }
+.filament-menu-phone-only ~ .filament-topbar-title { padding-inline-start: 8px; }
 
-/* Browser tabs (Panel.BrowserTabs): a row over the top bar, with the active
-   tab joined to it. Phones have a count in the top bar instead, which opens
-   the tabs as cards. Drawn by Filament.tabs. */
-.filament-main:has(> .filament-tabs) { --gf-btabs: 42px; }
-.filament-tabs {
-  height: 42px; flex: none; position: sticky; top: 0; z-index: 21;
-  display: flex; align-items: flex-end; gap: 2px; padding-inline: 10px; min-width: 0;
-  background: color-mix(in srgb, var(--gray-500) 14%, var(--gf-surface));
+/* Browser tabs (Panel.BrowserTabs): in the top bar, in place of the title,
+   with the active tab joined to the page below. Phones keep the title and
+   have a count, which opens the tabs as cards. Drawn by Filament.tabs. */
+/* the page's colours, for the active tab in a bar that has its own */
+body { --gf-ground: var(--gf-bg); --gf-ground-text: var(--gf-text); --gf-ground-primary: var(--gf-primary); }
+.filament-tabs { flex: 1; align-self: stretch; display: flex; align-items: flex-end; gap: 2px; min-width: 0; }
+@media (min-width: 641px) {
+  .filament-topbar:has(.filament-tabs) {
+    height: 48px; min-height: 48px; border-bottom: 0;
+    /* over the bar's own colour */
+    background-image: linear-gradient(color-mix(in srgb, var(--gray-500) 14%, transparent) 0 0);
+  }
+  .filament-topbar:has(.filament-tabs) .filament-topbar-start { align-self: stretch; }
+  .filament-tabs ~ .filament-topbar-title { display: none; }
+  /* level with the tabs' names */
+  .filament-topbar:has(.filament-tabs) > .filament-topbar-end, .filament-topbar-start:has(.filament-tabs) > .filament-icon-btn { margin-top: 6px; }
 }
 .gf-btab-list { display: flex; flex: 0 1 auto; min-width: 0; height: 100%; align-items: flex-end; padding-inline: 10px; list-style: none; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; }
 .gf-btab-list::-webkit-scrollbar { display: none; }
 .gf-btab {
-  position: relative; flex: 0 1 232px; min-width: 104px; height: 34px; display: flex; align-items: center;
+  position: relative; flex: 0 1 232px; min-width: 104px; height: 40px; display: flex; align-items: center;
   border-radius: 10px 10px 0 0; color: var(--gf-muted); user-select: none;
 }
 /* a line between two tabs at rest */
-.gf-btab::before { content: ""; position: absolute; inset-inline-start: -1px; top: 9px; height: 16px; width: 1px; background: color-mix(in srgb, var(--gf-muted) 45%, transparent); }
+.gf-btab::before { content: ""; position: absolute; inset-inline-start: -1px; top: 12px; height: 16px; width: 1px; background: color-mix(in srgb, var(--gf-muted) 45%, transparent); }
 .gf-btab:first-child::before, .gf-btab-active::before, .gf-btab-active + .gf-btab::before, .gf-btab:hover::before, .gf-btab:hover + .gf-btab::before { display: none; }
 .gf-btab > a { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 8px; padding-inline: 12px 32px; border-radius: inherit; color: inherit; font-size: 0.8125rem; font-weight: 500; text-decoration: none; -webkit-user-drag: none; }
 .gf-btab > a:focus-visible, .gf-btab-close:focus-visible, .gf-btab-new:focus-visible { outline-offset: -2px; }
 .gf-btab svg { width: 16px; height: 16px; flex: none; fill: currentColor; }
 .gf-btab-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .gf-btab:not(.gf-btab-active):hover { background: color-mix(in srgb, var(--gf-surface) 55%, transparent); color: var(--gf-text); }
-.gf-btab-active { background: var(--gf-surface); color: var(--gf-text); z-index: 1; }
+.gf-btab-active { background: var(--gf-ground); color: var(--gf-ground-text); z-index: 1; }
 .gf-btab-active > a { font-weight: 600; }
-.gf-btab-active > a svg { color: var(--gf-primary); }
-/* the curves where the active tab meets the bar */
+.gf-btab-active > a svg { color: var(--gf-ground-primary); }
+/* the curves where the active tab meets the page */
 .gf-btab-active > a::before, .gf-btab-active > a::after { content: ""; position: absolute; bottom: 0; width: 10px; height: 10px; pointer-events: none; }
-.gf-btab-active > a::before { left: -10px; background: radial-gradient(circle at 0 0, transparent 9.5px, var(--gf-surface) 10px); }
-.gf-btab-active > a::after { right: -10px; background: radial-gradient(circle at 100% 0, transparent 9.5px, var(--gf-surface) 10px); }
+.gf-btab-active > a::before { left: -10px; background: radial-gradient(circle at 0 0, transparent 9.5px, var(--gf-ground) 10px); }
+.gf-btab-active > a::after { right: -10px; background: radial-gradient(circle at 100% 0, transparent 9.5px, var(--gf-ground) 10px); }
 .gf-btab-close, .gf-btab-new { display: inline-flex; align-items: center; justify-content: center; flex: none; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
-.gf-btab-close { position: absolute; inset-inline-end: 7px; top: 7px; width: 20px; height: 20px; border-radius: 50%; }
+.gf-btab-close { position: absolute; inset-inline-end: 7px; top: 10px; width: 20px; height: 20px; border-radius: 50%; }
 .gf-btab-close svg { width: 14px; height: 14px; }
 .gf-btab-close:hover { background: color-mix(in srgb, var(--gf-muted) 25%, transparent); color: var(--gf-text); }
-.filament-tabs > .gf-btab-new { width: 30px; height: 30px; margin-bottom: 4px; border-radius: 50%; color: var(--gf-muted); }
+.filament-tabs > .gf-btab-new { width: 30px; height: 30px; margin-bottom: 5px; border-radius: 50%; color: var(--gf-muted); }
 .filament-tabs > .gf-btab-new svg { width: 20px; height: 20px; fill: currentColor; }
 .filament-tabs > .gf-btab-new:hover { background: color-mix(in srgb, var(--gf-muted) 20%, transparent); color: var(--gf-text); }
 .gf-btab-pinned { flex: 0 0 44px; min-width: 44px; }
@@ -420,10 +428,9 @@ body.sidebar-mobile-open { overflow: hidden; }
 .filament-tabs-count span { min-width: 22px; height: 22px; padding: 0 3px; display: inline-flex; align-items: center; justify-content: center; border: 2px solid currentColor; border-radius: 6px; font-size: 0.6875rem; font-weight: 700; line-height: 1; }
 @media (pointer: coarse) {
   .gf-btab { min-width: 132px; }
-  .gf-btab-close { width: 30px; height: 30px; top: 2px; inset-inline-end: 2px; }
+  .gf-btab-close { width: 30px; height: 30px; top: 5px; inset-inline-end: 2px; }
 }
 @media (max-width: 640px) {
-  .filament-main:has(> .filament-tabs) { --gf-btabs: 0px; }
   .filament-tabs { display: none; }
   .filament-icon-btn.filament-tabs-count { display: inline-flex; }
 }
