@@ -201,6 +201,7 @@ type Panel struct {
 	bearerGuard                     auth.GuardFunc
 	widgets                         []WidgetInterface
 	dashboardRenderFunc             func(ctx *Context) error
+	dashboardFilters                func(ctx *Context) []DashboardFilter
 	locales                         []string
 	onLocale                        func(ctx *Context, locale string) error
 	defaultLocale                   string
@@ -1754,7 +1755,7 @@ func (p *Panel) renderDefaultDashboard(ctx *Context) error {
             <p class="filament-description">Here is how things stand right now.</p>
           </div>
         </div>
-        %s`, title, html.EscapeString(welcome), dashboardContent))
+        %s%s`, title, html.EscapeString(welcome), p.dashboardFiltersHTML(ctx), dashboardContent))
 }
 
 // GetMaxContentWidth returns the max width CSS class.

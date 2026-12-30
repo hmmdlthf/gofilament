@@ -1514,13 +1514,28 @@ class AdminApi {
 
   // ---------------------------------------------------------------- dashboard
 
-  Future<List<Map<String, dynamic>>> widgets() async {
-    final data = _map(await _get('/widgets'));
-    return (data['widgets'] is List ? data['widgets'] as List : const [])
+  Future<List<Map<String, dynamic>>> widgets() async =>
+      (await dashboard()).widgets;
+
+  /// The dashboard's widgets and the choices above them
+  /// (`Panel.DashboardFilters`), for what is [chosen] there by name.
+  Future<
+      ({
+        List<Map<String, dynamic>> widgets,
+        List<Map<String, dynamic>> filters
+      })> dashboard([Map<String, String> chosen = const {}]) async {
+    final data = _map(await _get('/widgets', dashboardQuery(chosen)));
+    List<Map<String, dynamic>> list(dynamic v) => (v is List ? v : const [])
         .whereType<Map>()
         .map((m) => Map<String, dynamic>.from(m))
         .toList();
+    return (widgets: list(data['widgets']), filters: list(data['filters']));
   }
+
+  /// The choices above the dashboard as the server reads them.
+  static Map<String, String> dashboardQuery(Map<String, String> chosen) => {
+        for (final e in chosen.entries) 'filter_${e.key}': e.value,
+      };
 
   /// Authenticated GET against a custom panel endpoint (for app-specific pages).
   Future<dynamic> get(String path, [Map<String, String>? query]) =>

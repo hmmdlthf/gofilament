@@ -52,6 +52,7 @@ type ChartWidget struct {
 	BaseWidget
 	heading          string
 	description      string
+	describe         func(ctx *filament.Context) string
 	chartType        ChartType
 	maxHeight        int
 	dataFunc         func(ctx *filament.Context, filter string) ChartData
@@ -89,6 +90,20 @@ func (w *ChartWidget) Heading(h string) *ChartWidget {
 func (w *ChartWidget) Description(d string) *ChartWidget {
 	w.description = d
 	return w
+}
+
+// DescriptionUsing writes the line under the heading for each request, such as
+// what is chosen above the dashboard. It takes the place of Description.
+func (w *ChartWidget) DescriptionUsing(fn func(ctx *filament.Context) string) *ChartWidget {
+	w.describe = fn
+	return w
+}
+
+func (w *ChartWidget) descriptionFor(ctx *filament.Context) string {
+	if w.describe != nil {
+		return w.describe(ctx)
+	}
+	return w.description
 }
 
 func (w *ChartWidget) MaxHeight(h int) *ChartWidget {
@@ -241,7 +256,7 @@ func (w *ChartWidget) ToWidgetDTO(ctx *filament.Context) map[string]any {
 	return map[string]any{
 		"type":           "chart",
 		"heading":        w.GetHeading(),
-		"description":    w.description,
+		"description":    w.descriptionFor(ctx),
 		"chart_type":     w.GetChartTypeString(),
 		"filters":        w.GetFilters(),
 		"filter_order":   w.orderedFilters(),
@@ -296,8 +311,8 @@ func (w *ChartWidget) Render(ctx *filament.Context) string {
 	}
 
 	descHTML := ""
-	if w.description != "" {
-		descHTML = fmt.Sprintf(`<p class="filament-card-sub">%s</p>`, html.EscapeString(w.description))
+	if description := w.descriptionFor(ctx); description != "" {
+		descHTML = fmt.Sprintf(`<p class="filament-card-sub">%s</p>`, html.EscapeString(description))
 	}
 
 	return fmt.Sprintf(`
@@ -326,6 +341,14 @@ func (w *ChartWidget) Render(ctx *filament.Context) string {
 
     window.FilamentCharts = window.FilamentCharts || {
       instances: {},
+      // the choices above the dashboard (Panel.DashboardFilters)
+      chosen: function() {
+        var out = '';
+        new URLSearchParams(location.search).forEach(function(value, name) {
+          if (name.indexOf('filter_') === 0) out += '&' + encodeURIComponent(name) + '=' + encodeURIComponent(value);
+        });
+        return out;
+      },
       // slices without a colour of their own take one each
       paint: function(type, sets) {
         var brand = getComputedStyle(document.documentElement).getPropertyValue('--primary-600').trim() || '#d97706';
@@ -346,7 +369,7 @@ func (w *ChartWidget) Render(ctx *filament.Context) string {
       update: function(id, filter) {
         var inst = this.instances[id];
         if (!inst || !inst.endpoint) return;
-        fetch(inst.endpoint + '?filter=' + encodeURIComponent(filter))
+        fetch(inst.endpoint + '?filter=' + encodeURIComponent(filter) + window.FilamentCharts.chosen())
           .then(function(r) { return r.json(); })
           .then((d) => {
             inst.chart.data.labels = d.labels || [];
@@ -362,7 +385,7 @@ func (w *ChartWidget) Render(ctx *filament.Context) string {
         var until = untilEl ? untilEl.value : '';
         var inst = this.instances[id];
         if (!inst || !inst.endpoint) return;
-        fetch(inst.endpoint + '?from=' + encodeURIComponent(from) + '&until=' + encodeURIComponent(until))
+        fetch(inst.endpoint + '?from=' + encodeURIComponent(from) + '&until=' + encodeURIComponent(until) + window.FilamentCharts.chosen())
           .then(function(r) { return r.json(); })
           .then((d) => {
             inst.chart.data.labels = d.labels || [];

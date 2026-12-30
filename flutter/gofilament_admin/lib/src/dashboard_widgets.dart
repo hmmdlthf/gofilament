@@ -121,6 +121,85 @@ class DashboardCard extends StatelessWidget {
   }
 }
 
+// ------------------------------------------------------------------ filters
+
+/// The choices above the dashboard (Panel.DashboardFilters in Go): buttons
+/// for up to three short options, and a list to choose from otherwise.
+class DashboardFilters extends StatelessWidget {
+  const DashboardFilters({
+    super.key,
+    required this.filters,
+    required this.onChoose,
+  });
+
+  final List<Map<String, dynamic>> filters;
+  final void Function(String name, String value) onChoose;
+
+  static bool _short(List<Map> options) =>
+      options.length <= 3 &&
+      options.every((o) => '${o['label'] ?? ''}'.length <= 20);
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+        spacing: 12,
+        runSpacing: 12,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [for (final f in filters) _filter(context, f)],
+      );
+
+  Widget _filter(BuildContext context, Map<String, dynamic> f) {
+    final name = '${f['name']}', label = '${f['label'] ?? ''}';
+    final options = (f['options'] is List ? f['options'] as List : const [])
+        .whereType<Map>()
+        .toList();
+    final value = '${f['value'] ?? ''}';
+    if (_short(options)) {
+      return Semantics(
+        label: label,
+        container: true,
+        child: SegmentedButton<String>(
+          key: Key('dashboard-filter-$name'),
+          showSelectedIcon: false,
+          segments: [
+            for (final o in options)
+              ButtonSegment(
+                value: '${o['value']}',
+                label: Text('${o['label']}'),
+              ),
+          ],
+          selected: {value},
+          onSelectionChanged: (v) => onChoose(name, v.first),
+        ),
+      );
+    }
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 340),
+      child: DropdownButtonFormField<String>(
+        // the field keeps its own value, so a new one needs a new field
+        key: ValueKey('dashboard-filter-$name-$value'),
+        initialValue:
+            options.any((o) => '${o['value']}' == value) ? value : null,
+        isExpanded: true,
+        decoration: InputDecoration(
+          labelText: label,
+          isDense: true,
+          border: const OutlineInputBorder(),
+        ),
+        items: [
+          for (final o in options)
+            DropdownMenuItem(
+              value: '${o['value']}',
+              child: Text('${o['label']}', overflow: TextOverflow.ellipsis),
+            ),
+        ],
+        onChanged: (v) {
+          if (v != null && v != value) onChoose(name, v);
+        },
+      ),
+    );
+  }
+}
+
 // ------------------------------------------------------------------ stats
 
 /// A row of stat cards (widgets.StatsOverviewWidget): value, description,
@@ -189,9 +268,12 @@ class DashboardStatCard extends StatelessWidget {
                 ? Icons.trending_flat
                 : (up ? Icons.trending_up : Icons.trending_down),
             size: 16,
+            // up is up in right-to-left languages too
+            textDirection: TextDirection.ltr,
             color: c),
         const SizedBox(width: 4),
         Text('${change > 0 ? '+' : ''}${formatNumber(change, decimals: 1)}%',
+            textDirection: TextDirection.ltr,
             style: theme.textTheme.bodySmall
                 ?.copyWith(color: c, fontWeight: FontWeight.w600)),
         if (caption.isNotEmpty) ...[
@@ -323,8 +405,10 @@ class DashboardTable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final phone = MediaQuery.sizeOf(context).width < 600;
     final cols = (dto['columns'] is List ? dto['columns'] as List : const [])
         .whereType<Map>()
+        .where((c) => !phone || c['hide_on_phone'] != true)
         .toList();
     final rows = (dto['rows'] is List ? dto['rows'] as List : const [])
         .whereType<Map>()
@@ -340,7 +424,31 @@ class DashboardTable extends StatelessWidget {
           : TextAlign.start;
     }
 
-    int flex(Map c) => align(c) == TextAlign.start ? 3 : 2;
+    Widget cell(Map row, Map c) {
+      final value = row['${c['name']}'];
+      final color = c['colors'] is Map ? (c['colors'] as Map)['$value'] : null;
+      final wrap = c['wrap'] == true;
+      final text = Text(
+        formatWidgetValue(value, '${c['format'] ?? ''}'),
+        textAlign: align(c),
+        maxLines: wrap ? null : 1,
+        overflow: wrap ? null : TextOverflow.ellipsis,
+        style: color == null
+            ? theme.textTheme.bodyMedium
+            : theme.textTheme.bodyMedium?.copyWith(
+                color: dashboardColor(context, '$color'),
+                fontWeight: FontWeight.w600,
+              ),
+      );
+      return Padding(
+        padding: const EdgeInsetsDirectional.only(end: 8),
+        child: text,
+      );
+    }
+
+    int flex(Map c) => c['share'] is num && c['share'] as num > 0
+        ? (c['share'] as num).toInt()
+        : (align(c) == TextAlign.start ? 3 : 2);
     Widget cells(List<Widget> children) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Row(children: children));
@@ -358,11 +466,14 @@ class DashboardTable extends StatelessWidget {
                 for (final c in cols)
                   Expanded(
                     flex: flex(c),
-                    child: Text('${c['label'] ?? ''}',
-                        textAlign: align(c),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: theme.colorScheme.onSurfaceVariant)),
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 8),
+                      child: Text('${c['label'] ?? ''}',
+                          textAlign: align(c),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: theme.colorScheme.onSurfaceVariant)),
+                    ),
                   ),
               ]),
               const Divider(height: 1),
@@ -374,16 +485,7 @@ class DashboardTable extends StatelessWidget {
                       : () => onOpen!('${rows[i]['_url']}'),
                   child: cells([
                     for (final c in cols)
-                      Expanded(
-                        flex: flex(c),
-                        child: Text(
-                            formatWidgetValue(rows[i]['${c['name']}'],
-                                '${c['format'] ?? ''}'),
-                            textAlign: align(c),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodyMedium),
-                      ),
+                      Expanded(flex: flex(c), child: cell(rows[i], c)),
                   ]),
                 ),
                 if (i < rows.length - 1) const Divider(height: 1),
@@ -397,9 +499,12 @@ class DashboardTable extends StatelessWidget {
 
 /// Shares of a whole (widgets.BreakdownWidget): a segmented bar and a list.
 class DashboardBreakdown extends StatelessWidget {
-  const DashboardBreakdown({super.key, required this.dto});
+  const DashboardBreakdown({super.key, required this.dto, this.onOpen});
 
   final Map<String, dynamic> dto;
+
+  /// Opens the URL of an item that has one.
+  final DashboardOpen? onOpen;
 
   static const _cycle = [
     'primary',
@@ -410,6 +515,21 @@ class DashboardBreakdown extends StatelessWidget {
     'danger',
     'gray'
   ];
+
+  Widget _openable(int i, String url, Widget row) {
+    final open = onOpen;
+    final body = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: row,
+    );
+    return url.isEmpty || open == null
+        ? body
+        : InkWell(
+            key: Key('widget-${dto['id']}-item-$i'),
+            onTap: () => open(url),
+            child: body,
+          );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -447,9 +567,10 @@ class DashboardBreakdown extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               for (var i = 0; i < items.length; i++)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Row(children: [
+                _openable(
+                  i,
+                  '${items[i]['url'] ?? ''}',
+                  Row(children: [
                     Container(
                         width: 10,
                         height: 10,

@@ -16,6 +16,15 @@ type TableWidgetColumn struct {
 	Format string
 	// Align: "" (left; numbers default to right), "right" or "center".
 	Align string
+	// Wrap shows a long text on as many lines as it needs, not only the first.
+	Wrap bool
+	// Colors gives values a colour, as a badge column does: {"Paid": "success"}.
+	Colors map[string]string
+	// Share is how much of the width the column gets in the Flutter admin,
+	// beside the others: 3 for text and 2 for numbers when it is zero.
+	Share int
+	// HideOnPhone leaves the column out in the Flutter admin on phones.
+	HideOnPhone bool
 }
 
 // RowURL is the row key that makes a row open a panel URL when tapped.
@@ -26,6 +35,7 @@ type TableWidget struct {
 	BaseWidget
 	heading     string
 	description string
+	describe    func(ctx *filament.Context) string
 	emptyText   string
 	columns     []TableWidgetColumn
 	rows        func(ctx *filament.Context) []map[string]any
@@ -44,6 +54,20 @@ func NewTableWidget(heading string) *TableWidget {
 func (w *TableWidget) Description(d string) *TableWidget {
 	w.description = d
 	return w
+}
+
+// DescriptionUsing writes the line under the heading for each request, such as
+// what is chosen above the dashboard. It takes the place of Description.
+func (w *TableWidget) DescriptionUsing(fn func(ctx *filament.Context) string) *TableWidget {
+	w.describe = fn
+	return w
+}
+
+func (w *TableWidget) descriptionFor(ctx *filament.Context) string {
+	if w.describe != nil {
+		return w.describe(ctx)
+	}
+	return w.description
 }
 
 // EmptyText is shown when there are no rows.
@@ -82,14 +106,27 @@ func (w *TableWidget) WidgetType() string {
 }
 
 func (w *TableWidget) ToWidgetDTO(ctx *filament.Context) map[string]any {
-	var cols []map[string]string
+	var cols []map[string]any
 	for _, c := range w.columns {
-		cols = append(cols, map[string]string{
+		col := map[string]any{
 			"name":   c.Name,
 			"label":  c.Label,
 			"format": c.Format,
 			"align":  c.Align,
-		})
+		}
+		if c.Wrap {
+			col["wrap"] = true
+		}
+		if len(c.Colors) > 0 {
+			col["colors"] = c.Colors
+		}
+		if c.Share > 0 {
+			col["share"] = c.Share
+		}
+		if c.HideOnPhone {
+			col["hide_on_phone"] = true
+		}
+		cols = append(cols, col)
 	}
 	rows := w.EvaluateRows(ctx)
 	if rows == nil {
@@ -98,7 +135,7 @@ func (w *TableWidget) ToWidgetDTO(ctx *filament.Context) map[string]any {
 	return map[string]any{
 		"type":        "table",
 		"heading":     w.heading,
-		"description": w.description,
+		"description": w.descriptionFor(ctx),
 		"empty_text":  w.emptyText,
 		"columns":     cols,
 		"rows":        rows,
@@ -133,7 +170,11 @@ func (w *TableWidget) Render(ctx *filament.Context) string {
 			sb.WriteString(`<tr>`)
 			for _, col := range w.columns {
 				val := fmt.Sprintf("%v", row[col.Name])
-				sb.WriteString(fmt.Sprintf(`<td data-record="%s">%s</td>`, html.EscapeString(col.Name), html.EscapeString(val)))
+				shown := html.EscapeString(val)
+				if color := col.Colors[val]; color != "" {
+					shown = fmt.Sprintf(`<span class="badge badge-%s">%s</span>`, statTone(color), shown)
+				}
+				sb.WriteString(fmt.Sprintf(`<td data-record="%s">%s</td>`, html.EscapeString(col.Name), shown))
 			}
 			sb.WriteString(`</tr>`)
 		}

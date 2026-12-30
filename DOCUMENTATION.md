@@ -1630,9 +1630,29 @@ adminPanel.Widgets(
 
 - **Stats**: `Change(percent, caption)` or `ChangeBetween(current, previous, caption)` (left out when the previous figure is zero), `LowerIsBetter()`, `ChartValues([]float64)` (or `Chart([]int)`), `URL(...)`.
 - **Charts**: `Money(currency)` / `ValueFormat(...)`, `FilterOrder(...)`, `Description(...)`, and per-dataset `Type: "bar"` or `"line"`. In the Flutter admin, hovering or tapping shows the values at that point, or a slice's value and share.
-- **Tables**: column `Format` and `Align`, `Description`, `EmptyText`. A row with `widgets.RowURL` opens it.
+- **Tables**: column `Format` and `Align`, `Description`, `EmptyText`. A row with `widgets.RowURL` opens it. `Wrap: true` shows a long text on several lines, and `Colors: map[string]string{"Rejected": "danger"}` colours values by what they are. In the Flutter admin, `Share` sets how much of the width a column gets, and `HideOnPhone` leaves it out on phones.
+- **Breakdowns**: an item with a `URL` opens it.
 - **Links** (stat `URL`, table rows, quick actions, banner actions) are panel URLs such as `/app/resources/orders?filter_status=paid&search=rice` or `orders/42`. The Flutter admin opens the resource with those filters (`filter_<name>=` or `filters[<name>]=`) and the search.
 - **Every widget** has `Span`, `Order` and `Visible(fn)`, and most have `Key(id)`. In the Flutter admin, tables, breakdowns, progress meters, quick actions and banners are drawn as well as stats and charts. A dismissible banner can be closed for the visit.
+
+#### Choices above the dashboard
+
+`DashboardFilters` puts choices above the widgets that hold for all of them, such as which shop, or real and test figures. A widget reads the choice with `filament.DashboardChoice`:
+
+```go
+adminPanel.DashboardFilters(func(ctx *filament.Context) []filament.DashboardFilter {
+    return []filament.DashboardFilter{{
+        Name: "shop", Label: "Shop", Default: "all",
+        Options: append([]filament.DashboardOption{{Value: "all", Label: "All shops"}}, shopsOf(ctx)...),
+    }}
+})
+
+widgets.NewStatsOverviewWidget(func(ctx *filament.Context) []widgets.Stat {
+    return salesStats(filament.DashboardChoice(ctx, "shop"))
+})
+```
+
+`DashboardChoice` only ever answers one of the options the function gave this user, whatever the address says; otherwise the `Default`, or the first option. A filter with fewer than two options is not shown, and still answers its default. `DescriptionUsing` on charts, tables and breakdowns can say under the heading what is chosen. The choice is in the address as `filter_<name>` on the web. The Flutter admin shows up to three short options as buttons and more as a list, and keeps the choice while the app is open.
 
 ### Report popovers: explaining a figure in place
 

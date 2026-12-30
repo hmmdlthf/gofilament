@@ -33,6 +33,7 @@ const Map<String, dynamic> panelSchema = <String, dynamic>{
     },
   ],
   'dark_mode': true,
+  'dashboard_filters': <dynamic>[],
   'default_bottom_nav_items': null,
   'default_list_mode': 'pagination',
   'default_locale': 'en',

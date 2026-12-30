@@ -12,12 +12,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **Record pages beside the menu: `Panel.PagesInLayout()`.** On desktops the Flutter admin opens a record's page in the content area, with the sidebar and the top bar still there, instead of over the whole window. The address names the record. Tablets and phones keep the whole screen for it. Off unless a panel turns it on; `BrowserTabs` includes it. See `DOCUMENTATION.md`, section 4, "Pages beside the menu".
 - **Signing in with something other than an email address: `LoginPage.IdentifierLabel`.** `filament.LoginPage{IdentifierLabel: "Student number"}` renames the field on the web sign-in page and lets it take any text. A `RememberLabel` of `"-"` leaves the "Remember me" box out.
+- **Choices above the dashboard: `Panel.DashboardFilters`.** Such as which company, or real and test figures. Every widget reads them with `filament.DashboardChoice(ctx, name)`, and choosing another one loads the dashboard again, on the web and in the Flutter admin. A choice with a single option is not shown. See `DOCUMENTATION.md`, "Choices above the dashboard".
+- **Dashboard tables and breakdowns.** `TableWidgetColumn.Wrap` shows long texts on several lines, `TableWidgetColumn.Colors` colours a column's values, such as states, `Share` sets a column's width, `HideOnPhone` leaves it out on phones, and `BreakdownItem.URL` opens a list from an item. Charts, tables and breakdowns can write their description for each request with `DescriptionUsing`.
 
 ### Changed
 - **Browser tabs and the top bar are one line** on desktops and tablets, on the web and in the Flutter admin: the menu button, the tabs, then the bar's other buttons. The page's title is gone there, as the open tab has it. Phones and panels without `BrowserTabs` look as before. A `TopbarColor` colours the line, and the open tab has the page's colours.
 
 ### Fixed
 - **Browser tabs in the Flutter admin.** On phones the top bar went away while a menu or a sheet of a list was open. A list showed old rows when a record that was changed was closed with the menu.
+- **Charts in the Flutter admin kept their first figures** when the dashboard was loaded again. Labels along a chart now stand under their own bar, and the last one is no longer cut off.
+- **Arrows of a rise pointed down in right-to-left languages** on stat cards.
 
 ## [v1.98.0] - 2026-12-29
 

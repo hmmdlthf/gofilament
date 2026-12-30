@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'i18n.dart';
 
+import 'api.dart';
 import 'controller.dart';
 import 'dashboard_widgets.dart' show formatWidgetValue;
 import 'theme.dart';
@@ -33,15 +34,37 @@ class _AdminChartCardState extends State<AdminChartCard> {
   static Map<String, dynamic> _asMap(dynamic v) =>
       v is Map ? Map<String, dynamic>.from(v) : const {};
 
+  /// The dashboard has loaded again, maybe for another choice above it. Its
+  /// data is for the default period, so another one is asked for again.
+  @override
+  void didUpdateWidget(AdminChartCard old) {
+    super.didUpdateWidget(old);
+    if (identical(old.dto, widget.dto)) return;
+    if (_filter == '${widget.dto['default_filter'] ?? ''}') {
+      _asked++;
+      _data = _asMap(widget.dto['data']);
+      _selected = null;
+      _loading = false;
+    } else {
+      _select(_filter);
+    }
+  }
+
+  int _asked = 0;
+
   Future<void> _select(String filter) async {
+    final asked = ++_asked;
     setState(() {
       _filter = filter;
       _loading = true;
     });
     try {
-      final d = await widget.admin.api
-          .get('/widgets/${widget.dto['id']}/data', {'filter': filter});
-      if (mounted) {
+      final d =
+          await widget.admin.api.get('/widgets/${widget.dto['id']}/data', {
+        ...AdminApi.dashboardQuery(widget.admin.dashboardChoices),
+        'filter': filter,
+      });
+      if (mounted && asked == _asked) {
         setState(() {
           _data = _asMap(d);
           _selected = null;
@@ -50,7 +73,7 @@ class _AdminChartCardState extends State<AdminChartCard> {
     } catch (_) {
       // keep the previous data
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && asked == _asked) setState(() => _loading = false);
     }
   }
 
@@ -380,10 +403,11 @@ class _ChartPainter extends CustomPainter {
 
     final n = labels.length;
     final step = plot.width / math.max(n, 1);
-    final every = (n / 8).ceil().clamp(1, n);
+    // eight labels at most, and fewer where a phone has no room for them
+    final every = math.max(1, math.max((n / 8).ceil(), (56 / step).ceil()));
     for (var i = 0; i < n; i += every) {
-      _text(canvas, labels[i], Offset(plot.left + step * i, plot.bottom + 4),
-          step * every, TextAlign.center);
+      _below(canvas, labels[i], plot.left + step * (i + 0.5), plot,
+          step * every);
     }
 
     if (selected != null && selected! < n) {
@@ -451,6 +475,20 @@ class _ChartPainter extends CustomPainter {
       ellipsis: '…',
     )..layout(minWidth: width, maxWidth: width);
     tp.paint(canvas, at);
+  }
+
+  /// A label under the middle of its bar or point, within the chart.
+  void _below(Canvas canvas, String s, double middle, Rect plot, double width) {
+    final tp = TextPainter(
+      text: TextSpan(text: s, style: textStyle.copyWith(fontSize: 10)),
+      textDirection: RegExp(r'[\u0590-\u08FF]').hasMatch(s)
+          ? TextDirection.rtl
+          : TextDirection.ltr,
+      maxLines: 1,
+      ellipsis: '…',
+    )..layout(maxWidth: width);
+    final x = math.min(middle - tp.width / 2, plot.right - tp.width);
+    tp.paint(canvas, Offset(math.max(0, x), plot.bottom + 4));
   }
 
   @override

@@ -16,6 +16,8 @@ type BreakdownItem struct {
 	Percentage float64 `json:"percentage"`
 	Color      string  `json:"color"` // hex or color token
 	Icon       string  `json:"icon,omitempty"`
+	// URL is a panel URL that the item opens, such as a filtered list.
+	URL string `json:"url,omitempty"`
 }
 
 // BreakdownWidget displays a segmented distribution bar and category list.
@@ -23,6 +25,7 @@ type BreakdownWidget struct {
 	BaseWidget
 	heading     string
 	description string
+	describe    func(ctx *filament.Context) string
 	provider    func(ctx *filament.Context) []BreakdownItem
 }
 
@@ -37,6 +40,20 @@ func NewBreakdownWidget(heading string) *BreakdownWidget {
 func (w *BreakdownWidget) Description(desc string) *BreakdownWidget {
 	w.description = desc
 	return w
+}
+
+// DescriptionUsing writes the line under the heading for each request, such as
+// what is chosen above the dashboard. It takes the place of Description.
+func (w *BreakdownWidget) DescriptionUsing(fn func(ctx *filament.Context) string) *BreakdownWidget {
+	w.describe = fn
+	return w
+}
+
+func (w *BreakdownWidget) descriptionFor(ctx *filament.Context) string {
+	if w.describe != nil {
+		return w.describe(ctx)
+	}
+	return w.description
 }
 
 func (w *BreakdownWidget) Items(provider func(ctx *filament.Context) []BreakdownItem) *BreakdownWidget {
@@ -79,7 +96,7 @@ func (w *BreakdownWidget) ToWidgetDTO(ctx *filament.Context) map[string]any {
 	return map[string]any{
 		"type":        "breakdown",
 		"heading":     w.heading,
-		"description": w.description,
+		"description": w.descriptionFor(ctx),
 		"items":       w.EvaluateItems(ctx),
 	}
 }
@@ -93,8 +110,8 @@ func (w *BreakdownWidget) Render(ctx *filament.Context) string {
   <div style="margin-bottom: 1rem;">
     <h3 class="filament-card-title">%s</h3>`, html.EscapeString(w.heading)))
 
-	if w.description != "" {
-		sb.WriteString(fmt.Sprintf(`<p style="font-size: 0.875rem; color: var(--gf-muted); margin-top: 0.25rem;">%s</p>`, html.EscapeString(w.description)))
+	if description := w.descriptionFor(ctx); description != "" {
+		sb.WriteString(fmt.Sprintf(`<p style="font-size: 0.875rem; color: var(--gf-muted); margin-top: 0.25rem;">%s</p>`, html.EscapeString(description)))
 	}
 	sb.WriteString(`</div>`)
 
@@ -108,6 +125,10 @@ func (w *BreakdownWidget) Render(ctx *filament.Context) string {
 	// Category items list
 	sb.WriteString(`<div style="display: flex; flex-direction: column; gap: 0.75rem;">`)
 	for _, it := range items {
+		label := html.EscapeString(it.Label)
+		if it.URL != "" {
+			label = fmt.Sprintf(`<a href="%s">%s</a>`, html.EscapeString(it.URL), label)
+		}
 		sb.WriteString(fmt.Sprintf(`
   <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.875rem;">
     <div style="display: flex; align-items: center; gap: 0.5rem;">
@@ -120,7 +141,7 @@ func (w *BreakdownWidget) Render(ctx *filament.Context) string {
     </div>
   </div>`,
 			it.Color,
-			html.EscapeString(it.Label),
+			label,
 			html.EscapeString(it.Formatted),
 			it.Percentage,
 		))
