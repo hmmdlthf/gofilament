@@ -24,7 +24,9 @@ func TestDashboardFilters(t *testing.T) {
 	p.Widget(widgets.NewStatsOverviewWidget(func(ctx *filament.Context) []widgets.Stat {
 		return []widgets.Stat{*widgets.NewStat("Branch", "branch "+filament.DashboardChoice(ctx, "branch")+filament.DashboardChoice(ctx, "till")+filament.DashboardChoice(ctx, "none")+filament.DashboardChoice(ctx, "other"))}
 	}))
-	p.Widget(widgets.NewChartWidget("Sales", widgets.ChartTypeBar).WidgetID("sales").Data(func(ctx *filament.Context) widgets.ChartData {
+	p.Widget(widgets.NewChartWidget("Sales", widgets.ChartTypeBar).WidgetID("sales").Description("not this").DescriptionUsing(func(ctx *filament.Context) string {
+		return "about " + filament.DashboardChoice(ctx, "branch")
+	}).Data(func(ctx *filament.Context) widgets.ChartData {
 		return widgets.ChartData{Labels: []string{"of " + filament.DashboardChoice(ctx, "branch")}}
 	}))
 	app := golaravel.New()
@@ -46,7 +48,7 @@ func TestDashboardFilters(t *testing.T) {
 	}
 	for query, want := range map[string]string{"": "branch 2a", "?filter_branch=1": "branch 1a", "?filter_branch=9&filter_till=9": "branch 2a"} {
 		body := get("/api/widgets" + query)
-		if !strings.Contains(body, want) {
+		if !strings.Contains(body, want) || !strings.Contains(body, `"description":"about `+want[7:8]+`"`) {
 			t.Errorf("%q: no %q in %s", query, want, body)
 		}
 		var got struct {

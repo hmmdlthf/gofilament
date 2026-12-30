@@ -52,6 +52,7 @@ type ChartWidget struct {
 	BaseWidget
 	heading          string
 	description      string
+	describe         func(ctx *filament.Context) string
 	chartType        ChartType
 	maxHeight        int
 	dataFunc         func(ctx *filament.Context, filter string) ChartData
@@ -89,6 +90,20 @@ func (w *ChartWidget) Heading(h string) *ChartWidget {
 func (w *ChartWidget) Description(d string) *ChartWidget {
 	w.description = d
 	return w
+}
+
+// DescriptionUsing writes the line under the heading for each request, such as
+// what is chosen above the dashboard. It takes the place of Description.
+func (w *ChartWidget) DescriptionUsing(fn func(ctx *filament.Context) string) *ChartWidget {
+	w.describe = fn
+	return w
+}
+
+func (w *ChartWidget) descriptionFor(ctx *filament.Context) string {
+	if w.describe != nil {
+		return w.describe(ctx)
+	}
+	return w.description
 }
 
 func (w *ChartWidget) MaxHeight(h int) *ChartWidget {
@@ -241,7 +256,7 @@ func (w *ChartWidget) ToWidgetDTO(ctx *filament.Context) map[string]any {
 	return map[string]any{
 		"type":           "chart",
 		"heading":        w.GetHeading(),
-		"description":    w.description,
+		"description":    w.descriptionFor(ctx),
 		"chart_type":     w.GetChartTypeString(),
 		"filters":        w.GetFilters(),
 		"filter_order":   w.orderedFilters(),
@@ -296,8 +311,8 @@ func (w *ChartWidget) Render(ctx *filament.Context) string {
 	}
 
 	descHTML := ""
-	if w.description != "" {
-		descHTML = fmt.Sprintf(`<p class="filament-card-sub">%s</p>`, html.EscapeString(w.description))
+	if description := w.descriptionFor(ctx); description != "" {
+		descHTML = fmt.Sprintf(`<p class="filament-card-sub">%s</p>`, html.EscapeString(description))
 	}
 
 	return fmt.Sprintf(`

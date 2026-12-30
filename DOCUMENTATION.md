@@ -1652,7 +1652,7 @@ widgets.NewStatsOverviewWidget(func(ctx *filament.Context) []widgets.Stat {
 })
 ```
 
-`DashboardChoice` only ever answers one of the options the function gave this user, whatever the address says; otherwise the `Default`, or the first option. A filter with fewer than two options is not shown, and still answers its default. The choice is in the address as `filter_<name>` on the web. The Flutter admin shows up to three short options as buttons and more as a list, and keeps the choice while the app is open.
+`DashboardChoice` only ever answers one of the options the function gave this user, whatever the address says; otherwise the `Default`, or the first option. A filter with fewer than two options is not shown, and still answers its default. `DescriptionUsing` on charts, tables and breakdowns can say under the heading what is chosen. The choice is in the address as `filter_<name>` on the web. The Flutter admin shows up to three short options as buttons and more as a list, and keeps the choice while the app is open.
 
 ### Report popovers: explaining a figure in place
 

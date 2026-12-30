@@ -30,6 +30,7 @@ type TableWidget struct {
 	BaseWidget
 	heading     string
 	description string
+	describe    func(ctx *filament.Context) string
 	emptyText   string
 	columns     []TableWidgetColumn
 	rows        func(ctx *filament.Context) []map[string]any
@@ -48,6 +49,20 @@ func NewTableWidget(heading string) *TableWidget {
 func (w *TableWidget) Description(d string) *TableWidget {
 	w.description = d
 	return w
+}
+
+// DescriptionUsing writes the line under the heading for each request, such as
+// what is chosen above the dashboard. It takes the place of Description.
+func (w *TableWidget) DescriptionUsing(fn func(ctx *filament.Context) string) *TableWidget {
+	w.describe = fn
+	return w
+}
+
+func (w *TableWidget) descriptionFor(ctx *filament.Context) string {
+	if w.describe != nil {
+		return w.describe(ctx)
+	}
+	return w.description
 }
 
 // EmptyText is shown when there are no rows.
@@ -109,7 +124,7 @@ func (w *TableWidget) ToWidgetDTO(ctx *filament.Context) map[string]any {
 	return map[string]any{
 		"type":        "table",
 		"heading":     w.heading,
-		"description": w.description,
+		"description": w.descriptionFor(ctx),
 		"empty_text":  w.emptyText,
 		"columns":     cols,
 		"rows":        rows,
