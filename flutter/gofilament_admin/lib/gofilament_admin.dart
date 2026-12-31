@@ -58,6 +58,7 @@ export 'src/record_view.dart';
 export 'src/relations.dart';
 export 'src/resource_form.dart';
 export 'src/resource_list.dart';
+export 'src/signature.dart' show InkController, InkPad;
 export 'src/responsive.dart';
 export 'src/roles_screen.dart';
 export 'src/tenant_features_admin_screen.dart';

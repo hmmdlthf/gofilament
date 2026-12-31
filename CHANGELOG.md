@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **A signature field: `forms.Signature(name)`.** A box to sign in with a finger, a pen or the mouse, in the forms of resources and actions. The server checks the drawing, and `forms.SignatureInk` gives it as a small PNG. Built into the Flutter admin (`InkPad` for screens of your own); the web panel shows a signature but doesn't take one.
+- **Documents that people sign: `pkg/signing`.** `RuleField` lets staff choose how a document may be signed, and `Editor` puts "Change with AI" and "Copy a prompt for your own AI" under a document's text. The page to read, print and sign is golaravel's `pkg/signing`. See `docs/signing.md`.
+
 ## [v1.100.0] - 2026-12-31
 
 ### Added
