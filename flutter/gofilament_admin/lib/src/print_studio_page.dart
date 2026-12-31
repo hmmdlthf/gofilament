@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'api.dart';
 import 'color_input.dart';
@@ -573,7 +574,10 @@ class _PrintStudioPageState extends State<PrintStudioPage> {
                     ),
                 ]),
               if (doc.options.isNotEmpty)
-                _card(tr('Options'), [for (final o in doc.options) _option(o)]),
+                _card(tr('Options'), [
+                  for (final o in doc.options)
+                    if (_applies(o)) _option(o),
+                ]),
               for (final a in doc.areas) _areaCard(a),
             ],
           ),
@@ -634,6 +638,57 @@ class _PrintStudioPageState extends State<PrintStudioPage> {
     ]);
   }
 
+  /// An option can depend on the value of another one.
+  bool _applies(Map<String, dynamic> o) {
+    final when = o['when'];
+    if (when is! Map) return true;
+    final other = _doc.options.firstWhere(
+      (x) => x['key'] == when['option'],
+      orElse: () => const {},
+    );
+    return (_doc.design.options['${when['option']}'] ??
+            '${other['default'] ?? ''}') ==
+        '${when['value']}';
+  }
+
+  /// A number of a range too long to pick from.
+  Widget _numberOption(
+    Map<String, dynamic> o,
+    String about,
+    String value,
+    void Function(String) set,
+  ) {
+    final low = (o['min'] as num? ?? 0).toInt();
+    final high = (o['max'] as num? ?? 0).toInt();
+    bool fits(String v) {
+      final n = int.tryParse(v);
+      return n != null && n >= low && n <= high;
+    }
+
+    return TextFormField(
+      key: ValueKey('studio-option-${o['key']}-$_round'),
+      initialValue: value,
+      readOnly: !_canSave,
+      keyboardType: TextInputType.number,
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      autovalidateMode: AutovalidateMode.onUserInteraction,
+      validator: (v) => fits(v ?? '')
+          ? null
+          : tr('From {min} to {max}', {'min': low, 'max': high}),
+      decoration: InputDecoration(
+        isDense: true,
+        labelText: '${o['label']}',
+        helperText: about.isEmpty ? '$low – $high' : about,
+        helperMaxLines: 3,
+        border: const OutlineInputBorder(),
+      ),
+      // half a number on the way to a whole one changes nothing yet
+      onChanged: (v) {
+        if (fits(v)) set('${int.parse(v)}');
+      },
+    );
+  }
+
   Widget _option(Map<String, dynamic> o) {
     final key = '${o['key']}';
     final about = '${o['about'] ?? ''}';
@@ -647,6 +702,13 @@ class _PrintStudioPageState extends State<PrintStudioPage> {
         subtitle: about.isEmpty ? null : Text(about),
         value: value == 'true',
         onChanged: (v) => set('$v'),
+      );
+    }
+    if (o['type'] == 'number' &&
+        (o['max'] as num? ?? 0) - (o['min'] as num? ?? 0) > 20) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: _numberOption(o, about, value, set),
       );
     }
     final choices = o['type'] == 'number'
