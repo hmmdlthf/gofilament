@@ -417,7 +417,11 @@ class _RepeaterEditorState extends State<RepeaterEditor> {
                       ],
                     ),
                     if (!_collapsed.contains(_ids[i]))
-                      _row([for (final f in _fieldsFor(i)) (f, _field(i, f))]),
+                      _row([
+                        // a hidden field is kept, not shown
+                        for (final f in _fieldsFor(i))
+                          if (f['type'] != 'hidden') (f, _field(i, f)),
+                      ]),
                   ],
                 ),
               ),

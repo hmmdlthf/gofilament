@@ -3746,3 +3746,27 @@ panel.Widgets(s.Income(), s.Ending()) // hidden while there is nothing to show
 - **Stages** lists what is still to be done or invoiced in all projects. *Done* lets a stage be invoiced.
 - **Licences and renewals** can make a key, and *Renew* adds the time after the last day. One that is paid with a contract is on hold while that contract is paused or has ended.
 - `Explain` turns the refusals of your own invoices, such as a credit limit, into words for the person.
+
+## 40. Quotation requests and approval stages (`pkg/quotes`)
+
+`pkg/quotes` is the screens for golaravel's `pkg/quotes`: customers ask a price for things that have none for everyone, people write the quotation, the ones who must approve it do, and the customer accepts it.
+
+```go
+s, err := quotes.New(quotes.Config{
+    Quotes: engine, // golaravel quotes.New
+    Owner:  tenantOf, CanSee: isStaff, CanEdit: isSales, CanManage: isBoss,
+    Person: personOf,                      // the user with their roles (approval.Person)
+    Roles:  rolesOf,                       // what a stage can be approved by
+    Customers: searchCustomers, Items: searchProducts, // optional: they can be chosen
+    CustomerURL: customerPage,             // optional: where the customer answers
+    MadeURL: func(m quotes.Made) string { return "/orders/" + m.ID }, // optional
+})
+s.Screens(panel) // slugs quotation-requests, approval-stages
+```
+
+- **Quotation requests**: a request starts with the usual prices. *Write or change* sets the prices for this customer, and *Send* asks for the approvals or, without stages, sends it. *Approve* and *Send back* are there for whoever has a role of the stage that waits. *Give more time*, *Close* and *What the customer sees* do what they say. The menu counts what waits for the user.
+- **Approval stages**: the boss adds stages, chooses the roles of each and moves them up and down. A stage can be for large totals or discounts only. The last one has the final say.
+- Whoever approves needs `CanSee`, but not `CanEdit`. Nobody approves what they sent themselves, except an `Owner`.
+- A change after the approval takes the quotation back, and it needs its approvals again.
+- *Settings* has the days a quotation can be accepted and the note on every new one.
+- `Explain` turns the refusals of your own orders into words for the person.
