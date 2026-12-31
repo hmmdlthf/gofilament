@@ -136,6 +136,7 @@ func (t *Table[T]) isGroupable(col string) bool {
 // ResolveGroup returns the group column for a request's "group" parameter:
 // the requested column when allowed, "" for "none", else the default.
 func (t *Table[T]) ResolveGroup(requested string) string {
+	t.applyGates()
 	switch {
 	case requested == "none":
 		return ""
@@ -235,14 +236,23 @@ func (t *Table[T]) groupSelectHTML() string {
 		return ""
 	}
 	var sb strings.Builder
-	fmt.Fprintf(&sb, `<label class="form-group %s"><span class="form-label">Group by</span><select name="group" class="form-control" onchange="this.form.submit()">`, filterClass(t.activeGroup))
+	none, submit := "none", "this.form.submit()"
+	if t.embed != nil {
+		// the browser script swaps the table alone, and what was typed in
+		// the record's own form stays
+		submit = "this.form.requestSubmit()"
+		if t.defaultGroup == "" {
+			none = ""
+		}
+	}
+	fmt.Fprintf(&sb, `<label class="form-group %s"><span class="form-label">Group by</span><select name="%s" class="form-control" onchange="%s">`, filterClass(t.activeGroup), html.EscapeString(t.param("group")), submit)
 	sel := func(v string) string {
-		if v == t.activeGroup || (v == "none" && t.activeGroup == "") {
+		if v == t.activeGroup || (v == none && t.activeGroup == "") {
 			return " selected"
 		}
 		return ""
 	}
-	fmt.Fprintf(&sb, `<option value="none"%s>None</option>`, sel("none"))
+	fmt.Fprintf(&sb, `<option value="%s"%s>None</option>`, none, sel(none))
 	for _, g := range t.groups {
 		fmt.Fprintf(&sb, `<option value="%s"%s>%s</option>`, html.EscapeString(g), sel(g), html.EscapeString(t.columnLabel(g)))
 	}

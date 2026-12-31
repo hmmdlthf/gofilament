@@ -2344,7 +2344,7 @@
     else if (!e.shiftKey && (at === last || !open.contains(at))) { e.preventDefault(); stops[0].focus(); }
   });
 
-  // Search, sort and pages of a table inside a record's page: only the
+  // Search, sort, group and pages of a table inside a record's page: only the
   // tables are fetched and swapped, so what was typed in the record's own
   // form stays, as does the scroll position.
   var listSeq = 0;
@@ -2398,7 +2398,8 @@
     var url = new URL(form.getAttribute('action'), location.href), q = new URLSearchParams();
     new FormData(form).forEach(function(v, k) { if (typeof v === 'string' && v !== '') q.append(k, v); });
     url.search = q.toString();
-    loadLists(url, root.getAttribute('data-embedded-list'), ['.filament-search input']);
+    var at = document.activeElement, group = at && at.tagName === 'SELECT' && form.contains(at);
+    loadLists(url, root.getAttribute('data-embedded-list'), [group ? 'select[name="' + at.name + '"]' : '.filament-search input']);
   });
 
   // Live fields (Filament.liveUpdate)

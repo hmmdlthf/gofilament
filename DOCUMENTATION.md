@@ -1408,6 +1408,9 @@ Attach to parent resource:
 orderResource.Relations(NewOrderItemsRelationManager())
 ```
 
+`Groups("status")` and `DefaultGroup("status")` on the table add "Group by" on the web, as on a list. While the rows
+are grouped, `OnList` gets the group's column as `sort`; it must sort by it, or a group comes in pieces.
+
 A row's actions need the right to edit the parent record. When the parent can't be edited at all, such as an issued
 invoice whose payments staff confirm, call `rm.ActionsOnReadOnlyParents()`: the row actions then need the right to see
 the parent, and each action's own `Authorize` decides who may run it. Creating, editing, deleting, bulk and header

@@ -1,6 +1,9 @@
 package tables
 
-import "context"
+import (
+	"context"
+	"slices"
+)
 
 // Feature gates hide columns and actions for requests where a server-side
 // check fails, typically a per-tenant feature (filament.FeatureEnabled).
@@ -63,7 +66,18 @@ func (t *Table[T]) applyGates() {
 	if !t.hasGates {
 		return
 	}
+	all := t.columns
 	t.columns = keepAllowed(t, t.columns)
+	for _, c := range all { // nor is a column left out offered to group by
+		name := c.GetName()
+		if slices.ContainsFunc(t.columns, func(c ColumnRenderer[T]) bool { return c.GetName() == name }) {
+			continue
+		}
+		t.groups = slices.DeleteFunc(slices.Clone(t.groups), func(g string) bool { return g == name })
+		if t.defaultGroup == name {
+			t.defaultGroup = ""
+		}
+	}
 	t.actions = keepAllowed(t, t.actions)
 	t.headerActions = keepAllowed(t, t.headerActions)
 	t.bulkActions = keepAllowed(t, t.bulkActions)
