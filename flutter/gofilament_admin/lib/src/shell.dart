@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -112,6 +113,11 @@ class _ShellTab {
   String? listKey;
 
   bool pinned = false;
+
+  /// The tab next to it that it is shown side by side with (Go:
+  /// Panel.BrowserTabs), and the part of the width the first of the two has.
+  _ShellTab? mate;
+  double part = 0.5;
 
   /// Opened with the + button and still on the home screen: the next screen
   /// opens in it.
@@ -244,6 +250,7 @@ class _AdminShellState extends State<AdminShell> implements BrowserTabActions {
     admin.attachLocationOpener(null);
     _badges.dispose();
     _tabsChanged.dispose();
+    _dropBefore.dispose();
     super.dispose();
   }
 
@@ -373,7 +380,9 @@ class _AdminShellState extends State<AdminShell> implements BrowserTabActions {
     if (admin.resource(parts[0]) != null) {
       return () {
         // a link on a record: the record stays, the link gets its own tab
-        if (admin.hasBrowserTabs && _tab.routes.depth > 0) {
+        if (admin.hasBrowserTabs &&
+            _beside == null &&
+            _tab.routes.depth > 0) {
           _add('resource:${parts[0]}');
         } else {
           _tab.popToFirst();
@@ -488,7 +497,7 @@ class _AdminShellState extends State<AdminShell> implements BrowserTabActions {
       final saved = jsonDecode(admin.savedTabs ?? 'null');
       if (saved is! Map || saved['of'] != of || saved['tabs'] is! List) return;
       final tabs = <_ShellTab>[];
-      _ShellTab? active;
+      _ShellTab? active, first;
       for (final (i, t) in (saved['tabs'] as List).indexed) {
         if (t is! Map || !_exists('${t['screen']}')) continue;
         final tab = _ShellTab('${t['screen']}')
@@ -499,6 +508,16 @@ class _AdminShellState extends State<AdminShell> implements BrowserTabActions {
         }
         tabs.add(tab);
         if (i == saved['active']) active = tab;
+        // a pair, when both of it are still there
+        if (first != null && t['second'] == true) {
+          tab
+            ..mate = first
+            ..part = first.part;
+          first.mate = tab;
+        }
+        final part = t['split'];
+        first = part is num && admin.splitsBrowserTabs ? tab : null;
+        if (part is num) tab.part = part.toDouble().clamp(0, 1);
       }
       if (tabs.isEmpty) return;
       final mine = _tab;
@@ -508,7 +527,12 @@ class _AdminShellState extends State<AdminShell> implements BrowserTabActions {
         if (same < 0) {
           tabs.add(mine);
         } else {
-          mine.pinned = tabs[same].pinned;
+          final was = tabs[same];
+          mine
+            ..pinned = was.pinned
+            ..mate = was.mate
+            ..part = was.part;
+          was.mate?.mate = mine;
           tabs[same] = mine;
         }
       } else {
@@ -532,6 +556,8 @@ class _AdminShellState extends State<AdminShell> implements BrowserTabActions {
             if (t.record != null) 'record': t.record,
             if (t.pinned) 'pinned': true,
             if (t.fresh) 'fresh': true,
+            if (t.mate != null) _first(t) ? 'split' : 'second':
+                _first(t) ? t.part : true,
           }
       ],
     }));
@@ -539,6 +565,13 @@ class _AdminShellState extends State<AdminShell> implements BrowserTabActions {
 
   /// After any change to the tabs.
   void _tabsMoved() {
+    // a pair stays together, whatever was put in the row
+    for (final t in [..._tabs]) {
+      final mate = t.mate;
+      if (mate == null || _tabs.indexOf(mate) <= _tabs.indexOf(t) + 1) continue;
+      _tabs.remove(mate);
+      _tabs.insert(_tabs.indexOf(t) + 1, mate);
+    }
     setState(() {});
     _publishLocation();
     _tabsChanged.value++;
@@ -559,7 +592,7 @@ class _AdminShellState extends State<AdminShell> implements BrowserTabActions {
     _tabs.insert(at ?? _tabs.length, tab);
     if (!behind) _tab = tab;
     while (_tabs.length > admin.maxBrowserTabs) {
-      final spare = _tabs.where((t) => !t.pinned && t != _tab && t != tab);
+      final spare = _tabs.where((t) => !t.pinned && t != _tab && t != tab && t != _tab.mate);
       if (spare.isEmpty) break;
       _drop(spare.reduce((a, b) => a.used <= b.used ? a : b));
     }
@@ -570,6 +603,7 @@ class _AdminShellState extends State<AdminShell> implements BrowserTabActions {
     _closed.add(
         (current: tab.current, record: tab.record, at: _tabs.indexOf(tab)));
     if (_closed.length > 10) _closed.removeAt(0);
+    _unpair(tab);
     _tabs.remove(tab);
   }
 
@@ -591,12 +625,12 @@ class _AdminShellState extends State<AdminShell> implements BrowserTabActions {
   void close(int id) {
     final tab = _find(id);
     if (tab == null) return;
-    final at = _tabs.indexOf(tab);
+    final at = _tabs.indexOf(tab), mate = tab.mate;
     _drop(tab);
     if (_tabs.isEmpty) {
       _add(_home).fresh = true;
     } else if (tab == _tab) {
-      _tab = _tabs[at < _tabs.length ? at : at - 1];
+      _tab = mate ?? _tabs[at < _tabs.length ? at : at - 1];
     }
     _tabsMoved();
   }
@@ -641,6 +675,7 @@ class _AdminShellState extends State<AdminShell> implements BrowserTabActions {
     final tab = _find(id);
     if (tab == null) return;
     tab.pinned = !tab.pinned;
+    tab.mate?.pinned = tab.pinned;
     _tabs = [..._tabs.where((t) => t.pinned), ..._tabs.where((t) => !t.pinned)];
     _tabsMoved();
   }
@@ -653,6 +688,12 @@ class _AdminShellState extends State<AdminShell> implements BrowserTabActions {
     final pinned = _tabs.where((t) => t.pinned).length;
     _tabs.insert(
         tab.pinned ? to.clamp(0, pinned) : to.clamp(pinned, _tabs.length), tab);
+    final mate = tab.mate;
+    if (mate != null) {
+      final first = _first(tab);
+      _tabs.remove(mate);
+      _tabs.insert(_tabs.indexOf(tab) + (first ? 1 : 0), mate);
+    }
     _tabsMoved();
   }
 
@@ -676,6 +717,181 @@ class _AdminShellState extends State<AdminShell> implements BrowserTabActions {
     if (to >= 0 && to < _tabs.length) select(_tabs[to].id);
   }
 
+  // ------------------------------------------------------------ split view
+
+  /// The least width of a page, the space between two and around them.
+  static const _minPage = 340.0, _gap = 10.0, _edge = 6.0;
+
+  /// Whether the window has room for two pages (see build).
+  bool _roomy = false;
+
+  /// The tab shown beside the chosen one, if any.
+  _ShellTab? get _beside => _roomy ? _tab.mate : null;
+
+  bool _first(_ShellTab tab) =>
+      _tabs.indexOf(tab) < _tabs.indexOf(tab.mate ?? tab);
+
+  void _unpair(_ShellTab tab) {
+    tab.mate?.mate = null;
+    tab.mate = null;
+  }
+
+  /// Puts [b] beside [a], before or after it. The mate [a] had becomes a tab
+  /// like the others.
+  void _pair(_ShellTab a, _ShellTab b, {bool before = false}) {
+    final part = a.mate == null ? 0.5 : a.part;
+    _unpair(a);
+    _unpair(b);
+    a
+      ..mate = b
+      ..part = part
+      ..pinned = a.pinned && b.pinned;
+    b
+      ..mate = a
+      ..part = part
+      ..pinned = a.pinned;
+    _tabs.remove(b);
+    _tabs.insert(_tabs.indexOf(a) + (before ? 0 : 1), b);
+    _tabs = [..._tabs.where((t) => t.pinned), ..._tabs.where((t) => !t.pinned)];
+  }
+
+  @override
+  bool get canSplit => _roomy;
+
+  @override
+  void splitWith(int id) {
+    final tab = _find(id);
+    if (tab == null || tab == _tab) return;
+    final mate = _tab.mate;
+    _pair(_tab, tab, before: mate != null && _first(mate));
+    _tab = tab;
+    _tabsMoved();
+  }
+
+  @override
+  void splitNew() {
+    final from = _tab;
+    final tab = _add(_home)..fresh = true;
+    _pair(from, tab);
+    _tabsMoved();
+  }
+
+  @override
+  void swapSides() {
+    final mate = _tab.mate;
+    if (mate == null) return;
+    final i = _tabs.indexOf(_tab), j = _tabs.indexOf(mate);
+    _tabs[i] = mate;
+    _tabs[j] = _tab;
+    _tab.part = mate.part = 1 - mate.part;
+    _tabsMoved();
+  }
+
+  @override
+  void separate() {
+    _unpair(_tab);
+    _tabsMoved();
+  }
+
+  /// Work in the other side makes it the chosen one.
+  void _choose(_ShellTab tab) {
+    if (tab == _tab || tab != _beside) return;
+    _tab = tab;
+    _tabsMoved();
+  }
+
+  void _setPart(double part) {
+    final mate = _tab.mate;
+    if (mate == null) return;
+    setState(() => _tab.part = mate.part = part.clamp(0, 1));
+  }
+
+  final _pages = GlobalKey();
+
+  /// Where a tab that is dragged over the pages would go: before or after
+  /// the page that stays (null: nowhere).
+  final _dropBefore = ValueNotifier<bool?>(null);
+
+  bool? _sideAt(int id, Offset at) {
+    final tab = _find(id);
+    final box = _pages.currentContext?.findRenderObject() as RenderBox?;
+    if (!_roomy || tab == null || box == null) return null;
+    if (tab == _tab && tab.mate == null) return null;
+    final p = box.globalToLocal(at);
+    if (p.dy < 30 || p.dy > box.size.height || p.dx < 0) return null;
+    return (p.dx < box.size.width / 2) != admin.isRtl;
+  }
+
+  @override
+  void dragOver(int id, Offset at) => _dropBefore.value = _sideAt(id, at);
+
+  @override
+  bool dropped(int id, Offset at) {
+    _dropBefore.value = null;
+    final before = _sideAt(id, at), tab = _find(id);
+    if (before == null || tab == null) return false;
+    final mate = _tab.mate;
+    final stays = mate == null || tab == mate
+        ? _tab
+        : (tab == _tab || _first(_tab) == before ? mate : _tab);
+    _pair(stays, tab, before: before);
+    _tab = tab;
+    _tabsMoved();
+    return true;
+  }
+
+  /// Themes for pages narrower than the window.
+  final _paneThemes = <Object, ThemeData>{};
+
+  /// A page laid out for its own width when it has a part of the window.
+  Widget _pane(BuildContext context, _ShellTab tab, Size? size, Widget child) {
+    final theme = Theme.of(context), media = MediaQuery.of(context);
+    final form = size == null ? null : AdminFormFactor.forWidth(size.width);
+    var data = theme;
+    if (form != null && form != AdminFormFactor.of(context)) {
+      final style = AdminBrandStyle.fromBrand(admin.brand);
+      final key =
+          (admin.palette, admin.fontFamily, style, theme.brightness, form);
+      if (_paneThemes.length > 6) _paneThemes.clear();
+      data = _paneThemes[key] ??= buildAdminTheme(
+          admin.palette, theme.brightness,
+          fontFamily: admin.fontFamily, formFactor: form, style: style);
+    }
+    final radius = BorderRadius.circular(size == null ? 0 : 10);
+    return Listener(
+      onPointerDown: (_) => _choose(tab),
+      child: Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        // not the focus alone, which comes back here when a menu closes
+        onKeyEvent: (_, __) {
+          _choose(tab);
+          return KeyEventResult.ignored;
+        },
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: size == null
+              ? const BoxDecoration()
+              : BoxDecoration(
+                  borderRadius: radius,
+                  border: Border.all(
+                      width: tab == _tab ? 2 : 1,
+                      color: tab == _tab
+                          ? theme.colorScheme.primary
+                          : theme.dividerColor)),
+          child: ClipRRect(
+            borderRadius: radius,
+            clipBehavior: size == null ? Clip.none : Clip.antiAlias,
+            child: MediaQuery(
+              data: size == null ? media : media.copyWith(size: size),
+              child: Theme(data: data, child: child),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   List<BrowserTab> _tabList() {
     final icons = {
       _dashboard: Icons.space_dashboard_outlined,
@@ -690,6 +906,10 @@ class _AdminShellState extends State<AdminShell> implements BrowserTabActions {
           icon: icons[t.current] ?? Icons.description_outlined,
           pinned: t.pinned,
           active: t == _tab,
+          beside: t == _beside,
+          pair: t.mate == null
+              ? null
+              : (_first(t) ? BrowserTabSide.first : BrowserTabSide.second),
           closable:
               _tabs.length > 1 || t.current != _home || t.record != null,
         )
@@ -715,27 +935,99 @@ class _AdminShellState extends State<AdminShell> implements BrowserTabActions {
 
   /// The screens of the open tabs, each with a navigator of its own, so a
   /// record opens in its tab, beside the menu. Only the active tab's are on
-  /// screen. Without tabs there is one.
+  /// screen, and those of the tab it is shown side by side with. Without tabs
+  /// there is one.
   Widget _tabViews() {
-    _tab
-      ..built = true
-      ..used = ++_clock;
+    final beside = _beside;
+    for (final t in [if (beside != null) beside, _tab]) {
+      t
+        ..built = true
+        ..used = ++_clock;
+    }
     final alive = _tabs.where((t) => t.built).toList()
       ..sort((a, b) => b.used.compareTo(a.used));
     alive.skip(_alive).forEach((t) => t.sleep());
-    return Stack(fit: StackFit.expand, children: [
-      for (final t in _tabs)
-        if (t.built)
-          Offstage(
-            key: ValueKey('${t.id}-${t.generation}'),
-            offstage: t != _tab,
+    return LayoutBuilder(
+      key: _pages,
+      builder: (context, box) {
+        final whole = box.maxWidth - 2 * _edge - _gap;
+        final first = beside == null
+            ? 0.0
+            : (whole * _tab.part)
+                .clamp(_minPage, math.max(_minPage, whole - _minPage))
+                .roundToDouble();
+        final height = math.max(0.0, box.maxHeight - 2 * _edge);
+        return Stack(fit: StackFit.expand, children: [
+          for (final t in _tabs)
+            if (t.built)
+              if (beside != null && (t == _tab || t == beside))
+                PositionedDirectional(
+                  key: ValueKey('${t.id}-${t.generation}'),
+                  start: _first(t) ? _edge : _edge + first + _gap,
+                  width: _first(t) ? first : whole - first,
+                  top: _edge,
+                  height: height,
+                  child: _view(context, t,
+                      size: Size(_first(t) ? first : whole - first, height)),
+                )
+              else
+                PositionedDirectional(
+                  key: ValueKey('${t.id}-${t.generation}'),
+                  start: 0,
+                  end: 0,
+                  top: 0,
+                  bottom: 0,
+                  child: _view(context, t),
+                ),
+          if (beside != null)
+            PositionedDirectional(
+              start: _edge + first,
+              width: _gap,
+              top: _edge,
+              height: height,
+              child: SplitDivider(
+                part: first / whole,
+                onMove: (by) => _setPart(_tab.part + by / whole),
+                onStep: (by) => _setPart(first / whole + by),
+                onReset: () => _setPart(0.5),
+                onDone: () {
+                  final least = _minPage / whole;
+                  _setPart(_tab.part.clamp(least, math.max(least, 1 - least)));
+                  _keepTabs();
+                },
+              ),
+            ),
+          ValueListenableBuilder(
+            valueListenable: _dropBefore,
+            builder: (context, before, _) => before == null
+                ? const SizedBox.shrink()
+                : Align(
+                    alignment: before
+                        ? AlignmentDirectional.centerStart
+                        : AlignmentDirectional.centerEnd,
+                    child: const FractionallySizedBox(
+                        widthFactor: 0.5,
+                        heightFactor: 1,
+                        child: SplitDropZone()),
+                  ),
+          ),
+        ]);
+      },
+    );
+  }
+
+  Widget _view(BuildContext context, _ShellTab t, {Size? size}) {
+    final shown = t == _tab || t == _beside;
+    return Offstage(
+            offstage: !shown,
             child: TickerMode(
-              enabled: t == _tab,
+              enabled: shown,
               child: ExcludeFocus(
-                excluding: t != _tab,
+                excluding: !shown,
                 child: AdminTabScope(
-                  active: t == _tab,
-                  child: Navigator(
+                  active: shown,
+                  beside: t == _beside,
+                  child: _pane(context, t, size, Navigator(
                     key: ValueKey('tab-view-${t.id}'),
                     observers: (t..routes.onChange = _routesMoved).observers,
                     pages: [
@@ -744,12 +1036,11 @@ class _AdminShellState extends State<AdminShell> implements BrowserTabActions {
                           child: _bodyOf(t)),
                     ],
                     onDidRemovePage: (_) {},
-                  ),
+                  )),
                 ),
               ),
             ),
-          ),
-    ]);
+          );
   }
 
   AdminController get admin => widget.admin;
@@ -881,7 +1172,16 @@ class _AdminShellState extends State<AdminShell> implements BrowserTabActions {
       }
     }
     if (admin.hasBrowserTabs) {
+      final mate = _beside;
       if (_current == id) {
+        _tab.popToFirst();
+      } else if (mate != null) {
+        // side by side: to the side that has it, or in the chosen side
+        if (mate.current == id) {
+          _tab = mate;
+          _tabsMoved();
+          return;
+        }
         _tab.popToFirst();
       } else if (!_tab.fresh) {
         // to the screen's tab, or a new one
@@ -1027,6 +1327,11 @@ class _AdminShellState extends State<AdminShell> implements BrowserTabActions {
     final phone = AdminFormFactor.of(context) == AdminFormFactor.phone;
     final tabs = admin.hasBrowserTabs;
     final nested = admin.pagesInLayout;
+    final side = !wide || mode == 'hidden' ? 0 : (mode == 'icons' ? 72 : 264);
+    _roomy = !phone &&
+        admin.splitsBrowserTabs &&
+        MediaQuery.sizeOf(context).width - side >=
+            2 * _minPage + _gap + 2 * _edge;
     final above = nested ? _tab.routes.depth : 0;
     // on a phone, and without tabs on a tablet, a record has the whole
     // screen, with a bar of its own
@@ -1091,7 +1396,8 @@ class _AdminShellState extends State<AdminShell> implements BrowserTabActions {
                                   tabs: _tabList(),
                                   actions: this,
                                   // a record's page starts with a bar
-                                  ground: _tab.routes.hasPage
+                                  ground: _tab.routes.hasPage &&
+                                          _beside == null
                                       ? Theme.of(context).colorScheme.surface
                                       : Theme.of(context)
                                           .scaffoldBackgroundColor)

@@ -19,6 +19,12 @@
   }
   // A text that goes through word() later.
   function phrase(english) { return english; }
+  // This page is a side of the split view (Panel.BrowserTabs): the panel's
+  // window has the menu, the top bar and the tabs, and is told what happens
+  // here. See Filament.tabs.
+  var host = null;
+  try { if (window.frameElement && window.frameElement.classList.contains('gf-pane')) host = window.parent.Filament.tabs; } catch (e) {}
+  if (host) document.documentElement.classList.add('gf-in-pane');
 
   window.Filament = {
     word: word,
@@ -309,7 +315,7 @@
     },
 
     initSSE: function(streamUrl) {
-      if (!window.EventSource || !streamUrl) return;
+      if (!window.EventSource || !streamUrl || host) return; // the window around a pane has the notifications
       // Boosted navigation re-runs the page's inline script; keep one stream.
       if (this._sse && this._sseUrl === streamUrl && this._sse.readyState !== 2) return;
       if (this._sse) { try { this._sse.close(); } catch (e) {} }
@@ -437,11 +443,9 @@
       select: function() {
         const items = document.querySelectorAll('.spotlight-result-item');
         if (this.activeIndex >= 0 && this.activeIndex < items.length) {
-          const href = items[this.activeIndex].getAttribute('href');
-          if (href) window.location.href = href;
+          items[this.activeIndex].click();
         } else if (items.length > 0) {
-          const href = items[0].getAttribute('href');
-          if (href) window.location.href = href;
+          items[0].click();
         }
       }
     }
@@ -463,6 +467,9 @@
       if (Filament.sidebar) Filament.sidebar.close();
     }
   });
+
+  // The other pages of this panel, in a split view or another window, follow.
+  window.addEventListener('storage', function(e) { if (e.key === 'filament_theme') Filament.theme.init(); });
 
   window.addEventListener('resize', function() {
     if (window.innerWidth > 1024 && Filament.sidebar) {
@@ -753,9 +760,17 @@
   // puts it in place again without a request, and then refreshes it if
   // something was saved elsewhere meanwhile. The list of tabs is kept in
   // sessionStorage (this window) and localStorage (the next one).
+  //
+  // Split view: two tabs are mates, next to each other in the row, and are
+  // shown side by side. Each is a page of its own in an iframe over the
+  // window's page, so it has the layout for its width, and ids and scripts
+  // to itself. Only a form that was being typed in when the split began
+  // stays in the window's page, which then is that side.
   Filament.tabs = (function() {
-    var tabs = [], closed = [];   // { id, url, title, nav, pin, fresh, scroll, used, dirty, seen, dom … }
-    var active = '', shown = '';  // the chosen tab, and the one whose page is in the document
+    var tabs = [], closed = [];   // { id, url, title, nav, pin, fresh, scroll, used, dirty, seen, dom, mate, part, frame … }
+    var active = '';              // the chosen tab
+    var target = '', shown = '';  // the tab the document is for, and the one whose page is in it; '' when a frame has it
+    var panes = [], splits = true; // the tabs shown in panes: two, one (a frame that must stay) or none
     var key = null, home = '/', max = 20;
     var writes = 0, clock = 0, stripLeft = 0, lastActive = '', pressed = null, ready = false, lang = null;
     var PARKED = 10; // pages kept out of the document
@@ -769,6 +784,9 @@
     function open(id) { return tabs.filter(function(t) { return t.id === id; })[0]; }
     function here() { return location.pathname + location.search + location.hash; }
     function base() { return home.replace(/\/+$/, ''); }
+    function mateOf(t) { return t && t.mate ? open(t.mate) : null; }
+    function inPane(t) { return panes.indexOf(t) >= 0; }
+    function rtl() { return document.documentElement.dir === 'rtl'; }
     function boosted() { return Filament.boost.enabled && !Filament.boost.walking(); }
     function make(url, title, nav) {
       return { id: Math.random().toString(36).slice(2, 10), url: url, title: title || '', nav: nav || '', pin: false, fresh: false, scroll: [0, 0], used: ++clock, dirty: false, seen: 0 };
@@ -782,14 +800,17 @@
         if (!s || !Array.isArray(s.tabs)) return null;
         ['tabs', 'closed'].forEach(function(list) {
           s[list] = (s[list] || []).filter(function(t) { return t && typeof t.id === 'string' && typeof t.url === 'string' && isPanelPage(new URL(t.url, location.href), base()); })
-            .map(function(t) { var n = make(t.url, String(t.title || ''), String(t.nav || '')); n.id = t.id; n.at = Number(t.at) || 0; n.pin = !!t.pin; n.fresh = !!t.fresh; n.scroll = Array.isArray(t.scroll) ? t.scroll : [0, 0]; return n; });
+            .map(function(t) { var n = make(t.url, String(t.title || ''), String(t.nav || '')); n.id = t.id; n.at = Number(t.at) || 0; n.pin = !!t.pin; n.fresh = !!t.fresh; n.scroll = Array.isArray(t.scroll) ? t.scroll : [0, 0]; n.mate = String(t.mate || ''); n.part = Number(t.part) || 0.5; return n; });
+        });
+        s.tabs.forEach(function(t, i) { // pairs that are not whole any more
+          if (![s.tabs[i - 1], s.tabs[i + 1]].some(function(m) { return splits && m && m.id === t.mate && m.mate === t.id; })) t.mate = '';
         });
         return s.tabs.length ? s : null;
       } catch (e) { return null; }
     }
     function save() {
-      function plain(t) { return { id: t.id, url: t.url, title: t.title, nav: t.nav, at: t.at, pin: t.pin, fresh: t.fresh, scroll: t.scroll }; }
-      var s = JSON.stringify({ active: active, tabs: tabs.map(plain), closed: closed.map(plain) });
+      function plain(t) { return { id: t.id, url: t.url, title: t.title, nav: t.nav, at: t.at, pin: t.pin, fresh: t.fresh, scroll: t.scroll, mate: t.mate || undefined, part: t.mate ? t.part : undefined }; }
+      var s = JSON.stringify({ active: active, own: own || undefined, tabs: tabs.map(plain), closed: closed.map(plain) });
       try { sessionStorage.setItem(storageKey(), s); } catch (e) {}
       try { localStorage.setItem(storageKey(), s); } catch (e) {}
     }
@@ -803,6 +824,12 @@
     function mark() { // which tab this entry of the browser's history belongs to
       try { history.replaceState(Object.assign({}, history.state, { tab: active }), ''); } catch (e) {}
     }
+    function address(push) { // the address bar has the page of the chosen tab
+      var t = open(active);
+      if (!t) return;
+      if (push) history.pushState({ fb: 1, tab: t.id }, '', t.url);
+      else try { history.replaceState(Object.assign({}, history.state, { tab: t.id }), '', t.url); } catch (e) {}
+    }
 
     // ---- starting: called by the page right after the empty row, so the
     // tabs are there when it is first painted, and again after every swap
@@ -813,6 +840,7 @@
         key = el.getAttribute('data-key');
         home = el.getAttribute('data-home') || '/';
         max = Number(el.getAttribute('data-max')) || 20;
+        splits = el.getAttribute('data-split') !== 'false';
         var mine = read(sessionStorage), was = mine || read(localStorage), at = (history.state || {}).tab, now = here();
         tabs = was ? was.tabs : [];
         closed = mine ? mine.closed : [];
@@ -824,7 +852,9 @@
           active = t.id;
         }
         open(active).url = now;
-        shown = active;
+        shown = target = active;
+        // without background navigation, what its form answered comes like this
+        own = mine && mine.own === active && !document.querySelector('meta[name="filament-boost"]') ? active : '';
         ready = false;
       }
       draw();
@@ -832,32 +862,37 @@
     // The page in the document is now the active tab's.
     function arrive(url, post, failed) {
       if (!on()) return;
-      var t = open(active);
-      if (!t) return;
+      var t = open(target);
       if (post && !failed) writes++;
+      if (!t) { shown = target = ''; ready = true; draw(); freshen(); return; } // the window's own page, behind the panes
       if (lang !== document.documentElement.lang) { // the kept pages are in the old language
         if (lang !== null) tabs.concat(closed).forEach(function(x) { if (!x.dirty) x.dom = null; });
         lang = document.documentElement.lang;
       }
-      var bar = document.querySelector('.filament-topbar-title'), nav = document.querySelector('#filament-sidebar .nav-link.active[href]');
+      describe(t, document, url, failed);
+      shown = target;
+      ready = true;
+      trim();
+      save();
+      draw();
+      freshen();
+    }
+    function describe(t, doc, url, failed) {
+      var bar = doc.querySelector('.filament-topbar-title'), nav = doc.querySelector('#filament-sidebar .nav-link.active[href]');
       t.url = url.pathname + url.search + url.hash;
-      t.title = (bar && bar.textContent.trim()) || document.title;
+      t.title = (bar && bar.textContent.trim()) || doc.title;
+      t.docTitle = doc.title;
       t.nav = nav ? nav.getAttribute('href') : '';
       if (url.pathname.replace(/\/+$/, '') !== base()) t.fresh = false;
       t.dirty = !!failed; // the form came back with what was typed
       t.seen = writes;
       t.used = ++clock;
-      shown = active;
-      ready = true;
-      trim();
-      save();
-      draw();
     }
 
     // ---- pages out of the document
     function pageNodes() {
       return Array.prototype.filter.call(document.body.children, function(n) {
-        return n.id !== 'filament-notifications' && n.id !== 'gl-support' && n.id !== 'filament-boost-bar';
+        return n.id !== 'filament-notifications' && n.id !== 'gl-support' && n.id !== 'filament-boost-bar' && !n.hasAttribute('data-split');
       });
     }
     // Pages share one window: a function that a page's script made is put
@@ -870,14 +905,15 @@
     var SCROLLERS = '.filament-table-wrapper, .rp-table-wrap, .filament-kanban';
     function rememberScroll() {
       var t = find(shown);
-      if (t) t.scroll = [window.scrollX, window.scrollY];
+      if (t) t.scroll = scrolled();
+      tabs.forEach(function(x) { if (x.frame && !x.loading) x.scroll = scrollIn(x); });
     }
     // Takes the page in the document out of it, and keeps it when its tab is
     // not the one that gets the next page.
     function park() {
       var t = find(shown), frag = document.createDocumentFragment();
-      if (t && on() && shown !== active) {
-        t.scroll = [window.scrollX, window.scrollY];
+      if (t && on() && shown !== target) {
+        t.scroll = scrolled();
         t.inner = Array.prototype.filter.call(document.querySelectorAll(SCROLLERS), function(el) { return el.scrollLeft || el.scrollTop; })
           .map(function(el) { return [el, el.scrollLeft, el.scrollTop]; });
         t.docTitle = document.title;
@@ -886,8 +922,9 @@
         t.dom = frag;
       }
       if (pop) closeMenu();
+      setPane(null);
       pageNodes().forEach(function(n) { frag.appendChild(n); });
-      shown = active;
+      shown = target;
       var kept = tabs.concat(closed).filter(function(x) { return x.dom && !x.dirty; }).sort(function(a, b) { return b.used - a.used; });
       kept.slice(PARKED).forEach(function(x) { x.dom = null; });
     }
@@ -917,56 +954,89 @@
       document.body.className = t.bodyClass;
       document.body.classList.remove('sidebar-mobile-open');
       document.querySelectorAll('.filament-topbar details[open]').forEach(function(d) { d.open = false; });
-      if (side) {
-        side.querySelectorAll('.nav-link[href]').forEach(function(a) { a.classList.toggle('active', !!t.nav && a.getAttribute('href') === t.nav); });
-        var now = side.querySelector('.nav-link.active');
-        for (var d = now && now.closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
-        if (sideNav) sideNav.scrollTop = sideTop;
-      }
-      if (push) history.pushState({ fb: 1, tab: t.id }, '', t.url); else mark();
+      markNav(t);
+      if (sideNav) sideNav.scrollTop = sideTop;
+      address(push);
       Filament.sidebar.close();
       t.used = ++clock;
       save();
       draw();
-      window.scrollTo(t.scroll[0], t.scroll[1]);
+      scrollTo(t.scroll);
       (t.inner || []).forEach(function(x) { x[0].scrollLeft = x[1]; x[0].scrollTop = x[2]; });
       document.dispatchEvent(new CustomEvent('filament:navigate', { detail: { url: location.href, restored: true } }));
       if (t.seen !== writes && !t.dirty) refresh(t);
+    }
+    function markNav(t) { // the menu marks the tab's screen
+      var side = document.getElementById('filament-sidebar');
+      if (!side) return;
+      side.querySelectorAll('.nav-link[href]').forEach(function(a) { a.classList.toggle('active', !!t.nav && a.getAttribute('href') === t.nav); });
+      var now = side.querySelector('.nav-link.active');
+      for (var d = now && now.closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
+    }
+    // Nothing would be lost if the page were loaded again now.
+    function idle() {
+      var at = document.activeElement;
+      return !(at && at.closest && at.closest('.filament-content, dialog') && /^(INPUT|SELECT|TEXTAREA)$/.test(at.tagName));
     }
     // Loads the page of the tab again behind what it shows.
     function refresh(t) {
       t.seen = writes;
       Filament.boost.visit(new URL(t.url, location.href), { push: false, quiet: function() {
-        var at = document.activeElement;
-        return active === t.id && shown === t.id && !t.dirty && !(at && at.closest && at.closest('.filament-content, dialog') && /^(INPUT|SELECT|TEXTAREA)$/.test(at.tagName));
+        return target === t.id && shown === t.id && !t.dirty && idle();
       } });
     }
 
     // ---- what people do
     function activate(id, opts) {
-      opts = opts || {};
-      var t = open(id);
-      if (!t || (id === active && id === shown)) return;
-      if (!boosted()) {
+      var t = open(id), push = !opts || opts.push !== false;
+      if (!t || (id === active && (inPane(t) || (id === shown && id === target)))) return;
+      if (panes.length > 1 && inPane(t)) { // the other side
         active = id;
+        t.used = ++clock;
+        address(false);
+        save();
+        draw();
+        return;
+      }
+      bring(t, push);
+    }
+    // Shows a tab that is not on screen, or not the way it should be.
+    function bring(t, push) {
+      var m = roomy() ? mateOf(t) : null, busy = m && waits(m) ? m : null;
+      if (waits(t)) busy = t;
+      if (!boosted() && !(m && (t.id === shown || m.id === shown || inPane(t) || inPane(m)))) {
+        active = target = t.id;
+        rememberScroll();
         save();
         if (t.url === here()) mark(); // a load of the same address keeps the history entry
         location.assign(t.url);
         return;
       }
-      Filament.boost.leave();
-      active = id;
+      if (Filament.boost.enabled) Filament.boost.leave();
+      push = push && active !== t.id && boosted();
+      active = t.id;
       t.used = ++clock;
-      if (shown === id) { // back before the other tab's page came
-        if (opts.push !== false) history.pushState({ fb: 1, tab: id }, '', t.url);
-        save();
-        draw();
+      if (m || (t.frame && (t.dirty || mateOf(t)))) { // in panes
+        if (m) m.used = clock;
+        target = busy ? busy.id : shown;
+        if (busy && busy.id !== shown) putBack(busy, push);
+        else { address(push); save(); draw(); }
+        freshen();
         return;
       }
-      if (t.dom) { putBack(t, opts.push !== false); return; }
+      if (t.frame) t.scroll = scrollIn(t);
+      target = t.id;
+      if (shown === t.id) { // its page never left
+        address(push);
+        save();
+        draw();
+        if (t.seen !== writes && !t.dirty) refresh(t);
+        return;
+      }
+      if (t.dom) { putBack(t, push); return; }
       save();
       draw();
-      Filament.boost.visit(new URL(t.url, location.href), { push: opts.push, scroll: t.scroll });
+      Filament.boost.visit(new URL(t.url, location.href), { push: push, scroll: t.scroll });
     }
     function add(url, opts) {
       opts = opts || {};
@@ -983,31 +1053,35 @@
     function fresh() { add(home, { title: word('New tab'), nav: home, fresh: true }); }
     function trim() {
       while (tabs.length > max) {
-        var out = tabs.filter(function(t) { return !t.pin && !t.dirty && t.id !== active && t.id !== shown; }).sort(function(a, b) { return a.used - b.used; })[0];
+        var out = tabs.filter(function(t) { return !t.pin && !t.dirty && t.id !== active && t.id !== shown && t.mate !== active; }).sort(function(a, b) { return a.used - b.used; })[0];
         if (!out) return;
         drop(out);
       }
     }
     function drop(t) {
       t.at = tabs.indexOf(t);
+      unpair(t);
       tabs.splice(t.at, 1);
       closed.push(t);
-      if (closed.length > 10) closed.shift();
+      if (closed.length > 10) dropFrame(closed.shift());
     }
     function close(id) {
       var t = open(id);
       if (!t) return;
-      var focus = strip() && strip().contains(document.activeElement);
+      var focus = strip() && strip().contains(document.activeElement), was = inPane(t), m = mateOf(t);
       drop(t);
       if (id === active) {
-        var next = tabs[t.at] || tabs[t.at - 1];
-        if (next) activate(next.id); else fresh();
-      } else { save(); draw(); }
+        var next = m || tabs[t.at] || tabs[t.at - 1];
+        if (next) bring(next, true); else fresh();
+      } else if (was) bring(open(active), false); // the other side has the window to itself
+      else { save(); draw(); }
       if (focus) focusTab(active);
     }
     function closeMany(which) {
+      var was = panes.length;
       tabs.filter(function(t) { return !t.pin && which(t); }).forEach(drop);
-      if (!open(active)) { if (tabs.length) activate(tabs[tabs.length - 1].id); else fresh(); }
+      if (open(active) && was > 1 && !open(active).mate) bring(open(active), false);
+      else if (!open(active)) { if (tabs.length) activate(tabs[tabs.length - 1].id); else fresh(); }
       else { save(); draw(); }
     }
     function reopen() {
@@ -1018,15 +1092,22 @@
     }
     function pin(t) {
       t.pin = !t.pin;
+      if (mateOf(t)) mateOf(t).pin = t.pin;
       tabs = tabs.filter(function(x) { return x.pin; }).concat(tabs.filter(function(x) { return !x.pin; }));
       save();
       draw();
     }
     function reload(t) {
       t.dom = null;
+      if (t.frame) {
+        t.scroll = scrollIn(t);
+        t.dirty = false;
+        dropFrame(t);
+        if (inPane(t)) { active = t.id; bring(t, false); return; }
+      }
       if (t.id !== active) { activate(t.id); return; }
       if (!boosted()) { location.reload(); return; }
-      Filament.boost.visit(new URL(t.url, location.href), { push: false, scroll: [window.scrollX, window.scrollY] });
+      Filament.boost.visit(new URL(t.url, location.href), { push: false, scroll: scrolled() });
     }
     function step(by) {
       var i = tabs.indexOf(open(active)) + by;
@@ -1035,11 +1116,422 @@
     // The browser's back and forward: to the tab the entry was made in.
     // False leaves it to the navigation.
     function back(state) {
-      if (!on() || !state.tab || state.tab === active || !open(state.tab)) return false;
-      var t = open(state.tab);
-      if (t.url !== here()) { t.url = here(); t.dom = null; t.dirty = false; t.scroll = state.fbScroll || [0, 0]; }
+      if (!on() || !state.tab || !open(state.tab)) return false;
+      var t = open(state.tab), moved = t.url !== here();
+      if (t.frame && inPane(t)) { // the page in its pane goes back
+        active = t.id;
+        if (moved) { t.url = here(); go(t, t.url, true); }
+        draw();
+        return true;
+      }
+      if (t.id === shown && (moved || t.id === active)) { active = target = t.id; return false; }
+      if (t.id === active) return false;
+      if (moved) { dropFrame(t); t.url = here(); t.dom = null; t.dirty = false; t.scroll = state.fbScroll || [0, 0]; }
       activate(t.id, { push: false });
       return true;
+    }
+
+    // ---- split view: two tabs side by side
+    var MIN = 340, GAP = 10, EDGE = 6; // of a pane, between two, and around them
+    var docPane = null, own = ''; // the side that is the window's own page, and its tab
+    var divider = null, dropBox = null, watch = null, watched = null, drawn = '', fronted = '';
+
+    function mainOf() { return document.querySelector('.filament-main'); }
+    function area() { // what the panes have: all under the top bar, beside the menu
+      var main = mainOf(), bar = document.querySelector('.filament-topbar');
+      if (!main || !bar) return null;
+      var r = main.getBoundingClientRect(), top = bar.offsetHeight;
+      return { left: r.left + EDGE, top: top + EDGE, width: r.width - 2 * EDGE, height: window.innerHeight - top - 2 * EDGE };
+    }
+    function roomy() {
+      var a = splits && !host && window.innerWidth > 640 && area();
+      return !!a && a.width >= 2 * MIN + GAP;
+    }
+    // Its page is the window's and has a form that is not saved, which a
+    // frame would load without what was typed.
+    function waits(t) { return t.dirty && !t.frame && (!!t.dom || t.id === shown); }
+    function canPair(a, b) { return a !== b && !(waits(a) && waits(b)); }
+    function unpair(t) {
+      var m = mateOf(t);
+      if (m) m.mate = '';
+      t.mate = '';
+    }
+    // The mate of a tab that was moved follows it.
+    function together(t) {
+      var m = mateOf(t);
+      if (!m) return;
+      var first = tabs.indexOf(t) < tabs.indexOf(m);
+      tabs.splice(tabs.indexOf(m), 1);
+      tabs.splice(tabs.indexOf(t) + (first ? 1 : 0), 0, m);
+    }
+    // Puts b beside a, at the start or the end; the mate a had becomes a tab
+    // like the others.
+    function pair(a, b, side) {
+      var part = a.mate && a.part || 0.5;
+      unpair(a);
+      unpair(b);
+      a.mate = b.id;
+      b.mate = a.id;
+      a.part = b.part = part;
+      a.pin = b.pin = a.pin && b.pin;
+      tabs.splice(tabs.indexOf(b), 1);
+      tabs.splice(tabs.indexOf(a) + (side === 'start' ? 0 : 1), 0, b);
+      tabs = tabs.filter(function(x) { return x.pin; }).concat(tabs.filter(function(x) { return !x.pin; }));
+    }
+    function sideOf(t) { return tabs.indexOf(t) < tabs.indexOf(mateOf(t)) ? 'start' : 'end'; }
+    // The chosen page with another tab beside it.
+    function splitTab(t) {
+      var a = open(active);
+      pair(a, t, mateOf(a) && mateOf(a) !== t ? sideOf(mateOf(a)) : 'end');
+      bring(t, true);
+    }
+    // The chosen page with a page of the panel beside it, which goes in the
+    // side that is there when it has nothing to lose.
+    function splitWith(url, opts) {
+      var a = open(active), m = mateOf(a);
+      if (!roomy()) { add(url, opts); return; }
+      if (panes.length > 1 && m && !m.dirty) { go(m, url); return; }
+      var t = make(url, opts.title, opts.nav);
+      t.fresh = !!opts.fresh;
+      tabs.push(t);
+      pair(a, t, m ? sideOf(m) : 'end');
+      trim();
+      bring(opts.fresh ? t : a, true);
+    }
+    function swapSides() {
+      var t = open(active), m = mateOf(t), i = tabs.indexOf(t), j = tabs.indexOf(m);
+      tabs[i] = m;
+      tabs[j] = t;
+      t.part = m.part = 1 - t.part;
+      save();
+      draw();
+    }
+    function separate() {
+      unpair(open(active));
+      bring(open(active), false);
+    }
+    // A page in a pane, or in the window when that is the tab's side.
+    function go(t, url, replace) {
+      var w = t.frame && t.frame.contentWindow, u = new URL(url, location.href);
+      if (!t.frame) { if (boosted()) Filament.boost.visit(u); else location.assign(u.href); return; }
+      t.loading = true;
+      t.scroll = [0, 0];
+      if (w.Filament && w.Filament.boost.enabled) w.Filament.boost.visit(new w.URL(u.href), { push: !replace });
+      else if (replace) w.location.replace(u.href);
+      else w.location.assign(u.href);
+      draw();
+    }
+
+    function scrollIn(t) { try { return [t.frame.contentWindow.scrollX, t.frame.contentWindow.scrollY]; } catch (e) { return t.scroll; } }
+    function scrolled() { return docPane ? [docPane.scrollLeft, docPane.scrollTop] : [window.scrollX, window.scrollY]; }
+    function scrollTo(at) { (docPane || window).scrollTo(at[0], at[1]); }
+
+    function giveFrame(t) {
+      var f = t.frame = el('iframe', 'gf-pane', { title: t.title, 'data-split': t.id });
+      t.loading = true;
+      f.addEventListener('load', function() { frameLoaded(t, f); });
+      f.src = t.url;
+      document.body.appendChild(f);
+    }
+    function dropFrame(t) {
+      if (t && t.frame) { t.frame.remove(); t.frame = null; t.loading = false; }
+    }
+    // What came is not a page of the panel: the window goes there, as it
+    // does without a split. A page that may not be in a frame gets the
+    // window's page.
+    function frameLoaded(t, f) {
+      if (t.frame !== f) return;
+      var at = null;
+      try { at = f.contentDocument.querySelector('.filament-shell') ? '' : f.contentWindow.location.href; } catch (e) {}
+      if (at === '') return;
+      if (at && at !== 'about:blank') { save(); location.assign(at); return; }
+      if (at) return;
+      var shownNow = inPane(t);
+      unpair(t);
+      t.dirty = false;
+      dropFrame(t);
+      Filament.notify({ type: 'warning', title: phrase('This page cannot be shown in split view') });
+      if (shownNow) bring(open(active), false); else { save(); draw(); }
+    }
+    // The window's own page as a side.
+    function setPane(main) {
+      if (docPane === main) return;
+      var at = scrolled(), was = docPane;
+      docPane = main;
+      if (was) { was.classList.remove('gf-pane', 'gf-pane-active'); was.removeAttribute('style'); }
+      document.documentElement.classList.toggle('gf-split-page', !!main);
+      if (main) main.classList.add('gf-pane');
+      return at;
+    }
+
+    // Which pages are in panes, and where. Called on every change.
+    function layout() {
+      var t = open(active), root = document.documentElement;
+      if (!t || host) return;
+      tabs.slice().forEach(function(x) { // a pair stays together, whatever was put in the row
+        var m = mateOf(x), i = tabs.indexOf(x), j = tabs.indexOf(m);
+        if (m && j > i + 1) { tabs.splice(j, 1); tabs.splice(i + 1, 0, m); }
+      });
+      var m = roomy() ? mateOf(t) : null, now;
+      if (m) now = sideOf(t) === 'start' ? [t, m] : [m, t];
+      else if (t.frame && (t.dirty || mateOf(t))) now = [t];
+      else if (shown !== active) return; // its page is on the way, and what is on screen stays
+      else now = [];
+      panes = now;
+      now.forEach(function(x) {
+        if (x.frame || waits(x) || (x.id === own && x.id === shown)) return;
+        if (x.id === shown) { x.scroll = scrolled(); shown = ''; if (target === x.id) target = ''; }
+        x.dom = null;
+        giveFrame(x);
+      });
+      root.classList.toggle('gf-split', now.length > 0);
+      own = (now.filter(function(x) { return !x.frame; })[0] || {}).id || '';
+      var at = setPane(own ? mainOf().querySelector('.filament-content') : null);
+      place();
+      if (at) scrollTo(at);
+      now.forEach(function(x) {
+        var box = x.frame || docPane;
+        if (!box) return; // still being read
+        box.classList.toggle('gf-pane-active', x === t && now.length > 1);
+        if (x.frame) x.frame.title = x.title;
+      });
+      // frames that wait: those of the pairs used last
+      var spare = tabs.concat(closed).filter(function(x) { return x.frame && now.indexOf(x) < 0 && !x.dirty; }).sort(function(a, b) { return b.used - a.used; });
+      spare.forEach(function(x, i) {
+        x.frame.style.visibility = 'hidden';
+        if (x.mate && i < 4) return;
+        if (!x.loading) x.scroll = scrollIn(x);
+        dropFrame(x);
+      });
+      tabs.concat(closed).forEach(function(x) { if (x.frame && now.indexOf(x) < 0) x.frame.style.visibility = 'hidden'; });
+      front(t, now.length > 0);
+      if (window.ResizeObserver && watched !== mainOf()) {
+        if (watch) watch.disconnect();
+        watched = mainOf();
+        watch = new ResizeObserver(relayout);
+        if (watched) watch.observe(watched);
+      }
+      drawn = roomy() + ':' + now.length;
+    }
+    // The window or the menu changed its size.
+    function relayout() {
+      if (!on()) return;
+      var t = open(active);
+      if (roomy() + ':' + (roomy() && mateOf(t) ? 2 : Math.min(panes.length, 1)) !== drawn) draw(); else place();
+    }
+    function place() {
+      var a = panes.length && area();
+      if (!a) { if (divider) divider.hidden = true; return; }
+      var two = panes.length > 1, free = a.width - (two ? GAP : 0), first = free;
+      if (two) first = Math.round(Math.max(MIN, Math.min(free - MIN, free * panes[0].part)));
+      panes.forEach(function(x, i) {
+        var box = x.frame || docPane, width = i ? free - first : first;
+        if (!box) return;
+        var left = i ? first + GAP : 0;
+        if (rtl()) left = a.width - left - width;
+        box.style.left = a.left + left + 'px';
+        box.style.top = a.top + 'px';
+        box.style.width = width + 'px';
+        box.style.height = a.height + 'px';
+        box.style.visibility = 'visible';
+      });
+      if (!divider) {
+        divider = el('div', 'gf-split-bar', { 'data-split': '', role: 'separator', tabindex: '0', 'aria-orientation': 'vertical', 'aria-valuemin': '0', 'aria-valuemax': '100' });
+        divider.addEventListener('pointerdown', dragDivider);
+        divider.addEventListener('dblclick', function() { setPart(0.5); save(); });
+        divider.addEventListener('keydown', function(e) {
+          var by = { ArrowLeft: -0.03, ArrowRight: 0.03 }[e.key];
+          if (by) setPart(panes[0].part + (rtl() ? -by : by));
+          else if (e.key === 'Home') setPart(0);
+          else if (e.key === 'End') setPart(1);
+          else if (e.key === 'Enter') setPart(0.5);
+          else return;
+          e.preventDefault();
+          save();
+        });
+      }
+      if (!divider.isConnected) document.body.appendChild(divider);
+      divider.hidden = !two;
+      if (!two) return;
+      divider.setAttribute('aria-label', word('Width of the two pages'));
+      divider.setAttribute('aria-valuenow', Math.round(first / free * 100));
+      divider.style.left = a.left + (rtl() ? a.width - first - GAP : first) + 'px';
+      divider.style.top = a.top + 'px';
+      divider.style.width = GAP + 'px';
+      divider.style.height = a.height + 'px';
+    }
+    function setPart(part) {
+      var free = area().width - GAP, least = MIN / free;
+      panes[0].part = panes[1].part = Math.max(least, Math.min(1 - least, part));
+      place();
+    }
+    function dragDivider(e) {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      divider.focus({ preventScroll: true });
+      divider.setPointerCapture(e.pointerId);
+      hold(true);
+      function move(ev) {
+        var a = area(), x = ev.clientX - a.left - GAP / 2, free = a.width - GAP;
+        setPart((rtl() ? free - x : x) / free);
+      }
+      function end() {
+        divider.removeEventListener('pointermove', move);
+        hold(false);
+        save();
+      }
+      divider.addEventListener('pointermove', move);
+      divider.addEventListener('lostpointercapture', end, { once: true });
+    }
+    // While something is dragged, the pages in the frames let it pass.
+    function hold(on) { document.documentElement.classList.toggle('gf-split-hold', on); }
+
+    // The window around the panes is as if it had the chosen page.
+    function front(t, inPanes) {
+      var k = inPanes ? [t.id, t.nav, t.title, t.docTitle].join('|') : '';
+      if (k === fronted) return;
+      fronted = k;
+      if (t.docTitle) document.title = t.docTitle;
+      var bar = document.querySelector('.filament-topbar-title');
+      if (bar && t.title) bar.textContent = t.title;
+      markNav(t);
+    }
+
+    // A tab dragged over the page: the side it would go to.
+    function dropSide(t, e) {
+      var a = roomy() && area(), x = open(active);
+      if (!a || !t || e.clientY < a.top + 30 || (t === x && !mateOf(t))) return '';
+      var left = e.clientX < a.left + a.width / 2, side = left !== rtl() ? 'start' : 'end';
+      return canPair(partner(t, side), t) ? side : '';
+    }
+    // Which page stays when the tab is dropped on that side.
+    function partner(t, side) {
+      var x = open(active), m = mateOf(x);
+      if (!m) return x;
+      if (t === x) return m;
+      if (t === m) return x;
+      return sideOf(x) === side ? m : x;
+    }
+    function dropOn(t, side) {
+      pair(partner(t, side), t, side);
+      if (t.id === active || inPane(t)) { save(); draw(); } else bring(t, true);
+    }
+    function showDrop(side) {
+      if (!dropBox) { if (!side) return; dropBox = el('div', 'gf-split-drop', { 'data-split': '' }); }
+      if (!side) { dropBox.remove(); return; }
+      var a = area(), half = (a.width - GAP) / 2, left = (side === 'start') !== rtl();
+      dropBox.style.left = a.left + (left ? 0 : half + GAP) + 'px';
+      dropBox.style.top = a.top + 'px';
+      dropBox.style.width = half + 'px';
+      dropBox.style.height = a.height + 'px';
+      document.body.appendChild(dropBox);
+    }
+
+    // A link outside the pages (the menu, the top bar, the search): it opens
+    // in the chosen side. True when that is done.
+    function paneLink(a, e) {
+      var t = open(active), m = panes.length > 1 ? mateOf(t) : null;
+      if (docPane && docPane.contains(a)) return false;
+      if (/\/(locale|tenant)\/switch$/.test(a.pathname)) { e.preventDefault(); location.assign(a.href); return true; } // for all of the window
+      var url = a.getAttribute('href'), menu = a.classList.contains('nav-link') && a.closest('#filament-sidebar');
+      if (menu && !(t.nav === url || t.fresh)) {
+        if (m && m.nav === url) { e.preventDefault(); Filament.sidebar.close(); activate(m.id); return true; }
+        if (!m || t.dirty) return false; // a tab of its own
+      }
+      if (!t.frame) return !!m; // the window's page is the side: the link goes there by itself
+      e.preventDefault();
+      Filament.sidebar.close();
+      Filament.spotlight.close();
+      Filament.closeNotificationDrawer();
+      document.querySelectorAll('.filament-topbar details[open]').forEach(function(d) { d.open = false; });
+      go(t, url);
+      return true;
+    }
+
+    // Pages on screen that are older than the last save load again.
+    function freshen() {
+      panes.forEach(function(t) {
+        if (t.seen === writes || t.dirty || t.loading) return;
+        if (!t.frame) { if (shown === t.id) refresh(t); return; }
+        try { t.frame.contentWindow.Filament.tabs._refresh(); } catch (e) {}
+      });
+    }
+
+    // ---- what the pages in the frames say
+    function tabOf(win) { return tabs.concat(closed).filter(function(t) { return t.frame && t.frame.contentWindow === win; })[0]; }
+    function paneArrived(win, post, failed) {
+      var t = tabOf(win);
+      if (!t) return;
+      if ((post || t.sent) && !failed) writes++;
+      var first = t.loading && !t.sent, at = t.scroll;
+      t.loading = t.sent = false;
+      describe(t, win.document, win.location, failed);
+      if (t.id === active) address(false);
+      save();
+      draw();
+      if (first && (at[0] || at[1])) win.scrollTo(at[0], at[1]);
+      freshen();
+    }
+    function paneSays(win, what) {
+      var t = tabOf(win);
+      if (!t) return false;
+      if (what === 'here') {
+        if (pop) closeMenu();
+        document.querySelectorAll('.filament-topbar details[open]').forEach(function(d) { d.open = false; });
+        if (t.id !== active) activate(t.id);
+      } else if (what === 'typed' && !t.dirty) { t.dirty = true; draw(); }
+      else if (what === 'sent') t.sent = true;
+      else if (what === 'changed') { writes++; t.seen = writes; freshen(); }
+      return t.dirty;
+    }
+    // Typing in a form that is sent with a button.
+    function typing(e) {
+      var f = e.target && e.target.form;
+      return e.isTrusted && f && (f.getAttribute('method') || '').toLowerCase() === 'post' && f.closest('.filament-content') && !e.target.closest('.filament-table-root');
+    }
+    // Filament.tabs of a page that is in a frame.
+    function paneSide() {
+      function say(what) { return host._says(window, what); }
+      ['pointerdown', 'keydown'].forEach(function(type) { document.addEventListener(type, function() { say('here'); }, true); });
+      ['input', 'change'].forEach(function(type) { document.addEventListener(type, function(e) { if (typing(e)) say('typed'); }); });
+      document.addEventListener('submit', function(e) {
+        if (!e.defaultPrevented && !Filament.boost.enabled && (e.target.getAttribute('method') || '').toLowerCase() === 'post') say('sent');
+      });
+      document.addEventListener('click', function(e) {
+        var a = e.target.closest && e.target.closest('a[href]');
+        if (!a || e.defaultPrevented || e.button !== 0 || e.altKey) return;
+        if (e.metaKey || e.ctrlKey) { a = panelLink(e); if (a) aside(a, e); return; }
+        var target = a.getAttribute('target');
+        if (e.shiftKey || (target && target !== '_self') || a.hasAttribute('download')) return;
+        // another site, and signing out, are for the whole window
+        if (/^https?:$/.test(a.protocol) && (a.origin !== location.origin || /\/logout$/.test(a.pathname))) { e.preventDefault(); window.parent.location.assign(a.href); }
+      });
+      document.addEventListener('auxclick', function(e) {
+        var a = e.button === 1 && !e.defaultPrevented ? panelLink(e) : null;
+        if (a) aside(a, e);
+      });
+      var told = false;
+      document.addEventListener('DOMContentLoaded', function() { if (!told && document.querySelector('.filament-shell')) { told = true; host._pane(window); } });
+      return {
+        init: function() { home = (strip() && strip().getAttribute('data-home')) || '/'; },
+        overview: function() { host.overview(); },
+        open: function(url, opts) { host.open(new URL(url, location.href).href, opts); },
+        split: function(url, opts) { host.split(new URL(url, location.href).href, opts); },
+        changed: function() { say('changed'); },
+        holds: function() { return false; },
+        _on: function() { return false; }, _back: function() { return false; }, _park: park, _scrolled: scrolled, _scrollTo: scrollTo,
+        _arrive: function(url, post, failed) {
+          // the address is in the history by now, or will not be
+          host._pane(window, post, failed);
+        },
+        _refresh: function() {
+          function may() { return !say('') && idle() && !document.querySelector('dialog[open], .row-select-checkbox:checked'); }
+          if (Filament.boost.enabled ? Filament.boost.busy() : document.readyState !== 'complete') return;
+          if (!may()) return;
+          if (Filament.boost.enabled) Filament.boost.visit(new URL(location.href), { push: false, quiet: may });
+          else location.reload();
+        }
+      };
     }
 
     // ---- drawing
@@ -1068,12 +1560,13 @@
     function draw() {
       var bar = strip();
       if (!bar || key === null || (pressed && pressed.moved)) return;
+      layout();
       var focused = bar.contains(document.activeElement) && document.activeElement.closest('[data-tab]');
       var list = el('ul', 'gf-btab-list');
       tabs.forEach(function(t) {
-        var now = t.id === active;
-        var li = el('li', 'gf-btab' + (now ? ' gf-btab-active' : '') + (t.pin ? ' gf-btab-pinned' : '') + (t.dirty ? ' gf-btab-dirty' : '') + (now && shown !== active ? ' gf-btab-busy' : ''), { 'data-tab': t.id });
-        var a = el('a', '', { href: t.url, title: t.title + (t.dirty ? ' (' + word('Not saved yet') + ')' : ''), draggable: 'false', 'data-no-boost': '' });
+        var now = t.id === active, m = mateOf(t), wait = inPane(t) && t.frame ? t.loading : now && shown !== active;
+        var li = el('li', 'gf-btab' + (now ? ' gf-btab-active' : inPane(t) ? ' gf-btab-beside' : '') + (m ? tabs.indexOf(m) > tabs.indexOf(t) ? ' gf-btab-first' : ' gf-btab-second' : '') + (t.pin ? ' gf-btab-pinned' : '') + (t.dirty ? ' gf-btab-dirty' : '') + (wait ? ' gf-btab-busy' : ''), { 'data-tab': t.id });
+        var a = el('a', '', { href: t.url, title: t.title + (m ? ' (' + word('Split view') + ': ' + m.title + ')' : '') + (t.dirty ? ' (' + word('Not saved yet') + ')' : ''), draggable: 'false', 'data-no-boost': '' });
         if (now) a.setAttribute('aria-current', 'page');
         var name = el('span', 'gf-btab-name');
         name.textContent = t.title;
@@ -1086,6 +1579,11 @@
       var plus = el('button', 'gf-btab-new', { type: 'button', title: word('New tab'), 'aria-label': word('New tab') });
       plus.appendChild(builtIn('add'));
       bar.replaceChildren(list, plus);
+      if (roomy()) {
+        var split = el('button', 'gf-btab-split', { type: 'button', title: word('Split view'), 'aria-label': word('Split view'), 'aria-haspopup': 'menu', 'aria-pressed': String(panes.length > 1) });
+        split.appendChild(builtIn('split'));
+        bar.appendChild(split);
+      }
       // as wide as its tabs would like to be; they shrink together from there
       list.style.flexBasis = tabs.reduce(function(sum, t) { return sum + (t.pin ? 44 : 232); }, 20) + 'px';
       list.addEventListener('scroll', function() { stripLeft = list.scrollLeft; }, { passive: true });
@@ -1107,39 +1605,80 @@
       if (a) a.focus({ preventScroll: false });
     }
 
-    // ---- the menu of a tab
+    // ---- the menus of a tab and of the split button
     var pop = null;
     function closeMenu(refocus) {
       if (!pop) return;
-      var id = pop.id;
-      pop.box.remove();
+      var was = pop;
       pop = null;
-      if (refocus) focusTab(id);
+      was.box.remove();
+      if (refocus) was.back();
     }
-    function openMenu(t, x, y) {
+    // fill(item, line, head) puts the entries in; x and y are where it opens.
+    function showMenu(label, x, y, back, fill) {
       closeMenu();
-      var at = tabs.indexOf(t), box = el('div', 'filament-menu gf-btab-menu', { role: 'menu', 'aria-label': t.title });
-      function item(text, run, off) {
+      var box = el('div', 'filament-menu gf-btab-menu', { role: 'menu', 'aria-label': label });
+      fill(function(text, run, off, icon) {
         var b = el('button', '', { type: 'button', role: 'menuitem' });
-        b.textContent = text;
+        if (icon) b.appendChild(icon);
+        var name = el('span');
+        name.textContent = text;
+        b.appendChild(name);
         b.disabled = !!off;
         b.addEventListener('click', function() { closeMenu(true); run(); });
         box.appendChild(b);
-      }
-      item(word('Reload tab'), function() { reload(t); });
-      item(word('Duplicate tab'), function() { add(t.url, { title: t.title, nav: t.nav, beside: true }); });
-      item(t.pin ? word('Unpin tab') : word('Pin tab'), function() { pin(t); });
-      box.appendChild(el('hr'));
-      item(word('Close tab'), function() { close(t.id); }, lastOne(t));
-      item(word('Close other tabs'), function() { closeMany(function(x) { return x !== t; }); }, !tabs.some(function(x) { return x !== t && !x.pin; }));
-      item(word('Close the tabs after it'), function() { closeMany(function(x) { return tabs.indexOf(x) > tabs.indexOf(t); }); }, !tabs.some(function(x, i) { return i > at && !x.pin; }));
-      item(word('Reopen closed tab'), reopen, !closed.length);
+      }, function() { box.appendChild(el('hr')); }, function(text) {
+        var h = el('p', 'gf-btab-menu-head', { role: 'presentation' });
+        h.textContent = text;
+        box.appendChild(h);
+      });
       document.body.appendChild(box);
       var r = box.getBoundingClientRect();
-      box.style.left = Math.max(8, Math.min(x, window.innerWidth - r.width - 8)) + 'px';
+      box.style.left = Math.max(8, Math.min(rtl() ? x - r.width : x, window.innerWidth - r.width - 8)) + 'px';
       box.style.top = Math.max(8, Math.min(y, window.innerHeight - r.height - 8)) + 'px';
-      pop = { box: box, id: t.id };
-      box.querySelector('button').focus();
+      pop = { box: box, back: back };
+      var first = box.querySelector('button:not(:disabled)');
+      if (first) first.focus();
+    }
+    function openMenu(t, x, y) {
+      var at = tabs.indexOf(t);
+      showMenu(t.title, x, y, function() { focusTab(t.id); }, function(item, line) {
+        item(word('Reload tab'), function() { reload(t); });
+        item(word('Duplicate tab'), function() { add(t.url, { title: t.title, nav: t.nav, beside: true }); });
+        item(t.pin ? word('Unpin tab') : word('Pin tab'), function() { pin(t); });
+        if (roomy()) {
+          line();
+          if (inPane(t) && mateOf(t)) {
+            item(word('Swap sides'), swapSides);
+            item(word('Separate split view'), separate);
+          } else if (t.id === active) item(word('Open in split view'), splitHome);
+          else item(word('Open in split view'), function() { splitTab(t); }, !canPair(open(active), t));
+        }
+        line();
+        item(word('Close tab'), function() { close(t.id); }, lastOne(t));
+        item(word('Close other tabs'), function() { closeMany(function(x) { return x !== t; }); }, !tabs.some(function(x) { return x !== t && !x.pin; }));
+        item(word('Close the tabs after it'), function() { closeMany(function(x) { return tabs.indexOf(x) > tabs.indexOf(t); }); }, !tabs.some(function(x, i) { return i > at && !x.pin; }));
+        item(word('Reopen closed tab'), reopen, !closed.length);
+      });
+    }
+    function splitHome() { splitWith(home, { title: word('New tab'), nav: home, fresh: true }); }
+    function splitMenu(button) {
+      var r = button.getBoundingClientRect(), two = panes.length > 1;
+      showMenu(word('Split view'), rtl() ? r.right : r.left, r.bottom + 4, function() { var b = strip() && strip().querySelector('.gf-btab-split'); if (b) b.focus(); }, function(item, line, head) {
+        if (two) {
+          var left = panes[rtl() ? 1 : 0], right = panes[rtl() ? 0 : 1];
+          item(word('Swap sides'), swapSides);
+          item(word('Separate split view'), separate);
+          line();
+          item(word('Close the left page'), function() { close(left.id); });
+          item(word('Close the right page'), function() { close(right.id); });
+          return;
+        }
+        var a = open(active);
+        head(word('Open beside this page'));
+        item(word('New tab'), splitHome, false, builtIn('add'));
+        tabs.forEach(function(t) { if (t !== a) item(t.title, function() { splitTab(t); }, !canPair(a, t), iconOf(t)); });
+      });
     }
 
     // ---- phones: every tab as a card
@@ -1190,13 +1729,14 @@
     }
 
     // ---- listening
+    if (host) return paneSide();
     function tabAt(e) {
       var li = e.target.closest && e.target.closest('.gf-btab[data-tab], .gf-btab-card[data-tab]');
       return li ? open(li.getAttribute('data-tab')) : null;
     }
     function panelLink(e) {
       var a = e.target.closest && e.target.closest('a[href]');
-      if (!a || a.closest('[data-no-boost]') || a.hasAttribute('download') || !on()) return null;
+      if (!a || a.closest('[data-no-boost]') || a.hasAttribute('download') || !(on() || host)) return null;
       var target = a.getAttribute('target'), raw = a.getAttribute('href');
       if ((target && target !== '_self') || !raw || raw.charAt(0) === '#' || /^(mailto|tel|javascript):/i.test(raw)) return null;
       return isPanelPage(new URL(a.href, location.href), base()) ? a : null;
@@ -1205,7 +1745,10 @@
       e.preventDefault();
       var url = new URL(a.href, location.href), nav = a.classList.contains('nav-link') ? a.getAttribute('href') : (open(active) || {}).nav;
       var name = a.querySelector(':scope > span:not(.nav-badge)');
-      add(url.pathname + url.search + url.hash, { title: (name || a).textContent.trim().slice(0, 80) || a.title || url.pathname, nav: nav, background: true, beside: true });
+      var opts = { title: (name || a).textContent.trim().slice(0, 80) || a.title || url.pathname, nav: nav, background: true, beside: true };
+      if (host) host[e.shiftKey ? 'split' : 'open'](url.href, opts);
+      else if (e.shiftKey) splitWith(url.pathname + url.search + url.hash, opts);
+      else add(url.pathname + url.search + url.hash, opts);
     }
     document.addEventListener('click', function(e) {
       if (e.defaultPrevented || !e.target.closest) return;
@@ -1214,7 +1757,8 @@
       var inTabs = e.target.closest('#filament-tabs, #filament-tabs-overview');
       if (inTabs) {
         var t = tabAt(e);
-        if (e.target.closest('.gf-btab-new')) { closeOverview(); fresh(); }
+        if (e.target.closest('.gf-btab-split')) splitMenu(e.target.closest('.gf-btab-split'));
+        else if (e.target.closest('.gf-btab-new')) { closeOverview(); fresh(); }
         else if (t && e.target.closest('.gf-btab-close')) close(t.id);
         else if (t && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) {
           e.preventDefault();
@@ -1225,10 +1769,11 @@
       }
       var out = e.target.closest('a[href]');
       if (out && /\/logout$/.test(out.pathname)) { forget(); return; }
-      if (e.button !== 0 || e.shiftKey || e.altKey) return;
+      if (e.button !== 0 || e.altKey || (e.shiftKey && !(e.metaKey || e.ctrlKey))) return;
       var a = panelLink(e);
       if (!a) return;
       if (e.metaKey || e.ctrlKey) { aside(a, e); return; }
+      if (panes.length && paneLink(a, e)) return;
       if (!a.classList.contains('nav-link') || !a.closest('#filament-sidebar') || (Filament.boost.enabled && Filament.boost.walking())) return;
       // the menu: to the screen's tab, or a new one
       var nav = a.getAttribute('href'), cur = open(active), has = tabs.filter(function(t) { return t.nav === nav; });
@@ -1274,13 +1819,17 @@
     document.addEventListener('pointerdown', function(e) {
       if (pressed) pressed = null;
       if (e.button !== 0 || e.pointerType === 'touch' || !e.target.closest || !e.target.closest('#filament-tabs .gf-btab > a')) return;
-      pressed = { li: e.target.closest('.gf-btab'), x: e.clientX, moved: false };
+      pressed = { li: e.target.closest('.gf-btab'), x: e.clientX, y: e.clientY, moved: false };
     });
     document.addEventListener('pointermove', function(e) {
       if (!pressed || !e.buttons || !pressed.li.isConnected) return;
-      if (!pressed.moved && Math.abs(e.clientX - pressed.x) < 6) return;
+      if (!pressed.moved && Math.abs(e.clientX - pressed.x) < 6 && Math.abs(e.clientY - pressed.y) < 12) return;
+      if (!pressed.moved) hold(true);
       pressed.moved = true;
       var li = pressed.li;
+      pressed.side = dropSide(open(li.getAttribute('data-tab')), e);
+      showDrop(pressed.side);
+      if (pressed.side) return;
       li.classList.add('gf-btab-dragged');
       Array.prototype.some.call(li.parentNode.children, function(other) {
         if (other === li || other.classList.contains('gf-btab-pinned') !== li.classList.contains('gf-btab-pinned')) return false;
@@ -1296,9 +1845,16 @@
       if (!pressed || !pressed.moved) return;
       var order = Array.prototype.map.call(pressed.li.parentNode.children, function(li) { return li.getAttribute('data-tab'); });
       tabs.sort(function(a, b) { return order.indexOf(a.id) - order.indexOf(b.id); });
-      var was = pressed;
-      setTimeout(function() { if (pressed === was) pressed = null; save(); draw(); }, 0); // after the click that ends the drag
+      var was = pressed, t = open(was.li.getAttribute('data-tab'));
+      together(t);
+      hold(false);
+      showDrop('');
+      setTimeout(function() { // after the click that ends the drag
+        if (pressed === was) pressed = null;
+        if (was.side) dropOn(t, was.side); else { save(); draw(); }
+      }, 0);
     });
+    document.addEventListener('pointercancel', function() { hold(false); showDrop(''); });
     // The wheel moves a row that is wider than the window.
     document.addEventListener('wheel', function(e) {
       var list = e.target.closest && e.target.closest('.gf-btab-list');
@@ -1321,13 +1877,20 @@
     }, { passive: true });
     // A form that people typed in, and did not send yet.
     function typed(e) {
-      var t = on() && shown === active && e.isTrusted ? open(active) : null, f = e.target && e.target.form;
-      if (!t || t.dirty || !f || (f.getAttribute('method') || '').toLowerCase() !== 'post' || !f.closest('.filament-content') || e.target.closest('.filament-table-root')) return;
+      var t = on() && shown === target ? open(target) : null;
+      if (!t || t.dirty || !typing(e)) return;
       t.dirty = true;
       draw();
     }
     document.addEventListener('input', typed);
     document.addEventListener('change', typed);
+    // Work in the side that is the window's own page.
+    ['pointerdown', 'keydown'].forEach(function(type) {
+      document.addEventListener(type, function(e) {
+        if (docPane && shown !== active && docPane.contains(e.target)) activate(shown);
+      }, true);
+    });
+    window.addEventListener('resize', function() { if (on()) relayout(); });
     // Signing out, from the confirmation or (in the click above) the menu.
     document.addEventListener('submit', function(e) {
       if (/\/logout$/.test((e.target.getAttribute && e.target.getAttribute('action')) || '')) forget();
@@ -1335,6 +1898,7 @@
     document.addEventListener('DOMContentLoaded', function() {
       init();
       if (on() && !ready) { mark(); arrive(new URL(location.href)); }
+      if (on()) address(false);
     });
     window.addEventListener('pagehide', function() { if (on()) { rememberScroll(); save(); } });
 
@@ -1349,9 +1913,16 @@
       },
       // Records were changed without a page load: the other tabs refresh
       // when they are opened next.
-      changed: function() { writes++; var t = open(active); if (t) t.seen = writes; },
+      changed: function() { writes++; var t = open(target); if (t) t.seen = writes; freshen(); },
+      // Opens a page of the panel beside the one on screen.
+      split: function(url, opts) {
+        var u = new URL(url, location.href);
+        if (!on() || !isPanelPage(u, base())) { location.assign(u.href); return; }
+        splitWith(u.pathname + u.search + u.hash, Object.assign({ title: u.pathname }, opts));
+      },
       holds: holds,
-      _on: on, _park: park, _arrive: arrive, _back: back, _active: function() { return active; }
+      _on: on, _park: park, _arrive: arrive, _back: back, _active: function() { return target; },
+      _scrolled: scrolled, _scrollTo: scrollTo, _pane: paneArrived, _says: paneSays
     };
   })();
 
@@ -1365,7 +1936,7 @@
     var meta = document.querySelector('meta[name="filament-boost"]');
     if (!meta || !window.fetch || !window.DOMParser || !window.history || !history.pushState) return;
     var base = (meta.getAttribute('content') || '/').replace(/\/+$/, '');
-    var bar = null, barTimer = null, inflight = null, seq = 0;
+    var bar = null, barTimer = null, inflight = null, seq = 0, busy = false;
 
     function inPanel(url) { return isPanelPage(url, base); }
     function optedOut(el) { return !!(el.closest && el.closest('[data-no-boost]')); }
@@ -1406,7 +1977,7 @@
       location.assign(url);
     }
     function saveScroll() {
-      try { history.replaceState(Object.assign({}, history.state, { fbScroll: [window.scrollX, window.scrollY] }), ''); } catch (err) {}
+      try { history.replaceState(Object.assign({}, history.state, { fbScroll: Filament.tabs._scrolled() }), ''); } catch (err) {}
     }
 
     var JS_TYPES = ['', 'text/javascript', 'application/javascript'];
@@ -1500,7 +2071,7 @@
         var t = document.getElementById(decodeURIComponent(url.hash.slice(1)));
         if (t) { t.scrollIntoView(); return; }
       }
-      window.scrollTo(0, 0);
+      Filament.tabs._scrollTo([0, 0]);
     }
 
     // visit(url, opts): opts.method, opts.body, opts.contentType, opts.push,
@@ -1513,6 +2084,7 @@
       var my = ++seq;
       if (inflight) inflight.abort();
       inflight = window.AbortController ? new AbortController() : null;
+      busy = !opts.quiet;
       if (!opts.quiet) progress(true);
       var headers = { 'X-Filament-Boost': '1', 'Accept': 'text/html,application/xhtml+xml' };
       if (opts.contentType) headers['Content-Type'] = opts.contentType;
@@ -1521,6 +2093,7 @@
         credentials: 'same-origin', signal: inflight ? inflight.signal : undefined
       }).then(function(res) {
         if (my !== seq) return;
+        busy = false;
         var final = new URL(res.url || url.href, location.href);
         if (!final.hash) final.hash = url.hash; // fetch drops the fragment
         var type = (res.headers.get('Content-Type') || '').toLowerCase();
@@ -1543,7 +2116,7 @@
         if (!inPanel(final)) return hard(final.href, post);
         return res.text().then(function(text) {
           if (my !== seq || (opts.quiet && !opts.quiet())) return;
-          var at = opts.quiet ? [window.scrollX, window.scrollY] : opts.scroll;
+          var at = opts.quiet ? Filament.tabs._scrolled() : opts.scroll;
           var doc = new DOMParser().parseFromString(text, 'text/html');
           if (!swap(doc)) {
             if (post) { document.open(); document.write(text); document.close(); return; }
@@ -1551,7 +2124,7 @@
           }
           if (opts.push !== false) history.pushState(Filament.tabs._on() ? { fb: 1, tab: Filament.tabs._active() } : { fb: 1 }, '', final.pathname + final.search + final.hash);
           Filament.tabs._arrive(final, post, post && !res.ok);
-          if (at) window.scrollTo(at[0], at[1]); else scrollTo(final);
+          if (at) Filament.tabs._scrollTo(at); else scrollTo(final);
           progress(false);
           document.dispatchEvent(new CustomEvent('filament:navigate', { detail: { url: final.href } }));
         });
@@ -1636,9 +2209,9 @@
     });
 
     // Another tab is chosen: what was on its way is not wanted any more.
-    function leave() { saveScroll(); seq++; if (inflight) inflight.abort(); progress(false); }
+    function leave() { saveScroll(); seq++; busy = false; if (inflight) inflight.abort(); progress(false); }
 
-    Filament.boost = { enabled: true, visit: visit, walking: walking, leave: leave };
+    Filament.boost = { enabled: true, visit: visit, walking: walking, leave: leave, busy: function() { return busy; } };
   }
   // the panel's head (and its boost tag) comes after this script
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startBoost);

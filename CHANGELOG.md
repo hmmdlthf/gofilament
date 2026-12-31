@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v1.100.0] - 2026-12-31
+
+### Added
+- **Split view for the browser tabs.** In a panel with `BrowserTabs()`, two tabs can be shown side by side on computers and tablets, on the web and in the Flutter admin: with the split button after the tabs, by a right-click on a tab, or by dragging a tab onto the page. The line between them is dragged or moved with the arrow keys, a screen chosen in the menu opens in the side being worked in, a save on one side refreshes the other, and the pair is remembered. `filament.BrowserTabs{NoSplit: true}` leaves it out. See `DOCUMENTATION.md`, section 4, "Split view".
+
+### Changed
+- Web pages of a panel follow at once when dark mode is switched in another window of the same browser.
+
 ## [v1.99.0] - 2026-12-31
 
 ### Added

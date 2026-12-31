@@ -9,6 +9,9 @@ import 'i18n.dart';
 import 'responsive.dart';
 import 'theme.dart';
 
+/// Which of two tabs shown side by side one is (Go: Panel.BrowserTabs).
+enum BrowserTabSide { first, second }
+
 /// An open tab as the row of tabs and the cards show it (Go:
 /// Panel.BrowserTabs). The shell holds the tabs themselves.
 @immutable
@@ -19,6 +22,8 @@ class BrowserTab {
     required this.icon,
     this.pinned = false,
     this.active = false,
+    this.beside = false,
+    this.pair,
     this.closable = true,
   });
 
@@ -27,6 +32,14 @@ class BrowserTab {
   final IconData icon;
   final bool pinned;
   final bool active;
+
+  /// On screen beside the active one.
+  final bool beside;
+
+  /// Set when it is one of a pair, whose tabs are joined.
+  final BrowserTabSide? pair;
+
+  bool get onScreen => active || beside;
 
   /// False for the only tab on the home screen: closing it would open the
   /// same again.
@@ -46,14 +59,33 @@ abstract interface class BrowserTabActions {
   void move(int id, int to);
   void reopen();
   bool get canReopen;
+
+  /// Whether there is room for two pages side by side.
+  bool get canSplit;
+  void splitWith(int id);
+  void splitNew();
+  void swapSides();
+  void separate();
+
+  /// A tab is dragged, and let go, at a place of the window. [dropped] says
+  /// whether the tab opened beside a page there.
+  void dragOver(int id, Offset at);
+  bool dropped(int id, Offset at);
 }
 
 /// Tells the screens in a tab whether their tab is the one on screen. A tab
 /// that is left keeps its screens as they are.
 class AdminTabScope extends InheritedWidget {
-  const AdminTabScope({super.key, required this.active, required super.child});
+  const AdminTabScope(
+      {super.key,
+      required this.active,
+      this.beside = false,
+      required super.child});
 
   final bool active;
+
+  /// On screen beside the tab people work in.
+  final bool beside;
 
   /// Whether the tab around [context] is on screen; true without tabs.
   static bool isActive(BuildContext context) =>
@@ -76,13 +108,36 @@ bool screenInFront(BuildContext context) {
 }
 
 /// Loads a screen again when its tab is opened after records were changed
-/// elsewhere.
+/// elsewhere, or at once when it is on screen beside the change.
 mixin RefreshOnReturn<T extends StatefulWidget> on State<T> {
   bool _onScreen = true;
   int _writes = 0;
 
   AdminController get tabAdmin;
   void refreshOnReturn();
+
+  @override
+  void initState() {
+    super.initState();
+    tabAdmin.written.addListener(_changedElsewhere);
+  }
+
+  @override
+  void dispose() {
+    tabAdmin.written.removeListener(_changedElsewhere);
+    super.dispose();
+  }
+
+  void _changedElsewhere() {
+    final tab = context.getInheritedWidgetOfExactType<AdminTabScope>();
+    if (tab != null && tab.active && tab.beside) _refresh();
+  }
+
+  void _refresh() => WidgetsBinding.instance
+    ..addPostFrameCallback((_) {
+      if (mounted) refreshOnReturn();
+    })
+    ..ensureVisualUpdate();
 
   @override
   void didChangeDependencies() {
@@ -93,9 +148,7 @@ mixin RefreshOnReturn<T extends StatefulWidget> on State<T> {
     if (!now) {
       _writes = tabAdmin.writes;
     } else if (_writes != tabAdmin.writes) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) refreshOnReturn();
-      });
+      _refresh();
     }
   }
 }
@@ -135,6 +188,9 @@ class _BrowserTabStripState extends State<BrowserTabStrip> {
 
   final _scroll = ScrollController();
   double _width = _maxWidth;
+
+  /// The tab being dragged, and the one that was let go over the page.
+  int? _dragged, _dropped;
 
   List<BrowserTab> get _tabs => widget.tabs;
 
@@ -202,7 +258,8 @@ class _BrowserTabStripState extends State<BrowserTabStrip> {
       key: const Key('browser-tabs'),
       height: BrowserTabStrip.height,
       child: LayoutBuilder(builder: (context, box) {
-        const plus = 44.0;
+        final split = widget.actions.canSplit;
+        final plus = split ? 84.0 : 44.0;
         final pinned = _tabs.where((t) => t.pinned).length;
         final free = box.maxWidth - plus - 2 * _side - pinned * _pinnedWidth;
         final wide = _tabs.length - pinned;
@@ -215,6 +272,23 @@ class _BrowserTabStripState extends State<BrowserTabStrip> {
             width: math.max(0, math.min(all, box.maxWidth - plus)),
             child: Listener(
               onPointerSignal: _wheel,
+              onPointerDown: (_) => _dropped = null,
+              onPointerMove: (e) {
+                final id = _dragged;
+                if (id != null) widget.actions.dragOver(id, e.position);
+              },
+              onPointerUp: (e) {
+                final id = _dragged;
+                _dragged = null;
+                if (id == null) return;
+                _dropped = id;
+                if (!widget.actions.dropped(id, e.position)) _dropped = null;
+              },
+              onPointerCancel: (_) {
+                final id = _dragged;
+                _dragged = null;
+                if (id != null) widget.actions.dragOver(id, Offset.zero);
+              },
               // Not a ReorderableListView: its global keys move a tab's
               // semantics while it is dragged, which Flutter asserts against.
               child: ReorderableList(
@@ -224,8 +298,10 @@ class _BrowserTabStripState extends State<BrowserTabStrip> {
                 proxyDecorator: (child, _, __) =>
                     Material(color: Colors.transparent, child: child),
                 itemCount: _tabs.length,
-                onReorderItem: (from, to) =>
-                    widget.actions.move(_tabs[from].id, to),
+                onReorderStart: (i) => _dragged = _tabs[i].id,
+                onReorderItem: (from, to) {
+                  if (_dropped == null) widget.actions.move(_tabs[from].id, to);
+                },
                 itemBuilder: (context, i) {
                   final t = _tabs[i];
                   final tab = SizedBox(
@@ -236,7 +312,9 @@ class _BrowserTabStripState extends State<BrowserTabStrip> {
                       only: _tabs.length == 1,
                       last: i == _tabs.length - 1,
                       // a line between two tabs at rest
-                      line: i > 0 && !t.active && !_tabs[i - 1].active,
+                      line: i > 0 &&
+                          (t.pair == BrowserTabSide.second ||
+                              (!t.onScreen && !_tabs[i - 1].onScreen)),
                       ground: widget.ground,
                     ),
                   );
@@ -254,17 +332,226 @@ class _BrowserTabStripState extends State<BrowserTabStrip> {
             width: plus,
             child: Padding(
               padding: const EdgeInsets.only(top: BrowserTabStrip.topGap - 2),
-              child: IconButton(
-                key: const Key('new-tab'),
-                tooltip: tr('New tab'),
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.add, size: 20),
-                onPressed: widget.actions.openNew,
-              ),
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Flexible(
+                  child: IconButton(
+                    key: const Key('new-tab'),
+                    tooltip: tr('New tab'),
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.add, size: 20),
+                    onPressed: widget.actions.openNew,
+                  ),
+                ),
+                if (split)
+                  Flexible(
+                      child: _SplitButton(
+                          tabs: _tabs, actions: widget.actions)),
+              ]),
             ),
           ),
         ]);
       }),
+    );
+  }
+}
+
+PopupMenuItem<VoidCallback> _item(String text, VoidCallback run,
+        {bool enabled = true, IconData? icon}) =>
+    PopupMenuItem(
+        value: run,
+        enabled: enabled,
+        height: 38,
+        child: icon == null
+            ? Text(text)
+            : Row(children: [
+                Icon(icon, size: 16),
+                const SizedBox(width: 10),
+                Flexible(
+                    child: Text(text,
+                        maxLines: 1, overflow: TextOverflow.ellipsis)),
+              ]));
+
+/// Opens a menu at a place of the window, and does what is chosen.
+Future<void> _showMenu(BuildContext context, Offset at,
+    List<PopupMenuEntry<VoidCallback>> items) async {
+  final overlay = Overlay.of(context, rootOverlay: true)
+      .context
+      .findRenderObject()! as RenderBox;
+  final run = await showMenu<VoidCallback>(
+    context: context,
+    useRootNavigator: true,
+    position: RelativeRect.fromRect(
+        overlay.globalToLocal(at) & Size.zero, Offset.zero & overlay.size),
+    items: items,
+  );
+  run?.call();
+}
+
+/// After the tabs: another page beside this one, or what can be done with
+/// the two.
+class _SplitButton extends StatelessWidget {
+  const _SplitButton({required this.tabs, required this.actions});
+
+  final List<BrowserTab> tabs;
+  final BrowserTabActions actions;
+
+  Future<void> _open(BuildContext context) {
+    final box = context.findRenderObject()! as RenderBox;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final at = box.localToGlobal(Offset(rtl ? box.size.width : 0, box.size.height));
+    final two = tabs.where((t) => t.onScreen).toList();
+    if (two.length > 1) {
+      final left = rtl ? two.last : two.first;
+      final right = rtl ? two.first : two.last;
+      return _showMenu(context, at, [
+        _item(tr('Swap sides'), actions.swapSides),
+        _item(tr('Separate split view'), actions.separate),
+        const PopupMenuDivider(),
+        _item(tr('Close the left page'), () => actions.close(left.id)),
+        _item(tr('Close the right page'), () => actions.close(right.id)),
+      ]);
+    }
+    return _showMenu(context, at, [
+      PopupMenuItem(
+          enabled: false,
+          height: 32,
+          child: Text(tr('Open beside this page'),
+              style: Theme.of(context).textTheme.labelMedium)),
+      _item(tr('New tab'), actions.splitNew, icon: Icons.add),
+      for (final t in tabs)
+        if (!t.active)
+          _item(t.title, () => actions.splitWith(t.id), icon: t.icon),
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final on = tabs.any((t) => t.beside);
+    return IconButton(
+      key: const Key('split-view'),
+      tooltip: tr('Split view'),
+      visualDensity: VisualDensity.compact,
+      color: on ? Theme.of(context).colorScheme.primary : null,
+      icon: const RotatedBox(
+          quarterTurns: 1, child: Icon(Icons.splitscreen_outlined, size: 18)),
+      onPressed: () => _open(context),
+    );
+  }
+}
+
+/// The line between two pages side by side. It is dragged, moves with the
+/// arrow keys, and a double click makes the pages equal.
+class SplitDivider extends StatefulWidget {
+  const SplitDivider(
+      {super.key,
+      required this.part,
+      required this.onMove,
+      required this.onStep,
+      required this.onReset,
+      required this.onDone});
+
+  /// The part of the width the first page has.
+  final double part;
+
+  /// Makes the first page so many pixels, or such a part, wider.
+  final ValueChanged<double> onMove;
+  final ValueChanged<double> onStep;
+  final VoidCallback onReset;
+  final VoidCallback onDone;
+
+  @override
+  State<SplitDivider> createState() => _SplitDividerState();
+}
+
+class _SplitDividerState extends State<SplitDivider> {
+  bool _hover = false, _focus = false, _drag = false;
+
+  void _step(double by) {
+    widget.onStep(by);
+    widget.onDone();
+  }
+
+  void _reset() {
+    widget.onReset();
+    widget.onDone();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final sign = Directionality.of(context) == TextDirection.rtl ? -1 : 1;
+    final lit = _hover || _focus || _drag;
+    String percent(double part) => '${(part.clamp(0, 1) * 100).round()}%';
+    return Semantics(
+      container: true,
+      slider: true,
+      label: tr('Width of the two pages'),
+      value: percent(widget.part),
+      increasedValue: percent(widget.part + 0.05),
+      decreasedValue: percent(widget.part - 0.05),
+      onIncrease: () => _step(0.05),
+      onDecrease: () => _step(-0.05),
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
+              _step(-0.03 * sign),
+          const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
+              _step(0.03 * sign),
+          const SingleActivator(LogicalKeyboardKey.enter): _reset,
+        },
+        child: Focus(
+          onFocusChange: (has) => setState(() => _focus = has),
+          child: MouseRegion(
+            cursor: SystemMouseCursors.resizeColumn,
+            onEnter: (_) => setState(() => _hover = true),
+            onExit: (_) => setState(() => _hover = false),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              dragStartBehavior: DragStartBehavior.down,
+              excludeFromSemantics: true,
+              onDoubleTap: _reset,
+              onHorizontalDragStart: (_) => setState(() => _drag = true),
+              onHorizontalDragUpdate: (d) => widget.onMove(d.delta.dx * sign),
+              onHorizontalDragEnd: (_) {
+                setState(() => _drag = false);
+                widget.onDone();
+              },
+              onHorizontalDragCancel: () => setState(() => _drag = false),
+              child: Center(
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 120),
+                  width: 4,
+                  height: lit ? 72 : 44,
+                  decoration: BoxDecoration(
+                      color: lit
+                          ? scheme.primary
+                          : scheme.onSurfaceVariant.withValues(alpha: 0.4),
+                      borderRadius: BorderRadius.circular(2)),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Where a tab dragged over the page would open.
+class SplitDropZone extends StatelessWidget {
+  const SplitDropZone({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return IgnorePointer(
+      child: Container(
+        margin: const EdgeInsets.all(6),
+        decoration: BoxDecoration(
+            color: primary.withValues(alpha: 0.14),
+            border: Border.all(color: primary, width: 2),
+            borderRadius: BorderRadius.circular(10)),
+      ),
     );
   }
 }
@@ -296,40 +583,35 @@ class _TabState extends State<_Tab> {
   bool get _closes => tab.closable && !tab.pinned;
 
   Future<void> _menu(Offset at) async {
-    final a = widget.actions;
-    final overlay =
-        Overlay.of(context, rootOverlay: true).context.findRenderObject()!
-            as RenderBox;
-    PopupMenuItem<VoidCallback> item(String text, VoidCallback run,
-            {bool enabled = true}) =>
-        PopupMenuItem(
-            value: run, enabled: enabled, height: 38, child: Text(text));
-    final run = await showMenu<VoidCallback>(
-      context: context,
-      useRootNavigator: true,
-      position: RelativeRect.fromRect(
-          overlay.globalToLocal(at) & Size.zero, Offset.zero & overlay.size),
-      items: [
+    final a = widget.actions, item = _item;
+    await _showMenu(context, at, [
         item(tr('Reload tab'), () => a.reload(tab.id)),
         item(tr('Duplicate tab'), () => a.duplicate(tab.id)),
         item(tab.pinned ? tr('Unpin tab') : tr('Pin tab'),
             () => a.togglePin(tab.id)),
         const PopupMenuDivider(),
+        if (a.canSplit) ...[
+          if (tab.onScreen && tab.pair != null) ...[
+            item(tr('Swap sides'), a.swapSides),
+            item(tr('Separate split view'), a.separate),
+          ] else
+            item(tr('Open in split view'),
+                tab.active ? a.splitNew : () => a.splitWith(tab.id)),
+          const PopupMenuDivider(),
+        ],
         item(tr('Close tab'), () => a.close(tab.id), enabled: tab.closable),
         item(tr('Close other tabs'), () => a.closeOthers(tab.id),
             enabled: !widget.only),
         item(tr('Close the tabs after it'), () => a.closeAfter(tab.id),
             enabled: !widget.last),
         item(tr('Reopen closed tab'), a.reopen, enabled: a.canReopen),
-      ],
-    );
-    run?.call();
+    ]);
   }
 
   @override
   Widget build(BuildContext context) {
     // the active tab is part of the page, also under a bar with its own colours
-    final theme = tab.active
+    final theme = tab.onScreen
         ? AdminBarTheme.pageTheme(context)
         : Theme.of(context);
     final scheme = theme.colorScheme;
@@ -360,10 +642,11 @@ class _TabState extends State<_Tab> {
             },
             child: CustomPaint(
               painter: _TabPainter(
-                fill: tab.active
+                fill: tab.onScreen
                     ? widget.ground
                     : (_hover ? scheme.surface.withValues(alpha: 0.55) : null),
-                joined: tab.active,
+                joined: tab.onScreen,
+                pair: tab.pair,
                 line: widget.line && !_hover
                     ? scheme.onSurfaceVariant.withValues(alpha: 0.4)
                     : null,
@@ -454,11 +737,13 @@ class _TabPainter extends CustomPainter {
   const _TabPainter(
       {required this.fill,
       required this.joined,
+      required this.pair,
       required this.line,
       required this.rtl});
 
   final Color? fill;
   final bool joined;
+  final BrowserTabSide? pair;
   final Color? line;
   final bool rtl;
 
@@ -466,31 +751,36 @@ class _TabPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     const top = BrowserTabStrip.topGap, r = 10.0;
     final w = size.width, h = size.height;
-    if (line != null) {
+    void drawLine() {
+      if (line == null) return;
       canvas.drawRect(
           Rect.fromLTWH(rtl ? w - 1 : 0, top + 12, 1, 16), Paint()..color = line!);
     }
-    if (fill == null) return;
-    final out = joined ? r : 0.0;
+    if (fill == null) return drawLine();
+    // straight where two tabs of a pair meet
+    final left = pair != (rtl ? BrowserTabSide.first : BrowserTabSide.second);
+    final right = pair != (rtl ? BrowserTabSide.second : BrowserTabSide.first);
+    final outL = joined && left, outR = joined && right;
     const round = Radius.circular(r);
-    final path = Path()..moveTo(-out, h);
-    if (joined) path.arcToPoint(Offset(0, h - r), radius: round, clockwise: false);
-    path
-      ..lineTo(0, top + r)
-      ..arcToPoint(const Offset(r, top), radius: round)
-      ..lineTo(w - r, top)
-      ..arcToPoint(Offset(w, top + r), radius: round)
-      ..lineTo(w, h - (joined ? r : 0));
-    if (joined) {
+    final path = Path()..moveTo(outL ? -r : 0, h);
+    if (outL) path.arcToPoint(Offset(0, h - r), radius: round, clockwise: false);
+    path.lineTo(0, top + (left ? r : 0));
+    if (left) path.arcToPoint(const Offset(r, top), radius: round);
+    path.lineTo(w - (right ? r : 0), top);
+    if (right) path.arcToPoint(Offset(w, top + r), radius: round);
+    path.lineTo(w, h - (outR ? r : 0));
+    if (outR) {
       path.arcToPoint(Offset(w + r, h), radius: round, clockwise: false);
     }
     canvas.drawPath(path..close(), Paint()..color = fill!);
+    drawLine();
   }
 
   @override
   bool shouldRepaint(_TabPainter old) =>
       fill != old.fill ||
       joined != old.joined ||
+      pair != old.pair ||
       line != old.line ||
       rtl != old.rtl;
 }

@@ -356,6 +356,7 @@ class FakePanel {
 
   /// Panel.BrowserTabs: the most tabs that stay open (null: no tabs).
   int? browserTabs;
+  bool splitTabs = true;
 
   /// Panel.PagesInLayout.
   bool pagesInLayout = false;
@@ -1174,7 +1175,10 @@ class FakePanel {
       ];
 
   Map<String, dynamic> _schema() => {
-        if (browserTabs != null) 'browser_tabs': {'max': browserTabs},
+        if (browserTabs != null) 'browser_tabs': {
+            'max': browserTabs,
+            'split': splitTabs
+          },
         'pages_in_layout': pagesInLayout,
         'path': panelPath,
         'global_search': {'enabled': globalSearch},

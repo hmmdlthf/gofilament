@@ -25,7 +25,7 @@ Scaffold an app that uses it with `flutterclient.GenerateAdminApp`.
 | Relation managers under a record: list, add, edit, delete | `GET /api/resources/{slug}/{id}/relations` and `.../relations/{rel}/form` |
 | Export to CSV and Excel, built in the client | list pages, capped by `export.max_rows` |
 | Dashboard | `GET /api/widgets` (stats) |
-| Browser-style tabs (`Panel.BrowserTabs()`) | `GET /api/schema` (`browser_tabs`) |
+| Browser-style tabs, with split view (`Panel.BrowserTabs()`) | `GET /api/schema` (`browser_tabs`) |
 | Record pages beside the menu (`Panel.PagesInLayout()`) | `GET /api/schema` (`pages_in_layout`) |
 
 One web build serves every panel and every host: the panel path is read from the page URL.
