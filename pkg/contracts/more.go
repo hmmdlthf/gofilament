@@ -30,6 +30,7 @@ type StageRow struct {
 	Who      string  `json:"who,omitempty"`
 	Contract string  `json:"contract,omitempty"`
 
+	paidIn
 	x *contracts.Contract
 	g contracts.Stage
 }
@@ -40,7 +41,7 @@ var stageColors = map[string]string{waiting: "gray", late: "danger", ready: "war
 
 func stageRow(x *contracts.Contract, i int, today, cur string) StageRow {
 	g := x.Stages[i]
-	r := StageRow{ID: g.ID, Name: g.Name, Amount: units(g.Amount, cur), Day: g.Day, Done: g.Done, Paper: g.Paper, State: waiting, x: x, g: g}
+	r := StageRow{paidIn: paidIn(cur), ID: g.ID, Name: g.Name, Amount: units(g.Amount, cur), Day: g.Day, Done: g.Done, Paper: g.Paper, State: waiting, x: x, g: g}
 	switch {
 	case g.Paper != "":
 		r.State = invoiced
@@ -78,7 +79,7 @@ func (s *Screens) stages() *filament.BaseResource[*StageRow] {
 		state.Label("Status")
 		return il.Schema(infolists.Section("Stage").Columns(3).Schema(
 			infolists.TextEntry("name").Label("Stage").Weight("bold"), infolists.TextEntry("who").Label("Customer").Weight("bold"), state,
-			infolists.TextEntry("contract").Label("Contract"), infolists.TextEntry("amount").Label("Price").Money(""), infolists.TextEntry("day").Label("Planned for"),
+			infolists.TextEntry("contract").Label("Contract"), infolists.TextEntry("amount").Label("Price").MoneyIn(inCurrency), infolists.TextEntry("day").Label("Planned for"),
 			infolists.TextEntry("done").Label("Done on"), infolists.TextEntry("paper").Label("Invoice")))
 	})
 	rows := func(ctx *filament.Context) ([]*StageRow, error) {

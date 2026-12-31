@@ -450,6 +450,7 @@ type Row struct {
 	Papers []PaperRow `json:"papers"`
 	Log    []event    `json:"log"`
 
+	paidIn
 	x     *contracts.Contract
 	today string
 }
@@ -460,6 +461,8 @@ type LineRow struct {
 	Name     string  `json:"name"`
 	Quantity int64   `json:"quantity"`
 	Price    float64 `json:"price"`
+
+	paidIn
 }
 
 // PaperRow is an invoice of a contract.
@@ -469,6 +472,8 @@ type PaperRow struct {
 	For    string  `json:"for"`
 	Total  float64 `json:"total"`
 	Unpaid float64 `json:"unpaid"`
+
+	paidIn
 }
 
 const (
@@ -490,7 +495,7 @@ func every(months int) string {
 }
 
 func (s *Screens) row(x *contracts.Contract, today, cur string) *Row {
-	r := &Row{ID: x.ID, Number: x.Number, Name: x.Name, Customer: x.Customer.ID, Who: x.Customer.Name, Kind: string(x.Kind), Total: units(x.Total(), cur),
+	r := &Row{paidIn: paidIn(cur), ID: x.ID, Number: x.Number, Name: x.Name, Customer: x.Customer.ID, Who: x.Customer.Name, Kind: string(x.Kind), Total: units(x.Total(), cur),
 		Due: x.Due(today), Note: x.Note, Problem: x.Problem, Start: x.Start, End: x.End, Term: strconv.Itoa(x.Term), Notice: x.Notice,
 		Months: strconv.Itoa(max(x.Months, 1)), Hours: float64(x.Minutes) / 60, Rate: units(x.Rate, cur), Keep: x.Keep, Days: x.Days, Auto: x.Auto, Mail: x.Mail,
 		x: x, today: today}
@@ -530,7 +535,7 @@ func (s *Screens) row(x *contracts.Contract, today, cur string) *Row {
 		r.Ends = "Until " + x.End
 	}
 	for _, l := range x.Lines {
-		row := LineRow{Name: l.Name, Quantity: l.Quantity, Price: units(l.Price, cur)}
+		row := LineRow{paidIn: paidIn(cur), Name: l.Name, Quantity: l.Quantity, Price: units(l.Price, cur)}
 		if l.Item != "" {
 			row.Item = chosen{l.Item, l.Name, text(row.Price)}.pack()
 		}
@@ -667,7 +672,7 @@ func (s *Screens) contracts() *filament.BaseResource[*Row] {
 		cur := s.currency(ctx)
 		r := s.row(x, s.today(ctx), cur)
 		for _, p := range slices.Backward(x.Papers) {
-			r.Papers = append(r.Papers, PaperRow{Number: p.Number, Day: p.Day, For: p.For, Total: units(p.Total, cur)})
+			r.Papers = append(r.Papers, PaperRow{paidIn: paidIn(cur), Number: p.Number, Day: p.Day, For: p.For, Total: units(p.Total, cur)})
 		}
 		s.unpaid(ctx, []*Row{r}, cur)
 		r.Log = events(x.Log)
@@ -712,34 +717,55 @@ func (s *Screens) contracts() *filament.BaseResource[*Row] {
 	return res
 }
 
+// inCurrency is the currency a contract, a line, a stage or an invoice is in.
+func inCurrency(record any) string {
+	if r, ok := record.(interface{ currency() string }); ok {
+		return r.currency()
+	}
+	return ""
+}
+
+type paidIn string
+
+func (c paidIn) currency() string { return string(c) }
+
+// without leaves a section out of the contracts that don't have it.
+func without(has func(r *Row) bool) func(record any) bool {
+	return func(record any) bool {
+		r, ok := record.(*Row)
+		return ok && !has(r)
+	}
+}
+
 func (s *Screens) details(il *infolists.Infolist) *infolists.Infolist {
 	state := infolists.BadgeEntry("state").Colors(colors)
 	state.Label("Status")
 	papers := []infolists.Entry{infolists.TextEntry("number").Label("Invoice").Weight("bold"), infolists.TextEntry("day").Label("Day"),
-		infolists.TextEntry("for").Label("For"), infolists.TextEntry("total").Label("Total").Money("")}
+		infolists.TextEntry("for").Label("For"), infolists.TextEntry("total").Label("Total").MoneyIn(inCurrency)}
 	if s.cfg.Unpaid != nil {
-		papers = append(papers, infolists.TextEntry("unpaid").Label("Not paid yet").Money(""))
+		papers = append(papers, infolists.TextEntry("unpaid").Label("Not paid yet").MoneyIn(inCurrency))
 	}
 	stage := infolists.BadgeEntry("state").Colors(stageColors)
 	stage.Label("Status")
 	list := []infolists.Entry{
 		infolists.Section("Contract").Columns(3).Schema(
 			infolists.TextEntry("number").Label("Number").Weight("bold"), infolists.TextEntry("who").Label("Customer").Weight("bold"), state,
-			infolists.TextEntry("name").Label("What for"), infolists.TextEntry("total").Label("Price").Money("").Weight("bold"), infolists.TextEntry("every").Label("How often"),
+			infolists.TextEntry("name").Label("What for"), infolists.TextEntry("total").Label("Price").MoneyIn(inCurrency).Weight("bold"), infolists.TextEntry("every").Label("How often"),
 			infolists.TextEntry("due").Label("To invoice now"), infolists.TextEntry("next").Label("Next invoice"), infolists.TextEntry("ends").Label("End"),
-			infolists.TextEntry("start").Label("Start"), infolists.TextEntry("note").Label("Note"), infolists.TextEntry("problem").Label("Why the last invoice failed"),
+			infolists.TextEntry("start").Label("Start"), infolists.TextEntry("note").Label("Note"),
 		),
-		infolists.Section("What is invoiced").Schema(infolists.RepeatableEntry("lines").Schema(
-			infolists.TextEntry("name").Label("What"), infolists.TextEntry("quantity").Label("How many"), infolists.TextEntry("price").Label("Price of one").Money(""))),
-		infolists.Section("Stages").Schema(infolists.RepeatableEntry("stages").Schema(
-			infolists.TextEntry("name").Label("Stage"), infolists.TextEntry("amount").Label("Price").Money(""), infolists.TextEntry("day").Label("Planned for"), stage,
+		infolists.Section("Why the last invoice failed").HiddenWhen(without(func(r *Row) bool { return r.Problem != "" })).Schema(infolists.TextEntry("problem").Label("Reason")),
+		infolists.Section("What is invoiced").HiddenWhen(without(func(r *Row) bool { return len(r.Lines) > 0 })).Schema(infolists.RepeatableEntry("lines").Columns(3).Schema(
+			infolists.TextEntry("name").Label("What"), infolists.TextEntry("quantity").Label("How many"), infolists.TextEntry("price").Label("Price of one").MoneyIn(inCurrency))),
+		infolists.Section("Stages").HiddenWhen(without(func(r *Row) bool { return len(r.Stages) > 0 })).Schema(infolists.RepeatableEntry("stages").Columns(4).Schema(
+			infolists.TextEntry("name").Label("Stage"), infolists.TextEntry("amount").Label("Price").MoneyIn(inCurrency), infolists.TextEntry("day").Label("Planned for"), stage,
 			infolists.TextEntry("paper").Label("Invoice"))),
 	}
 	if s.cfg.Contracts.CountsHours() {
-		list = append(list, infolists.Section("Included hours").Description(s.cfg.HoursHelp).Columns(3).Schema(
-			infolists.TextEntry("used").Label("Worked since the last invoice"), infolists.TextEntry("rate").Label("Price of an extra hour").Money("")))
+		list = append(list, infolists.Section("Included hours").HiddenWhen(without(func(r *Row) bool { return r.Hours > 0 })).Description(s.cfg.HoursHelp).Columns(3).Schema(
+			infolists.TextEntry("used").Label("Worked since the last invoice"), infolists.TextEntry("rate").Label("Price of an extra hour").MoneyIn(inCurrency)))
 	}
-	return il.Schema(append(list, infolists.Section("Invoices").Schema(infolists.RepeatableEntry("papers").Schema(papers...)), happened())...)
+	return il.Schema(append(list, infolists.Section("Invoices").HiddenWhen(without(func(r *Row) bool { return len(r.Papers) > 0 })).Schema(infolists.RepeatableEntry("papers").Columns(4).Schema(papers...)), happened())...)
 }
 
 const (

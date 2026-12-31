@@ -165,6 +165,9 @@ func (e *RepeatableEntryDef) AudioSource(ctx context.Context, record any, index 
 }
 
 func (s *SectionComponent) APIData(ac APIContext, record any) (map[string]any, bool) {
+	if s.hidden != nil && s.hidden(record) {
+		return nil, false
+	}
 	m := map[string]any{
 		"name":    "",
 		"type":    "section",

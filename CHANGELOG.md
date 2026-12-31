@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **Contracts, stages and licences: `pkg/contracts`**, the screens for golaravel's new `pkg/contracts`. Support plans and hosting that are invoiced every few months, projects paid in stages, included hours, and licences, domain names and certificates with their renewals. Two dashboard widgets show the income a month and what ends soon. See `DOCUMENTATION.md`, section 39.
+- **`TextEntry(...).MoneyIn(func(record) string)`** in infolists shows a number as money in the record's own currency, such as `LKR 25,000.00`, and **`Section(...).HiddenWhen(func(record) bool)`** leaves a section out of the records that have nothing for it.
 
 ## [v1.100.0] - 2026-12-31
 
