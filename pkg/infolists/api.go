@@ -101,6 +101,9 @@ func (e *TextEntryDef) APIData(_ APIContext, record any) (map[string]any, bool) 
 	m["value"] = e.text(record)
 	m["weight"] = e.weight
 	m["copyable"] = e.copyable
+	if e.formatted {
+		m["formatted"] = true
+	}
 	return m, true
 }
 
