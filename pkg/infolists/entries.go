@@ -149,6 +149,7 @@ type TextEntryDef struct {
 	isDateTime  bool
 	dateTimeFmt string
 	currency    string
+	formatted   bool
 }
 
 func TextEntry(name string) *TextEntryDef {
@@ -184,6 +185,13 @@ func (e *TextEntryDef) DateTime(fmt ...string) *TextEntryDef {
 
 func (e *TextEntryDef) Money(currency string) *TextEntryDef {
 	e.currency = currency
+	return e
+}
+
+// Formatted shows the headings, lists and **bold** words of a Markdown text as
+// such, for a text an assistant or a document's writer wrote.
+func (e *TextEntryDef) Formatted() *TextEntryDef {
+	e.formatted = true
 	return e
 }
 
@@ -223,6 +231,9 @@ func (e *TextEntryDef) Render(record any) string {
 		copyAttr = fmt.Sprintf(`onclick="navigator.clipboard.writeText('%s'); Filament.notify({type:'info', title:'Copied'});" style="cursor: pointer;" title="Click to copy"`, html.EscapeString(val))
 	}
 
+	if e.formatted {
+		text = formattedHTML(val)
+	}
 	return fmt.Sprintf(`
 <div style="margin-bottom: 1rem;">
   <div style="font-size: 0.75rem; font-weight: 600; color: var(--gf-muted);">%s</div>

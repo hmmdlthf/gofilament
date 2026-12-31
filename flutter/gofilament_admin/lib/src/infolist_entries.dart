@@ -107,8 +107,10 @@ FontWeight? _weight(dynamic w) => switch ('$w') {
 
 Widget _text(BuildContext context, Map<String, dynamic> entry) {
   final text = displayValue(entry['value']);
-  final shown = Text(text.isEmpty ? '—' : text,
-      style: TextStyle(fontWeight: _weight(entry['weight'])));
+  final shown = entry['formatted'] == true && text.isNotEmpty
+      ? SupportAnswerText(text, style: Theme.of(context).textTheme.bodyMedium)
+      : Text(text.isEmpty ? '—' : text,
+          style: TextStyle(fontWeight: _weight(entry['weight'])));
   if (entry['copyable'] != true || text.isEmpty) return shown;
   return Row(children: [
     Flexible(child: shown),

@@ -18,6 +18,7 @@ import 'format.dart';
 import 'icons.dart';
 import 'picture_choices.dart';
 import 'relations.dart';
+import 'signature.dart';
 
 /// Opens the create / edit / view form of a resource. Resolves to true when a
 /// record was saved. Its route carries its location as an
@@ -1544,7 +1545,8 @@ class _ResourceFormState extends State<ResourceForm> {
     if (type == 'hidden') return null;
 
     if (type == 'custom') {
-      final builder = widget.admin.components.fields['${f['component']}'];
+      final builder = widget.admin.components.fields['${f['component']}'] ??
+          (f['component'] == 'signature' ? signatureField : null);
       if (builder == null) {
         return _unsupported(
             context, label, tr('This field is not available in this app.'));

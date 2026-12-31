@@ -47,6 +47,9 @@ func (f *CustomField) GetComponent() string { return f.component }
 
 // Render shows the current value read-only: the field is edited in the app.
 func (f *CustomField) Render(ctx context.Context, state map[string]any, errors map[string]string) string {
+	if f.component == SignatureComponent {
+		return signatureHTML(f, state[f.name])
+	}
 	val := ""
 	if v, ok := state[f.name]; ok && v != nil {
 		val = fmt.Sprint(v)
