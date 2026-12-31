@@ -22,6 +22,19 @@ func TestFormattedHTML(t *testing.T) {
 	}
 }
 
+func TestFormattedTextEntry(t *testing.T) {
+	rec := struct {
+		Body string `json:"body"`
+	}{"# Terms\n**Pay** <b>"}
+	e := TextEntry("body").Formatted()
+	if out := e.Render(rec); !strings.Contains(out, "<strong>Terms</strong>") || !strings.Contains(out, "<strong>Pay</strong> &lt;b&gt;") {
+		t.Errorf("entry = %s", out)
+	}
+	if m, _ := e.APIData(APIContext{}, rec); m["formatted"] != true {
+		t.Errorf("api = %v", m)
+	}
+}
+
 func TestTimelineFormatsOnlyWhatIsMarked(t *testing.T) {
 	tl := TimelineEntry("events").Items(func(any) []TimelineItem {
 		return []TimelineItem{

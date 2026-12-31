@@ -284,6 +284,24 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a formatted text shows bold words, not stars', (tester) async {
+    final panel = FakePanel()
+      ..withTickets = true
+      ..ticketInfolist = [
+        {
+          'name': 'body',
+          'type': 'text',
+          'label': 'Text',
+          'value': '# Terms\n**Pay** on time',
+          'formatted': true
+        }
+      ];
+    await _openView(tester, await _admin(panel));
+    expect(find.textContaining('Terms', findRichText: true), findsWidgets);
+    expect(find.textContaining('**', findRichText: true), findsNothing);
+    expect(find.textContaining('#', findRichText: true), findsNothing);
+  });
+
   testWidgets('timeline shows Nothing yet when empty', (tester) async {
     final panel = FakePanel()
       ..withTickets = true
