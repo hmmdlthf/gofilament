@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 /// How a line of a [PrintRoll] looks.
 class RollStyle {
@@ -24,6 +25,53 @@ class RollStyle {
   final bool strike;
 }
 
+/// What a page prints on, as golaravel's `printing.Paper` sends it: a sheet, or
+/// the roll of a receipt printer.
+class PrintPaper {
+  const PrintPaper({
+    this.key = '',
+    this.label = '',
+    required this.widthMM,
+    this.heightMM = 0,
+  });
+
+  /// Null for anything that is no paper.
+  static PrintPaper? fromJson(Object? j) {
+    if (j is! Map || j['width_mm'] is! num || (j['width_mm'] as num) <= 0) {
+      return null;
+    }
+    return PrintPaper(
+      key: '${j['key'] ?? ''}',
+      label: '${j['label'] ?? ''}',
+      widthMM: (j['width_mm'] as num).toDouble(),
+      heightMM: (j['height_mm'] as num? ?? 0).toDouble(),
+    );
+  }
+
+  final String key;
+
+  /// In English, such as `A5` or `80 mm roll`.
+  final String label;
+  final double widthMM;
+
+  /// 0: a roll, as long as what it prints.
+  final double heightMM;
+
+  bool get isRoll => heightMM <= 0;
+
+  /// The white edge of a sheet, as `Paper.MarginMM` in golaravel.
+  double get marginMM => isRoll
+      ? 0
+      : (min(widthMM, heightMM) * 16 / 210).roundToDouble().clamp(6, 16);
+
+  Map<String, dynamic> toJson() => {
+    'key': key,
+    'label': label,
+    'width_mm': widthMM,
+    'height_mm': heightMM,
+  };
+}
+
 /// A receipt built in the app, for what must print without a server. The Dart
 /// side of golaravel's `pkg/printing`: [html] is the page for the browser's
 /// print dialog, and it holds the [documents] TraySpool prints without one.
@@ -39,8 +87,21 @@ class PrintRoll {
   /// Paper [widthMM] wide: 58, or 80 for anything else.
   /// In a language written from right to left ([rtl]) the labels go on the
   /// right and the amounts on the left.
-  PrintRoll(int widthMM, {this.title = '', this.locale = '', this.rtl = false})
-    : widthMM = widthMM == 58 ? 58 : 80;
+  ///
+  /// On a [paper] that is a sheet it prints in the middle of the page, through
+  /// the print dialog: a sheet has no [documents].
+  PrintRoll(
+    int widthMM, {
+    this.title = '',
+    this.locale = '',
+    this.rtl = false,
+    this.paper,
+  }) : widthMM = (paper != null && paper.isRoll ? paper.widthMM : widthMM) == 58
+           ? 58
+           : 80;
+
+  final PrintPaper? paper;
+  bool get _onSheet => paper != null && !paper!.isRoll;
 
   final int widthMM;
   final String title;
@@ -91,7 +152,7 @@ class PrintRoll {
   /// One TraySpool document for each receipt.
   List<Map<String, dynamic>> get documents => [
         for (final s in _sheets)
-          if (s.isNotEmpty)
+          if (s.isNotEmpty && !_onSheet)
             {
               'version': '1',
               'rollMM': widthMM,
@@ -124,11 +185,24 @@ class PrintRoll {
   /// The page for the browser's print dialog.
   String get html {
     final narrow = widthMM == 58;
+    String mm(double v) => '${v == v.roundToDouble() ? v.toInt() : v}mm';
+    final p = paper;
+    final (page, font, column) = p != null && !p.isRoll
+        ? (
+            '${mm(p.widthMM)} ${mm(p.heightMM)}; margin: ${mm(p.marginMM)}',
+            13,
+            'max-width: 120mm; margin: 0 auto; padding: 0',
+          )
+        : (
+            '${widthMM}mm 297mm; margin: 0',
+            narrow ? 11 : 12,
+            'width: ${narrow ? 48 : 72}mm; margin: 0 4mm; padding: 4mm 0',
+          );
     final out = StringBuffer(
         '<!doctype html><html${locale.isEmpty ? '' : ' lang="${_esc(locale)}"'}${rtl ? ' dir="rtl"' : ''}><head><meta charset="utf-8"><title>${_esc(title)}</title><style>\n'
-        '@page { size: ${widthMM}mm 297mm; margin: 0 }\n'
-        'body { margin: 0; color: #000; font: ${narrow ? 11 : 12}px/1.35 ui-monospace, Menlo, Consolas, monospace }\n'
-        '.sheet { width: ${narrow ? 48 : 72}mm; margin: 0 4mm; padding: 4mm 0; break-after: page; page-break-after: always }\n'
+        '@page { size: $page }\n'
+        'body { margin: 0; color: #000; font: ${font}px/1.35 ui-monospace, Menlo, Consolas, monospace }\n'
+        '.sheet { $column; break-after: page; page-break-after: always }\n'
         '$_css${rtl ? _rtlCss : ''}</style></head><body>');
     for (final s in _sheets) {
       if (s.isEmpty) continue;
@@ -138,6 +212,7 @@ class PrintRoll {
       }
       out.write('</div>');
     }
+    if (_onSheet) return '$out</body></html>';
     // "<" cannot end the element the documents are in
     final docs = jsonEncode(documents).replaceAll('<', r'\u003c');
     out.write(
