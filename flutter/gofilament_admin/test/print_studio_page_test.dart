@@ -40,6 +40,25 @@ Map<String, dynamic> _doc({bool saved = false, Object? design}) => {
       'type': 'switch',
       'default': 'true',
     },
+    {
+      'key': 'paper',
+      'label': 'Paper',
+      'type': 'pick',
+      'choices': [
+        {'value': 'a4', 'label': 'A4'},
+        {'value': 'own', 'label': 'Another size'},
+      ],
+      'default': 'a4',
+    },
+    {
+      'key': 'paper_width',
+      'label': 'Paper width in mm',
+      'type': 'number',
+      'min': 70,
+      'max': 450,
+      'default': '148',
+      'when': {'option': 'paper', 'value': 'own'},
+    },
   ],
   'presets': [
     {
@@ -244,5 +263,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('A made-up sale.'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a paper size of one\'s own asks for its width', (tester) async {
+    await open(tester);
+    final width = find.widgetWithText(TextFormField, 'Paper width in mm');
+    expect(width, findsNothing);
+    await tester.tap(find.text('A4'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Another size').last);
+    await tester.pumpAndSettle();
+    expect(width, findsOneWidget);
+
+    await tester.enterText(width, '140');
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+    expect(previews.last['design']['options']['paper_width'], '140');
+    // too small: said, and not sent
+    await tester.enterText(width, '20');
+    await tester.pumpAndSettle();
+    expect(find.text('From 70 to 450'), findsOneWidget);
+    expect(previews.last['design']['options']['paper_width'], '140');
   });
 }

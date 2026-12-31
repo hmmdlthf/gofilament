@@ -323,4 +323,23 @@ void main() {
         ['10.00', 'الإجمالي']);
     expect(blocks[1]['columns'][0]['align'], 'left');
   });
+
+  test('a roll on a sheet prints through the dialog only', () {
+    final paper = PrintPaper.fromJson(
+        {'key': 'a5', 'label': 'A5', 'width_mm': 148, 'height_mm': 210})!;
+    final sheet = PrintRoll(80, paper: paper)..text('Shop');
+    // the same rule as golaravel's Paper.CSS
+    expect(sheet.html, contains('@page { size: 148mm 210mm; margin: 11mm }'));
+    expect(sheet.html, contains('max-width: 120mm'));
+    expect(sheet.html, isNot(contains('<script')));
+    expect(sheet.documents, isEmpty);
+
+    final roll = PrintRoll(80,
+        paper: PrintPaper.fromJson({'width_mm': 58, 'height_mm': 0}))
+      ..text('Shop');
+    expect(roll.widthMM, 58);
+    expect(roll.documents, hasLength(1));
+    expect(PrintPaper.fromJson({'width_mm': 0}), isNull);
+    expect(PrintPaper.fromJson(null), isNull);
+  });
 }
