@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Contracts, stages and licences: `pkg/contracts`**, the screens for golaravel's new `pkg/contracts`. Support plans and hosting that are invoiced every few months, projects paid in stages, included hours, and licences, domain names and certificates with their renewals. Two dashboard widgets show the income a month and what ends soon. See `DOCUMENTATION.md`, section 39.
+
 ## [v1.100.0] - 2026-12-31
 
 ### Added
