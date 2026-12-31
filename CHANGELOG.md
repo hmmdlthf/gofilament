@@ -12,6 +12,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **Paper sizes in the print studio and for receipts made in the app.** The print studio asks an option only when another one has a value (golaravel's `printdesign.Option.When`), such as the width and height of a paper size of one's own, and takes numbers of a long range as typed text. `PrintPaper` is golaravel's `printing.Paper` in Dart, and `PrintRoll(paper: …)` prints a receipt on a sheet, for a till with an inkjet or laser printer.
 
+- **The account area of the web panel is that of the Flutter admin.** The avatar opens the account menu: who is signed in, with their role, cards for *Your account*, *Settings*, *AI apps*, *Roles* and the tenant's settings, the items of `Panel.UserMenu`, the workspace, light, dark or as the device has it, the language, and *Sign out*, which asks first. On phones it fills the screen. `examples/account` is a panel to look at it.
+- **Settings on the web**, at `<panel>/profile/settings`: appearance, language and sidebar, as in the Flutter admin.
+
+### Changed
+- **Your account and AI apps open inside the panel**, beside its menu and top bar, and in a browser tab, instead of on a page of their own. Changing the password, two-factor sign-in and recovery codes stay there too, also when something typed was wrong.
+- Without a choice of light or dark a web panel now follows the device when it changes. It used to keep what the device had on the first visit.
+- `UserMenu` items for `/profile` and `/logout` are left out, as the menu has them. The menu is a `<dialog>` now, so styles for `.filament-user-menu > summary` no longer apply.
+- A brand with only light or only dark (`Brand.ThemeMode`) has no light and dark button in the web top bar, as in the Flutter admin.
+
+### Fixed
+- Two-factor sign-in can be turned off on the web in an app that keeps no passwords: the page now asks for a code.
+
 ## [v1.100.0] - 2026-12-31
 
 ### Added

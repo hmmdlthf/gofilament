@@ -216,8 +216,10 @@ func (p *Panel) renderTopbarHTML(ctx *Context, titleHTML string) string {
 	if p.hasGlobalSearch {
 		sb.WriteString(globalsearch.RenderTriggerHTML(p.brandHTML(ctx), p.path, p.GetGlobalSearchKeyBinding()))
 	}
-	fmt.Fprintf(&sb, `<button type="button" class="filament-icon-btn" onclick="Filament.theme.toggle()" title="Toggle Dark/Light Mode" aria-label="Toggle Dark/Light Mode">%s%s</button>`,
-		icons.SVG("dark_mode", "filament-only-light"), icons.SVG("light_mode", "filament-only-dark"))
+	if !p.themeLocked(ctx) {
+		fmt.Fprintf(&sb, `<button type="button" class="filament-icon-btn" onclick="Filament.theme.toggle()" title="Toggle Dark/Light Mode" aria-label="Toggle Dark/Light Mode">%s%s</button>`,
+			icons.SVG("dark_mode", "filament-only-light"), icons.SVG("light_mode", "filament-only-dark"))
+	}
 	if len(p.locales) > 1 {
 		sb.WriteString(p.renderLocaleSwitcherHTML(ctx))
 	}
@@ -257,7 +259,7 @@ func (p *Panel) renderAuthPage(ctx *Context, status int, pageTitle, heading, sub
 }
 
 // renderAuthCard answers with a card in the middle of a page of its own:
-// signing in, two-factor, a new password, the user's account.
+// signing in, two-factor, a new password.
 func (p *Panel) renderAuthCard(ctx *Context, status int, pageTitle, heading, subtitle, body string, wide bool) error {
 	esc := html.EscapeString
 	card, brand := "filament-card filament-auth-card", p.BrandFor(ctx)

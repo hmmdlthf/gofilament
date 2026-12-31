@@ -322,6 +322,25 @@ adminPanel.
 
 `NavigationIcon`, a page's `Icon` and an action's `Icon` also take a name, on both engines: a Heroicons-style name (`heroicon-o-users` or just `users`) or a Material one. The web panel draws them from `pkg/icons`; `icons.Has(name)` says whether it knows a name. An entry without an icon gets a plain table picture.
 
+### The account area
+
+Both engines have the same one. The avatar in the top bar opens the account menu: who is signed in, cards that open the account's pages, the workspace, light or dark, the language, and signing out. On phones it fills the screen. On the web its pages open beside the panel's menu:
+
+| Path | What | When |
+|---|---|---|
+| `<panel>/profile` | *Your account*: name and email, password, two-factor sign-in, recovery codes | `Panel.Profile()`, and `Accounts` has the functions for each part |
+| `<panel>/profile/settings` | *Settings*: appearance, language, sidebar. This device keeps the first and the last | always |
+
+Add your own entries on the web with `Panel.UserMenu`. An icon gets a coloured tile, `Color` is one of `primary`, `info`, `success`, `accent`, `warning` and `danger`:
+
+```go
+panel.UserMenu(func(m *filament.UserMenu) {
+    m.Item("My signature", "/my-signature").Icon("pencil").Color("info")
+})
+```
+
+`/profile` and `/logout` have their place in the menu already, so items for them are left out. Try it with `go run ./examples/account`.
+
 ### Mobile Navigation & Bottom Navigation Bar
 
 GoFilament provides deep customization for mobile layouts:
@@ -2880,7 +2899,7 @@ share the alias across hosts: mount it once with `filament.MountMCPAlias(router,
 
 ### AI apps pages
 
-- **Web panels** get `<panel>/ai-apps` and an *AI apps* item in the user menu: the connector URL with
+- **Web panels** get `<panel>/ai-apps` and an *AI apps* card in the account menu: the connector URL with
   steps for Claude, ChatGPT, Gemini, Claude Code and Cursor; AI requests waiting for approval (Approve /
   Reject); the user's connected apps (Disconnect); and personal tokens (shown once).
 - **Flutter panels** show the same in the account hub (*AI apps*, `AiAppsScreen`) when the schema has

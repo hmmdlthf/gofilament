@@ -510,10 +510,9 @@ html.gf-split { overflow: hidden; }
 
 .filament-user-menu, .filament-dropdown, .filament-dropdown-wrapper, .filament-locale-switcher, .filament-tenant-switcher { position: relative; }
 details > summary.filament-icon-btn::-webkit-details-marker,
-.filament-user-menu > summary::-webkit-details-marker,
 .filament-dropdown > summary::-webkit-details-marker { display: none; }
 .filament-avatar {
-  width: 34px; height: 34px; margin-inline-start: 6px; border-radius: 50%; list-style: none; cursor: pointer;
+  width: 34px; height: 34px; margin-inline-start: 6px; padding: 0; border: 0; border-radius: 50%; font-family: inherit; cursor: pointer;
   display: flex; align-items: center; justify-content: center;
   background: var(--primary-600); color: #ffffff; font-size: 0.875rem; font-weight: 600;
 }
@@ -561,6 +560,110 @@ details > summary.filament-icon-btn::-webkit-details-marker,
 .dark .filament-menu a.filament-menu-danger, .dark .filament-menu a.filament-menu-danger .gf-icon { color: var(--danger-400); }
 .filament-menu-title { display: flex; justify-content: space-between; padding: 6px 10px; font-size: 0.75rem; font-weight: 600; color: var(--gf-muted); }
 .filament-menu-head { padding: 8px 10px 10px; margin-bottom: 6px; border-bottom: 1px solid var(--gf-line); font-size: 0.875rem; font-weight: 600; overflow-wrap: anywhere; }
+
+/* ---------------------------------------------------------------------------
+   The account area: the menu behind the avatar, Your account and Settings,
+   drawn like the Flutter admin's account hub
+   --------------------------------------------------------------------------- */
+.gf-dialog {
+  width: min(27.5rem, calc(100vw - 48px)); max-width: none; max-height: min(85dvh, 45rem);
+  margin: auto; padding: 0; overflow: hidden;
+  border: 1px solid var(--gf-line); border-radius: var(--gf-radius-dialog); box-shadow: var(--gf-pop-shadow);
+  background: var(--gf-bg); color: var(--gf-text); font-size: 0.875rem; font-weight: 400; text-align: start;
+}
+.gf-dialog[open] { display: flex; flex-direction: column; }
+.gf-dialog::backdrop { background: rgba(2, 6, 23, 0.5); }
+.gf-dialog-small { width: min(25rem, calc(100vw - 48px)); background: var(--gf-surface); }
+.gf-dialog-head { position: relative; display: flex; align-items: center; flex: none; min-height: 56px; padding: 0 10px; }
+.gf-dialog-head h2 { position: absolute; inset-inline: 56px; text-align: center; font-size: 1.125rem; font-weight: 600; pointer-events: none; }
+.gf-dialog-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px 20px 20px; }
+.gf-dialog-small > .gf-dialog-body { padding: 22px; }
+.gf-dialog-small h2 { margin-bottom: 14px; font-size: 1.125rem; font-weight: 600; }
+.gf-dialog-buttons { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+/* a top bar with a colour of its own (TopbarColor) keeps it to itself */
+html:root:not(.dark) .filament-topbar .gf-dialog {
+  --gf-surface: #ffffff; --gf-text: var(--gray-900); --gf-muted: var(--gray-500); --gf-line: var(--gray-200); --gf-primary: var(--primary-600);
+  --gf-hover: color-mix(in srgb, var(--gray-500) 8%, transparent); --gf-active: color-mix(in srgb, var(--primary-500) 12%, transparent);
+}
+.gf-hub-who { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; padding: 16px; border: 1px solid color-mix(in srgb, var(--primary-600) 15%, transparent); border-radius: 18px; background: color-mix(in srgb, var(--primary-600) 7%, transparent); }
+.gf-hub-who > div { min-width: 0; }
+.gf-hub-avatar { display: flex; align-items: center; justify-content: center; flex: none; width: 56px; height: 56px; border-radius: 50%; background: var(--primary-600); color: #ffffff; font-size: 1.5rem; font-weight: 700; }
+.gf-hub-name { font-size: 1rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gf-hub-email { margin-top: 2px; font-size: 0.75rem; color: var(--gf-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gf-hub-role { display: inline-block; margin-top: 8px; padding: 3px 8px; border-radius: 20px; background: color-mix(in srgb, var(--primary-600) 14%, transparent); color: var(--gf-primary); font-size: 0.6875rem; font-weight: 700; }
+.gf-hub-cards { display: grid; gap: 10px; }
+.gf-hub-card { display: flex; align-items: center; gap: 14px; min-height: 66px; padding: 10px 14px; border: 1px solid var(--gf-line); border-radius: var(--gf-radius-card); background: var(--gf-surface); color: inherit; text-decoration: none; transition: background-color 0.12s ease; }
+.gf-hub-card:hover { background: linear-gradient(var(--gf-hover), var(--gf-hover)), var(--gf-surface); }
+.gf-hub-card > .gf-icon { flex: none; color: var(--gf-muted); }
+.gf-hub-icon { --tint: var(--primary-600); display: flex; flex: none; padding: 9px; border-radius: 12px; background: color-mix(in srgb, var(--tint) 12%, transparent); color: var(--tint); }
+.gf-hub-icon .gf-icon { width: 22px; height: 22px; }
+.gf-tint-info { --tint: var(--info-600); }
+.gf-tint-success { --tint: var(--success-600); }
+.gf-tint-warning { --tint: var(--warning-600); }
+.gf-tint-danger { --tint: var(--danger-600); }
+.gf-tint-accent { --tint: var(--accent-600, var(--primary-600)); }
+.dark .gf-hub-icon { --tint: var(--primary-400); }
+.dark .gf-tint-info { --tint: var(--info-400); }
+.dark .gf-tint-success { --tint: var(--success-400); }
+.dark .gf-tint-warning { --tint: var(--warning-400); }
+.dark .gf-tint-danger { --tint: var(--danger-400); }
+.dark .gf-tint-accent { --tint: var(--accent-400, var(--primary-400)); }
+.gf-hub-text { flex: 1; min-width: 0; }
+.gf-hub-text b, .gf-hub-text small { display: block; }
+.gf-hub-text b { font-weight: 700; }
+.gf-hub-text small, .gf-account-list small { font-size: 0.75rem; color: var(--gf-muted); }
+.gf-hub-heading { margin: 20px 4px 8px; font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.7px; text-transform: uppercase; color: var(--gf-muted); }
+.gf-hub-list { overflow: hidden; border: 1px solid var(--gf-line); border-radius: var(--gf-radius-card); background: var(--gf-surface); }
+.gf-hub-list > summary { list-style: none; cursor: pointer; }
+.gf-hub-list > summary::-webkit-details-marker { display: none; }
+.gf-hub-list > a, .gf-hub-list > summary { display: flex; align-items: center; gap: 14px; min-height: 48px; padding: 8px 16px; color: inherit; text-decoration: none; }
+.gf-hub-list > a:hover, .gf-hub-list > summary:hover, .gf-account-list > a:hover { background: var(--gf-hover); }
+.gf-hub-list > a > span, .gf-hub-list > summary > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.gf-hub-list .gf-icon { flex: none; color: var(--gf-muted); }
+.gf-hub-list > a > .gf-icon:last-child { color: var(--gf-primary); }
+.gf-hub-list[open] > summary > .gf-icon:last-child { transform: rotate(180deg); }
+details.gf-hub-list > a { padding-inline-start: 50px; }
+.btn.gf-hub-out { width: 100%; min-height: calc(var(--gf-control) + 4px); margin-top: 24px; border: 1px solid var(--danger-600); background: none; color: var(--danger-600); font-weight: 600; }
+.btn.gf-hub-out:hover { background: color-mix(in srgb, var(--danger-500) 8%, transparent); }
+.dark .btn.gf-hub-out { border-color: var(--danger-400); color: var(--danger-400); }
+[dir="rtl"] .gf-flip { transform: scaleX(-1); }
+
+/* a row of choices, one of them taken */
+.gf-choice { display: flex; overflow: hidden; border: 1px solid var(--gf-line); border-radius: var(--gf-radius); background: var(--gf-surface); }
+.gf-choice label { position: relative; flex: 1 1 0; min-width: 0; cursor: pointer; }
+.gf-choice label + label { border-inline-start: 1px solid var(--gf-line); }
+.gf-choice input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.gf-choice span { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: calc(var(--gf-control) + 2px); padding: 6px 10px; font-size: 0.875rem; font-weight: 500; }
+.gf-choice .gf-icon { width: 18px; height: 18px; flex: none; }
+.gf-choice label:hover span { background: var(--gf-hover); }
+.gf-choice input:checked + span { background: var(--gf-active); color: var(--gf-primary); }
+.gf-choice input:focus-visible + span { outline: 2px solid var(--gf-primary); outline-offset: -3px; border-radius: var(--gf-radius); }
+
+.gf-account { max-width: 40rem; margin: 0 auto; }
+.gf-account > .filament-card { padding: 20px; margin-bottom: 16px; }
+.gf-account h2 { margin-bottom: 14px; font-size: 1rem; font-weight: 700; line-height: 1.35; }
+.gf-account h2:has(+ .gf-account-note) { margin-bottom: 4px; }
+.gf-account-note { margin-bottom: 14px; font-size: 0.875rem; color: var(--gf-muted); }
+.gf-account-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.gf-account-buttons + form { margin-top: 18px; }
+.gf-account-key { margin-bottom: 10px; padding: 12px; border-radius: var(--gf-radius); background: var(--gf-wash-2); font-family: ui-monospace, monospace; font-size: 1rem; letter-spacing: 0.1em; overflow-wrap: anywhere; user-select: all; }
+.gf-account-codes { margin-bottom: 14px; padding: 14px; border-radius: var(--gf-radius); background: var(--gf-active); font-size: 0.875rem; }
+.gf-account-codes p { font-weight: 600; }
+.gf-account-codes ul { columns: 2; margin: 10px 0 12px; padding: 0; list-style: none; font-family: ui-monospace, monospace; line-height: 1.8; }
+.btn.gf-btn-warn { color: var(--danger-600); }
+.dark .btn.gf-btn-warn { color: var(--danger-400); }
+.gf-account-list { margin: 0 -8px; }
+.gf-account-list > a { display: flex; align-items: center; gap: 14px; min-height: 46px; padding: 6px 8px; border-radius: 8px; color: var(--gf-text); text-decoration: none; }
+.gf-account-list > a > span { flex: 1; }
+.gf-account-list small { display: block; }
+.gf-account-list i { font-size: 1.25rem; font-style: normal; line-height: 1; }
+.gf-account-list .gf-icon { flex: none; color: var(--gf-muted); }
+.gf-account-list > a[aria-current] > .gf-icon { color: var(--gf-primary); }
+
+@media (max-width: 640px) { /* the account menu is a page of its own */
+  .gf-hub { width: 100vw; height: 100dvh; max-height: none; border: 0; border-radius: 0; }
+  .gf-choice span { gap: 6px; padding: 6px; font-size: 0.8125rem; }
+}
 
 .filament-banners { display: flex; flex-direction: column; gap: 6px; padding: 8px var(--gf-pad) 0; }
 
