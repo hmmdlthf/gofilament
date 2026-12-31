@@ -158,6 +158,8 @@ const _icons = <String, IconData>{
   'receipt-refund': Icons.assignment_return_outlined,
   'receipt-percent': Icons.percent,
   'arrow-up-circle': Icons.arrow_circle_up_outlined,
+  'arrow-up': Icons.arrow_upward,
+  'arrow-down': Icons.arrow_downward,
   'arrow-uturn-left': Icons.undo,
   'arrow-uturn-right': Icons.redo,
   'arrow-down-tray': Icons.download_outlined,

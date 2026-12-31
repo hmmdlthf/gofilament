@@ -52,6 +52,7 @@ Future<FakePanel> openCreate(WidgetTester tester) async {
             'required': true
           },
           {'kind': 'field', 'type': 'number', 'name': 'qty', 'label': 'Qty'},
+          {'kind': 'field', 'type': 'hidden', 'name': 'key', 'label': 'Key', 'default': 'k'},
         ],
       },
       {
@@ -214,6 +215,7 @@ void main() {
 
     await tapVisible(tester, find.byKey(const Key('lines-add')));
     await tapVisible(tester, find.byKey(const Key('lines-add')));
+    expect(find.byKey(const Key('lines.0.key')), findsNothing); // hidden
     await tester.enterText(
         find.descendant(
             of: find.byKey(const Key('lines.0.sku')),
@@ -235,7 +237,7 @@ void main() {
     expect(saved['ship_to'], 'Kandy');
     expect(saved['note'], 'Fragile');
     expect(saved['lines'], [
-      {'sku': 'A-1', 'qty': 3}
+      {'sku': 'A-1', 'qty': 3, 'key': 'k'}
     ]);
     expect(saved['attrs'], {'colour': 'red'});
   });

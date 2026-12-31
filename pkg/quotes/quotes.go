@@ -513,13 +513,12 @@ func (s *Screens) row(ctx *filament.Context, q *quotes.Quote) *Row {
 	}
 	for i := range q.Approval.Steps {
 		st := &q.Approval.Steps[i]
-		row := StepRow{Name: st.Stage.Name, State: "Later", By: st.By, At: at(st.At), Note: st.Note}
+		row := StepRow{Name: st.Stage.Name, State: "Later", By: strings.Join(s.roles(ctx.GoContext(), st.Stage.Roles), ", "), At: at(st.At), Note: st.Note}
 		switch {
 		case st.At != nil:
-			row.State = "Approved"
+			row.State, row.By = "Approved", st.By
 		case q.Approval.Next() == st:
 			row.State = "Waiting"
-			row.By = strings.Join(s.roles(ctx.GoContext(), st.Stage.Roles), ", ")
 		}
 		r.Steps = append(r.Steps, row)
 	}
@@ -696,8 +695,10 @@ func details(il *infolists.Infolist) *infolists.Infolist {
 	return il.Schema(
 		infolists.Section("Quotation").Columns(3).Schema(
 			entry("number").Label("Number").Weight("bold"), entry("total").Label("Total").MoneyIn(inCurrency).Weight("bold"), state,
-			entry("wait").Label("Waits for"), entry("off").Label("Below your usual prices"), entry("until").Label("Can be accepted until"),
-			entry("sent").Label("Sent"), entry("seen").Label("Opened by the customer"), entry("made").Label("Order"),
+			entry("wait").Label("Waits for"), entry("off").Label("Below your usual prices"), entry("made").Label("Order"),
+		),
+		infolists.Section("With the customer").Columns(3).HiddenWhen(without(func(r *Row) bool { return r.Sent != "" })).Schema(
+			entry("sent").Label("Sent"), entry("seen").Label("Opened by the customer"), entry("until").Label("Can be accepted until"),
 			entry("link").Label("The customer's page").Copyable(),
 		),
 		infolists.Section("Why the order was not made").HiddenWhen(without(func(r *Row) bool { return r.Problem != "" })).Schema(entry("problem").Label("Reason")),
