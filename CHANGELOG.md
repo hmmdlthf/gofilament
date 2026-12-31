@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Paper sizes in the print studio and for receipts made in the app.** The print studio asks an option only when another one has a value (golaravel's `printdesign.Option.When`), such as the width and height of a paper size of one's own, and takes numbers of a long range as typed text. `PrintPaper` is golaravel's `printing.Paper` in Dart, and `PrintRoll(paper: …)` prints a receipt on a sheet, for a till with an inkjet or laser printer.
+
 ## [v1.100.0] - 2026-12-31
 
 ### Added
