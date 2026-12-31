@@ -212,7 +212,26 @@ func (p *Panel) RoleStore() RoleStore {
 	return p.roles.store
 }
 
-const ctxPermissions = "filament_permissions"
+const (
+	ctxPermissions = "filament_permissions"
+	ctxRoleLabel   = "filament_role_label"
+)
+
+// roleLabelOf is the label of the first role bound in a place covering panel
+// and tenant.
+func roleLabelOf(roles []RoleDef, bindings []RoleBinding, panel, tenant string) string {
+	for _, b := range bindings {
+		if !b.covers(panel, tenant) {
+			continue
+		}
+		for _, r := range roles {
+			if r.Name == b.Role {
+				return firstSet(r.Label, r.Name)
+			}
+		}
+	}
+	return ""
+}
 
 // userPermissions loads the user's permissions in the current panel and
 // tenant once per request.
@@ -226,7 +245,12 @@ func (p *Panel) userPermissions(ctx *Context) map[string]bool {
 	if d := DelegationOf(ctx); d != nil && p.roles != nil {
 		perms = p.delegatePermissions(ctx, d)
 	} else if u := ctx.User(); u != nil && p.roles != nil {
-		perms = p.permissionsAt(ctx, u.GetAuthIdentifier(), p.id, ctx.Tenant())
+		bindings, _ := p.roles.store.ListBindings(ctx.GoContext(), BindingFilter{UserID: u.GetAuthIdentifier()})
+		if len(bindings) > 0 {
+			roles, _ := p.roles.store.ListRoles(ctx.GoContext())
+			perms = permsOf(roles, bindings, p.id, ctx.Tenant())
+			ctx.Set(ctxRoleLabel, roleLabelOf(roles, bindings, p.id, ctx.Tenant()))
+		}
 	}
 	ctx.Set(ctxPermissions, perms)
 	return perms

@@ -220,6 +220,9 @@ func (p *Panel) delegationRefused(ctx *Context) bool {
 		return false
 	}
 	path := strings.TrimPrefix(ctx.Request.URL.Path, strings.TrimRight(p.path, "/"))
+	if path == settingsPath && ctx.Request.Method == http.MethodGet {
+		return false // how the panel looks on this device
+	}
 	refused := []string{"/profile", "/api/account", "/roles", "/api/roles", "/impersonate"}
 	if p.delegation.Refuse == nil {
 		refused = append(refused, p.delegation.RefusePaths...)

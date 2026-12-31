@@ -5,8 +5,6 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
-	"fmt"
-	"html"
 	"net/http"
 	"strings"
 
@@ -128,31 +126,4 @@ func (p *Panel) handleRecoveryCodesRegenerate(c *gcontext.Context) error {
 		return p.renderProfile(ctx, user, http.StatusInternalServerError, "", "Recovery codes could not be made.", nil)
 	}
 	return c.Redirect(http.StatusSeeOther, p.path+"/profile?status=codes")
-}
-
-// recoveryCodesHTML is the recovery-code part of the profile's two-factor
-// section: new codes (shown once), how many are left, and a button to
-// make new ones.
-func (p *Panel) recoveryCodesHTML(ctx *Context, user auth.Authenticatable, csrf, pwField string) string {
-	if !p.recoveryCodesAvailable() {
-		return ""
-	}
-	var b strings.Builder
-	if sess := session.FromContext(ctx.Context); sess != nil {
-		if fresh := sess.GetString(sessRecoveryCodes); fresh != "" {
-			sess.Forget(sessRecoveryCodes)
-			b.WriteString(`<div class="alert alert-success" style="margin: 1rem 0;" data-recovery-codes><p style="font-size: 0.875rem; margin-bottom: 0.5rem;"><strong>Save these recovery codes.</strong> Each one signs you in once if you lose your phone. They will not be shown again.</p><ul style="font-family: monospace; columns: 2; list-style: none; padding: 0; margin: 0;">`)
-			for _, code := range strings.Fields(fresh) {
-				fmt.Fprintf(&b, `<li>%s</li>`, html.EscapeString(code))
-			}
-			b.WriteString(`</ul></div>`)
-		}
-	}
-	left := 0
-	if hashes, err := p.accounts.RecoveryCodes(ctx, user); err == nil {
-		left = len(hashes)
-	}
-	fmt.Fprintf(&b, `<p style="font-size: 0.875rem; margin: 1rem 0 0.75rem;">Recovery codes left: <strong>%d</strong></p>
-<form method="POST" action="%s/profile/two-factor/recovery-codes">%s%s<button type="submit" class="btn btn-secondary">Make new recovery codes</button></form>`, left, p.path, csrf, pwField)
-	return b.String()
 }

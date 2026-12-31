@@ -34,20 +34,34 @@
       get: function() {
         return localStorage.getItem('filament_theme') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
       },
+      // What was chosen: 'light', 'dark', or 'system' to follow the device.
+      mode: function() {
+        var kept = localStorage.getItem('filament_theme');
+        return kept === 'dark' || kept === 'light' ? kept : 'system';
+      },
+      choose: function(mode) {
+        if (mode !== 'system') { this.set(mode); return; }
+        localStorage.removeItem('filament_theme');
+        this.init();
+      },
       set: function(theme) {
         localStorage.setItem('filament_theme', theme);
+        this.apply(theme);
+      },
+      apply: function(theme) {
         if (theme === 'dark') {
           document.documentElement.classList.add('dark');
         } else {
           document.documentElement.classList.remove('dark');
         }
         if (Filament.chartTheme) Filament.chartTheme(true);
+        if (Filament.choices) Filament.choices.show();
       },
       toggle: function() {
         this.set(this.get() === 'dark' ? 'light' : 'dark');
       },
       init: function() {
-        this.set(this.get());
+        this.apply(this.get());
       }
     },
 
@@ -83,12 +97,17 @@
         });
       },
       apply: function(mode) { document.documentElement.setAttribute('data-sidebar', mode); },
+      choose: function(mode) {
+        if (this.modes().indexOf(mode) < 0) return;
+        this.apply(mode);
+        try { localStorage.setItem('filament_sidebar', mode); } catch (e) {}
+        if (Filament.choices) Filament.choices.show();
+      },
       toggle: function() {
         if (!this.isDrawer()) {
           const modes = this.modes();
           const next = modes[(modes.indexOf(this.mode()) + 1) % modes.length];
-          this.apply(next);
-          try { localStorage.setItem('filament_sidebar', next); } catch (e) {}
+          this.choose(next);
           return;
         }
         const sidebar = document.getElementById('filament-sidebar');
@@ -469,7 +488,11 @@
   });
 
   // The other pages of this panel, in a split view or another window, follow.
-  window.addEventListener('storage', function(e) { if (e.key === 'filament_theme') Filament.theme.init(); });
+  window.addEventListener('storage', function(e) { if (e.key === 'filament_theme' || e.key === null) Filament.theme.init(); });
+  // Without a choice of its own the panel follows the device.
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function() {
+    if (Filament.theme.mode() === 'system') Filament.theme.init();
+  });
 
   window.addEventListener('resize', function() {
     if (window.innerWidth > 1024 && Filament.sidebar) {
@@ -750,6 +773,7 @@
     if (url.origin !== location.origin) return false;
     var path = url.pathname;
     if (base && path !== base && path.indexOf(base + '/') !== 0) return false;
+    if (path.indexOf(base + '/profile/') === 0) return true; // the account's forms: profile/password, profile/two-factor
     if (NOT_PAGES.test(path.slice(base.length) || '/')) return false;
     return !(url.searchParams.has('export') || url.searchParams.has('download') || url.searchParams.has('print'));
   }
@@ -2786,16 +2810,80 @@
   // Menus built on <details> close on a click outside, on Escape and once an
   // entry is chosen.
   document.addEventListener('click', function(e) {
-    document.querySelectorAll('details.filament-dropdown[open], details.filament-user-menu[open]').forEach(function(d) {
+    document.querySelectorAll('details.filament-dropdown[open]').forEach(function(d) {
       if (!d.contains(e.target) || (e.target.closest && e.target.closest('.filament-menu a'))) d.removeAttribute('open');
     });
   });
   document.addEventListener('keydown', function(e) {
     if (e.key !== 'Escape') return;
-    document.querySelectorAll('details.filament-dropdown[open], details.filament-user-menu[open], details.refined-details[open]').forEach(function(d) {
+    document.querySelectorAll('details.filament-dropdown[open], details.refined-details[open]').forEach(function(d) {
       d.removeAttribute('open');
       if (d.contains(document.activeElement)) d.querySelector('summary').focus();
     });
+  });
+
+  // Dialogs written in the page: [data-dialog="id"] opens one, and a click
+  // beside it, [data-dialog-close] or a link in it closes it. Escape is the
+  // browser's own.
+  document.addEventListener('click', function(e) {
+    if (!e.target.closest) return;
+    var open = e.target.closest('[data-dialog]'), d = e.target.closest('dialog.gf-dialog');
+    if (open) {
+      var to = document.getElementById(open.getAttribute('data-dialog'));
+      if (to && !to.open) {
+        Filament.choices.show();
+        to.showModal();
+        var body = to.querySelector('.gf-dialog-body');
+        if (body) body.scrollTop = 0;
+      }
+      return;
+    }
+    if (!d) return;
+    if (e.target === d || e.target.closest('[data-dialog-close]')) d.close();
+    else if (e.target.closest('a[href]')) document.querySelectorAll('dialog.gf-dialog[open]').forEach(function(x) { x.close(); });
+  });
+  document.addEventListener('close', function(e) { // what was typed for a password does not wait in the page
+    if (e.target.matches && e.target.matches('dialog.gf-dialog')) e.target.querySelectorAll('form').forEach(function(f) { f.reset(); });
+  }, true);
+
+  // The choices of this device in the account menu and on Settings:
+  // [data-choose="theme"] and [data-choose="sidebar"] hold radio buttons.
+  Filament.choices = {
+    show: function() {
+      document.querySelectorAll('[data-choose]').forEach(function(box) {
+        var now = box.getAttribute('data-choose') === 'theme' ? Filament.theme.mode() : Filament.sidebar.mode();
+        box.querySelectorAll('input[type=radio]').forEach(function(i) { i.checked = i.value === now; });
+      });
+    }
+  };
+  document.addEventListener('change', function(e) {
+    var box = e.target.closest && e.target.closest('[data-choose]');
+    if (!box) return;
+    if (box.getAttribute('data-choose') === 'theme') Filament.theme.choose(e.target.value);
+    else Filament.sidebar.choose(e.target.value);
+  });
+  document.addEventListener('filament:navigate', function() { Filament.choices.show(); });
+
+  // [data-copy] copies its text. The browser's clipboard is only there on
+  // https and localhost; elsewhere a selection is copied.
+  document.addEventListener('click', function(e) {
+    var btn = e.target.closest && e.target.closest('[data-copy]');
+    if (!btn) return;
+    var text = btn.getAttribute('data-copy');
+    function done(ok) { Filament.notify(ok ? { type: 'success', title: phrase('Copied') } : { type: 'danger', title: phrase('Could not copy. Select the text instead.') }); }
+    function old() {
+      var area = document.createElement('textarea'), ok = false;
+      area.value = text;
+      area.setAttribute('style', 'position:fixed;opacity:0');
+      btn.parentNode.appendChild(area);
+      area.select();
+      try { ok = document.execCommand('copy'); } catch (err) {}
+      area.remove();
+      btn.focus();
+      done(ok);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function() { done(true); }, old);
+    else old();
   });
 
   // In the icons-only sidebar the label is the entry's tooltip.
