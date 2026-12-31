@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -228,5 +229,62 @@ func TestRolesWebScreens(t *testing.T) {
 	}
 	if _, body := get("/admin", "ann"); !strings.Contains(body, "/admin/roles") {
 		t.Fatal("no Roles navigation for managers")
+	}
+}
+
+func TestRolesListTools(t *testing.T) {
+	app, store := newRolesApp(t)
+	if err := store.SaveRole(context.Background(), filament.RoleDef{Name: "unused", Label: "<Unused>", Permissions: []string{"posts.view"}}); err != nil {
+		t.Fatal(err)
+	}
+	role := regexp.MustCompile(`data-role="([^"]+)"`)
+	heading := regexp.MustCompile(`class="filament-group-cell"><span>([^<]*)</span>: <span[^>]*>([^<]*)</span>`)
+	list := func(query string) (body, roles, groups string) {
+		req := httptest.NewRequest("GET", "http://x/admin/roles?"+query, nil)
+		req.Header.Set("Authorization", "Bearer ann")
+		req.Header.Set("X-Tenant-ID", "acme")
+		rec := httptest.NewRecorder()
+		app.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s: %d", query, rec.Code)
+		}
+		body = rec.Body.String()
+		var r, g []string
+		for _, m := range role.FindAllStringSubmatch(body, -1) {
+			r = append(r, m[1])
+		}
+		for _, m := range heading.FindAllStringSubmatch(body, -1) {
+			g = append(g, m[1]+" "+m[2])
+		}
+		return body, strings.Join(r, " "), strings.Join(g, ", ")
+	}
+	body, _, _ := list("")
+	for _, want := range []string{
+		`aria-label="Columns"`, `<select name="group"`, "&lt;Unused&gt;", `<form method="POST" id="role-delete">`,
+		`form="role-delete" formaction="/admin/roles/unused/delete"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the page lacks %s", want)
+		}
+	}
+	if strings.Contains(body, "data-adv-fields") {
+		t.Error("a refined search is offered, which the list does not answer")
+	}
+	if _, _, groups := list("group=access"); groups != "Access Everything, Access Chosen permissions" {
+		t.Errorf("by access: %s", groups)
+	}
+	if _, _, groups := list("group=users"); !strings.HasPrefix(groups, "Users 0, Users ") || strings.Count(groups, "Users 0") != 1 {
+		t.Errorf("by users: %s", groups)
+	}
+	if _, roles, _ := list("search=UNUS"); roles != "unused" {
+		t.Errorf("search: %s", roles)
+	}
+	_, up, _ := list("sort=role&direction=asc")
+	_, down, _ := list("sort=role&direction=desc")
+	if a, b := strings.Fields(up), strings.Fields(down); len(a) < 3 || a[0] != b[len(b)-1] || a[len(a)-1] != b[0] {
+		t.Errorf("sorted: %s, then %s", up, down)
+	}
+	if _, roles, _ := list("sort=role&perPage=1&page=2"); roles != strings.Fields(up)[1] {
+		t.Errorf("page 2: %s of %s", roles, up)
 	}
 }

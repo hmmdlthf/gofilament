@@ -246,9 +246,6 @@ func (p *Panel) renderPanelPage(ctx *Context, status int, title, content string)
 }
 
 func (p *Panel) renderRolesList(ctx *Context, status int, errMsg string) error {
-	roles, _ := p.roles.store.ListRoles(ctx.GoContext())
-	esc := html.EscapeString
-	csrf := p.csrfHiddenInput(ctx.Context, "")
 	var b strings.Builder
 	fmt.Fprintf(&b, `<div class="filament-header"><div><h1 class="filament-title">Roles</h1><p class="filament-description">What each role may do, and who has it.</p></div><div style="display: flex; gap: 0.5rem;">`)
 	if p.roles.cfg.FindUsers != nil {
@@ -258,22 +255,7 @@ func (p *Panel) renderRolesList(ctx *Context, status int, errMsg string) error {
 	if canDefine {
 		fmt.Fprintf(&b, `<a href="%s/roles/new" class="btn btn-primary">New role</a>`, p.path)
 	}
-	fmt.Fprintf(&b, `</div></div>%s<div class="filament-card"><table class="filament-table"><thead><tr><th>Role</th><th>Permissions</th><th>Users</th><th></th></tr></thead><tbody>`, alertHTML("err", errMsg))
-	for _, r := range roles {
-		users, _ := p.roles.store.ListBindings(ctx.GoContext(), BindingFilter{Role: r.Name})
-		perms := fmt.Sprintf("%d", len(r.Permissions))
-		for _, x := range r.Permissions {
-			if x == "*" {
-				perms = "Everything"
-			}
-		}
-		fmt.Fprintf(&b, `<tr data-role="%s"><td><a href="%s/roles/%s"><strong>%s</strong></a> <span style="color: var(--gf-muted);">%s</span></td><td>%s</td><td>%d</td><td style="text-align: end;"><form method="POST" action="%s/roles/%s/delete" style="margin: 0;">%s<button type="submit" class="btn btn-danger btn-sm" data-text="Delete this role?" onclick="return confirm(this.dataset.text)">Delete</button></form></td></tr>`,
-			esc(r.Name), p.path, esc(r.Name), esc(r.Label), esc(r.Name), perms, len(users), p.path, esc(r.Name), csrf)
-	}
-	if len(roles) == 0 {
-		b.WriteString(`<tr><td colspan="4" style="text-align: center; color: var(--gf-muted);">No roles yet.</td></tr>`)
-	}
-	b.WriteString(`</tbody></table></div>`)
+	fmt.Fprintf(&b, `</div></div>%s<form method="POST" id="role-delete">%s</form>%s`, alertHTML("err", errMsg), p.csrfHiddenInput(ctx.Context, ""), p.rolesTable(ctx).Render(p.path+"/roles"))
 	return p.renderPanelPage(ctx, status, "Roles", b.String())
 }
 

@@ -2,6 +2,8 @@
   " Without bank details: {a}.": " بلا بيانات بنكية: {a}.",
   " You can also open the link in the email.": " يمكنك أيضًا فتح الرابط الموجود في الرسالة.",
   " via {a} (AI)": " عبر {a} (ذكاء اصطناعي)",
+  "Chosen permissions": "صلاحيات محددة",
+  "Search roles...": "ابحث في الأدوار...",
   "\"Authorize\" behaves like buy-now-pay-later gateways.": "يعمل \"Authorize\" مثل بوابات اشترِ الآن وادفع لاحقًا.",
   "(Empty)": "(فارغ)",
   "(see and change)": "(اطلاع وتغيير)",

@@ -190,9 +190,7 @@ func NewSupportResource(opts ...SupportResourceOption) *filament.BaseResource[*T
 				Label("Ticket ID").
 				Sortable().
 				Searchable().
-				Value(func(tk *Ticket) any {
-					return tk.ID
-				}),
+				Value(ticketValues["id"]),
 			tables.BadgeColumn[*Ticket]("category").
 				Label("Category").
 				Sortable().
@@ -203,18 +201,7 @@ func NewSupportResource(opts ...SupportResourceOption) *filament.BaseResource[*T
 					CategoryBilling:        "warning",
 					CategoryGeneral:        "gray",
 				}).
-				Value(func(tk *Ticket) any {
-					switch tk.Category {
-					case CategoryFeatureRequest:
-						return "🎙️ Feature Request"
-					case CategoryBug:
-						return "🐛 Bug Report"
-					case CategoryBilling:
-						return "💳 Billing"
-					default:
-						return "💬 Support"
-					}
-				}),
+				Value(ticketValues["category"]),
 			tables.BadgeColumn[*Ticket]("mode").
 				Label("Mode").
 				Sortable().
@@ -222,12 +209,7 @@ func NewSupportResource(opts ...SupportResourceOption) *filament.BaseResource[*T
 					ModeAI:   "gray",
 					ModeLive: "success",
 				}).
-				Value(func(tk *Ticket) any {
-					if tk.Mode == ModeLive {
-						return "👨‍💼 Live Agent"
-					}
-					return "🤖 AI Bot"
-				}),
+				Value(ticketValues["mode"]),
 			tables.BadgeColumn[*Ticket]("status").
 				Label("Status").
 				Sortable().
@@ -238,48 +220,22 @@ func NewSupportResource(opts ...SupportResourceOption) *filament.BaseResource[*T
 					StatusResolved:  "success",
 					StatusClosed:    "gray",
 				}).
-				Value(func(tk *Ticket) any {
-					if tk.Status == StatusEscalated {
-						return "⚡ Escalated"
-					}
-					return strings.Title(tk.Status)
-				}),
+				Value(ticketValues["status"]),
 			tables.TextColumn[*Ticket]("subject").
 				Label("Subject / Request").
 				Sortable().
 				Searchable().
 				Weight("bold").
-				Value(func(tk *Ticket) any {
-					return tk.Subject
-				}),
+				Value(ticketValues["subject"]),
 			tables.TextColumn[*Ticket]("language").
 				Label("Language").
 				Sortable().
-				Value(func(tk *Ticket) any {
-					flag := LanguageFlags[tk.Language]
-					if flag == "" {
-						flag = "🌐"
-					}
-					name := SupportedLanguages[tk.Language]
-					if name == "" {
-						name = tk.Language
-					}
-					return fmt.Sprintf("%s %s", flag, name)
-				}),
+				Value(ticketValues["language"]),
 			// Voice recording summary; the view page plays the recording
 			// (a player here would put every recording into the list page).
 			tables.TextColumn[*Ticket]("voice_audio").
 				Label("Voice Recording").
-				Value(func(tk *Ticket) any {
-					if tk.Voice == nil {
-						return "—"
-					}
-					dur := fmt.Sprintf("%.1fs", tk.Voice.DurationSeconds)
-					if tk.Voice.AudioBase64 != "" {
-						return fmt.Sprintf(`🎙️ Voice (%s) • Transcribed`, dur)
-					}
-					return fmt.Sprintf(`🎙️ Voice (%s)`, dur)
-				}),
+				Value(ticketValues["voice_audio"]),
 			// Feasibility column for feature requests
 			tables.BadgeColumn[*Ticket]("feasibility").
 				Label("AI Feasibility").
@@ -290,21 +246,7 @@ func NewSupportResource(opts ...SupportResourceOption) *filament.BaseResource[*T
 					FeasibilityUnfeasible:  "danger",
 					FeasibilityUnderReview: "gray",
 				}).
-				Value(func(tk *Ticket) any {
-					if tk.Category != CategoryFeatureRequest {
-						return "—"
-					}
-					switch tk.Feasibility {
-					case FeasibilityExisting:
-						return "Existing in System"
-					case FeasibilitySimple:
-						return "Simple (Planned)"
-					case FeasibilityComplex:
-						return "Complex (Review)"
-					default:
-						return "Under Review"
-					}
-				}),
+				Value(ticketValues["feasibility"]),
 		}
 
 		// Super Admin panel sees which tenant the ticket belongs to
@@ -312,30 +254,19 @@ func NewSupportResource(opts ...SupportResourceOption) *filament.BaseResource[*T
 			cols = append(cols, tables.TextColumn[*Ticket]("tenant_id").
 				Label("Tenant / Workspace").
 				Sortable().
-				Value(func(tk *Ticket) any {
-					if tk.TenantID == "" {
-						return "Global"
-					}
-					return tk.TenantID
-				}))
+				Value(ticketValues["tenant_id"]))
 		}
 
 		cols = append(cols,
 			tables.TextColumn[*Ticket]("user_name").
 				Label("User").
-				Value(func(tk *Ticket) any {
-					return tk.UserName
-				}),
+				Value(ticketValues["user_name"]),
 			tables.TextColumn[*Ticket]("preview").
 				Label("Latest Message").
-				Value(func(tk *Ticket) any {
-					return tk.LastMessagePreview()
-				}),
+				Value(ticketValues["preview"]),
 			tables.TextColumn[*Ticket]("created_at").
 				Label("Created").
-				Value(func(tk *Ticket) any {
-					return tk.TimeAgo()
-				}),
+				Value(ticketValues["created_at"]),
 		)
 
 		return t.
@@ -481,13 +412,21 @@ func NewSupportResource(opts ...SupportResourceOption) *filament.BaseResource[*T
 				}
 			}
 			filtered = append(filtered, tk)
+		}
+		sortTickets(filtered, sortCol, sortDir)
+		total := len(filtered)
+		if perPage > 0 {
+			from := min((max(page, 1)-1)*perPage, total)
+			filtered = filtered[from:min(from+perPage, total)]
+		}
+		for _, tk := range filtered {
 			// The customer sees two ticks once staff have the message.
 			if tk.Mode == ModeLive {
 				markSeen(c, service, tk, false)
 			}
 		}
 
-		return filtered, len(filtered), nil
+		return filtered, total, nil
 	})
 
 	res.OnFind(func(ctx *filament.Context, id string) (*Ticket, error) {

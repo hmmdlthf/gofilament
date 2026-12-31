@@ -815,7 +815,10 @@ func (t *Table[T]) Render(basePath string) string {
 
 	// Filters
 	toolbar := slices.DeleteFunc(slices.Clone(t.filters), t.InHeading)
-	if t.embed == nil && (len(toolbar) > 0 || len(t.groups) > 0) {
+	if t.embed != nil {
+		toolbar = nil
+	}
+	if len(toolbar) > 0 || len(t.groups) > 0 {
 		sb.WriteString(`<div class="filament-filters">`)
 		for _, f := range toolbar {
 			currentVal := t.activeFilters[f.GetName()]

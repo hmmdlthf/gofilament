@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -323,5 +324,85 @@ func TestRelationTableSearchSortAndPages(t *testing.T) {
 	}
 	if rec := a.get("/admin/items/1/relations/parts/999/edit"); rec.Code != 404 {
 		t.Errorf("unknown record: %d", rec.Code)
+	}
+}
+
+// Rows of a relation table can be grouped, each table on its own.
+func TestRelationTableGroups(t *testing.T) {
+	type part struct{ ID, Name, Kind, Secret string }
+	var asked relListCall
+	rel := func(slug string) *filament.BaseRelationManager[part] {
+		return filament.NewRelationManager[part](slug, slug).
+			Table(func(tb *tables.Table[part]) *tables.Table[part] {
+				tb.Columns(tables.TextColumn[part]("name"), tables.TextColumn[part]("kind"),
+					tables.TextColumn[part]("secret").RequiresFeature(func(context.Context) bool { return false })).
+					Groups("kind", "secret")
+				if slug == "notes" {
+					tb.DefaultGroup("kind")
+				}
+				return tb
+			}).
+			OnList(func(_ *filament.Context, _, search, sort, dir string, page, perPage int) ([]part, int, error) {
+				if slug == "parts" {
+					asked = relListCall{search, sort, dir, page, perPage}
+				}
+				return []part{{ID: "1", Name: "Loose"}, {ID: "2", Name: "Nut", Kind: "Small"}, {ID: "3", Name: "Bolt", Kind: "Small"}}, 120, nil
+			})
+	}
+	res := filament.NewResource[map[string]any]("items").RecordID(func(r map[string]any) string { return fmt.Sprint(r["id"]) }).
+		OnFind(func(*filament.Context, string) (map[string]any, error) { return map[string]any{"id": "1"}, nil })
+	res.Relations(rel("parts"), rel("notes"))
+	a := &relWebApp{Engine: golaravel.New()}
+	if err := filament.NewPanel("relgroups").Path("/admin").Resource(res).Register(a.Engine); err != nil {
+		t.Fatal(err)
+	}
+	heading := regexp.MustCompile(`class="filament-group-cell"><span>([^<]*)</span>: <span[^>]*>([^<]*)</span> <span[^>]*>(\(\d+\))`)
+	groups := func(body, table string) string {
+		_, body, _ = strings.Cut(body, `data-embedded-list="rel_`+table+`_"`)
+		body, _, _ = strings.Cut(body, "</table>")
+		var out []string
+		for _, m := range heading.FindAllStringSubmatch(body, -1) {
+			out = append(out, strings.Join(m[1:], " "))
+		}
+		return strings.Join(out, ", ")
+	}
+
+	body := a.get("/admin/items/1").Body.String()
+	if got := groups(body, "parts"); got != "" {
+		t.Errorf("grouped without being asked: %s", got)
+	}
+	const both = "Kind (none) (1), Kind Small (2)"
+	if got := groups(body, "notes"); got != both {
+		t.Errorf("the default group: %s", got)
+	}
+	if !strings.Contains(body, `<select name="rel_parts_group"`) || strings.Contains(body, `value="secret"`) {
+		t.Error("the choice is missing, or offers a column that is not shown")
+	}
+
+	body = a.get("/admin/items/1?rel_notes_group=none&rel_parts_group=kind&rel_parts_search=x").Body.String()
+	if got := groups(body, "parts"); got != both {
+		t.Errorf("grouped: %s", got)
+	}
+	if got := groups(body, "notes"); got != "" {
+		t.Errorf("the other table is grouped still: %s", got)
+	}
+	if asked != (relListCall{"x", "kind", "asc", 1, 50}) {
+		t.Errorf("asked for %+v", asked)
+	}
+	for _, want := range []string{
+		`<option value="kind" selected>`,
+		`<input type="hidden" name="rel_notes_group" value="none" />`, // the search of the first keeps the second
+		`href="/admin/items/1?rel_notes_group=none&amp;rel_parts_direction=asc&amp;rel_parts_group=kind&amp;rel_parts_page=2&amp;rel_parts_search=x&amp;rel_parts_sort=kind"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the page lacks %s", want)
+		}
+	}
+	if strings.Contains(body, `name="rel_parts_sort"`) {
+		t.Error("the group's sort would stay when the group is taken off")
+	}
+	a.get("/admin/items/1?rel_parts_group=secret")
+	if asked.sort != "" {
+		t.Error("grouped by a column that is not shown")
 	}
 }

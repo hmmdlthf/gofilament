@@ -1,6 +1,7 @@
 package tables
 
 import (
+	"cmp"
 	"fmt"
 	"html"
 	neturl "net/url"
@@ -10,7 +11,7 @@ import (
 )
 
 // embedding is where a table inside another record's page keeps its search,
-// sort and page: in that page's own address, under parameters of its own.
+// sort, group and page: in that page's own address, under parameters of its own.
 type embedding struct {
 	pageURL string
 	prefix  string
@@ -18,10 +19,10 @@ type embedding struct {
 	query   string
 }
 
-// Embed renders the table as part of the page at pageURL. Its search, sort
-// and page links stay on that page and use query parameters that begin with
+// Embed renders the table as part of the page at pageURL. Its search, sort,
+// group and page links stay on that page and use query parameters that begin with
 // prefix, so several tables can share it; keep holds the parameters of the
-// others. Filters and grouping are not shown.
+// others. Filters are not shown.
 func (t *Table[T]) Embed(pageURL, prefix string, keep neturl.Values) *Table[T] {
 	t.embed = &embedding{pageURL: pageURL, prefix: prefix, keep: keep}
 	return t
@@ -69,6 +70,9 @@ func (t *Table[T]) embeddedURL(search, sortCol, sortDir string, page int) string
 		q.Set(t.param("sort"), sortCol)
 		q.Set(t.param("direction"), sortDir)
 	}
+	if g := t.embeddedGroup(); g != "" {
+		q.Set(t.param("group"), g)
+	}
 	if page > 1 {
 		q.Set(t.param("page"), strconv.Itoa(page))
 	}
@@ -76,6 +80,15 @@ func (t *Table[T]) embeddedURL(search, sortCol, sortDir string, page int) string
 		return t.embed.pageURL
 	}
 	return t.embed.pageURL + "?" + q.Encode()
+}
+
+// embeddedGroup is the group parameter of an embedded table's address, ""
+// while it is grouped as it is by default.
+func (t *Table[T]) embeddedGroup() string {
+	if t.activeGroup == t.defaultGroup {
+		return ""
+	}
+	return cmp.Or(t.activeGroup, "none")
 }
 
 // sortURL sorts by a column, the other way round when it is sorted already.
@@ -116,7 +129,7 @@ func (t *Table[T]) embedInputs() string {
 	for k, vs := range t.embed.keep {
 		q[k] = vs
 	}
-	if t.sortCol != "" {
+	if t.sortCol != "" && t.sortCol != t.activeGroup {
 		q.Set(t.param("sort"), t.sortCol)
 		q.Set(t.param("direction"), t.sortDir)
 	}

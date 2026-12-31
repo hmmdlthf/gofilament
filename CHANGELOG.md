@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Signing in with something other than an email address: `LoginPage.IdentifierLabel`.** `filament.LoginPage{IdentifierLabel: "Student number"}` renames the field on the web sign-in page and lets it take any text. A `RememberLabel` of `"-"` leaves the "Remember me" box out.
 - **Choices above the dashboard: `Panel.DashboardFilters`.** Such as which company, or real and test figures. Every widget reads them with `filament.DashboardChoice(ctx, name)`, and choosing another one loads the dashboard again, on the web and in the Flutter admin. A choice with a single option is not shown. See `DOCUMENTATION.md`, "Choices above the dashboard".
 - **Dashboard tables and breakdowns.** `TableWidgetColumn.Wrap` shows long texts on several lines, `TableWidgetColumn.Colors` colours a column's values, such as states, `Share` sets a column's width, `HideOnPhone` leaves it out on phones, and `BreakdownItem.URL` opens a list from an item. Charts, tables and breakdowns can write their description for each request with `DescriptionUsing`.
+- **"Group by" in the tables of a record's page.** The table of a relation manager takes `Groups` and `DefaultGroup`, as a list does. Each table on the page keeps its own group, and what was typed in the record's form stays. `OnList` is asked to sort by the group's column. Web panel only. See `DOCUMENTATION.md`, section 8.
+- **The Roles page is a list like the others** on the web: it can be searched, sorted, paged and grouped (by access or number of users), and its columns can be chosen.
 
 ### Changed
 - **Browser tabs and the top bar are one line** on desktops and tablets, on the web and in the Flutter admin: the menu button, the tabs, then the bar's other buttons. The page's title is gone there, as the open tab has it. Phones and panels without `BrowserTabs` look as before. A `TopbarColor` colours the line, and the open tab has the page's colours.
@@ -22,6 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Browser tabs in the Flutter admin.** On phones the top bar went away while a menu or a sheet of a list was open. A list showed old rows when a record that was changed was closed with the menu.
 - **Charts in the Flutter admin kept their first figures** when the dashboard was loaded again. Labels along a chart now stand under their own bar, and the last one is no longer cut off.
 - **Arrows of a rise pointed down in right-to-left languages** on stat cards.
+- **The support resource's list ignored its sorting and pages.** Pressing a heading did nothing, and every page showed all conversations. It now sorts by what a column shows, so `Groups` works on it too, for example from `support.WithExtension`.
+- **A column that `RequiresFeature` left out could still be chosen under "Group by".**
 
 ## [v1.98.0] - 2026-12-29
 

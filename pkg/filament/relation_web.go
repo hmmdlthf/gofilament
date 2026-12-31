@@ -51,11 +51,11 @@ func relationReturn(ctx *Context, basePath, parentID string) string {
 	return page
 }
 
-// relationParam begins the query parameters that hold the search, sort and
-// page of the relation tables on a parent record's page.
+// relationParam begins the query parameters that hold the search, sort,
+// group and page of the relation tables on a parent record's page.
 const relationParam = "rel_"
 
-// relationListState is the search, sort and page of the relation tables on
+// relationListState is the search, sort, group and page of the relation tables on
 // the page, without those of the table whose parameters begin with except.
 func relationListState(ctx *Context, except string) url.Values {
 	q := url.Values{}
@@ -66,7 +66,7 @@ func relationListState(ctx *Context, except string) url.Values {
 		if !strings.HasPrefix(k, relationParam) {
 			continue
 		}
-		if name, own := strings.CutPrefix(k, except); own && except != "" && slices.Contains([]string{"search", "sort", "direction", "page"}, name) {
+		if name, own := strings.CutPrefix(k, except); own && except != "" && slices.Contains([]string{"search", "sort", "direction", "group", "page"}, name) {
 			continue
 		}
 		q[k] = vs
@@ -238,7 +238,7 @@ func (rm *BaseRelationManager[T]) Render(ctx *Context, parentBasePath, parentID 
 // Flutter admin.
 const relationPageSize = 50
 
-// loadRows fills the table with the page, search and sort that the address
+// loadRows fills the table with the page, search, sort and group that the address
 // of the parent record's page asks for.
 func (rm *BaseRelationManager[T]) loadRows(ctx *Context, tbl *tables.Table[T], parentBasePath, parentID string) ([]T, int) {
 	param := relationParam + rm.relationship + "_"
@@ -261,6 +261,11 @@ func (rm *BaseRelationManager[T]) loadRows(ctx *Context, tbl *tables.Table[T], p
 	if sortCol != "" && q.Get(param+"direction") == "desc" {
 		dir = "desc"
 	}
+	// the rows of a group come together, so they are sorted by it
+	group := tbl.ResolveGroup(q.Get(param + "group"))
+	if group != "" && sortCol != group {
+		sortCol, dir = group, "asc"
+	}
 	page, _ := strconv.Atoi(q.Get(param + "page"))
 	page = max(page, 1)
 
@@ -279,6 +284,7 @@ func (rm *BaseRelationManager[T]) loadRows(ctx *Context, tbl *tables.Table[T], p
 		}
 	}
 	tbl.SetData(records, total, page, relationPageSize, search, sortCol, dir, nil)
+	tbl.SetGroup(group)
 	return records, total
 }
 
