@@ -304,6 +304,180 @@ void main() {
     });
   }
 
+  group('split view', () {
+    List<String> shown(WidgetTester tester) => [
+          for (final t in _tabs(tester))
+            if (t.onScreen) t.title
+        ];
+    // the pages on screen, from left to right
+    List<Rect> pages(WidgetTester tester) => [
+          for (final t in _tabs(tester))
+            if (t.onScreen) tester.getRect(find.byKey(ValueKey('tab-view-${t.id}')))
+        ]..sort((a, b) => a.left.compareTo(b.left));
+    Future<void> split(WidgetTester tester, String item) async {
+      await _tap(tester, find.byKey(const Key('split-view')));
+      await _tap(tester, find.widgetWithText(PopupMenuItem<VoidCallback>, item));
+    }
+
+    Future<void> two(WidgetTester tester, {Size size = _desktop, SessionStore? store}) async {
+      await _pump(tester, _panel(), size: size, store: store);
+      await _nav(tester, 'resource:tickets');
+      await _nav(tester, 'resource:items');
+      await split(tester, 'Tickets');
+    }
+
+    testWidgets('two tabs side by side, each laid out for its width',
+        (tester) async {
+      await two(tester);
+      expect(_titles(tester), ['Dashboard', 'Items', 'Tickets']);
+      expect(shown(tester), ['Items', 'Tickets']);
+      expect(_active(tester), 'Tickets');
+      expect(find.byType(ResourceListPage), findsNWidgets(2));
+      final at = pages(tester);
+      expect(at[0].width, at[1].width);
+      expect(at[1].left - at[0].right, 10);
+      expect(
+          AdminFormFactor.of(tester.element(find.byType(ResourceListPage).first)),
+          AdminFormFactor.phone);
+      expect(tester.takeException(), isNull);
+
+      // a tap in the other one chooses it
+      await tester.tapAt(at[0].center);
+      await tester.pumpAndSettle();
+      expect(_active(tester), 'Items');
+      final admin =
+          tester.widget<AdminShell>(find.byType(AdminShell)).admin;
+      expect(admin.location.value, '/resources/items');
+    });
+
+    testWidgets('the menu opens a screen in the chosen side', (tester) async {
+      await two(tester);
+      await _nav(tester, 'dashboard');
+      expect(_titles(tester), ['Dashboard', 'Items', 'Dashboard']);
+      expect(shown(tester), ['Items', 'Dashboard']);
+      await _nav(tester, 'resource:items');
+      expect(_active(tester), 'Items');
+      expect(shown(tester), ['Items', 'Dashboard']);
+    });
+
+    testWidgets('swapping, leaving, separating and closing', (tester) async {
+      await two(tester);
+      final list = tester.stateList(find.byType(ResourceListPage)).toSet();
+      await split(tester, 'Swap sides');
+      expect(shown(tester), ['Tickets', 'Items']);
+      await _tab(tester, 'Dashboard');
+      expect(shown(tester), ['Dashboard']);
+      await _tab(tester, 'Items');
+      expect(shown(tester), ['Tickets', 'Items']);
+      expect(tester.stateList(find.byType(ResourceListPage)).toSet(), list);
+      await split(tester, 'Separate split view');
+      expect(shown(tester), ['Items']);
+      await _menu(tester, 'Dashboard', 'Open in split view');
+      expect(shown(tester), ['Items', 'Dashboard']);
+      await split(tester, 'Close the right page');
+      expect(shown(tester), ['Items']);
+      await _menu(tester, 'Items', 'Open in split view');
+      expect(shown(tester), ['Items', 'Dashboard']);
+      await _nav(tester, 'resource:tickets');
+      expect(shown(tester), ['Items', 'Tickets']);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the divider is dragged and has keys', (tester) async {
+      await two(tester);
+      final half = pages(tester)[0].width;
+      await tester.drag(find.byType(SplitDivider), const Offset(-80, 0));
+      await tester.pumpAndSettle();
+      expect(pages(tester)[0].width, half - 80);
+      Focus.of(tester.element(find.descendant(
+              of: find.byType(SplitDivider), matching: find.byType(MouseRegion))))
+          .requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      expect(pages(tester)[0].width, greaterThan(half - 80));
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(pages(tester)[0].width, half);
+      await tester.drag(find.byType(SplitDivider), const Offset(-900, 0));
+      await tester.pumpAndSettle();
+      expect(pages(tester)[0].width, 340);
+    });
+
+    testWidgets('a tab is dragged onto a side', (tester) async {
+      await _pump(tester, _panel());
+      await _nav(tester, 'resource:tickets');
+      await _nav(tester, 'resource:items');
+      final drag = await tester.startGesture(
+          tester.getCenter(find.byKey(Key('tab-${_id(tester, 'Tickets')}'))),
+          kind: PointerDeviceKind.mouse);
+      await drag.moveBy(const Offset(20, 5));
+      await tester.pump();
+      await drag.moveTo(const Offset(500, 400));
+      await tester.pump();
+      expect(find.byType(SplitDropZone), findsOneWidget);
+      await drag.up();
+      await tester.pumpAndSettle();
+      expect(find.byType(SplitDropZone), findsNothing);
+      expect(shown(tester), ['Tickets', 'Items']);
+      expect(_active(tester), 'Tickets');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a change on one side loads the other again', (tester) async {
+      final panel = _panel();
+      await _pump(tester, panel);
+      await _nav(tester, 'resource:tickets');
+      await _nav(tester, 'resource:items');
+      await split(tester, 'Tickets');
+      final admin =
+          tester.widget<AdminShell>(find.byType(AdminShell)).admin;
+      int loads(String slug) => panel.requests
+          .where((r) => r.url.path.endsWith('/$slug') && r.method == 'GET')
+          .length;
+      final items = loads('items'), tickets = loads('tickets');
+      admin.writes++;
+      await tester.pumpAndSettle();
+      expect(loads('items'), items + 1);
+      expect(loads('tickets'), tickets);
+    });
+
+    testWidgets('the pair is there the next time, and when there is room',
+        (tester) async {
+      final store = MemorySessionStore();
+      await two(tester, store: store);
+      await _pump(tester, _panel(), store: store, signedIn: true);
+      expect(shown(tester), ['Items', 'Tickets']);
+      tester.view.physicalSize = const Size(650, 800);
+      await tester.pumpAndSettle();
+      expect(shown(tester), ['Tickets']);
+      expect(find.byKey(const Key('split-view')), findsNothing);
+      tester.view.physicalSize = _desktop;
+      await tester.pumpAndSettle();
+      expect(shown(tester), ['Items', 'Tickets']);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a form is a dialog over both', (tester) async {
+      await two(tester);
+      final form = showResourceForm(
+          tester.element(find.byType(ResourceListPage).last),
+          admin: tester.widget<AdminShell>(find.byType(AdminShell)).admin,
+          slug: 'items');
+      await tester.pumpAndSettle();
+      expect(tester.getSize(find.byType(ResourceForm)).width, 880);
+      expect(AdminSizes.of(tester.element(find.byType(ResourceForm))).isDesktop,
+          isTrue);
+      Navigator.of(tester.element(find.byType(ResourceForm))).pop();
+      await form;
+    });
+
+    testWidgets('a panel can do without', (tester) async {
+      await _pump(tester, _panel()..splitTabs = false);
+      expect(find.byKey(const Key('split-view')), findsNothing);
+    });
+  });
+
   testWidgets('phones have a count that opens the tabs as cards',
       (tester) async {
     await _pump(tester, _panel(), size: _phone);

@@ -23,7 +23,16 @@ enum AdminFormFactor {
   /// The layout of the current window.
   static AdminFormFactor of(BuildContext context) =>
       forWidth(MediaQuery.sizeOf(context).width);
+
+  /// The layout of the whole window, also from one of two pages side by side,
+  /// for what opens over all of it.
+  static AdminFormFactor ofWindow(BuildContext context) =>
+      of(windowContext(context));
 }
+
+/// The context of the app's own navigator: [context]'s window, not its page.
+BuildContext windowContext(BuildContext context) =>
+    Navigator.maybeOf(context, rootNavigator: true)?.context ?? context;
 
 /// Window widths where the layout changes.
 abstract final class AdminBreakpoints {
@@ -167,7 +176,7 @@ Future<T?> showAdaptiveSheet<T>(
   BuildContext context, {
   required WidgetBuilder builder,
 }) {
-  if (AdminFormFactor.of(context) == AdminFormFactor.phone) {
+  if (AdminFormFactor.ofWindow(context) == AdminFormFactor.phone) {
     return showModalBottomSheet<T>(
       context: context,
       // over the whole app, as the dialog is, also from a page in the layout

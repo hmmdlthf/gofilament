@@ -209,7 +209,11 @@ class AdminController extends ChangeNotifier {
 
   /// How often a record was changed through this app. A screen in a tab that
   /// was left compares it when it is opened again, to know that it is old.
-  int writes = 0;
+  int get writes => written.value;
+  set writes(int n) => written.value = n;
+
+  /// [writes], for the page beside the one that changed something.
+  final written = ValueNotifier<int>(0);
 
   /// The open tabs this device kept (Go: Panel.BrowserTabs), as the shell
   /// wrote them.
@@ -234,6 +238,12 @@ class AdminController extends ChangeNotifier {
   bool get pagesInLayout =>
       hasBrowserTabs ||
       (schema['pages_in_layout'] == true && layout != 'storefront');
+
+  /// Whether two tabs can be shown side by side.
+  bool get splitsBrowserTabs {
+    final t = schema['browser_tabs'];
+    return hasBrowserTabs && t is Map && t['split'] != false;
+  }
 
   int get maxBrowserTabs {
     final t = schema['browser_tabs'];
@@ -373,6 +383,7 @@ class AdminController extends ChangeNotifier {
     _updates?.dispose();
     season.dispose();
     _location.dispose();
+    written.dispose();
     super.dispose();
   }
 
@@ -983,7 +994,7 @@ class AdminController extends ChangeNotifier {
   /// After a change to a resource that can change the panel around it
   /// (Resource.RefreshesPanel), such as its theme.
   void _written(String slug) {
-    writes++;
+    written.value++;
     if (resourceMeta(slug)['refreshes_panel'] == true) unawaited(_reload());
   }
 

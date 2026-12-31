@@ -5,7 +5,7 @@
 //	go run ./examples/boost            # http://localhost:8099/app  (admin@example.com / secret)
 //	PORT=8099 node examples/boost/check.mjs
 //	TABS=1 go run ./examples/boost     # the same with Panel.BrowserTabs
-//	PORT=8099 node examples/boost/tabs.mjs
+//	PORT=8099 node examples/boost/tabs.mjs   # and split.mjs
 package main
 
 import (

@@ -174,6 +174,7 @@ A panel can keep the pages people open in tabs, as a browser does. It is off unt
 ```go
 panel.BrowserTabs()                               // up to 20 tabs
 panel.BrowserTabs(filament.BrowserTabs{Max: 12})
+panel.BrowserTabs(filament.BrowserTabs{NoSplit: true}) // without the split view
 ```
 
 - **Desktops and tablets** have the tabs in the top bar, in one line: the menu button, the tabs, then the tenant, search, dark mode and account buttons. The page's title is not repeated, as the open tab has it. Tabs get narrower as more are open, then they scroll; the buttons stay in place. **Phones** have a button with the number of tabs in the top bar, which opens all of them as cards; a swipe over the top bar goes to the tab beside it.
@@ -186,6 +187,18 @@ panel.BrowserTabs(filament.BrowserTabs{Max: 12})
 The storefront layout has no tabs. These are not the status tabs over a list: see `Panel.Tabs`.
 
 On the web, a page's scripts can use `Filament.tabs.open(url)`. When a tab with a page that is still there comes back, `filament:navigate` fires with `detail.restored` set to `true`: the page's own scripts do not run again then. With `DisableBoost()` tabs work too, but each change of tab loads the page. In Flutter, `AdminTabScope.isActive(context)` tells a page of your own whether its tab is on screen, and the mixin `RefreshOnReturn` loads it again after changes elsewhere. Try it with `TABS=1 go run ./examples/boost` and `node examples/boost/tabs.mjs`.
+
+#### Split view
+
+Two tabs can be shown side by side, on both engines, where the window has room for two pages (340 pixels each, beside the menu). Phones and narrow windows show the chosen one alone, and the pair comes back when there is room.
+
+- **Opening it:** the split button after the tabs lists the open tabs and a new one to put beside the page; a right-click on a tab has "Open in split view"; or drag a tab onto the left or right side of the page. On the web, Ctrl or Cmd with Shift and a click opens a link beside the page.
+- The two tabs are joined in the row, and either one brings both back. The split button then swaps the sides, separates them, or closes the left or right page.
+- The page that was last clicked or typed in has a coloured edge. A screen chosen in the menu goes to the side that has it, or opens in the chosen side; on the web, if that side has a form that is not saved, it opens in a tab of its own. The address is that of the chosen side.
+- The line between the pages is dragged, or moved with the arrow keys; a double click or Enter makes the pages equal. The pair and its widths are remembered with the tabs.
+- After a save on one side, the other loads again, unless something is being typed or picked there.
+
+On the web each side is a page of its own, in an iframe with the layout for its width. Its document has the class `gf-in-pane`, for an app's own styles, and its scripts see only their side. Notices from a page's own scripts appear in that side. Apps that send `X-Frame-Options: DENY` or `frame-ancestors 'none'` for the panel need `SAMEORIGIN` or `'self'`, or `NoSplit`; without that a page says that it cannot be shown in split view, and opens in the window. A page's scripts can use `Filament.tabs.split(url)`. In Flutter each side has a `MediaQuery` and theme for its own width, so `AdminFormFactor.of(context)` is that of the side, and `AdminFormFactor.ofWindow(context)` that of the window. `node examples/boost/split.mjs` checks it in a browser.
 
 ### Pages beside the menu
 

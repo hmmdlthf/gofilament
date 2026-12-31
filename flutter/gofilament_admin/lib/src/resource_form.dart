@@ -39,7 +39,9 @@ Future<bool?> showResourceForm(
   ValueChanged<String>? onActionDone,
   Map<String, String> fill = const {},
 }) {
-  final wide = AdminFormFactor.of(context) != AdminFormFactor.phone;
+  // over the whole window, so in its sizes
+  final wide = AdminFormFactor.ofWindow(context) != AdminFormFactor.phone;
+  final theme = Theme.of(windowContext(context));
   final form = ResourceForm(
       admin: admin,
       slug: slug,
@@ -65,21 +67,24 @@ Future<bool?> showResourceForm(
     barrierDismissible: false,
     routeSettings: RouteSettings(
         arguments: location == null ? null : AdminRouteLocation(location)),
-    builder: (ctx) => wide
-        ? Dialog(
-            // With a help chat, the help button's column (16 + 56 + a gap)
-            // stays free on both sides, so a tall form's Save is never
-            // under the button.
-            insetPadding: EdgeInsets.symmetric(
-                horizontal: admin.helpChatUrl == null ? 24 : 88,
-                vertical: 24),
-            clipBehavior: Clip.antiAlias,
-            child: ConstrainedBox(
-                constraints:
-                    const BoxConstraints(maxWidth: 880, maxHeight: 820),
-                child: form),
-          )
-        : Dialog.fullscreen(child: form),
+    builder: (ctx) => Theme(
+      data: theme,
+      child: wide
+          ? Dialog(
+              // With a help chat, the help button's column (16 + 56 + a gap)
+              // stays free on both sides, so a tall form's Save is never
+              // under the button.
+              insetPadding: EdgeInsets.symmetric(
+                  horizontal: admin.helpChatUrl == null ? 24 : 88,
+                  vertical: 24),
+              clipBehavior: Clip.antiAlias,
+              child: ConstrainedBox(
+                  constraints:
+                      const BoxConstraints(maxWidth: 880, maxHeight: 820),
+                  child: form),
+            )
+          : Dialog.fullscreen(child: form),
+    ),
   );
 }
 

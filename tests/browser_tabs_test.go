@@ -47,7 +47,7 @@ func TestBrowserTabsOnTheWeb(t *testing.T) {
 		}
 		at += i
 	}
-	for _, want := range []string{`data-home="/admin"`, `data-max="7"`, `filament-tabs-count`, `id="filament-tab-icons"`} {
+	for _, want := range []string{`data-home="/admin"`, `data-max="7"`, `data-split="true"`, `gf-ti-split`, `filament-tabs-count`, `id="filament-tab-icons"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("missing %s", want)
 		}
@@ -66,7 +66,11 @@ func TestBrowserTabsInTheSchema(t *testing.T) {
 		t.Errorf("off: %v", got)
 	}
 	got, _ := tabs(filament.NewPanel("admin").BrowserTabs()).(map[string]any)
-	if got["max"] != float64(20) {
+	if got["max"] != float64(20) || got["split"] != true {
 		t.Errorf("on: %v", got)
+	}
+	got, _ = tabs(filament.NewPanel("admin").BrowserTabs(filament.BrowserTabs{NoSplit: true})).(map[string]any)
+	if got["split"] != false {
+		t.Errorf("without split view: %v", got)
 	}
 }
