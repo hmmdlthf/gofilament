@@ -12,6 +12,7 @@ type SectionComponent struct {
 	description string
 	columns     int
 	schema      []Entry
+	hidden      func(record any) bool
 }
 
 func Section(heading string) *SectionComponent {
@@ -42,7 +43,17 @@ func (s *SectionComponent) Schema(entries ...Entry) *SectionComponent {
 	return s
 }
 
+// HiddenWhen leaves the section out for the records hide is true for, such as
+// a list with nothing in it.
+func (s *SectionComponent) HiddenWhen(hide func(record any) bool) *SectionComponent {
+	s.hidden = hide
+	return s
+}
+
 func (s *SectionComponent) Render(record any) string {
+	if s.hidden != nil && s.hidden(record) {
+		return ""
+	}
 	var body strings.Builder
 	colClass := fmt.Sprintf("grid-cols-%d", s.columns)
 	body.WriteString(fmt.Sprintf(`<div class="grid %s">`, colClass))

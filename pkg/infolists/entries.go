@@ -3,9 +3,12 @@ package infolists
 import (
 	"fmt"
 	"html"
+	"math"
 	"reflect"
 	"strings"
 	"time"
+
+	"github.com/hmmdlthf/golaravel/pkg/payment"
 )
 
 // extractValue fetches a property from a map or struct/pointer to struct. A
@@ -149,6 +152,7 @@ type TextEntryDef struct {
 	isDateTime  bool
 	dateTimeFmt string
 	currency    string
+	currencyOf  func(record any) string
 	formatted   bool
 }
 
@@ -188,6 +192,28 @@ func (e *TextEntryDef) Money(currency string) *TextEntryDef {
 	return e
 }
 
+// MoneyIn shows a number as money in the currency currency gives for the
+// record, such as "LKR 25,000.00". Inside a RepeatableEntry the record is the
+// item.
+func (e *TextEntryDef) MoneyIn(currency func(record any) string) *TextEntryDef {
+	e.currencyOf = currency
+	return e
+}
+
+// money is a number as money in the record's currency.
+func (e *TextEntryDef) money(record, raw any) (string, bool) {
+	v := reflect.ValueOf(raw)
+	if e.currencyOf == nil || !v.IsValid() || !v.CanFloat() && !v.CanInt() {
+		return "", false
+	}
+	cur := e.currencyOf(record)
+	if cur == "" {
+		return "", false
+	}
+	amount := v.Convert(reflect.TypeFor[float64]()).Float()
+	return payment.FormatMoney(int64(math.Round(amount*math.Pow10(payment.Exponent(cur)))), cur), true
+}
+
 // Formatted shows the headings, lists and **bold** words of a Markdown text as
 // such, for a text an assistant or a document's writer wrote.
 func (e *TextEntryDef) Formatted() *TextEntryDef {
@@ -201,6 +227,9 @@ func (e *TextEntryDef) text(record any) string {
 	raw := extractValue(record, e.name)
 	if e.valueFunc != nil {
 		raw = e.valueFunc(record)
+	}
+	if m, ok := e.money(record, raw); ok {
+		return m
 	}
 	if t, ok := raw.(time.Time); ok && e.isDateTime {
 		val = t.Format(e.dateTimeFmt)

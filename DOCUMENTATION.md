@@ -3703,3 +3703,27 @@ panel.Resource(chats) // slug website-chats
 - **Reply** takes over from the assistant, which stays silent for that visitor until **Done**.
 - A user reads only the chats of their `Site`; every read and every action asks again.
 - `support.DeleteOldWebsiteChats(ctx, visitors, 365*24*time.Hour)`, run once a day, deletes old conversations.
+
+## 39. Contracts, stages and licences (`pkg/contracts`)
+
+`pkg/contracts` is the screens for golaravel's `pkg/contracts`: work that is invoiced every month or year, projects paid in stages, hours that are included, and the licences, domain names and hosting customers have until a day. The app makes the invoices.
+
+```go
+s, err := contracts.New(contracts.Config{
+    Contracts: engine, // golaravel contracts.New
+    Owner:     tenantOf, CanSee: isStaff, CanEdit: isBoss,
+    Customers: searchCustomers, Customer: customerByID,
+    Items:     searchProducts,                                     // optional: lines can be chosen
+    InvoiceURL: func(id string) string { return "/invoices/" + id }, // optional
+    Unpaid:    stillToPay,                                         // optional: what is owed of the invoices
+    Auto: true, Mail: true, // the app makes and emails the invoices of engine.Waiting
+})
+s.Screens(panel)                      // slugs contracts, contract-stages, licences
+panel.Widgets(s.Income(), s.Ending()) // hidden while there is nothing to show
+```
+
+- **Contracts**: *Make the invoice* is there when one is due; the menu shows how many are. *Pause*, *End* and *Open again* keep the reason, and *Change the price* works by percent. The page of a contract lists its invoices, stages, hours and what happened.
+- **Included hours** are asked for when golaravel's `Options.Time` counts them. Say in `HoursHelp` how work gets under a contract.
+- **Stages** lists what is still to be done or invoiced in all projects. *Done* lets a stage be invoiced.
+- **Licences and renewals** can make a key, and *Renew* adds the time after the last day. One that is paid with a contract is on hold while that contract is paused or has ended.
+- `Explain` turns the refusals of your own invoices, such as a credit limit, into words for the person.
