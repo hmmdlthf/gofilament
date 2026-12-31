@@ -214,6 +214,8 @@ var aliases = map[string]string{
 	"adjustments-vertical":      "tune",
 	"archive":                   "archive",
 	"archive-box":               "archive",
+	"arrow-down":                "arrow_downward",
+	"arrow-up":                  "arrow_upward",
 	"arrow-down-tray":           "download",
 	"arrow-path":                "refresh",
 	"arrow-right-on-rectangle":  "logout",
