@@ -400,7 +400,7 @@ func (s *Screens) Income() *widgets.StatsOverviewWidget {
 		n, cur := sum(ctx), s.currency(ctx)
 		list := s.link(ctx, SlugContracts, "")
 		return []widgets.Stat{
-			*widgets.NewStat("Contracts bring in a month", payment.FormatMoney(n.Monthly, cur)).Description("Without tax").Color("success").URL(list),
+			*widgets.NewStat("Contracts bring in a month", payment.FormatMoney(n.Monthly, cur)).Description("From contracts that repeat").Color("success").URL(list),
 			*widgets.NewStat("New this month", payment.FormatMoney(n.New, cur)).Description("A month").Color("info").URL(list),
 			*widgets.NewStat("Lost this month", payment.FormatMoney(n.Lost, cur)).Description("A month").Color("danger").URL(list + "?show=ended"),
 			*widgets.NewStat("Stages still to invoice", payment.FormatMoney(n.Open, cur)).Description("Of projects that run").Color("warning").URL(s.link(ctx, SlugStages, "")),
