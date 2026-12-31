@@ -151,7 +151,8 @@ ok(await page.evaluate(() => document.querySelectorAll('.gf-btab')[1].classList.
 
 // signing out leaves nothing behind
 await page.setViewportSize({ width: 1280, height: 720 });
-await page.locator('.filament-user-menu summary').click();
+await page.locator('.filament-user-menu .filament-avatar').click();
+await page.locator('.gf-hub-out').click();
 await Promise.all([page.waitForURL(/login/), page.locator('.filament-user-menu a[href$="/logout"]').click()]);
 is(await page.evaluate(() => [...Object.keys(localStorage), ...Object.keys(sessionStorage)].filter(k => k.startsWith('filament_tabs'))), [], 'signing out forgets the tabs');
 is(errors, [], 'no script errors');

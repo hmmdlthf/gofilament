@@ -62,6 +62,10 @@ func (p *Panel) mountMCPPages(r *router.Router) {
 		}
 	}
 
+	// a form's answer has the form's address: loading it again shows the page
+	for _, form := range []string{"/tokens", "/connections/:id/revoke", "/connections/:id/areas", "/requests/:id/:decision"} {
+		r.GET(base+form, func(c *gcontext.Context) error { return c.Redirect(http.StatusSeeOther, base) })
+	}
 	r.GET(base, func(c *gcontext.Context) error {
 		ctx, uid, err := user(c)
 		if err != nil {
@@ -146,8 +150,10 @@ func (p *Panel) renderAIApps(ctx *Context, uid string, status int, okMsg, errMsg
 			b.WriteString(alertHTML("err", disabled))
 		}
 	}
+	open := ""
 	section := func(title string) {
-		fmt.Fprintf(&b, `<h3 style="font-size: 1rem; font-weight: 700; margin: 1.5rem 0 0.75rem;">%s</h3>`, esc(title))
+		fmt.Fprintf(&b, `%s<section class="filament-card"><h2>%s</h2>`, open, esc(title))
+		open = `</section>`
 	}
 	small := `style="font-size: 0.875rem; color: var(--gf-muted);"`
 
@@ -236,8 +242,8 @@ func (p *Panel) renderAIApps(ctx *Context, uid string, status int, okMsg, errMsg
 %s<button type="submit" class="btn btn-primary">Create token</button></form>`,
 			small, base, csrf, p.field("label", "Name", "text", "", `required maxlength="60" placeholder="Cursor on my laptop"`), tokenAreas(areaBoxes(nil)))
 	}
-	fmt.Fprintf(&b, `<p style="text-align: center; margin-top: 1.5rem; font-size: 0.8125rem;"><a href="%s">Back to the dashboard</a></p>`, p.path)
-	return p.renderCardPage(ctx, status, "AI apps", "Use "+p.BrandFor(ctx).Name+" from Claude, ChatGPT, Gemini and more", b.String(), true)
+	b.WriteString(open)
+	return p.renderAccountPage(ctx, status, "AI apps", "Use "+p.BrandFor(ctx).Name+" from Claude, ChatGPT, Gemini and more", b.String())
 }
 
 func tokenAreas(boxes string) string {

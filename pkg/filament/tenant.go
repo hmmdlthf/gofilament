@@ -277,6 +277,36 @@ func (p *Panel) tenantAllowed(ctx *Context, key string) (Tenant, bool) {
 	return nil, false
 }
 
+// scopedPath is the panel's path with the tenant in it, where the panel has it
+// there (PathScoping).
+func (p *Panel) scopedPath(ctx *Context) string {
+	if p.tenantConfig != nil && p.tenantConfig.PathScoping && ctx.Tenant() != "" {
+		return fmt.Sprintf("%s/%s", p.path, ctx.Tenant())
+	}
+	return p.path
+}
+
+const ctxUserTenants = "filament_user_tenants"
+
+// userTenants are the tenants the user can switch between, loaded once for a
+// page: the top bar and the account menu both show them.
+func (p *Panel) userTenants(ctx *Context) []Tenant {
+	if !p.tenancyEnabled() || p.tenantConfig.TenantLoader == nil {
+		return nil
+	}
+	if v, ok := ctx.Get(ctxUserTenants); ok {
+		if list, ok := v.([]Tenant); ok {
+			return list
+		}
+	}
+	list, err := p.tenantConfig.TenantLoader(ctx)
+	if err != nil {
+		return nil
+	}
+	ctx.Set(ctxUserTenants, list)
+	return list
+}
+
 // renderTenantSwitcherHTML renders the dropdown UI component for the Topbar.
 func (p *Panel) renderTenantSwitcherHTML(ctx *Context) string {
 	if p.tenantConfig == nil || !p.tenantConfig.Enabled {
@@ -300,12 +330,7 @@ func (p *Panel) renderTenantSwitcherHTML(ctx *Context) string {
 		}
 	}
 
-	var allTenants []Tenant
-	if p.tenantConfig.TenantLoader != nil {
-		if list, err := p.tenantConfig.TenantLoader(ctx); err == nil {
-			allTenants = list
-		}
-	}
+	allTenants := p.userTenants(ctx)
 
 	var sb strings.Builder
 	sb.WriteString(`<div class="filament-tenant-switcher" style="position: relative;" x-data="{ open: false }">`)

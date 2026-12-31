@@ -1253,10 +1253,7 @@ func navPathActive(current, url string) bool {
 func (p *Panel) BuildNavigation(ctx *Context) []NavigationGroup {
 	var allItems []*NavigationItem
 
-	basePrefix := p.path
-	if p.tenantConfig != nil && p.tenantConfig.PathScoping && ctx.Tenant() != "" {
-		basePrefix = fmt.Sprintf("%s/%s", p.path, ctx.Tenant())
-	}
+	basePrefix := p.scopedPath(ctx)
 
 	// 1. Dashboard item
 	currentPath := ""
@@ -1498,6 +1495,9 @@ func (p *Panel) Mount(r *router.Router) {
 
 	r.GET(p.path+"/locale/switch", localeSwitchHandler)
 	r.POST(p.path+"/locale/switch", localeSwitchHandler)
+	if !p.IsFlutter() {
+		r.GET(p.path+settingsPath, p.handleSettings)
+	}
 
 	// Delegated sessions work on panels whose users sign in elsewhere too
 	// (token-only Flutter panels).

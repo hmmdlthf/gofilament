@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v1.101.0] - 2026-12-31
+
 ### Added
 - **Contracts, stages and licences: `pkg/contracts`**, the screens for golaravel's new `pkg/contracts`. Support plans and hosting that are invoiced every few months, projects paid in stages, included hours, and licences, domain names and certificates with their renewals. Two dashboard widgets show the income a month and what ends soon. See `DOCUMENTATION.md`, section 39.
 - **`TextEntry(...).MoneyIn(func(record) string)`** in infolists shows a number as money in the record's own currency, such as `LKR 25,000.00`, and **`Section(...).HiddenWhen(func(record) bool)`** leaves a section out of the records that have nothing for it.
@@ -16,6 +18,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Documents that people sign: `pkg/signing`.** `RuleField` lets staff choose how a document may be signed, and `Editor` puts "Change with AI" and "Copy a prompt for your own AI" under a document's text. The page to read, print and sign is golaravel's `pkg/signing`. See `docs/signing.md`.
 - `infolists.TextEntry(…).Formatted()` shows the headings, lists and bold words of a Markdown text instead of its # and stars, on the web and in the Flutter admin.
 - **Paper sizes in the print studio and for receipts made in the app.** The print studio asks an option only when another one has a value (golaravel's `printdesign.Option.When`), such as the width and height of a paper size of one's own, and takes numbers of a long range as typed text. `PrintPaper` is golaravel's `printing.Paper` in Dart, and `PrintRoll(paper: …)` prints a receipt on a sheet, for a till with an inkjet or laser printer.
+
+- **The account area of the web panel is that of the Flutter admin.** The avatar opens the account menu: who is signed in, with their role, cards for *Your account*, *Settings*, *AI apps*, *Roles* and the tenant's settings, the items of `Panel.UserMenu`, the workspace, light, dark or as the device has it, the language, and *Sign out*, which asks first. On phones it fills the screen. `examples/account` is a panel to look at it.
+- **Settings on the web**, at `<panel>/profile/settings`: appearance, language and sidebar, as in the Flutter admin.
+
+### Changed
+- **Your account and AI apps open inside the panel**, beside its menu and top bar, and in a browser tab, instead of on a page of their own. Changing the password, two-factor sign-in and recovery codes stay there too, also when something typed was wrong.
+- Without a choice of light or dark a web panel now follows the device when it changes. It used to keep what the device had on the first visit.
+- `UserMenu` items for `/profile` and `/logout` are left out, as the menu has them. The menu is a `<dialog>` now, so styles for `.filament-user-menu > summary` no longer apply.
+- A brand with only light or only dark (`Brand.ThemeMode`) has no light and dark button in the web top bar, as in the Flutter admin.
+
+### Fixed
+- Two-factor sign-in can be turned off on the web in an app that keeps no passwords: the page now asks for a code.
 
 ## [v1.100.0] - 2026-12-31
 

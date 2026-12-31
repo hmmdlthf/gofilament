@@ -3,7 +3,6 @@ package filament
 import (
 	"crypto/sha256"
 	"fmt"
-	"github.com/golaravel/gofilament/pkg/icons"
 	"html"
 	"log/slog"
 	"net/http"
@@ -202,6 +201,12 @@ func (p *Panel) mountAccountRoutes(r *router.Router) {
 		r.POST(p.path+"/profile/two-factor/confirm", p.handleTwoFactorConfirm)
 		r.POST(p.path+"/profile/two-factor/disable", p.handleTwoFactorDisable)
 		r.POST(p.path+"/profile/two-factor/recovery-codes", p.handleRecoveryCodesRegenerate)
+		// a form's answer has the form's address: loading it again shows the page
+		for _, form := range []string{"/password", "/two-factor/enable", "/two-factor/confirm", "/two-factor/disable", "/two-factor/recovery-codes"} {
+			r.GET(p.path+"/profile"+form, func(c *gcontext.Context) error {
+				return c.Redirect(http.StatusSeeOther, p.path+"/profile")
+			})
+		}
 	}
 	if p.canResetPassword() {
 		r.GET(p.path+"/forgot-password", func(c *gcontext.Context) error {
@@ -730,73 +735,6 @@ func (p *Panel) renderTwoFactorChallenge(ctx *Context, status int, errMsg string
 	return p.renderCardPage(ctx, status, "Two-factor sign-in", subtitle, body, false)
 }
 
-func (p *Panel) renderProfile(ctx *Context, user auth.Authenticatable, status int, okMsg, errMsg string, old map[string]string) error {
-	var b strings.Builder
-	b.WriteString(alertHTML("ok", okMsg))
-	b.WriteString(alertHTML("err", errMsg))
-	section := func(title string) {
-		fmt.Fprintf(&b, `<h3 style="font-size: 1rem; font-weight: 700; margin: 1.5rem 0 0.75rem;">%s</h3>`, html.EscapeString(title))
-	}
-	csrf := p.csrfHiddenInput(ctx.Context, "")
-
-	if p.accounts.Profile != nil {
-		name, email, _ := p.accounts.Profile(ctx, user)
-		if old != nil {
-			name, email = old["name"], old["email"]
-		}
-		section("Profile")
-		if p.accounts.UpdateProfile != nil {
-			fmt.Fprintf(&b, `<form method="POST" action="%s/profile">%s%s%s<button type="submit" class="btn btn-primary">Save profile</button></form>`,
-				p.path, csrf, p.field("name", "Name", "text", name, `required autocomplete="name"`), p.field("email", "Email address", "email", email, `required autocomplete="email"`))
-		} else {
-			fmt.Fprintf(&b, `<p style="font-size: 0.875rem;">%s<br><span style="color: var(--gf-muted);">%s</span></p>`, html.EscapeString(name), html.EscapeString(email))
-		}
-	}
-	if p.canChangePassword() {
-		section("Change password")
-		fmt.Fprintf(&b, `<form method="POST" action="%s/profile/password">%s%s%s%s<button type="submit" class="btn btn-primary">Change password</button></form>`,
-			p.path, csrf,
-			p.field("current_password", "Current password", "password", "", `required autocomplete="current-password"`),
-			p.field("password", "New password", "password", "", `required minlength="8" autocomplete="new-password"`),
-			p.field("password_confirmation", "Confirm new password", "password", "", `required autocomplete="new-password"`))
-	}
-	if p.twoFactorAvailable() {
-		section("Two-factor sign-in")
-		pending := ""
-		if sess := session.FromContext(ctx.Context); sess != nil {
-			pending = sess.GetString(sessTwoFactorSetup)
-		}
-		pwField := ""
-		if p.accounts.PasswordHash != nil {
-			pwField = p.field("current_password", "Current password", "password", "", `required autocomplete="current-password"`)
-		}
-		secret, err := p.userTwoFactorSecret(ctx, user)
-		switch {
-		case err != nil:
-			fmt.Fprintf(&b, `<p style="font-size: 0.875rem;">%s</p>`, html.EscapeString(twoFactorUnknown))
-		case secret != "":
-			fmt.Fprintf(&b, `<p style="font-size: 0.875rem; margin-bottom: 0.75rem;">Two-factor sign-in is <strong>on</strong>.</p>
-<form method="POST" action="%s/profile/two-factor/disable">%s%s<button type="submit" class="btn btn-danger">Turn off</button></form>`, p.path, csrf, pwField)
-			b.WriteString(p.recoveryCodesHTML(ctx, user, csrf, pwField))
-		case pending != "" && session.FromContext(ctx.Context) != nil:
-			uri := p.totp.ProvisioningURI(p.totpAccountName(ctx, user), pending)
-			fmt.Fprintf(&b, `<p style="font-size: 0.875rem; margin-bottom: 0.5rem;">Add this key to your authenticator app, then enter the code it shows.</p>
-<p style="font-family: monospace; font-size: 1rem; letter-spacing: 0.1em; word-break: break-all; padding: 0.5rem; background: var(--gf-wash-2); border-radius: 0.375rem;" data-otpauth="%s">%s</p>
-<p style="font-size: 0.75rem; margin: 0.5rem 0 1rem;"><a href="%s">Open in an authenticator app</a></p>
-<form method="POST" action="%s/profile/two-factor/confirm">%s%s<button type="submit" class="btn btn-primary">Turn on</button></form>`,
-				html.EscapeString(uri), html.EscapeString(pending), html.EscapeString(uri), p.path, csrf,
-				p.field("code", "Code", "text", "", `required inputmode="numeric" maxlength="6" autocomplete="one-time-code"`))
-		case p.sessionManager == nil:
-			b.WriteString(`<p style="font-size: 0.875rem; color: var(--gf-muted);">Two-factor sign-in needs the panel to run on golaravel sessions (Panel.Sessions).</p>`)
-		default:
-			fmt.Fprintf(&b, `<p style="font-size: 0.875rem; margin-bottom: 0.75rem;">Ask for a code from an authenticator app when you sign in.</p>
-<form method="POST" action="%s/profile/two-factor/enable">%s%s<button type="submit" class="btn btn-primary">Set up</button></form>`, p.path, csrf, pwField)
-		}
-	}
-	fmt.Fprintf(&b, `<p class="filament-auth-foot"><a href="%s">Back to the dashboard</a></p>`, p.path)
-	return p.renderCardPage(ctx, status, "Your account", user.GetAuthIdentifier(), b.String(), true)
-}
-
 // loginNotice is shown above the sign-in form after a redirect.
 func loginNotice(c *gcontext.Context) string {
 	switch c.Query("status") {
@@ -804,57 +742,4 @@ func loginNotice(c *gcontext.Context) string {
 		return "Your password was reset. Sign in with the new password."
 	}
 	return ""
-}
-
-// userDisplayName is the signed-in user's own name, else their identifier.
-func (p *Panel) userDisplayName(ctx *Context) string {
-	name := "Administrator"
-	if u := ctx.User(); u != nil {
-		name = u.GetAuthIdentifier()
-		if n, _ := UserLabel(u); n != "" {
-			name = n // the user's own name, when it has GetName
-		}
-		if p.accounts != nil && p.accounts.Profile != nil {
-			if n, _, err := p.accounts.Profile(ctx, u); err == nil && n != "" {
-				name = n
-			}
-		}
-	}
-	return name
-}
-
-// renderUserMenuHTML renders the signed-in user's avatar with the user menu
-// (Profile, Sign Out and items added with Panel.UserMenu).
-func (p *Panel) renderUserMenuHTML(ctx *Context) string {
-	name := p.userDisplayName(ctx)
-	var sb strings.Builder
-	fmt.Fprintf(&sb, `<details class="filament-user-menu"><summary class="filament-avatar" title="%s" aria-label="Account menu, %s"><span data-record="">%s</span></summary><div class="filament-menu"><div class="filament-menu-head" data-record="">%s</div>`,
-		html.EscapeString(name), html.EscapeString(name), html.EscapeString(firstLetter(name)), html.EscapeString(name))
-	for _, it := range p.userMenu.Items() {
-		href := it.URL
-		if strings.HasPrefix(href, "/") && !strings.HasPrefix(href, p.path+"/") {
-			href = p.path + href
-		}
-		switch href {
-		case p.path + "/profile":
-			if !p.profileAvailable() {
-				continue
-			}
-		case p.path + "/logout":
-			if !p.hasLogin {
-				continue
-			}
-		}
-		class := ""
-		if it.Color == "danger" {
-			class = ` class="filament-menu-danger"`
-		}
-		icon := ""
-		if it.Icon != "" && icons.Has(it.Icon) {
-			icon = icons.SVG(it.Icon)
-		}
-		fmt.Fprintf(&sb, `<a href="%s"%s>%s%s</a>`, html.EscapeString(href), class, icon, html.EscapeString(it.Label))
-	}
-	sb.WriteString(`</div></details>`)
-	return sb.String()
 }
