@@ -18,6 +18,7 @@ import (
 
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/forms"
+	"github.com/golaravel/gofilament/pkg/infolists"
 	"github.com/golaravel/gofilament/pkg/tables"
 	"github.com/golaravel/gofilament/pkg/widgets"
 )
@@ -35,6 +36,8 @@ const (
 	StatusOff    = "Off"
 	StatusBroken = "Doesn't work"
 )
+
+var statusColors = map[string]string{StatusWorks: "success", StatusBroken: "danger", StatusOff: "warning", StatusNone: "gray"}
 
 // Config configures the screen. Boxes and Owner are required.
 type Config struct {
@@ -139,11 +142,18 @@ func (s *Screens) build() *filament.BaseResource[*Row] {
 		CanDelete(func(*filament.Context, *Row) bool { return false }).
 		CanDeleteAny(func(*filament.Context) bool { return false })
 	res.Form(s.form)
+	// the list cuts long texts, and what is wrong can be long
+	res.Infolist(func(il *infolists.Infolist) *infolists.Infolist {
+		status := infolists.BadgeEntry("status").Colors(statusColors)
+		status.Label("Status")
+		return il.Schema(infolists.Section("Email account").Columns(2).Schema(
+			infolists.TextEntry("sender").Label("Emails come from").Weight("bold"), status,
+			infolists.TextEntry("note").Label("Good to know"), infolists.TextEntry("failed_at").Label("Since").DateTime()))
+	})
 	res.Table(func(t *tables.Table[*Row]) *tables.Table[*Row] {
 		return t.Columns(
 			tables.TextColumn[*Row]("sender").Label("Emails come from").Weight("bold"),
-			tables.BadgeColumn[*Row]("status").Label("Status").Colors(map[string]string{
-				StatusWorks: "success", StatusBroken: "danger", StatusOff: "warning", StatusNone: "gray"}),
+			tables.BadgeColumn[*Row]("status").Label("Status").Colors(statusColors),
 			tables.TextColumn[*Row]("note").Label("Good to know"),
 			tables.TextColumn[*Row]("failed_at").Label("Since").DateTime(),
 		).Actions(s.actions()...)
@@ -280,6 +290,7 @@ func (s *Screens) actions() []*tables.TableAction[*Row] {
 			}))
 	}
 	return []*tables.TableAction[*Row]{
+		tables.ViewAction[*Row](),
 		tables.EditAction[*Row]().Label("Set up or change"),
 		tables.Action[*Row]("test").Label("Send a test email").Icon("paper-airplane").Visible(isSet).
 			ModalDescription("The email goes out from your own account, so you see whether it arrives and who it is from.").
