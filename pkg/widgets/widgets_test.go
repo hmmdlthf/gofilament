@@ -180,3 +180,14 @@ func TestBreakdownWidget(t *testing.T) {
 		t.Errorf("expected 50%% for Diesel, got %.1f", items[0].Percentage)
 	}
 }
+
+func TestChartCurrencyUsing(t *testing.T) {
+	w := widgets.NewChartWidget("Earned", widgets.ChartTypeBar).Money("USD")
+	if got := w.ToWidgetDTO(nil)["currency"]; got != "USD" {
+		t.Fatal(got)
+	}
+	w.CurrencyUsing(func(*filament.Context) string { return "LKR" })
+	if d := w.ToWidgetDTO(nil); d["currency"] != "LKR" || d["value_format"] != widgets.FormatMoney {
+		t.Fatal(d)
+	}
+}

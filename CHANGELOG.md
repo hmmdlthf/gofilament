@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **`leads.Screens.Pipeline`**: a dashboard widget with how many leads are at each stage, which opens them.
+- **`ChartWidget.CurrencyUsing`** chooses a chart's currency for each request, for panels whose users have different ones.
 - **`training.Config.More`**: lessons that are only known when someone looks, such as the ones a shop writes itself. They come after the fixed ones, are for reading, and count with them.
 - **`leads.MessagesConfig.CanSee`** decides who writes to many leads, besides who changes leads.
 - **`planner.Leads`** lets people finish and move the leads on their day plan (`Config.Others[planner.LeadKey]`), and **`campaigns.Tally`** counts the leads and customers of campaigns from golaravel's `pkg/leads`. Both were in gofilament-affiliates, for its partners only.

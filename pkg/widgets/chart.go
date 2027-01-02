@@ -63,6 +63,7 @@ type ChartWidget struct {
 	filterOrder      []string
 	valueFormat      string
 	currency         string
+	currencyFor      func(ctx *filament.Context) string
 }
 
 // NewChartWidget initializes a new ChartWidget with a heading and chart type.
@@ -159,6 +160,20 @@ func (w *ChartWidget) Money(currency ...string) *ChartWidget {
 		w.currency = currency[0]
 	}
 	return w
+}
+
+// CurrencyUsing shows values as amounts in a currency chosen for each request,
+// for panels whose users have different ones. It takes the place of Money's.
+func (w *ChartWidget) CurrencyUsing(fn func(ctx *filament.Context) string) *ChartWidget {
+	w.valueFormat, w.currencyFor = FormatMoney, fn
+	return w
+}
+
+func (w *ChartWidget) currencyOf(ctx *filament.Context) string {
+	if w.currencyFor != nil {
+		return w.currencyFor(ctx)
+	}
+	return w.currency
 }
 
 func (w *ChartWidget) Drilldown(pattern string) *ChartWidget {
@@ -262,7 +277,7 @@ func (w *ChartWidget) ToWidgetDTO(ctx *filament.Context) map[string]any {
 		"filter_order":   w.orderedFilters(),
 		"default_filter": w.GetDefaultFilter(),
 		"value_format":   w.valueFormat,
-		"currency":       w.currency,
+		"currency":       w.currencyOf(ctx),
 		"max_height":     w.maxHeight,
 		"drilldown_url":  w.GetDrilldownPattern(),
 		"polling":        w.GetPolling(),

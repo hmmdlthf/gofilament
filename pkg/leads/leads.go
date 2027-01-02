@@ -927,6 +927,32 @@ func (s *Screens) Widget() *widgets.TableWidget {
 	return w
 }
 
+// Pipeline shows on the dashboard how many leads are at each stage, and opens
+// them on the list. Lost ones are left out, and it is hidden without leads.
+func (s *Screens) Pipeline() *widgets.BreakdownWidget {
+	items := func(ctx *filament.Context) []widgets.BreakdownItem {
+		list, _ := s.List(ctx)
+		at := map[string]int{}
+		for _, l := range list {
+			at[l.Stage]++
+		}
+		var out []widgets.BreakdownItem
+		for i, x := range s.cfg.Leads.Stages() {
+			if n := at[x.Key]; n > 0 && x.Key != leads.StageLost {
+				color := []string{"#f59e0b", "#0284c7", "#8b5cf6", "#ec4899"}[i%4]
+				if x.Key == leads.StageWon {
+					color = "#10b981"
+				}
+				out = append(out, widgets.BreakdownItem{Label: x.Label, Value: float64(n), Color: color,
+					URL: strings.TrimRight(ctx.Panel().GetPath(), "/") + "/resources/" + s.cfg.Slug})
+			}
+		}
+		return out
+	}
+	return widgets.NewBreakdownWidget(s.cfg.Plural + " by stage").Description("Who may still become a customer, and who did.").Items(items).
+		Span(1).Key(s.cfg.Slug + "-pipeline").Visible(func(ctx *filament.Context) bool { return len(items(ctx)) > 0 })
+}
+
 // explain says a mistake on the field of the form it belongs to.
 func explain(err error, fields ...string) error {
 	var f *leads.FieldError

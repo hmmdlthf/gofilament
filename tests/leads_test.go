@@ -70,7 +70,7 @@ func TestLeadsScreens(t *testing.T) {
 			return &filament.PanelUser{ID: token, Login: token}, nil
 		})
 	s.Screens(p)
-	p.Widgets(s.Widget())
+	p.Widgets(s.Widget(), s.Pipeline())
 	app := golaravel.New()
 	if err := p.Register(app); err != nil {
 		t.Fatal(err)
@@ -106,6 +106,13 @@ func TestLeadsScreens(t *testing.T) {
 	hardware := map[string]any{"name": "Lanka Hardware", "contact": "Mr Silva", "phone": "077 123 4567", "stage": "new", "value": 5000, "next_at": "2026-12-28", "next": "Show the demo", "user_id": nimal}
 	do(201, "POST", path, boss, hardware)
 	do(201, "POST", path, rizna, map[string]any{"name": "Green Pharmacy", "stage": "new"})
+	// each sees the stages of the leads on their own list
+	for who, n := range map[string]string{boss: "value:2", nimal: "value:1"} {
+		do(200, "GET", "/admin/api/widgets", who, nil, "Leads by stage", "label:New", n)
+	}
+	if out := do(200, "GET", "/admin/api/widgets", other, nil); strings.Contains(out, "by stage") {
+		t.Fatal("stages without leads", out)
+	}
 	do(422, "POST", path, boss, map[string]any{"name": "Same", "phone": "+94 77 123 4567", "stage": "new"}, "Lanka Hardware is on your list")
 	do(422, "POST", path, rizna, map[string]any{"name": "Same", "phone": "0771234567", "stage": "new"}, "Someone in your team")
 	do(422, "POST", path, boss, map[string]any{"name": "", "stage": "new"})
