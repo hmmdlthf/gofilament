@@ -35,6 +35,9 @@ type MessagesConfig struct {
 	HandURL func(ctx context.Context, owner, message, lead string) string
 	// Help is shown above the message, such as how many go out in a day.
 	Help string
+	// CanSee decides who has the screen, besides changing leads. nil: everyone
+	// who changes leads.
+	CanSee func(ctx *filament.Context) bool
 
 	// Slug, Icon and Sort are how the panel shows it.
 	Slug, Icon string
@@ -69,7 +72,9 @@ func WhatsAppURL(m *leads.Mailing, l *leads.Lead, country string) string {
 	return "https://wa.me/" + n + "?text=" + strings.ReplaceAll(url.QueryEscape(m.TextFor(l)), "+", "%20")
 }
 
-func (s *Screens) seesMessages(ctx *filament.Context) bool { return s.edits(ctx) }
+func (s *Screens) seesMessages(ctx *filament.Context) bool {
+	return s.edits(ctx) && (s.cfg.Messages.CanSee == nil || s.cfg.Messages.CanSee(ctx))
+}
 
 // messageRows are what the user's leads get, newest message first, and in it
 // what somebody still has to do.

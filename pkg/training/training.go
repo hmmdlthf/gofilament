@@ -12,6 +12,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -35,11 +36,16 @@ const (
 	StateExtra = "Extra"
 )
 
-// Config configures the screen. Training, Lessons and Owner are required.
+// Config configures the screen. Training and Owner are required, and Lessons or
+// More.
 type Config struct {
 	Training *training.Training
 	// Lessons in the order they are learned. They are checked by New.
 	Lessons []training.Lesson
+	// More are lessons that come after Lessons and are only known when someone
+	// looks, such as the ones a shop writes itself. They are for reading:
+	// questions are only asked in Lessons. Optional.
+	More func(ctx *filament.Context) ([]training.Lesson, error)
 	// Owner is the company or shop of the signed-in user ("": no training).
 	Owner func(ctx *filament.Context) string
 	// Learner is who learns. nil: the ID of the signed-in user.
@@ -62,8 +68,8 @@ type Screens struct{ cfg Config }
 
 // New checks the configuration and the lessons.
 func New(cfg Config) (*Screens, error) {
-	if cfg.Training == nil || len(cfg.Lessons) == 0 || cfg.Owner == nil {
-		return nil, errors.New("training: Training, Lessons and Owner are required")
+	if cfg.Training == nil || len(cfg.Lessons) == 0 && cfg.More == nil || cfg.Owner == nil {
+		return nil, errors.New("training: Training and Owner are required, and Lessons or More")
 	}
 	if err := training.Validate(cfg.Lessons); err != nil {
 		return nil, err
@@ -108,6 +114,23 @@ func (s *Screens) sees(ctx *filament.Context) bool {
 	return owner != ""
 }
 
+// lessons are the ones of the signed-in user.
+func (s *Screens) lessons(ctx *filament.Context) ([]training.Lesson, error) {
+	if s.cfg.More == nil {
+		return s.cfg.Lessons, nil
+	}
+	more, err := s.cfg.More(ctx)
+	if err != nil {
+		return nil, err
+	}
+	all := slices.Clip(s.cfg.Lessons)
+	for _, l := range more {
+		l.Questions = nil // their form would not be there
+		all = append(all, l)
+	}
+	return all, training.Validate(all)
+}
+
 // List is every lesson with the signed-in user's progress.
 func (s *Screens) List(ctx *filament.Context) ([]*Row, error) {
 	owner, learner := s.who(ctx)
@@ -125,8 +148,12 @@ func (s *Screens) List(ctx *filament.Context) ([]*Row, error) {
 		}
 	}
 	fill := strings.NewReplacer(pairs...).Replace
-	out := make([]*Row, len(s.cfg.Lessons))
-	for i, l := range s.cfg.Lessons {
+	lessons, err := s.lessons(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*Row, len(lessons))
+	for i, l := range lessons {
 		r := &Row{ID: l.ID, Title: strconv.Itoa(i+1) + ". " + fill(l.Title), About: fill(l.About), Minutes: l.Minutes, State: StateToDo, lesson: l}
 		if l.Minutes > 0 {
 			r.Time = strconv.Itoa(l.Minutes) + " min"
@@ -304,6 +331,10 @@ func (s *Screens) finish(ctx *filament.Context, l training.Lesson) error {
 	if owner == "" {
 		return filament.ErrForbidden
 	}
+	lessons, err := s.lessons(ctx)
+	if err != nil {
+		return err
+	}
 	before, err := s.cfg.Training.Progress(ctx.GoContext(), owner, learner)
 	if err != nil {
 		return err
@@ -312,8 +343,8 @@ func (s *Screens) finish(ctx *filament.Context, l training.Lesson) error {
 	if err != nil || s.cfg.OnFinished == nil {
 		return err
 	}
-	_, was := before.All(s.cfg.Lessons)
-	if _, all := p.All(s.cfg.Lessons); all && !was {
+	_, was := before.All(lessons)
+	if _, all := p.All(lessons); all && !was {
 		return s.cfg.OnFinished(ctx, owner, learner)
 	}
 	return nil

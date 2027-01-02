@@ -4135,5 +4135,15 @@
   "Whoever manages your Microsoft 365 must allow Authenticated SMTP for this mailbox. Microsoft has it switched off unless they turn it on.": "يجب أن يسمح من يدير Microsoft 365 لديك بخيار Authenticated SMTP لصندوق البريد هذا. تُبقيه Microsoft متوقفًا ما لم يشغّله.",
   "Microsoft refused the sign-in. Check the password, and ask whoever manages your Microsoft 365 to allow Authenticated SMTP for this mailbox.": "رفضت Microsoft تسجيل الدخول. تحقق من كلمة المرور، واطلب ممن يدير Microsoft 365 لديك السماح بخيار Authenticated SMTP لصندوق البريد هذا.",
   "For addresses on your own domain at zoho.com. With two-factor sign-in, make an app password in your Zoho account. If your Zoho account isn't at zoho.com, choose My own domain and type the server your Zoho settings show.": "للعناوين على نطاقك الخاص في zoho.com. مع تسجيل الدخول بخطوتين، أنشئ كلمة مرور للتطبيقات في حساب Zoho. إذا لم يكن حسابك في zoho.com فاختر نطاقي الخاص واكتب الخادم الذي تعرضه إعدادات Zoho.",
-  "Zoho refused the sign-in. With two-factor sign-in you need an app password from your Zoho account.": "رفضت Zoho تسجيل الدخول. مع تسجيل الدخول بخطوتين تحتاج إلى كلمة مرور للتطبيقات من حساب Zoho."
+  "Zoho refused the sign-in. With two-factor sign-in you need an app password from your Zoho account.": "رفضت Zoho تسجيل الدخول. مع تسجيل الدخول بخطوتين تحتاج إلى كلمة مرور للتطبيقات من حساب Zoho.",
+  "Contacted": "تم التواصل",
+  "Contacted ({num})": "تم التواصل ({num})",
+  "Offer sent": "أُرسل العرض",
+  "Offer sent ({num})": "أُرسل العرض ({num})",
+  "Follow up today": "المتابعة اليوم",
+  "Finished on": "تاريخ الإكمال",
+  "Today, {raw_time}": "اليوم، {raw_time}",
+  "{num_a} of {num_b}": "{num_a} من {num_b}",
+  "Press {a}, the tick at the top. There are {num} questions, and you can try as often as you like.": "اضغط {a}، علامة الصح في الأعلى. هناك {num} أسئلة، ويمكنك المحاولة كما تشاء.",
+  "{num}. {a}": "{num}. {a}"
 }
