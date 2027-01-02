@@ -56,7 +56,9 @@ func fieldValue(record any, name string) any {
 // a case-insensitive match of the TitleCase form, which covers Go initialisms
 // (InstallID, RemoteIP, CustomerID).
 func lookupStructField(val reflect.Value, name string) reflect.Value {
-	if f := val.FieldByName(name); f.IsValid() {
+	// A private field of the same name can't be read, and must not hide the
+	// public one.
+	if f := val.FieldByName(name); f.IsValid() && f.CanInterface() {
 		return f
 	}
 	parts := strings.Split(name, "_")

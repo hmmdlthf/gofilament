@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Quotation requests with approval stages: `pkg/quotes`**, the screens for golaravel's new `pkg/quotes` and `pkg/approval`. Staff write and send quotations that customers asked for, people with the right role approve or send them back, and the boss chooses the stages. See `DOCUMENTATION.md`, section 40.
 
 ### Fixed
+- **A badge or text was empty when the record also has a private field of the same name**, such as `status` next to `Status`. The public field is now used.
 - **Hidden fields in the rows of a repeater were shown in the Flutter admin**, as a text box anyone could change. They are kept with the row and not shown.
 
 ## [v1.101.0] - 2026-12-31
