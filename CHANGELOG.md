@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **An account's own email: `pkg/mailboxes`**, the screen for golaravel's new `pkg/mailboxes`. Accounts type the settings of their mailbox (Gmail, Microsoft 365, Zoho or any server), send a test email, and their emails go out from there. A dashboard notice tells them when it stops working. See `DOCUMENTATION.md`, section 41.
 - **Quotation requests with approval stages: `pkg/quotes`**, the screens for golaravel's new `pkg/quotes` and `pkg/approval`. Staff write and send quotations that customers asked for, people with the right role approve or send them back, and the boss chooses the stages. See `DOCUMENTATION.md`, section 40.
 
 ### Fixed

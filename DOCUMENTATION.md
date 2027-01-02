@@ -3770,3 +3770,24 @@ s.Screens(panel) // slugs quotation-requests, approval-stages
 - A change after the approval takes the quotation back, and it needs its approvals again.
 - *Settings* has the days a quotation can be accepted and the note on every new one.
 - `Explain` turns the refusals of your own orders into words for the person.
+
+## 41. An account's own email (`pkg/mailboxes`)
+
+`pkg/mailboxes` is the screen for golaravel's `pkg/mailboxes`: an account types the settings of its own mailbox, and its emails go out from there instead of from your app's address.
+
+```go
+s, err := mailboxes.New(mailboxes.Config{
+    Boxes: boxes, // golaravel mailboxes.New
+    Owner: tenantOf, CanManage: isBoss,
+    AppName:   "app@example.com",                 // shown as the sender until an account has its own
+    UserEmail: func(ctx *filament.Context) string { … }, // optional: where a test email goes
+})
+panel.Resource(s.Resource()) // slug email-account
+panel.Widgets(s.Notice())    // only there while the account doesn't work
+```
+
+- The screen has one line: who the emails come from, and whether that works. *Set up or change* asks for Gmail, Microsoft 365, Zoho or any other server, and says what each needs, such as an app password.
+- Saving signs in to the server first. What is wrong is shown at its field, and nothing that doesn't work is saved.
+- *Send a test email* goes out from the account itself, *Turn off* keeps the settings, and *Remove* deletes them with the password.
+- When the account stops working, emails go out from your app's address. The menu and the dashboard say so until it works again.
+- There are no tools for AI apps, because a password must not pass through a chat.
