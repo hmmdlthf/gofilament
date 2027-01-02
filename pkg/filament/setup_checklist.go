@@ -59,6 +59,7 @@ type SetupStep struct {
 	load                          func(ctx *Context) (map[string]any, error)
 	done                          func(ctx *Context) (bool, error)
 	save                          func(ctx *Context, data map[string]any) error
+	link                          func(ctx *Context) (label, url string, err error)
 }
 
 // NewSetupStep starts a step. key is part of its address.
@@ -96,6 +97,21 @@ func (s *SetupStep) Save(fn func(ctx *Context, data map[string]any) error) *Setu
 	return s
 }
 
+// Link makes it a step that is done on another page, such as reading and
+// signing a document: a button that opens url in place of a form. The step's
+// Done is read again when the user comes back. Without a url the button can't
+// be pressed.
+func (s *SetupStep) Link(fn func(ctx *Context) (label, url string, err error)) *SetupStep {
+	s.link = fn
+	return s
+}
+
+// SetupStepLink is the button of a step with a Link.
+type SetupStepLink struct {
+	Label string `json:"label"`
+	URL   string `json:"url"`
+}
+
 // SetupStepState is a step as the current user sees it.
 type SetupStepState struct {
 	Key         string `json:"key"`
@@ -104,6 +120,8 @@ type SetupStepState struct {
 	Icon        string `json:"icon,omitempty"`
 	Optional    bool   `json:"optional,omitempty"`
 	Done        bool   `json:"done"`
+	// Link is set on a step that is done on another page.
+	Link *SetupStepLink `json:"link,omitempty"`
 }
 
 // SetupState is how far the current user's account is.
@@ -146,8 +164,15 @@ func (s *SetupChecklist) State(ctx *Context) (SetupState, error) {
 				return out, err
 			}
 		}
-		out.Steps = append(out.Steps, SetupStepState{Key: st.key, Title: st.title, Description: st.description,
-			Icon: st.icon, Optional: st.optional, Done: done})
+		row := SetupStepState{Key: st.key, Title: st.title, Description: st.description, Icon: st.icon, Optional: st.optional, Done: done}
+		if st.link != nil {
+			label, url, err := st.link(ctx)
+			if err != nil {
+				return out, err
+			}
+			row.Link = &SetupStepLink{Label: label, URL: url}
+		}
+		out.Steps = append(out.Steps, row)
 		if st.optional {
 			continue
 		}

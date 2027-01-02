@@ -182,3 +182,30 @@ func TestSetupChecklistScreenAccess(t *testing.T) {
 		}
 	}
 }
+
+func TestSetupStepLink(t *testing.T) {
+	signed := false
+	do := setupServe(t, NewSetupChecklist("profile", "Profile").Steps(
+		NewSetupStep("agreement", "Agreement").
+			Link(func(*Context) (string, string, error) { return "Read and sign", "https://shop.test/sign?x=1", nil }).
+			Done(func(*Context) (bool, error) { return signed, nil })))
+	step := func() map[string]any {
+		code, out := do("GET", "/setup/profile", "application/json", "")
+		if code != 200 {
+			t.Fatalf("state: %d %v", code, out)
+		}
+		return out["steps"].([]any)[0].(map[string]any)
+	}
+	s := step()
+	link, _ := s["link"].(map[string]any)
+	if s["done"] != false || link["label"] != "Read and sign" || link["url"] != "https://shop.test/sign?x=1" {
+		t.Fatalf("step: %v", s)
+	}
+	// it is done on the other page only
+	if code, _ := do("POST", "/setup/profile/steps/agreement", "application/json", `{}`); code != 403 {
+		t.Fatalf("saving a linked step: %d", code)
+	}
+	if signed = true; step()["done"] != true {
+		t.Fatal("the step is done once it is signed")
+	}
+}
