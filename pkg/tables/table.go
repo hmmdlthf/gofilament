@@ -719,7 +719,7 @@ func (t *Table[T]) extractFieldValue(record T, name string) any {
 // a case-insensitive match of the TitleCase form, which covers Go initialisms
 // (InstallID, RemoteIP, CustomerID).
 func lookupStructField(val reflect.Value, name string) reflect.Value {
-	if f := val.FieldByName(name); f.IsValid() {
+	if f := val.FieldByName(name); f.IsValid() && f.CanInterface() {
 		return f
 	}
 	parts := strings.Split(name, "_")
