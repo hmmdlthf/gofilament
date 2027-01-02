@@ -1790,6 +1790,15 @@ AdminPage(
 ),
 ```
 
+A step that is done on a page of its own, such as signing an agreement, has a `Link` in place of `Form` and `Save`: a button
+that opens the page. When the user comes back, `Done` is read again.
+
+```go
+filament.NewSetupStep("agreement", "Agreement").
+	Link(func(ctx *filament.Context) (label, url string, err error) { return "Read and sign", signingLink(ctx), nil }).
+	Done(hasSigned),
+```
+
 A step's `Visible` should allow only users who may change what it saves: the
 others see neither the step nor, when no step is left, the page. File fields
 work as on a resource's form. The web engine shows neither page nor notice.

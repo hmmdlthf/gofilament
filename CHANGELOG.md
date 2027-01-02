@@ -10,10 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **A setup checklist step that is done on another page: `SetupStep.Link`**, such as reading and signing an agreement. The Flutter admin shows a button, and looks at the step again when the user comes back.
+- **`signing.SignFields` and `signing.Signed`** (`pkg/signing`): the fields of a countersignature in an action's form, and the signature they give.
 - **An account's own email: `pkg/mailboxes`**, the screen for golaravel's new `pkg/mailboxes`. Accounts type the settings of their mailbox (Gmail, Microsoft 365, Zoho or any server), send a test email, and their emails go out from there. A dashboard notice tells them when it stops working. See `DOCUMENTATION.md`, section 41.
 - **Quotation requests with approval stages: `pkg/quotes`**, the screens for golaravel's new `pkg/quotes` and `pkg/approval`. Staff write and send quotations that customers asked for, people with the right role approve or send them back, and the boss chooses the stages. See `DOCUMENTATION.md`, section 40.
 
 ### Fixed
+- **A badge or text was empty when the record also has a private field of the same name**, such as `status` next to `Status`. The public field is now used.
 - **Hidden fields in the rows of a repeater were shown in the Flutter admin**, as a text box anyone could change. They are kept with the row and not shown.
 
 ## [v1.101.0] - 2026-12-31

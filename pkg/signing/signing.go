@@ -17,6 +17,7 @@ import (
 	"github.com/hmmdlthf/golaravel/pkg/ai/revise"
 	"github.com/hmmdlthf/golaravel/pkg/signing"
 
+	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/forms"
 )
 
@@ -38,6 +39,52 @@ func Rule(v any) signing.Rule {
 		return r
 	}
 	return signing.Choice
+}
+
+// SignFields ask a signed-in user for their signature in an action's form,
+// such as a countersignature: full name, position and a box to draw in. Read
+// them with Signed.
+func SignFields() []forms.Component {
+	drawing := forms.Signature("drawing").Label("Your signature")
+	drawing.HelperText("Leave it empty to sign with your typed name.")
+	return []forms.Component{
+		forms.TextInput("name").Label("Your full name").Required().DefaultUsing(func(ctx context.Context) any { return personName(ctx) }),
+		forms.TextInput("role").Label("Your position").Placeholder("Director"),
+		drawing,
+	}
+}
+
+// personName is the signed-in user's own name, or "".
+func personName(ctx context.Context) string {
+	if fc := filament.FromContext(ctx); fc != nil && fc.User() != nil {
+		if u, ok := fc.User().(interface{ GetName() string }); ok && !strings.Contains(u.GetName(), "@") {
+			return u.GetName()
+		}
+	}
+	return ""
+}
+
+// Signed is the signature given with SignFields: drawn, or typed when the
+// box was left empty. Its DocHash and At are for the app to fill in.
+func Signed(ctx context.Context, data map[string]any) (*signing.Signature, error) {
+	text := func(key string) string { s, _ := data[key].(string); return strings.TrimSpace(s) }
+	s := &signing.Signature{Way: signing.Typed, Name: text("name"), Role: text("role")}
+	ink, err := forms.SignatureInk(data["drawing"])
+	if err != nil {
+		return nil, &forms.ValidationError{Errors: map[string]string{"drawing": err.Error()}}
+	}
+	if ink != nil {
+		s.Way, s.Image = signing.Drawn, ink
+	}
+	if fc := filament.FromContext(ctx); fc != nil {
+		if u := fc.User(); u != nil {
+			s.UserID = u.GetAuthIdentifier()
+		}
+		if fc.Context != nil && fc.Request != nil {
+			s.IP, s.UserAgent = fc.ClientIP(), fc.Request.UserAgent()
+		}
+	}
+	return s, nil
 }
 
 // Editor changes a document's text with AI, from a form.

@@ -31,22 +31,26 @@ class _Shop {
   }
 
   Map<String, dynamic> form(String name, String value) => {
-        'mode': 'edit',
-        'schema': [
-          {
-            'kind': 'field',
-            'name': name,
-            'type': 'text',
-            'label': name.toUpperCase(),
-          },
-        ],
-        'state': {name: value},
-        'abilities': {'update': true},
-      };
+    'mode': 'edit',
+    'schema': [
+      {
+        'kind': 'field',
+        'name': name,
+        'type': 'text',
+        'label': name.toUpperCase(),
+      },
+    ],
+    'state': {name: value},
+    'abilities': {'update': true},
+  };
 }
 
-Future<void> _pump(WidgetTester tester, FakePanel panel, _Shop shop,
-    {double width = 1400}) async {
+Future<void> _pump(
+  WidgetTester tester,
+  FakePanel panel,
+  _Shop shop, {
+  double width = 1400,
+}) async {
   tester.view.physicalSize = Size(width, 2000);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -71,14 +75,20 @@ Future<void> _pump(WidgetTester tester, FakePanel panel, _Shop shop,
       return shop.state();
     },
   });
-  await tester.pumpWidget(GoFilamentAdmin(api: panel.api(), pages: [
-    AdminPage(
-      id: 'profile',
-      label: 'Shop profile',
-      serverControlled: true,
-      builder: (_, admin) => SetupChecklistPage(admin: admin, id: 'profile'),
+  await tester.pumpWidget(
+    GoFilamentAdmin(
+      api: panel.api(),
+      pages: [
+        AdminPage(
+          id: 'profile',
+          label: 'Shop profile',
+          serverControlled: true,
+          builder: (_, admin) =>
+              SetupChecklistPage(admin: admin, id: 'profile'),
+        ),
+      ],
     ),
-  ]));
+  );
   await tester.pumpAndSettle();
   await signIn(tester);
 }
@@ -101,7 +111,9 @@ void main() {
     expect(find.text('Step 1 of 3'), findsOneWidget);
     expect(find.text('50%'), findsOneWidget);
     await tester.enterText(
-        find.byKey(const Key('field-phone')), '077 123 4567');
+      find.byKey(const Key('field-phone')),
+      '077 123 4567',
+    );
     await _tap(tester, 'setup-save');
     expect(shop.phone, '077 123 4567');
 
@@ -116,14 +128,15 @@ void main() {
     expect(shop.saved, ['phone', 'address']);
   });
 
-  testWidgets('a refused value shows on its field and the step stays',
-      (tester) async {
+  testWidgets('a refused value shows on its field and the step stays', (
+    tester,
+  ) async {
     final shop = _Shop();
     final panel = FakePanel();
     await _pump(tester, panel, shop);
     panel.extraRoutes['POST /setup/profile/steps/phone'] = (_) =>
         throw ApiException(422, 'Invalid', {
-          'errors': {'phone': 'Enter a phone number.'}
+          'errors': {'phone': 'Enter a phone number.'},
         });
     await _openPage(tester);
     await _tap(tester, 'setup-save');
@@ -138,21 +151,23 @@ void main() {
       tester.view.physicalSize = Size(width, 1200);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: SetupNotice(
-            dto: {
-              'id': 'n',
-              'page': 'profile',
-              'heading': 'Complete your shop profile',
-              'text': 'Customers need this.',
-              'button': 'Complete profile',
-              'setup': shop.state(),
-            },
-            onOpen: (url) => opened = url,
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SetupNotice(
+              dto: {
+                'id': 'n',
+                'page': 'profile',
+                'heading': 'Complete your shop profile',
+                'text': 'Customers need this.',
+                'button': 'Complete profile',
+                'setup': shop.state(),
+              },
+              onOpen: (url) => opened = url,
+            ),
           ),
         ),
-      ));
+      );
       expect(find.text('0 of 2 done'), findsOneWidget);
       // optional steps aren't asked for here
       expect(find.byKey(const Key('setup-missing-bank')), findsNothing);
@@ -162,8 +177,9 @@ void main() {
     });
   }
 
-  testWidgets('a missing thing on the dashboard opens its step',
-      (tester) async {
+  testWidgets('a missing thing on the dashboard opens its step', (
+    tester,
+  ) async {
     final shop = _Shop()..address = '';
     final panel = FakePanel();
     final notice = {
@@ -175,10 +191,61 @@ void main() {
       'setup': shop.state(),
     };
     panel.extraRoutes['GET /widgets'] = (_) => {
-          'widgets': [notice]
-        };
+      'widgets': [notice],
+    };
     await _pump(tester, panel, shop);
     await _tap(tester, 'setup-missing-address');
     expect(find.text('Step 3 of 3'), findsOneWidget);
+  });
+
+  testWidgets('a step on another page opens it and goes on when it is done', (
+    tester,
+  ) async {
+    var signed = false;
+    final opened = <String>[];
+    final before = openLink;
+    openLink = (url) async {
+      opened.add(url);
+      return true;
+    };
+    addTearDown(() => openLink = before);
+    final shop = _Shop();
+    final panel = FakePanel();
+    await _pump(tester, panel, shop);
+    panel.extraRoutes['GET /setup/profile'] = (_) => {
+      'label': 'Profile',
+      'percent': signed ? 100 : 0,
+      'done': signed ? 1 : 0,
+      'total': 1,
+      'steps': [
+        {
+          'key': 'agreement',
+          'title': 'Agreement',
+          'done': signed,
+          'link': {'label': 'Read and sign', 'url': '/sign?x=1'},
+        },
+      ],
+    };
+    await _openPage(tester);
+    expect(find.byKey(const Key('setup-save')), findsNothing);
+    await _tap(tester, 'setup-link');
+    expect(opened, ['/sign?x=1']);
+
+    // not signed yet: the step stays
+    await _tap(tester, 'setup-check');
+    expect(find.byKey(const Key('setup-link')), findsOneWidget);
+
+    // back from the other tab
+    signed = true;
+    for (final s in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(s);
+    }
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('setup-finished')), findsOneWidget);
   });
 }
