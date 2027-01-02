@@ -93,3 +93,54 @@ func TestTraining(t *testing.T) {
 		t.Error("an empty lesson is accepted")
 	}
 }
+
+// Lessons that are only known when someone looks come after the fixed ones
+// and count with them.
+func TestMore(t *testing.T) {
+	finished := 0
+	more := []lessons.Lesson{{ID: "ours", Title: "Our cakes", Parts: []lessons.Part{{Title: "Cakes", Text: "Fresh."}},
+		Questions: []lessons.Question{{ID: "q", Ask: "Fresh?", Options: []string{"Yes", "No"}}}}}
+	s, err := training.New(training.Config{Training: lessons.New(&records.MemoryStore{}),
+		Lessons:    []lessons.Lesson{{ID: "start", Title: "Start", Parts: []lessons.Part{{Title: "A", Text: "B"}}}},
+		More:       func(*filament.Context) ([]lessons.Lesson, error) { return more, nil },
+		Owner:      func(*filament.Context) string { return "acme" },
+		OnFinished: func(*filament.Context, string, string) error { finished++; return nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := filament.NewPanel("shop").Path("/p").TokenValidator(func(_ *filament.Context, token string) (auth.Authenticatable, error) {
+		return &filament.PanelUser{ID: token, Login: token}, nil
+	})
+	s.Screens(p)
+	app := golaravel.New()
+	if err := p.Register(app); err != nil {
+		t.Fatal(err)
+	}
+	do := func(method, path string) string {
+		req := httptest.NewRequest(method, "http://example.com/p/api/resources/training"+path, strings.NewReader("{}"))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Authorization", "Bearer 1")
+		rec := httptest.NewRecorder()
+		app.ServeHTTP(rec, req)
+		if rec.Code != 200 {
+			t.Fatalf("%s %s: %d %s", method, path, rec.Code, rec.Body)
+		}
+		return rec.Body.String()
+	}
+	if out := do("GET", ""); !strings.Contains(out, "1. Start") || !strings.Contains(out, "2. Our cakes") {
+		t.Error(out)
+	}
+	do("POST", "/start/actions/read")
+	if finished != 0 {
+		t.Error("finished with one of two lessons")
+	}
+	do("POST", "/ours/actions/read")
+	if finished != 1 {
+		t.Error("not finished with both")
+	}
+	more = append(more, lessons.Lesson{ID: "start", Title: "Twice", Parts: more[0].Parts})
+	if _, err := training.New(training.Config{Training: lessons.New(&records.MemoryStore{}), Owner: func(*filament.Context) string { return "" }}); err == nil {
+		t.Error("no lessons at all")
+	}
+}
