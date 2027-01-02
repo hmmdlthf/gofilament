@@ -351,13 +351,13 @@ func (s *Screens) broken(ctx *filament.Context) *Row {
 func (s *Screens) Notice() *widgets.TableWidget {
 	w := widgets.NewTableWidget("Your email account doesn't work").
 		Columns(widgets.TableWidgetColumn{Name: "sender", Label: "Email account"}, widgets.TableWidgetColumn{Name: "note", Label: "What is wrong"},
-			widgets.TableWidgetColumn{Name: "then", Label: "Until it works"}).
+			widgets.TableWidgetColumn{Name: "then", Label: "What to do"}).
 		Rows(func(ctx *filament.Context) []map[string]any {
 			r := s.broken(ctx)
 			if r == nil {
 				return nil
 			}
-			return []map[string]any{{"sender": r.Sender, "note": r.Note, "then": "Your emails go out from our address. Repair it in Settings, Email account."}}
+			return []map[string]any{{"sender": r.Sender, "note": r.Note, "then": "Repair it in Settings, Email account."}}
 		})
 	w.Span(3).Key("email-account-notice").VisibleWhen(func(ctx *filament.Context) bool { return s.broken(ctx) != nil })
 	return w
