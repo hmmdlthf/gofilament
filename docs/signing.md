@@ -18,6 +18,9 @@ ink, err := forms.SignatureInk(in["signature"]) // a small PNG of only the ink, 
 The box is built into the Flutter admin. A component of your own named `signature` replaces it, and `InkPad` with an
 `InkController` is the box alone, for screens of your own. The web panel shows a signature but doesn't take one.
 
+For a countersignature in an action, `panelsigning.SignFields()` are the fields (name, position, drawing) and
+`panelsigning.Signed(ctx, data)` is the signature they give.
+
 ## A document to read, print and sign
 
 Mount a `signing.Site` and open it from a row or a record page:
